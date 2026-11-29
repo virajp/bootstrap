@@ -17,8 +17,8 @@ import (
 // copies of the parts of the tool <tool> (D4, D5).
 func CopiesNote(tool string) string { return "remove old copies of the " + tool + " test parts" }
 
-// Part is one task of a tool with `replaces`: the path below TasksDir and
-// the hashes of its known old copies.
+// Part is one task of a tool with `replaces`: the path below the tasks root
+// of the index and the hashes of its known old copies.
 type Part struct {
 	Tool, Task string
 	Replaces   []string
@@ -40,12 +40,14 @@ type Drop struct {
 }
 
 // Parts gives each task with `replaces` of the tools <tools> of the index
-// <idx>, in the order of <tools>, then of the targets.
+// <idx>, in the order of <tools>, then of the targets. The task is the
+// target below the tasks root of the index (D21).
 func Parts(idx *source.Index, tools []string) []Part {
 	var out []Part
 	if idx == nil {
 		return nil
 	}
+	root, _ := idx.TasksRoot()
 	for _, tool := range tools {
 		m := idx.Manifests[tool]
 		if m == nil {
@@ -55,7 +57,7 @@ func Parts(idx *source.Index, tools []string) []Part {
 			if !fe.Task || len(fe.Replaces) == 0 {
 				continue
 			}
-			task := strings.TrimPrefix(fe.Target, TasksDir+"/")
+			task := strings.TrimPrefix(fe.Target, root+"/")
 			out = append(out, Part{Tool: tool, Task: task, Replaces: fe.Replaces})
 		}
 	}

@@ -1,0 +1,52 @@
+The review of `5d6cb5c..4132f6d` found 5 problems: 2 important and 3 nits. That is below the target of 5 genuine findings plus padding; I added nothing to fill it. The range is 4 commits, waves 1 and 2 of the task-keys engine plan.
+
+The reviewed commit is not in the main checkout, which is still at 5d6cb5c. It is in the worktree `/Users/virajpatel/Projects/github.com/virajp/bootstrap/.worktrees/all-2026-11-30-0009`. I read every file there, and the line numbers refer to that tree.
+
+Several changes look risky but are rulings recorded in the plan, so I did not report them:
+- **D5:** the `_scripts/` library rule is dropped.
+- **D4:** `contract` now reads the config file and opens the clone.
+- **D10:** declaring any `dispatches` replaces the whole fixed group list.
+- **D13:** the old-form code keeps its own fixed task folder until plan 8.
+- **D14:** declared ports come out sorted.
+
+The new key parsing, the owner and duplicate checks, and the fallbacks in `taskkeys.go` looked correct. So did their readers in contract, describe, check, migrate, the TUI and the Mac sync. The stale text in `docs/design/cli.md` (the last finding) is planned for unit U4, which has not run yet.
+
+```json
+[
+  {
+    "file": "cli/internal/oldform/copies.go",
+    "line": 58,
+    "summary": "Once a tool declares a tasks_root other than .config/mise/tasks, migrate stops finding and removing the known old copies of the test parts. taskKeyOwners now moves each [tasks] target below the declared root, but Parts still trims the fixed TasksDir prefix, so the task becomes '<root>/test/x' and copyPlaces looks under '.config/mise/tasks/<root>/test'. Fix: trim the index's TasksRoot() in Parts, and build copyPlaces and KnownCopies (plus the Change.Path of core/plan.go:732/780/795) from it, or refuse a non-default tasks_root until plan 8 (D13) moves these readers.",
+    "failure_scenario": "The catalog declares tasks_root = \"x/tasks\" and a part has replaces = [<sha>]. Parts gives Task \"x/tasks/test/50-foo.py\", and copyPlaces gives \".config/mise/tasks/x/tasks/test\", where no copy can be. The old copy stays and is never removed.",
+    "severity": "important"
+  },
+  {
+    "file": "cli/internal/cli/cli.go",
+    "line": 660,
+    "summary": "`bootstrap contract` can now hang with no output. contractIndex calls core.OpenClone with no Note, and takeLock waits with no limit, polling once a second, while another sync holds the cache lock (a sync uses Hold). Before this change contract opened no clone and returned at once; now each run can also fetch and runs `cp -R` of the whole clone. Fix: open the cache with a lock wait that gives up after a short time (or CacheOnly with a fetch only when no cache exists), and fall back to the fixed ports with the usual warning.",
+    "failure_scenario": "`bootstrap sync` holds the cache lock for a long run. A plugin runs `bootstrap contract --json` to check compatibility. It blocks until the sync ends and prints nothing, because Note is nil, so the plugin times out.",
+    "severity": "important"
+  },
+  {
+    "file": "cli/internal/oldform/tasks.go",
+    "line": 308,
+    "summary": "check can warn about a part that the dispatcher does run. UnnamedParts tests the declared part_pattern against the whole file name, '.py' included, while mise and own_tasks drop '.py' from the task name. The default pattern '^[0-9][0-9]-.' is not affected, but a pattern that ends with $ or names the characters after the prefix fails on each '.py' part. Fix: test the pattern against strings.TrimSuffix(e.Name(), \".py\"), as the named-task check below it already does, or record in docs/design/tools.md that the pattern sees the extension.",
+    "failure_scenario": "The catalog declares part_pattern = \"^[0-9][0-9]-[a-z-]+$\". check warns that .config/mise/tasks/code/lint/70-ruff.py has no name that matches, so its dispatcher does not run it, which is wrong.",
+    "severity": "nit"
+  },
+  {
+    "file": "cli/internal/cli/cli.go",
+    "line": 672,
+    "summary": "contract drops the fetch warning when the cached clone then fails to open. If OpenClone succeeds with c.Warning set (the fetch failed, so the cached clone is used) and source.Open then fails, contractIndex returns only the open error. The user never learns that the clone is also out of date. Fix: when both are set, join c.Warning to the open error in the one warning.",
+    "failure_scenario": "The network is down and the cached clone has a bad tools.toml. contract warns only about the bad catalog, not the failed fetch, so the user does not see that the cached clone is out of date.",
+    "severity": "nit"
+  },
+  {
+    "file": "docs/design/cli.md",
+    "line": 119,
+    "summary": "The design doc now gives the wrong contract for `bootstrap contract`: its row still says it 'needs no repository, no config file and no clone', but the command now reads the config file and opens the clone. CLAUDE.md says each rule of the sync has one place in docs/design/ (read docs/design/cli.md before you change cli/). Fix: make sure plan unit U4 rewrites this row, the --config/--clone flag text and the JSON shape notes before the release.",
+    "failure_scenario": "A plugin author follows cli.md, calls contract with no network and no clone expected, and gets an unexpected fetch, a lock wait or exit 2 on a bad config file.",
+    "severity": "nit"
+  }
+]
+```

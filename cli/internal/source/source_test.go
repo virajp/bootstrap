@@ -86,7 +86,6 @@ library = true
 	}
 	wantMsgs := []string{
 		`macos/tools/b/tools.toml: [files."x"] render works only with mode = "seed" - a template has mode = "template"`,
-		`macos/tools/b/tools.toml: [tasks."lib"] library = true is for a library below _scripts/, and each file below _scripts/ is a library`,
 		`macos/tools/b/tools.toml: files/extra has no entry - write a [files."<path>"] table with source = "extra"`,
 		`macos/tools/b/tools.toml: old.txt is not below files/ or tasks/ - move it, and write an entry for it (the old form of a tool folder is gone)`,
 	}

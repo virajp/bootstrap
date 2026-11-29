@@ -3,6 +3,7 @@ package source
 import (
 	"fmt"
 	"os"
+	"regexp"
 	"strings"
 	"unicode"
 
@@ -40,6 +41,10 @@ type FileEntry struct {
 	// Backup: the key root = "backup" of a Mac [files] entry. The target is
 	// then relative to the backup clone, not to $HOME.
 	Backup bool
+	// Dispatches holds the groups of `dispatches` of a [tasks] entry (repo
+	// side): the folders, relative to the task root, whose parts the task
+	// runs; nil when unset.
+	Dispatches []string
 }
 
 // Formatter is the formatter of a tool: the sync formats each rendered file
@@ -116,6 +121,22 @@ type Manifest struct {
 	// MiseOrder holds the names of the [mise.tools] entries in the order of
 	// the file. A mise tool depends on the mise tools above it.
 	MiseOrder []string
+	// Ports holds the task ports of `ports` (repo side), in the order of the
+	// file; nil when unset or not valid.
+	Ports []string
+	// TasksRoot is `tasks_root`: the folder of the task files in a target;
+	// empty when unset or not valid.
+	TasksRoot string
+	// PartPattern is `part_pattern` (repo side): the regular expression of
+	// the name of a part of a group; empty when unset or not valid.
+	PartPattern string
+	// partRe is the compiled PartPattern; nil when PartPattern is empty.
+	partRe *regexp.Regexp
+	// Hints holds the keys of [hints]; nil when the table is unset or empty.
+	Hints map[string]string
+
+	// keyBad holds the texts of the problems of the task keys.
+	keyBad []string
 
 	// probs are the problems of the [files] and [tasks] tables.
 	probs []*fail.Error
@@ -218,6 +239,7 @@ func (s Source) LoadManifest(tool string) (*Manifest, error) {
 	if v, ok := raw.Get("parent").(string); ok {
 		m.Parent = v
 	}
+	m.keyBad = m.taskKeys(s.Side)
 	m.Files, m.probs = s.entries(s.ManifestShown(tool), s.ToolDir(tool), raw)
 	m.MiseOrder = miseOrder(s.ToolDir(tool) + "/tools.toml")
 	m.probs = append(m.probs, miseDependsKeys(s.ManifestShown(tool), raw)...)

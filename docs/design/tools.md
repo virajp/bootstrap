@@ -66,6 +66,10 @@ sync.
 | `[lsp.<server>]`                                | Optional  | Unknown   | One language server of the tool. See [The `[lsp]` table](#the-lsp-table).                                                        |
 | `[mise.*]`                                      | Optional  | Optional  | The mise config of the tool. See [mise.md](mise.md#the-mise-sections).                                                           |
 | `[mise_env.<env>.*]`                            | Optional  | Refused   | More mise config for one environment. See [mise.md](mise.md#the-mise-sections).                                                  |
+| `ports`                                         | Optional  | Refused   | A list: the task ports of the tasks of the tool. See [The task keys](#the-task-keys).                                            |
+| `tasks_root`                                    | Optional  | Optional  | The folder of the task files in the target. See [The task keys](#the-task-keys).                                                 |
+| `part_pattern`                                  | Optional  | Refused   | The name rule of a part of a group. See [The task keys](#the-task-keys).                                                         |
+| `[hints]`                                       | Optional  | Optional  | The commands of the messages of the engine. See [The task keys](#the-task-keys).                                                 |
 
 The sync examines the `tools.toml` of each tool of the clone, selected or not.
 
@@ -90,6 +94,61 @@ stops the sync. See
 `default_envs` without `dev` stops the sync, also for a tool that
 the values
 file does not select.
+
+### The task keys
+
+`ports`, `tasks_root`, `part_pattern` and `[hints]` at the top level, and
+`dispatches` on a `[tasks]` entry, are the task keys. They tell the engine the
+task groups, the task ports, the task root, the name rule of a part and the
+commands of its messages. The engine names no task: it reads these keys.
+
+- `ports`: a non-empty list of the task ports of the tasks that the tool
+  ships, for example `["code:lint", "git:merge:<branch>"]`. A port is
+  segments joined by `:`, and a segment is `[a-z0-9][a-z0-9-]*` or
+  `<[a-z][a-z-]*>`, which stands for one segment without a colon. A tool can
+  declare a port that no tool ships, for example `p:<id>:deploy`. The engine
+  collects the ports of each tool of the side, selected or not, sorted by
+  name, each one time. `bootstrap contract` and `bootstrap describe` give them
+  (see [cli.md](cli.md#the-json-contract)).
+- `tasks_root`: the folder of the task files in the target, a clean relative
+  path with no `.` or `..` part, for example `".config/mise/tasks"`. The
+  `mise` tool of each side declares it. Each `[tasks]` target is below it;
+  with no `tasks_root`, below `.config/mise/tasks`.
+- `part_pattern`: a Go regular expression, the name rule of a part of a group,
+  for example `"^[0-9][0-9]-."` (two digits, a dash and at least one more
+  character, the rule of `own_tasks`). `bootstrap check` warns about a part
+  that does not match it (see [The task files](#the-tasks-table)).
+- `[hints]`: one key, `next`, the command after a sync. On the repo side, the
+  TUI shows it in its `Next:` line. On the Mac side, a sync that needs a new
+  terminal ends with `open a new terminal, then run: <next>`.
+- `dispatches`, on a `[tasks]` entry: the groups whose parts the task runs,
+  for example `dispatches = ["code/lint"]` on `code/lint/_default.py`, and
+  `dispatches = ["setup/deps", "setup/secrets"]` on `setup/_default.py`. A
+  group is a folder relative to the task root, of segments
+  `[a-z0-9][a-z0-9-]*` joined by `/`. Two entries can name the same group.
+
+These stop the sync with code 2:
+
+- An empty `ports` or `dispatches` list (omit the key instead), a port or a
+  group that does not agree with its syntax, and a port or a group two times
+  in one list.
+- A `tasks_root` that is not clean, and an empty `part_pattern` or one that
+  does not compile.
+- A key of `[hints]` other than `next`, and an empty `next`. An empty
+  `[hints]` table is the same as no table.
+- Two tools of a side that declare one port, `tasks_root`, `part_pattern` or
+  the hint `next`, with the message
+  `<what> is declared in <tool folder> and in <tool folder> - keep one`.
+- On the Mac side, `ports`, `part_pattern` and `dispatches`, with the message
+  `is for repo tools only`: the Mac side has no group and no port.
+
+While no tool declares a key, the engine uses the fixed value of the earlier
+engines: the 14 ports of `contract.Ports`, the groups `code/format`,
+`code/lint`, `code/sec`, `setup/deps`, `setup/secrets`, `test`, `test/e2e`
+and `test/golden`, the root `.config/mise/tasks`, the rule `NN-`, and the
+commands `MISE_ENV=dev mise run setup` (repo) and
+`mise run updateall:configs` (Mac). This fallback is temporary: the plan
+`2026-11-28-task-keys-catalog` declares the keys in the tools and removes it.
 
 ### The catalog keys
 
@@ -277,7 +336,8 @@ the header, a seed and a merge target stay.
 ## The `[tasks]` table
 
 A `[tasks."<path>"]` table is the entry of one task file of the tool. The key is
-the path below `.config/mise/tasks/` in the target, for example
+the path below the task root in the target (`tasks_root`, else
+`.config/mise/tasks/`; see [The task keys](#the-task-keys)), for example
 `code/lint/70-ruff.py`. The header comments `# MISE` and `# USAGE` stay in
 the task file, a Python task of the repo side or of the Mac side.
 
@@ -288,22 +348,28 @@ the task file, a Python task of the repo side or of the Mac side.
 | `requires`       | Both | As in `[files]`.                                                                                                                                                                                                                                                                                  |
 | `requires_found` | Repo | As in `[files]`.                                                                                                                                                                                                                                                                                  |
 | `when`           | Both | As in `[files]`.                                                                                                                                                                                                                                                                                  |
-| `library`        | Both | `true` for a library below `_scripts/`, and only there. A library is not a task.                                                                                                                                                                                                                  |
+| `library`        | Both | `true` for a library, on any path, for example a module of `_scripts/`. It is the one marker of a library. A library is not a task.                                                                                                                                                               |
 | `each`           | Repo | A value path of `repo.toml` with `{name}` parts, for example `"release.{project}.{kind}"`. The sync renders the entry one time for each table at that path; the key of the entry has the same `{name}` parts, for example `release/{project}/{kind}.py`. It needs `mode = "template"`. See below. |
 | `replaces`       | Both | A non-empty list of `sha256:<64 hex>` items, in lower case: the hashes of the known old copies of a part, for example the copy of a stackgen pack. Only a part in the folder of its group has it, for example `test/golden/40-swift.py`. The repo side acts on it; see below.                     |
+| `dispatches`     | Repo | A non-empty list of the groups whose parts the task runs, for example `["code/lint"]`. See [The task keys](#the-task-keys).                                                                                                                                                                       |
 
 The rules of the task files:
 
 - The `mise` tool ships each orchestrator `_default.py`, for example
   `code/format/_default.py`. Each other tool ships its own task files below it.
 - An orchestrator runs the leaf tasks of its group with `own_tasks`, which
-  returns the names sorted. Thus a leaf task of the groups `code:format`,
-  `code:lint`, `code:sec`, `setup:deps`, `setup:secrets`, `test`, `test:e2e`
-  and `test:golden` has a number prefix for its run order: 10, 20, 30 and so
+  returns the names sorted. The groups are the `dispatches` of the task
+  entries, and the name rule of a part is `part_pattern` (see
+  [The task keys](#the-task-keys)). While no tool declares them, the groups
+  are `code:format`, `code:lint`, `code:sec`, `setup:deps`, `setup:secrets`,
+  `test`, `test:e2e` and `test:golden`, and the rule is `NN-`. Thus a leaf
+  task of a group has a number prefix for its run order: 10, 20, 30 and so
   on, for example `code/lint/70-ruff.py`. `own_tasks` skips a task of the
-  repository without a prefix, and `bootstrap check` warns about it. As mise
-  does, `own_tasks` takes a Python part `NN-<name>.py` as the task
-  `NN-<name>` when no `NN-<name>` exists.
+  repository without a prefix, and `bootstrap check` warns about an
+  executable file of a group folder whose file name and task name do not
+  match the rule, and whose name does not start with `_`. As mise does,
+  `own_tasks` takes a Python part `NN-<name>.py` as the task `NN-<name>` when
+  no `NN-<name>` exists.
 - A task that a user or another task calls by its name has no prefix, for
   example `git:merge:develop` and `setup:dprint`.
 - Each task file is a Python uv script with the `.py` extension, and a

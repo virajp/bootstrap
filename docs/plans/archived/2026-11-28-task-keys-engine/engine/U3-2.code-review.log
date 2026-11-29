@@ -1,0 +1,49 @@
+I reviewed `4132f6d..60abf78`, read in the worktree `/Users/virajpatel/Projects/github.com/virajp/bootstrap/.worktrees/all-2026-11-30-0009`. I found no blocking bug, only the five minor findings below.
+
+These parts are sound:
+- **Removed `c.Dir == ""` guard in `contractIndex`:** dropping it is safe. With `Catalog: true` and without `CacheOnly`, a successful `OpenClone` always sets `Dir`.
+- **Moving `partRe` onto the `Manifest`:** this is safe. Only `taskKeys` sets `PartPattern`.
+- **`Parts` and the tasks root:** `Parts` now uses `TasksRoot()`, which falls back to `TasksTarget` (the same value as `TasksDir`), so nothing changes when no tool declares `tasks_root`.
+- **Lock timeout:** a lock wait that times out leaves `held=false`, so `Cleanup` does not remove the lock that the other run holds.
+
+The `docs/design/cli.md` updates for D21/D22 belong to unit U4, which is still pending, so I did not flag missing docs.
+
+```json
+[
+  {
+    "file": "cli/internal/oldform/tasks.go",
+    "line": 308,
+    "summary": "UnnamedParts strips `.py` before the pattern match in every case, so the engine's part check does not always agree with the `own_tasks` helper or mise. Example 1: `p1-ok.py` sits next to `p1-ok`. mise and `own_tasks` then name the .py file task `p1-ok.py`, which fails a pattern ending in `$`, but the engine counts it as a part and gives no warning. Example 2: `10-.py` passes `own_tasks` (`[0-9][0-9]-.+` on the full name) but fails the fallback `^[0-9][0-9]-.` once trimmed to `10-`, so the engine warns about a file the dispatcher does run. Fix: strip `.py` only when no file without the extension exists in the folder (as `own_tasks` does), and check the fallback rule against the untrimmed name.",
+    "failure_scenario": "Group folder with an executable `p1-ok` and `p1-ok.py`, and part_pattern `^p[0-9]-[a-z]+$` -> the dispatcher skips the task `p1-ok.py` but `bootstrap check` gives no unnamed warning. Or with no part_pattern, an executable `test/10-.py` -> a false 'has no NN- name' warning for a part that `own_tasks` runs.",
+    "severity": "nit"
+  },
+  {
+    "file": "cli/internal/cli/cli.go",
+    "line": 670,
+    "summary": "When the clone does not open, the contract warning can contradict itself. It says the ports are the fixed list and then adds that the cached clone 'is used'. This happens when catalogRule sets `c.Warning` after a failed fetch and then CheckVersion, the copy or `source.Open` fails. Fix: in the error path, reword the added text (for example 'the fetch of the clone failed') or keep only the reason for the failure.",
+    "failure_scenario": "Fetch fails, a cached clone from 1 h ago has a bad cli/VERSION -> the warning reads '...the ports are the fixed list: VERSION of the clone is not MAJOR.MINOR.PATCH; the fetch of the clone failed, so the cached clone of <time> is used', yet the cached clone was not used.",
+    "severity": "nit"
+  },
+  {
+    "file": "cli/internal/core/clone.go",
+    "line": 241,
+    "summary": "The LockWait limit is only checked between 1-second sleeps, so the real wait rounds up to the next whole second. Any limit under 1 s waits a full second, and a limit like 5.5 s waits about 6 s. That is why TestContractLockWait (limit 1 ms) and TestLockWait each take about 1 s. Fix: sleep `min(time.Second, limit - time.Since(start))` when `limit > 0`, or document that the limit has 1-second granularity.",
+    "failure_scenario": "CloneOptions{LockWait: 100*time.Millisecond} with a lock that a live run holds -> takeLock returns after about 1 s, not 100 ms. Each test that uses a tiny limit adds 1 s to the run.",
+    "severity": "nit"
+  },
+  {
+    "file": "cli/internal/oldform/copies.go",
+    "line": 20,
+    "summary": "The doc comment of `Part` still says Task is 'the path below TasksDir'. After this change, `Parts` sets Task to the target below the declared tasks root (D21), and only copyPlaces still uses TasksDir. Fix: change the comment to 'the path below the tasks root of the index'.",
+    "failure_scenario": "A reader trusts the comment and builds a path as TasksDir + Task for a repo with tasks_root = t/tasks. That path misses the real target t/tasks/<task>.",
+    "severity": "nit"
+  },
+  {
+    "file": "cli/internal/cli/cli.go",
+    "line": 396,
+    "summary": "`contract` accepts `--config`, `--cache-dir`, `--url` and `--clone`, because every command except `version` gets them. `docs/design/cli.md` lines 138-141 say these flags are for 'each command except `version` and `contract`'. The new TestContractLockWait and TestContractFetchWarning rely on `contract --cache-dir`/`--url`, so the code and the design doc now disagree in a way the tests lock in. Fix: in U4, update the flag table and the contract row ('needs no clone') to match the code, or exclude `contract` from these flags in the code.",
+    "failure_scenario": "An agent reads cli.md, assumes `bootstrap contract` ignores BOOTSTRAP_CACHE/--url and never takes the cache lock, and does not expect a lock wait of up to 5 s or a fetch.",
+    "severity": "pre_existing"
+  }
+]
+```

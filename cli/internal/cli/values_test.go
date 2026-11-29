@@ -17,6 +17,13 @@ import (
 // runs bootstrap with the clone.
 func valuesRepo(t *testing.T) (string, func(args ...string) (fail.Code, string, string)) {
 	t.Helper()
+	dir, _, run := valuesRepoClone(t)
+	return dir, run
+}
+
+// valuesRepoClone is valuesRepo, and it also gives the clone.
+func valuesRepoClone(t *testing.T) (string, string, func(args ...string) (fail.Code, string, string)) {
+	t.Helper()
 	setupEnv(t, "/nonexistent/bootstrap/config.toml")
 	clone, root := t.TempDir(), t.TempDir()
 	const keys = catalogKeys + "default_envs = [ \"dev\" ]\ndepends = []\nroot_only = false\n"
@@ -34,7 +41,7 @@ func valuesRepo(t *testing.T) (string, func(args ...string) (fail.Code, string, 
 	t.Setenv("MISE_PROJECT_ROOT", root)
 	t.Setenv("BOOTSTRAP_VALUES", "")
 	t.Setenv("PWD", root)
-	return dir, func(args ...string) (fail.Code, string, string) {
+	return dir, clone, func(args ...string) (fail.Code, string, string) {
 		var stdout, stderr bytes.Buffer
 		code := Run("dev", append(args, "--clone", clone), strings.NewReader(""), &stdout, &stderr)
 		return code, stdout.String(), stderr.String()

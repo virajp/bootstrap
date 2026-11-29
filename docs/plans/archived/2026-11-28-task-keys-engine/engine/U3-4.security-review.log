@@ -1,0 +1,14 @@
+# Security review: branch all-2026-11-30-0009 against main (U3, round 4)
+
+Scope: `git diff main...HEAD` in the worktree (8 commits, 30 files, cli/ engine code and tests, e2e tests, plan state).
+
+No high-confidence vulnerabilities found.
+
+Reviewed attack surfaces:
+
+- `cli/internal/source/taskkeys.go` (new): `tasks_root` must be a clean relative path with no `.`/`..` part (`badRelPath` + `path.Clean`), so a rewritten `[tasks]` target cannot escape the target root. `dispatches` groups are limited by `^[a-z0-9][a-z0-9-]*(?:/[a-z0-9][a-z0-9-]*)*$`, and `ports` by a similar strict regex, so they cannot cause path traversal when they are joined into the folders that `UnnamedParts` and `HeaderCopies` read. `part_pattern` is compiled with Go RE2, which has no catastrophic backtracking. All of these values come from the trusted bootstrap catalog clone, not from untrusted input.
+- `[hints] next` (`cli/internal/macos/macos.go` `restartLine`): only printed as a warning line and never executed.
+- `cli/internal/core/clone.go` `takeLock`: an added optional time limit on the lock wait. Stale-lock handling is unchanged.
+- `cli/internal/oldform/tasks.go`: reads directory entries and `#MISE depends` lines of local task files. It runs no commands and deletes nothing.
+- `cli/internal/repo/repo.go` / `rules.go`: opens the catalog index from `BOOTSTRAP_CLONE`, which is an environment variable and so a trusted input.
+- `cli/internal/source/inventory.go`: drops the `library`/`_scripts/` consistency rule. This is a lint rule of the catalog and has no security impact.

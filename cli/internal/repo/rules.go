@@ -611,7 +611,7 @@ func (s *state) checkScripts() fail.Code {
 	}
 	s.dir = clone
 	s.src = source.Source{Root: clone, Side: source.Repo}
-	idx, err := s.src.Open()
+	idx, err := s.openIndex(clone)
 	s.idx = idx
 	if err != nil {
 		return s.logAll(err)
@@ -626,6 +626,16 @@ func (s *state) checkScripts() fail.Code {
 		return code
 	}
 	return s.checks()
+}
+
+// openIndex opens the index of the repo side of the clone <clone> once for
+// check: the old-forms stage and the scripts stage share it.
+func (s *state) openIndex(clone string) (*source.Index, error) {
+	if s.openedAt != clone {
+		s.openedAt = clone
+		s.opened, s.openedErr = source.Source{Root: clone, Side: source.Repo}.Open()
+	}
+	return s.opened, s.openedErr
 }
 
 // requiredTables writes an empty [tools.<name>] table into tools.toml

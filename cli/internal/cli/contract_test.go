@@ -3,11 +3,16 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"os"
+	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/virajp/bootstrap/cli/internal/contract"
+	"github.com/virajp/bootstrap/cli/internal/core"
 	"github.com/virajp/bootstrap/cli/internal/fail"
 )
 
@@ -44,14 +49,35 @@ func runArgs(args ...string) (fail.Code, string, string) {
 	return code, stdout.String(), stderr.String()
 }
 
+// portsClone writes a clone that needs the engine <need>, with the tools
+// a and b, whose ports lists are <a> and <b> (no key when empty). It gives
+// the clone.
+func portsClone(t *testing.T, need, a, b string) string {
+	t.Helper()
+	clone := t.TempDir()
+	keys := catalogKeys + "default_envs = [ \"dev\" ]\ndepends = []\nroot_only = false\n"
+	writeFile(t, filepath.Join(clone, "cli", "VERSION"), need+"\n", 0o644)
+	writeFile(t, filepath.Join(clone, "repo", "categories.toml"), catalogFile, 0o644)
+	writeFile(t, filepath.Join(clone, "repo", "packs.toml"), "[pack.base]\na = { required = true }\n", 0o644)
+	for name, ports := range map[string]string{"a": a, "b": b} {
+		body := keys
+		if ports != "" {
+			body += "ports = " + ports + "\n"
+		}
+		writeFile(t, filepath.Join(clone, "repo", "tools", name, "tools.toml"), body, 0o644)
+	}
+	return clone
+}
+
 func TestContractJSON(t *testing.T) {
 	setupEnv(t, "/nonexistent/bootstrap/config.toml")
-	code, out, errText := runArgs("contract", "--json")
+	// A clone whose tools declare no ports: the fallback list, no warning.
+	code, out, errText := runArgs("contract", "--json", "--clone", portsClone(t, "0.0.1", "", ""))
 	if code != fail.OK || errText != "" {
 		t.Fatalf("code %d, stderr %q", code, errText)
 	}
 	e := readEnvelope(t, out)
-	if e.Command != "contract" || e.Code != fail.OK {
+	if e.Command != "contract" || e.Code != fail.OK || len(e.Warnings) != 0 {
 		t.Errorf("envelope = %+v", e)
 	}
 	want := `{"versions":[1],"cli_version":"dev","commands":["contract","catalog","describe","lsp","migrate","sync","check","questions","add","remove","replace","detect","config get","config set","config unset","config show","mac questions"],` +
@@ -63,9 +89,114 @@ func TestContractJSON(t *testing.T) {
 
 func TestContractText(t *testing.T) {
 	setupEnv(t, "/nonexistent/bootstrap/config.toml")
-	code, out, _ := runArgs("contract")
-	if code != fail.OK || !strings.HasPrefix(out, "versions  1\nversion   dev\ncommands  contract, catalog, describe, lsp, migrate, sync, check, questions, add, remove, replace, detect,") {
-		t.Errorf("code %d, stdout %q", code, out)
+	code, out, errText := runArgs("contract", "--clone", portsClone(t, "0.0.1", "", ""))
+	if code != fail.OK || errText != "" || !strings.HasPrefix(out, "versions  1\nversion   dev\ncommands  contract, catalog, describe, lsp, migrate, sync, check, questions, add, remove, replace, detect,") {
+		t.Errorf("code %d, stdout %q, stderr %q", code, out, errText)
+	}
+}
+
+// TestContractDeclaredPorts: the ports of contract are the ports that the
+// tools of the catalog declare, sorted, each once (D3, D14); with --json and
+// as text.
+func TestContractDeclaredPorts(t *testing.T) {
+	setupEnv(t, "/nonexistent/bootstrap/config.toml")
+	clone := portsClone(t, "0.0.1", `[ "test", "code:lint" ]`, `[ "p:<id>:deploy" ]`)
+	code, out, errText := runArgs("contract", "--json", "--clone", clone)
+	e := readEnvelope(t, out)
+	if code != fail.OK || errText != "" || len(e.Warnings) != 0 || !strings.HasSuffix(string(e.Data), `"ports":["code:lint","p:<id>:deploy","test"]}`) {
+		t.Errorf("code %d, envelope %+v, data %s, stderr %q", code, e, e.Data, errText)
+	}
+	code, out, errText = runArgs("contract", "--clone", clone)
+	if code != fail.OK || errText != "" || !strings.HasSuffix(out, "ports     code:lint, p:<id>:deploy, test\n") {
+		t.Errorf("code %d, stdout %q, stderr %q", code, out, errText)
+	}
+	// The config file gives the clone too.
+	t.Setenv("BOOTSTRAP_CONFIG", writeConfig(t, "clone = \""+clone+"\"\n"))
+	if code, out, _ := runArgs("contract", "--json"); code != fail.OK || !strings.Contains(out, `"ports":["code:lint","p:<id>:deploy","test"]`) {
+		t.Errorf("config file: code %d, stdout %q", code, out)
+	}
+}
+
+// TestContractNoCatalog: a clone that does not open is no error of contract
+// (D4): exit 0, the fallback ports and one warning, in the envelope with
+// --json, else one line on stderr. A config file that does not parse stops
+// it with code 2.
+func TestContractNoCatalog(t *testing.T) {
+	setupEnv(t, "/nonexistent/bootstrap/config.toml")
+	fallback := `"ports":["code:format","code:lint","code:sec","code:precommit","git:merge:<branch>","git:worktree:create","git:worktree:setup","git:worktree:delete","code:lsp:check","setup","test","test:e2e","test:golden","p:<id>:deploy"]}`
+	newer := portsClone(t, "9.0.0", `[ "test" ]`, "")
+	bad := portsClone(t, "0.0.1", `[ "test" ]`, `[ "test" ]`)
+	cases := []struct {
+		name, clone, message string
+	}{
+		{"a clone that needs a newer engine", newer, "bootstrap 1.0.0 is older than 9.0.0, the version that the clone needs"},
+		{"a missing clone", filepath.Join(t.TempDir(), "none"), "VERSION of the clone is not MAJOR.MINOR.PATCH"},
+		{"a catalog that does not open", bad, "task port 'test' is declared in"},
+	}
+	for _, c := range cases {
+		var stdout, stderr bytes.Buffer
+		code := Run("1.0.0", []string{"contract", "--json", "--clone", c.clone}, strings.NewReader(""), &stdout, &stderr)
+		e := readEnvelope(t, stdout.String())
+		if code != fail.OK || stderr.String() != "" || !strings.HasSuffix(string(e.Data), fallback) || len(e.Errors) != 0 ||
+			len(e.Warnings) != 1 || !strings.HasPrefix(e.Warnings[0].Message, "the clone of bootstrap did not open, so the ports are the fixed list: ") ||
+			!strings.Contains(e.Warnings[0].Message, c.message) {
+			t.Errorf("%s: code %d, envelope %+v, data %s, stderr %q", c.name, code, e, e.Data, stderr.String())
+		}
+		stdout.Reset()
+		code = Run("1.0.0", []string{"contract", "--clone", c.clone}, strings.NewReader(""), &stdout, &stderr)
+		if code != fail.OK || !strings.HasSuffix(stdout.String(), "test:golden, p:<id>:deploy\n") ||
+			strings.Count(stderr.String(), "\n") != 1 || !strings.Contains(stderr.String(), c.message) {
+			t.Errorf("%s: text: code %d, stdout %q, stderr %q", c.name, code, stdout.String(), stderr.String())
+		}
+	}
+	t.Setenv("BOOTSTRAP_CONFIG", writeConfig(t, "jobs = \n"))
+	if code, out, _ := runArgs("contract", "--json"); code != fail.Usage || !strings.Contains(out, `"data":null`) {
+		t.Errorf("a bad config file: code %d, stdout %q", code, out)
+	}
+}
+
+// TestContractLockWait checks that contract stops its wait for a lock that
+// another sync holds: the fallback ports and the one warning (D22).
+func TestContractLockWait(t *testing.T) {
+	setupEnv(t, "/nonexistent/bootstrap/config.toml")
+	cache := t.TempDir()
+	if err := os.Mkdir(cache+"/lock", 0o777); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, cache+"/lock/pid", strconv.Itoa(os.Getpid())+"\n", 0o644)
+	old := contractLockWait
+	contractLockWait = time.Millisecond
+	t.Cleanup(func() { contractLockWait = old })
+	var stdout, stderr bytes.Buffer
+	code := Run("1.0.0", []string{"contract", "--json", "--cache-dir", cache}, strings.NewReader(""), &stdout, &stderr)
+	e := readEnvelope(t, stdout.String())
+	if code != fail.OK || stderr.String() != "" || !strings.Contains(string(e.Data), `"p:<id>:deploy"]`) || len(e.Warnings) != 1 ||
+		e.Warnings[0].Message != "the clone of bootstrap did not open, so the ports are the fixed list: another sync holds the clone" {
+		t.Errorf("code %d, envelope %+v, stderr %q", code, e, stderr.String())
+	}
+}
+
+// TestContractFetchWarning checks that a fetch that failed before a cached
+// clone that does not open gives one warning with both reasons.
+func TestContractFetchWarning(t *testing.T) {
+	setupEnv(t, "/nonexistent/bootstrap/config.toml")
+	cache := t.TempDir()
+	url := filepath.Join(t.TempDir(), "none.git")
+	if out, err := exec.Command("git", "init", "-q", "-b", "main", cache+"/repo").CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v %s", err, out)
+	}
+	if out, err := exec.Command("git", "-C", cache+"/repo", "remote", "add", "origin", url).CombinedOutput(); err != nil {
+		t.Fatalf("git remote: %v %s", err, out)
+	}
+	last := time.Now().Add(-time.Hour).UTC().Format(time.RFC3339)
+	writeFile(t, cache+"/"+core.FetchedName, last+"\n", 0o644)
+	var stdout, stderr bytes.Buffer
+	code := Run("1.0.0", []string{"contract", "--json", "--cache-dir", cache, "--url", url}, strings.NewReader(""), &stdout, &stderr)
+	e := readEnvelope(t, stdout.String())
+	if code != fail.OK || stderr.String() != "" || len(e.Warnings) != 1 ||
+		!strings.Contains(e.Warnings[0].Message, "VERSION of the clone is not MAJOR.MINOR.PATCH") ||
+		!strings.HasSuffix(e.Warnings[0].Message, "; the fetch of the clone failed") {
+		t.Errorf("code %d, envelope %+v, stderr %q", code, e, stderr.String())
 	}
 }
 

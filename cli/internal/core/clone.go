@@ -39,6 +39,10 @@ type CloneOptions struct {
 	// when it exists with the origin of the URL, and else gives a clone with
 	// an empty Dir and no error. BOOTSTRAP_CLONE has no age.
 	CacheOnly bool
+	// LockWait, when it is not zero, is how long OpenClone waits for the
+	// lock of the cache that another run holds; then it gives an error
+	// (contract, D22). Zero waits with no limit.
+	LockWait time.Duration
 }
 
 // FetchedName is the file in the cache root that holds the time of the last
@@ -174,7 +178,7 @@ func acquireClone(o CloneOptions) (*Clone, error) {
 	if o.CacheOnly && !c.sameOrigin() {
 		return c, nil
 	}
-	if err := c.takeLock(); err != nil {
+	if err := c.takeLock(o.LockWait); err != nil {
 		return c, err
 	}
 	// CacheOnly makes no fetch: the copy below reads the cache clone as it is.
@@ -214,22 +218,31 @@ func acquireClone(o CloneOptions) (*Clone, error) {
 
 // takeLock waits until this run holds the lock folder of the cache. A lock
 // whose holder is dead, or a lock without a pid that is older than one
-// minute, is removed.
-func (c *Clone) takeLock() error {
+// minute, is removed. A <limit> that is not zero stops the wait after it
+// with an error.
+func (c *Clone) takeLock(limit time.Duration) error {
 	if err := os.MkdirAll(c.Cache, 0o777); err != nil {
 		return problem(fail.Other, fmt.Sprintf("cannot create the cache %s", c.Cache), "")
 	}
+	start := time.Now()
 	waited := false
 	for os.Mkdir(c.lock, 0o777) != nil {
 		if staleLock(c.lock) {
 			continue
+		}
+		if limit > 0 && time.Since(start) >= limit {
+			return problem(fail.Other, "another sync holds the clone", "")
 		}
 		pid := readPid(c.lock)
 		if pid != "" && !waited {
 			c.note(fmt.Sprintf("Waiting for another sync (pid %s) ...", pid))
 			waited = true
 		}
-		time.Sleep(time.Second)
+		wait := time.Second
+		if limit > 0 {
+			wait = min(wait, limit-time.Since(start))
+		}
+		time.Sleep(wait)
 	}
 	c.held = true
 	_ = os.WriteFile(c.lock+"/pid", []byte(strconv.Itoa(os.Getpid())+"\n"), 0o644)

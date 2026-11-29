@@ -386,6 +386,43 @@ func TestTestPorts(t *testing.T) {
 			c.CheckThat("a synced test/_default: no test/50-local", rc.NoFile(c.Path(tasksDir+"/test/50-local")))
 			c.CheckThat("a synced test/_default: no old test/_default", rc.NoFile(c.Path(tasksDir+"/test/_default")))
 		}})
+	// D2, D6 and D10 of docs/plans/2026-11-28-task-keys-engine: the groups
+	// and the part rule of the catalog. The mise tool of the clone declares
+	// part_pattern, and its dispatcher setup/configs/_default.py dispatches
+	// setup/configs, which the fixed list does not have.
+	declared := func(c *rc.Case) {
+		declareTaskKeys(c, `part_pattern = "^[0-9][0-9]-."`, "setup/configs/_default.py", `dispatches = [ "setup/configs" ]`)
+	}
+	rc.Run(t, rc.Spec{Name: "a declared group: migrate removes its header copy", Values: devValues,
+		Change: func(c *rc.Case) {
+			declared(c)
+			headerFile(c, tasksDir+"/setup/configs/_default")
+		}, Call: initYes, Check: func(c *rc.Case) {
+			c.CheckThat("a declared group: no old setup/configs/_default", rc.NoFile(c.Path(tasksDir+"/setup/configs/_default")))
+		}})
+	rc.Run(t, rc.Spec{Name: "a declared group: check warns with the declared part pattern", Values: devValues,
+		Change: func(c *rc.Case) {
+			declared(c)
+			ownTask(c, "setup/configs/mine", "echo own")
+			ownTask(c, "code/lint/mylint", "echo own-lint")
+		}, Call: engineSeq(quiet("migrate", "--yes"), run("check")),
+		Message: tasksDir + "/setup/configs/mine has no name that matches ^[0-9][0-9]-. (part_pattern of mise), so its dispatcher does not run it",
+		Check: func(c *rc.Case) {
+			c.CheckThat("a declared group: no warning outside the declared groups", c.LogLacks("code/lint/mylint"))
+		}})
+}
+
+// declareTaskKeys adds the top-level line <top> to the tools.toml of the
+// mise tool of the clone, and the line <key> to its [tasks."<entry>"].
+func declareTaskKeys(c *rc.Case, top, entry, key string) {
+	p := c.ClonePath("repo/tools/mise/tools.toml")
+	text := harness.ReadFile(p)
+	head := `[tasks."` + entry + `"]` + "\n"
+	if !strings.Contains(text, head) {
+		c.T.Fatalf("%s has no %s", p, head)
+	}
+	text = strings.Replace(text, head, head+key+"\n", 1)
+	harness.WriteFile(c.T, p, top+"\n"+text)
 }
 
 // The test parts of the tools (R2e D4, D5, D16, D17, D19, D25, D26): init

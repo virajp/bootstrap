@@ -87,9 +87,7 @@ var formCases = []formCase{
 			"repo-sync: repo/tools/a/tools.toml: [files.\"x.txt\"] needs source, a path below files/ with no .. part\n" +
 			"repo-sync: repo/tools/a/tools.toml: [files.\"x.txt\"] format must be \"text\", \"json\", \"jsonc\", \"yaml\" or \"toml\"\n" +
 			"repo-sync: repo/tools/a/tools.toml: [files.\"y.txt\"] the source of a shared file is a merge spec <name>.merge.toml\n" +
-			"repo-sync: repo/tools/a/tools.toml: [tasks.\"_scripts/y\"] a file below _scripts/ is a library - write library = true\n" +
 			"repo-sync: repo/tools/a/tools.toml: [tasks.\"run/x\"] mode must be \"copy\" or \"template\"\n" +
-			"repo-sync: repo/tools/a/tools.toml: [tasks.\"run/x\"] library = true is for a library below _scripts/, and each file below _scripts/ is a library\n" +
 			"repo-sync: repo/tools/a/tools.toml: files/u.txt has no entry - write a [files.\"<path>\"] table with source = \"u.txt\"\n" +
 			"repo-sync: repo/tools/a/tools.toml: old.txt is not below files/ or tasks/ - move it, and write an entry for it (the old form of a tool folder is gone)\n" +
 			"repo-sync: repo/tools/a/tools.toml: parent must be the name of another tool of repo/tools\n" +
@@ -123,7 +121,7 @@ var formCases = []formCase{
 			"repo-sync: repo/tools/a/tools.toml: [files.\"x.txt\"] when must be a value path, for example \"git.branch_pair\", with an optional ! at the start\n" +
 			"repo-sync: repo/tools/a/tools.toml: [files.\"x.txt\"] perm must be an octal mode string, for example \"700\"\n" +
 			"repo-sync: repo/tools/a/tools.toml: [files.\"x.txt\"] dir_perm must be an octal mode string, for example \"700\"\n" +
-			"repo-sync: repo/tools/a/tools.toml: [tasks.\"run/x\"] perm is not a key of a tasks entry - the keys are source, mode, requires, requires_found, library, when, replaces, each\n" +
+			"repo-sync: repo/tools/a/tools.toml: [tasks.\"run/x\"] perm is not a key of a tasks entry - the keys are source, mode, requires, requires_found, library, when, replaces, each, dispatches\n" +
 			"repo-sync: repo/tools/a/tools.toml: [tasks.\"run/x\"] when must be a value path, for example \"git.branch_pair\", with an optional ! at the start\n" +
 			"repo-sync: repo/tools/a/tools.toml: scripts/build is not a script of a tool - the scripts are scripts/derive, scripts/check, scripts/after, scripts/detect and scripts/migrate-<tool>\n" +
 			"--- stdout\n"},
@@ -140,7 +138,7 @@ var formCases = []formCase{
 		over: tree{"macos/tools/m1/tools.toml": "description = 1\nparent = \"m2\"\nfoo = 1\n[tasks.\"x\"]\nsource = \"x\"\nrequires_found = [ \"a\" ]\n", "macos/tools/m1/tasks/x": "x"},
 		want: "rc=2\n--- stderr\n" +
 			"bootstrap: macos/tools/m1/tools.toml: description must be a string\n" +
-			"bootstrap: macos/tools/m1/tools.toml: foo is not a key of tools.toml - the keys are description, summary, category, selectable, stage, depends, parent, runtime, [defaults], [questions], [contributes], [files], [tasks] and [mise]\n" +
+			"bootstrap: macos/tools/m1/tools.toml: foo is not a key of tools.toml - the keys are description, summary, category, selectable, stage, depends, parent, runtime, tasks_root, [defaults], [questions], [contributes], [files], [tasks], [mise] and [hints]\n" +
 			"bootstrap: macos/tools/m1/tools.toml: [tasks.\"x\"] requires_found is for repo tools only\n" +
 			"--- stdout\n"},
 }

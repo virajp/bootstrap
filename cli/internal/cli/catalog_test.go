@@ -167,6 +167,30 @@ func TestDescribeJSON(t *testing.T) {
 	}
 }
 
+// TestDescribeDeclaredPorts: the ports of describe are the ports that the
+// tools of the catalog declare, sorted (D3, D14), as for contract.
+func TestDescribeDeclaredPorts(t *testing.T) {
+	if _, err := exec.LookPath("mise"); err != nil {
+		t.Skip("mise is not available")
+	}
+	dir, clone, run := valuesRepoClone(t)
+	root := filepath.Dir(filepath.Dir(dir))
+	writeFile(t, filepath.Join(root, ".config", "mise", "tasks", "git", "merge", "main"), "#!/bin/bash\n", 0o755)
+	t.Setenv("MISE_TRUSTED_CONFIG_PATHS", root)
+	p := filepath.Join(clone, "repo", "tools", "b", "tools.toml")
+	b, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, p, `ports = [ "x:y", "git:merge:<branch>" ]`+"\n"+string(b), 0o644)
+	code, out, errText := run("describe", "--json")
+	e := readEnvelope(t, out)
+	want := `"ports":[{"name":"git:merge:<branch>","present":true,"tasks":["git:merge:main"]},{"name":"x:y","present":false}]`
+	if code != fail.OK || len(e.Warnings) != 0 || !strings.Contains(string(e.Data), want) {
+		t.Errorf("code %d, envelope %+v, data %s, stderr %q", code, e, e.Data, errText)
+	}
+}
+
 func TestDescribeText(t *testing.T) {
 	run := describeRepo(t)
 	code, out, errText := run("describe")

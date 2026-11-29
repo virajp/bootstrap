@@ -85,6 +85,12 @@ type state struct {
 	res  *selection.Resolved
 	envs []string // _RS_ENVS
 
+	// opened is the index of check, which openIndex opens once for the
+	// clone openedAt, with its error.
+	opened    *source.Index
+	openedErr error
+	openedAt  string
+
 	fileModes   map[string]string   // _RS_FILE_MODES: <tool>/<target> to its mode.
 	fileFormats map[string]string   // _RS_FILE_FORMATS
 	fileConds   []cond              // _RS_FILE_CONDS
@@ -695,8 +701,17 @@ func (s *state) check() fail.Code {
 	selOK = add(s.checkStage("old-forms", selOK, func() fail.Code {
 		// A file in a dispatcher folder that the dispatcher does not run is
 		// a warning (D15).
-		for _, p := range oldform.UnnamedParts(s.root) {
-			s.r.Warn(s.path(s.root+"/"+p) + " has no NN- name, so its dispatcher does not run it - rename it to NN-<name>")
+		// The groups and the part rule are those of the catalog when
+		// BOOTSTRAP_CLONE is a clone (D10); a catalog that does not open is
+		// no catalog here: the scripts stage reports it.
+		var idx *source.Index
+		if clone := s.getenv("BOOTSTRAP_CLONE"); clone != "" && exists(clone+"/repo/tools") {
+			if x, err := s.openIndex(clone); err == nil {
+				idx = x
+			}
+		}
+		for _, p := range oldform.UnnamedParts(s.root, idx) {
+			s.r.Warn(oldform.UnnamedWarning(idx, s.path(s.root+"/"+p)))
 		}
 		return s.logAll(errors.Join(oldform.Repo(s.root, s.vals.Raw, s.show), s.ownTasks()))
 	})) && selOK

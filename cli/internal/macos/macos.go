@@ -414,7 +414,7 @@ func (s *state) run(args []string) fail.Code {
 		for _, r := range restart {
 			s.r.Warn(r)
 		}
-		s.r.Warn("open a new terminal, then run: mise run updateall:configs")
+		s.r.Warn(restartLine(s.idx))
 		return fail.Terminal
 	}
 	if commit != "" && s.recordCommit(commit) != fail.OK {
@@ -426,6 +426,16 @@ func (s *state) run(args []string) fail.Code {
 	}
 	s.r.Summary(0)
 	return fail.OK
+}
+
+// restartLine gives the line after a sync that needs a new terminal: the
+// hint next of the Mac catalog <idx>, else the command of today (D7).
+func restartLine(idx *source.Index) string {
+	next := "mise run updateall:configs"
+	if h, ok := idx.Hint("next"); ok {
+		next = h
+	}
+	return "open a new terminal, then run: " + next
 }
 
 // firstSetup is the first setup of a Mac, which mac migrate runs when no

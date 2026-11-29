@@ -1,0 +1,39 @@
+# Security review: branch all-2026-11-30-0009 against main
+
+Scope: `git diff main...HEAD` in the worktree (commits a045857, cac7b27,
+1bc947d, 4132f6d; 27 files, engine code in `cli/internal/{cli,contract,macos,oldform,repo,source,tui}`).
+
+No high-confidence vulnerabilities found.
+
+## Candidates examined and dismissed
+
+- `cli/internal/source/taskkeys.go` `tasks_root`: the value moves every
+  `[tasks]` target below it. It is validated by `tasksRootOK` (`badRelPath`
+  rejects empty, absolute, `..` segments and `@backup`; `path.Clean(p) == p`
+  rejects `.` and redundant segments), so no path traversal out of the target
+  root. The value comes from the bootstrap catalog (`tools.toml`), which is
+  already trusted to ship executable task scripts; no new trust boundary.
+- `dispatches` groups: constrained by `groupRe`
+  (`^[a-z0-9][a-z0-9-]*(?:/[a-z0-9][a-z0-9-]*)*$`) before they are joined into
+  paths in `oldform.UnnamedParts` / `HeaderCopies`; no traversal.
+- `part_pattern`: a catalog-supplied regex, compiled with Go RE2 (linear
+  time) and only used to match file names; regex concerns excluded.
+- `[hints] next`: a string from the catalog that is only printed (Mac restart
+  warning, TUI "Next:" line); never executed. Not injection.
+- `bootstrap contract` now applies settings and opens/fetches the clone
+  (`contractIndex`) with the same `core.OpenClone` path as every other
+  command; inputs are config file / env / flags (trusted). No new exposure.
+- `repo.check` reads `BOOTSTRAP_CLONE` (environment variable, trusted) to
+  open the catalog index.
+- Removal of the `library` / `_scripts/` consistency rule in
+  `source/inventory.go`: a validation rule of catalog structure, not a
+  security control.
+
+## Run note
+
+The skill's preloaded git context came from the main checkout (branch main,
+empty diff), so the diff above was taken in the worktree with
+`git diff main...HEAD` instead. The engine's sub-task steps (finder agent,
+then parallel false-positive filters) were not run: the analysis was done
+inline, and since it produced no candidate at or above the reporting bar,
+the filter step had nothing to filter.

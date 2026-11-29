@@ -1,0 +1,19 @@
+# Security review: branch all-2026-11-30-0009 against main
+
+Scope: `git diff main...HEAD` in the worktree (commits a045857..60abf78), 30 files.
+I reviewed the non-test engine changes: `cli/internal/source/taskkeys.go`,
+`source/check.go`, `source/inventory.go`, `source/manifest.go`, `core/clone.go`,
+`cli/cli.go`, `cli/catalog.go`, `oldform/tasks.go`, `oldform/copies.go`,
+`repo/repo.go`, `repo/rules.go`, `macos/macos.go` and `tui/review.go`.
+
+No high-confidence vulnerabilities found.
+
+What I checked and why each one is not a finding:
+
+- **Path traversal through `tasks_root`.** `tasksRootOK` rejects a value that is empty, absolute, `.`, contains a `..` segment, starts with `@backup` or is not `path.Clean`. When `taskKeyOwners` rewrites a task target below the root, the result stays inside the target root.
+- **Path traversal through `dispatches` groups.** `groupRe` (`^[a-z0-9][a-z0-9-]*(?:/[a-z0-9][a-z0-9-]*)*$`) accepts no `.`, `..` or leading `/`. `UnnamedParts` and `HeaderCopies` join a group to the repo root and only read or list files there.
+- **The `part_pattern` regex.** It comes from the bootstrap catalog, which is trusted, and Go's RE2 engine has no catastrophic backtracking. Regex injection and ReDoS are excluded anyway.
+- **The `[hints] next` text.** It comes from the trusted catalog and is only printed: as a warning line in `macos.restartLine` and as a "Next:" line in the TUI. Nothing runs it.
+- **`contract` now reads settings and the clone.** It goes through the same `applySettings` and `core.OpenClone` path as the other commands. The new `LockWait` only limits how long it waits for the lock and returns an error after that. Lock handling is unchanged.
+- **`check` opening `BOOTSTRAP_CLONE` in the old-forms stage.** Environment variables are trusted input. The index is only read, and no clone content is run.
+- **Removal of the `library` / `_scripts/` consistency check in `inventory.go`.** This is a manifest validation rule, not a security boundary. The catalog is the trusted source of the scripts the engine runs.

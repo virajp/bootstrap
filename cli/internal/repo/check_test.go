@@ -189,6 +189,52 @@ func TestCheckUnnamedPart(t *testing.T) {
 	}
 }
 
+// partsClone writes a clone whose tool m has the keys <keys> and ships
+// the task code/check/_default, which dispatches code/check (D2, D6). It
+// gives the clone.
+func partsClone(t *testing.T, keys string) string {
+	t.Helper()
+	clone := t.TempDir()
+	writeFile(t, filepath.Join(clone, "cli", "VERSION"), "0.0.1\n")
+	writeFile(t, filepath.Join(clone, "repo", "categories.toml"), "[category.core]\ntitle = \"Core\"\n")
+	writeFile(t, filepath.Join(clone, "repo", "packs.toml"), "[pack.base]\n")
+	writeFile(t, filepath.Join(clone, "repo", "tools", "m", "tools.toml"), contribKeys+keys+
+		"\n[tasks.\"code/check/_default\"]\nsource = \"check\"\ndispatches = [ \"code/check\" ]\n")
+	writeFile(t, filepath.Join(clone, "repo", "tools", "m", "tasks", "check"), "#!/bin/bash\n")
+	return clone
+}
+
+func TestCheckUnnamedPartDeclared(t *testing.T) {
+	// D6 and D10: with BOOTSTRAP_CLONE, the groups and the part rule are
+	// those of the catalog, and the warning names the pattern and its tool.
+	root := checkRepo(t, repoHead+"environments = [\"dev\"]\n", "format = 3\n")
+	for _, rel := range []string{"code/check/mycheck", "code/check/p1-ok", "code/lint/mylint"} {
+		p := root + "/.config/mise/tasks/" + rel
+		writeFile(t, p, "#!/bin/bash\n")
+		if err := os.Chmod(p, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("BOOTSTRAP_CLONE", partsClone(t, "part_pattern = \"^p[0-9]-\"\n"))
+	stages, _, _, errText := runCheck(t)
+	s := stageOf(t, stages, "old-forms")
+	if s.Status != StagePass || len(s.Findings) != 1 || s.Findings[0].Severity != SevWarning ||
+		!strings.Contains(s.Findings[0].Message, ".config/mise/tasks/code/check/mycheck has no name that matches ^p[0-9]- (part_pattern of m), so its dispatcher does not run it") {
+		t.Errorf("old-forms stage %+v, stderr %q", s, errText)
+	}
+	// A catalog that does not open: old-forms reports no catalog error and
+	// takes the fixed groups and rule (D10); the scripts stage reports it.
+	t.Setenv("BOOTSTRAP_CLONE", partsClone(t, "part_pattern = \"(\"\n"))
+	stages, _, _, errText = runCheck(t)
+	s = stageOf(t, stages, "old-forms")
+	if s.Status != StagePass || len(s.Findings) != 1 || !strings.Contains(s.Findings[0].Message, "code/lint/mylint has no NN- name") {
+		t.Errorf("a bad catalog: old-forms stage %+v, stderr %q", s, errText)
+	}
+	if sc := stageOf(t, stages, "scripts"); sc.Status != StageFail || !strings.Contains(errText, "part_pattern '(' is not a regular expression") {
+		t.Errorf("a bad catalog: scripts stage %+v, stderr %q", sc, errText)
+	}
+}
+
 func TestCheckOldWorktreeCmd(t *testing.T) {
 	// D20: the old command of the worktree setup in .config/wt.toml and in a
 	// member's worktree_install gives code 2 in the stage old-forms, with the

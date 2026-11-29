@@ -48,7 +48,7 @@ Go module `github.com/virajp/bootstrap/cli`.
 | `cmd/bootstrap`      | The command `bootstrap`. It calls `internal/cli`. `version` prints `main.version`, which the release build sets. A local build has `dev`.                                                                                                                                                                               |
 | `internal/cli`       | The command line: it parses the arguments, calls `internal/core`, prints the results and the errors, and asks the questions and the consent, or starts `internal/tui`.                                                                                                                                                  |
 | `internal/core`      | The preflight, the clone and its lock, the version check, the change list (`Plan`, `Apply`, `Effect`), the change and the state of `migrate` (`InitChange`, `InitState`), the scan of `detect` (`DetectState`) and its projects, the kind of a Mac tool (`KindOf`), and the clean-target rule. It never prints or asks. |
-| `internal/contract`  | The JSON contract: the envelope, its version and the names of the task ports. See [The JSON contract](#the-json-contract).                                                                                                                                                                                              |
+| `internal/contract`  | The JSON contract: the envelope, its version and the fallback list of the task ports. See [The JSON contract](#the-json-contract).                                                                                                                                                                                      |
 | `internal/tui`       | The TUI. See [The TUI](#the-tui). It calls `internal/core`, and never `internal/cli`.                                                                                                                                                                                                                                   |
 | `internal/config`    | The user config file of the engine: its path, its keys and its checks. See [The config file](#the-config-file).                                                                                                                                                                                                         |
 | `internal/oldform`   | The old forms of a values file, and their migration. It is the one place of the old names.                                                                                                                                                                                                                              |
@@ -116,7 +116,7 @@ kind word.
 | `config unset <key>`       | Removes a key of `.config/bootstrap/`. See [`config`](#config).                                                                                                                                                                                                                                                                           |
 | `config show [<file>]`     | Prints `repo.toml`, `tools.toml` or `releases.toml`, or the three files as one table by file name. See [`config`](#config).                                                                                                                                                                                                               |
 | `settings`                 | Prints the config file and each setting, with its value and its source. See [The config file](#the-config-file). There is no `mac settings`.                                                                                                                                                                                              |
-| `contract`                 | Prints the versions of the JSON contract, the version of the engine, the commands that take `--json` and the names of the task ports. It needs no repository, no config file and no clone.                                                                                                                                                |
+| `contract`                 | Prints the versions of the JSON contract, the version of the engine, the commands that take `--json` and the names of the task ports. It needs no repository. It reads the config file and opens the clone for the ports, but a clone that does not open is not an error: see [The task ports](#the-json-contract).                       |
 | `catalog`                  | Prints the tools of the clone by category. `--json` also gives the categories, the questions and defaults of each tool, and the packs. It needs no repository.                                                                                                                                                                            |
 | `describe`                 | Prints the values of `repo.toml`, the selected tools with their values, the members, the task ports of the repository, each port present or missing. Only `--json` also gives its language servers, in `lsp`.                                                                                                                             |
 | `lsp`                      | Prints the language servers of the selected tools of the repository, one line each: the server, its tool, its command and its extensions. See [`lsp`](#lsp).                                                                                                                                                                              |
@@ -135,10 +135,10 @@ kind word.
 | `--no-bootstrap`                | each `mac` command except `questions`                                                                                                              | Skips the `mise bootstrap` of the first setup of a Mac. See [mac.md](mac.md#the-first-setup-and-exit-4).                                 |
 | `--jobs <n>`                    | each command except `questions`, `list`, `config`, `contract`, `catalog`, `describe`, `lsp` and `version`                                          | The jobs at a time. The default is 2 × the CPU count.                                                                                    |
 | `--verbose`                     | `migrate`, `tui`, `sync`, `check`, `add`, `remove`, `replace`, `detect`                                                                            | Sets `BOOTSTRAP_VERBOSE=1`. See [The output of a run](#the-output-of-a-run).                                                             |
-| `--config <path>`               | each command except `version` and `contract`                                                                                                       | The config file. See [The config file](#the-config-file).                                                                                |
-| `--cache-dir <path>`            | each command except `version` and `contract`                                                                                                       | The cache folder. It sets `BOOTSTRAP_CACHE`.                                                                                             |
-| `--url <url>`                   | each command except `version` and `contract`                                                                                                       | The clone URL. It sets `BOOTSTRAP_URL`.                                                                                                  |
-| `--clone <path>`                | each command except `version` and `contract`                                                                                                       | A clone of bootstrap, with no lock and no fetch. It sets `BOOTSTRAP_CLONE`.                                                              |
+| `--config <path>`               | each command except `version`                                                                                                                      | The config file. See [The config file](#the-config-file).                                                                                |
+| `--cache-dir <path>`            | each command except `version`                                                                                                                      | The cache folder. It sets `BOOTSTRAP_CACHE`.                                                                                             |
+| `--url <url>`                   | each command except `version`                                                                                                                      | The clone URL. It sets `BOOTSTRAP_URL`.                                                                                                  |
+| `--clone <path>`                | each command except `version`                                                                                                                      | A clone of bootstrap, with no lock and no fetch. It sets `BOOTSTRAP_CLONE`.                                                              |
 
 A flag of a repo command also applies to the same `mac` command, for example
 `mac sync --verbose`. A flag with a value takes `--flag value` and
@@ -160,7 +160,7 @@ help goes to stderr, and a usage error also prints the envelope on stdout. See
 
 ### The preflight
 
-Before the preflight, each command except `version` and `contract` reads the
+Before the preflight, each command except `version` reads the
 config file. An error of the file stops the command with code 2. See
 [The config file](#the-config-file).
 
@@ -355,10 +355,14 @@ Mac. It takes no tool or pack names: `add tool` and `add pack` select tools.
    the file without the extension first, so an old copy `<dir>/_default`
    hides the new dispatcher. On the repo side, `migrate` removes each old copy
    of a dispatcher: a regular file `<dir>/_default` with the bootstrap header,
-   which the manifest does not list, in a folder of a dispatcher
-   (`code/format`, `code/lint`, `code/sec`, `setup/deps`, `setup/secrets`,
-   `test`, `test/e2e` and `test/golden`), when a selected tool ships
-   `<dir>/_default.py`. All the removals are one change,
+   which the manifest does not list, in a group folder of the `dispatches` of
+   the selected tools, below the `tasks_root` of the catalog, when a selected
+   tool ships `<dir>/_default.py`. While no tool declares `dispatches`, the
+   groups are the fixed list `code/format`, `code/lint`, `code/sec`,
+   `setup/deps`, `setup/secrets`, `test`, `test/e2e` and `test/golden`, below
+   `.config/mise/tasks` (see
+   [tools.md](tools.md#the-task-keys)). A group with no `_default`, for
+   example `setup/deps`, has no old copy. All the removals are one change,
    `remove old copies of the dispatchers`, after the changes of step 3, and
    its detail lists each file. `migrate` follows no link. The sync removes a
    listed copy by its manifest. Only `migrate` acts on an unlisted copy:
@@ -995,7 +999,7 @@ keeps it. A removed or renamed field, or a changed type or meaning, raises it.
 
 | Command                                                       | `data`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `contract`                                                    | `{"versions": [1], "cli_version", "commands", "ports"}`. `cli_version` is the version of the binary, `dev` for a local build. `commands` are the full words of each command that takes `--json`. `ports` are the names of the task ports. It needs no repository, no config file and no clone.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `contract`                                                    | `{"versions": [1], "cli_version", "commands", "ports"}`. `cli_version` is the version of the binary, `dev` for a local build. `commands` are the full words of each command that takes `--json`. `ports` are the names of the task ports of the catalog, sorted, else the fallback list (see [The task ports](#the-json-contract)). It needs no repository.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `catalog`                                                     | `{"fetched_at", "categories", "tools", "packs"}`. `fetched_at` is the time of the last successful fetch in ISO-8601 UTC, `""` under `--clone` or `BOOTSTRAP_CLONE`. Each tool has `name`, `category`, `description`, `questions` and `defaults`. It reads the repo side of the clone, and needs no repository.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `describe`                                                    | `{"repo", "tools", "members", "ports", "lsp"}`: the values of `repo.toml`, each selected tool with `name`, its `category` in the catalog and its `values` of `tools.toml` (with its `projects` list, without `env`), each `[members.<name>]` with `name`, `type`, `folder`, `url` and `present` (the folder exists), each port with `name` and `present`, and `lsp`, the `data` of `lsp`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `lsp`                                                         | `{"servers", "checks"}`: each listed server as an entry of the `lspServers` of Claude, and its command and source. See [`lsp`](#lsp).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
@@ -1027,12 +1031,22 @@ also holds an error for each task of
 the repository at the place of a test port (see [`migrate`](#migrate)), an error
 for `mise run setup:worktree` in `.config/wt.toml` or in a
 `[members.<name>].worktree_install`, and a warning for each executable file
-without an `NN-` name in the folder of a dispatcher: `code/format`,
-`code/lint`, `code/sec`, `setup/deps`, `setup/secrets`, `test`, `test/e2e` and
-`test/golden`. A file whose task name a `# MISE depends` (or `#MISE depends`)
+in a group folder whose file name and task name do not match the part rule.
+When `BOOTSTRAP_CLONE` is a clone, `check` opens the catalog before
+`old-forms`: the groups are the `dispatches` of each tool of the catalog,
+selected or not, below its `tasks_root`, and the rule is its `part_pattern`,
+with the warning `<file> has no name that matches <pattern> (part_pattern of
+<tool>), so its dispatcher does not run it`. A catalog that does not open is
+no catalog here: the `scripts` stage reports its error. With no catalog, or
+while no tool declares the keys, the groups are `code/format`, `code/lint`,
+`code/sec`, `setup/deps`, `setup/secrets`, `test`, `test/e2e` and
+`test/golden` below `.config/mise/tasks`, the rule is `NN-`, and the warning
+is `<file> has no NN- name, so its dispatcher does not run it - rename it to
+NN-<name>`. A file whose task name a `# MISE depends` (or `#MISE depends`)
 of another file in the same folder names, and a name that starts with `_`,
-get no warning. The task name of a file has no `.py`, as in mise: the depends
-line `test:go` names the file `test/go.py`. `core-tools`
+get no warning. The task name of a file has no `.py` when no file of that
+name without the extension exists, as in mise: the depends line `test:go`
+names the file `test/go.py`. `core-tools`
 always passes: its line is a warning finding, and it never changes the code.
 `valid` is `true` only when the code is `0`, and the code is the highest code of
 the stages. A failure before the first stage gives
@@ -1051,11 +1065,22 @@ the stages. A failure before the first stage gives
   lists them, and a plugin gives the answers with `config set` or `--answer`.
 - A plain `detect --json` only reads, and needs no `--yes` or `--dry-run`.
 
-**The task ports.** A port is the name of a task that a plugin runs:
-`code:format`, `code:lint`, `code:sec`, `code:precommit`,
-`git:merge:<branch>`, `git:worktree:create`, `git:worktree:setup`,
-`git:worktree:delete`, `code:lsp:check`, `setup`, `test`, `test:e2e`,
-`test:golden` and `p:<id>:deploy`. `contract` lists the names only. `describe`
+**The task ports.** A port is the name of a task that a plugin runs. The
+tools of the repo side of the catalog declare them with `ports` (see
+[tools.md](tools.md#the-task-keys)), and `contract` and `describe` give them
+sorted by name, each one time. While no tool declares `ports`, the ports are
+the fallback list `contract.Ports`: `code:format`, `code:lint`, `code:sec`,
+`code:precommit`, `git:merge:<branch>`, `git:worktree:create`,
+`git:worktree:setup`, `git:worktree:delete`, `code:lsp:check`, `setup`,
+`test`, `test:e2e`, `test:golden` and `p:<id>:deploy`, in this order.
+`contract` lists the names only. It opens the clone with the fetch rule of
+the catalog reads, but it shows no spinner and no note, and it waits at most
+5 seconds for the lock of the cache. A clone that is missing, cannot be
+fetched, does not open, or needs a newer engine is not an error: `contract`
+exits 0, gives the fallback list, and adds one warning that tells why (in
+the envelope with `--json`, else one line on stderr). When the fetch fails
+but the cached clone opens, it gives the ports of the cached clone and the
+warning of the fetch. `describe`
 runs `mise tasks ls --json --no-global --hidden` in the repository, so a global
 task is left out and a hidden task is in, and gives each port `present`. A
 patterned port, such as `git:merge:<branch>`, also has `tasks`, the names of
@@ -1080,14 +1105,16 @@ All the consumers of the machine and the Mac side share it.
 | `fetched`             | The time of the last fetch of `repo/`.               |
 | `macos-generated.tsv` | The manifest of the Mac side. See [mac.md](mac.md).  |
 
-Each command except `version`, `settings`, `contract` and `config` takes the
-clone in `internal/core`. `config show` and `config get` of a `repo.*` or
+Each command except `version`, `settings` and `config` takes the
+clone in `internal/core`. For `contract`, a clone that does not open is not
+an error (see [The task ports](#the-json-contract)). `config show` and `config
+get` of a `repo.*` or
 `releases.*` key never need the clone. `config get` of a `tools.*` key reads
 `--clone`, `BOOTSTRAP_CLONE` or the cached clone as it is, and never fetches:
 with no clone it stops with code 2.
 After each successful fetch, the engine writes its time to the file `fetched`
 in the cache root. The catalog reads (`config set` and `config unset` of a
-`tools.*` key, `catalog` and `describe`) follow one fetch rule:
+`tools.*` key, `catalog`, `describe` and `contract`) follow one fetch rule:
 
 1. A last fetch of 30 minutes or less: the command uses the cached clone, with
    no fetch.
@@ -1143,7 +1170,10 @@ cache root.
 
 ### The lock
 
-`lock/` makes a second run wait. The run creates the folder and writes its
+`lock/` makes a second run wait, with no limit. `contract` waits at most 5
+seconds: then it gives the fallback ports with a warning that another sync
+holds the clone (see [The task ports](#the-json-contract)). The run creates the
+folder and writes its
 `pid`. A waiter removes the lock of a dead holder, and a lock without a `pid`
 that is older than one minute. The removal has its own lock, `lock.takeover/`:
 without it, a second waiter can remove the lock that the first waiter took

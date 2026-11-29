@@ -9,7 +9,6 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/virajp/bootstrap/cli/internal/contract"
 	"github.com/virajp/bootstrap/cli/internal/core"
 	"github.com/virajp/bootstrap/cli/internal/fail"
 	"github.com/virajp/bootstrap/cli/internal/projects"
@@ -238,7 +237,7 @@ func (a *app) describe(o opts) fail.Code {
 		a.fail(sd.Show(sd.Values)+" is not there", "run bootstrap migrate")
 		return fail.Usage
 	}
-	c, _, code := a.catalogIndex()
+	c, idx, code := a.catalogIndex()
 	defer c.Cleanup()
 	if code != fail.OK {
 		return code
@@ -300,7 +299,7 @@ func (a *app) describe(o opts) fail.Code {
 			d.Members = append(d.Members, m)
 		}
 	}
-	for _, port := range contract.Ports {
+	for _, port := range portsOf(idx) {
 		p := portData{Name: port}
 		if !strings.Contains(port, "<") {
 			for _, t := range tasks {

@@ -1,0 +1,27 @@
+# Security review: branch all-2026-11-30-0009 against main
+
+Scope: the branch delta `main...HEAD` in the worktree (commits a045857..1f65986, 30 files, the
+task keys of tools.toml: `ports`, `tasks_root`, `part_pattern`, `[hints]`, `dispatches`, and
+their readers in contract, describe, check, migrate, the Mac sync and the TUI).
+
+No high-confidence vulnerabilities found.
+
+## Surfaces examined
+
+- `tasks_root` (cli/internal/source/taskkeys.go `tasksRootOK`, `taskKeyOwners`): the value is
+  refused unless it is a clean relative path with no `.` or `..` part (`badRelPath`,
+  `path.Clean(p) == p`), so a task target moved below it cannot leave the target root. It
+  comes from the bootstrap catalog, the same trusted source that already ships every file.
+- `dispatches` groups (`groupRe`): `^[a-z0-9][a-z0-9-]*(?:/[a-z0-9][a-z0-9-]*)*$`, so the
+  folders that `oldform.UnnamedParts` and `HeaderCopies` read cannot traverse out of the repo.
+- `part_pattern`: a catalog regular expression compiled once with Go RE2 (no backtracking);
+  it only filters names for a warning. Regex injection and regex DoS are out of scope.
+- `[hints] next`: a catalog string printed as text in the Mac sync warning and the TUI; it is
+  never executed by the engine.
+- `contract` now applies the config file and opens the clone (`core.OpenClone`, with a 5 s
+  lock wait): the same clone path and fetch rule as `catalog`; no new input source.
+- `takeLock` limit: a timing change only; no new file operation.
+- Removal of the `_scripts/` library rule in `inventory.go`: a consistency check, not a
+  security control.
+- `check` reads `BOOTSTRAP_CLONE` (an environment variable, trusted per precedent) to open the
+  index.

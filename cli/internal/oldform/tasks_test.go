@@ -286,7 +286,7 @@ func TestUnnamedParts(t *testing.T) {
 	taskFile(t, root, "test/repo", "#!/bin/bash\n", 0o755)
 	taskFile(t, root, "test/other", "#!/bin/bash\n", 0o755)
 	want := []string{TasksDir + "/code/lint/mylint", TasksDir + "/test/other"}
-	if got := UnnamedParts(root); !reflect.DeepEqual(got, want) {
+	if got := UnnamedParts(root, nil); !reflect.DeepEqual(got, want) {
 		t.Errorf("unnamed %v, want %v", got, want)
 	}
 	// D15 of B30: the task name of test/go.py is test:go.
@@ -295,8 +295,19 @@ func TestUnnamedParts(t *testing.T) {
 	taskFile(t, pyRoot, "test/go.py", "#!/usr/bin/env python3\n", 0o755)
 	taskFile(t, pyRoot, "test/x.py", "#!/usr/bin/env python3\n", 0o755)
 	want = []string{TasksDir + "/test/x.py"}
-	if got := UnnamedParts(pyRoot); !reflect.DeepEqual(got, want) {
+	if got := UnnamedParts(pyRoot, nil); !reflect.DeepEqual(got, want) {
 		t.Errorf("unnamed %v, want %v", got, want)
+	}
+}
+
+// TestUnnamedPartsFileName: under the fallback rule, 10-.py alone in its
+// folder is a part: its file name matches, as own_tasks reads it, though
+// its task name 10- does not (D23).
+func TestUnnamedPartsFileName(t *testing.T) {
+	root := t.TempDir()
+	taskFile(t, root, "test/10-.py", "#!/usr/bin/env python3\n", 0o755)
+	if got := UnnamedParts(root, nil); got != nil {
+		t.Errorf("unnamed %v, want none", got)
 	}
 }
 
