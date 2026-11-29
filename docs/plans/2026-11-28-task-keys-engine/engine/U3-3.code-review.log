@@ -1,0 +1,41 @@
+I found five findings in `60abf78..1f65986`, all minor; none blocks the merge. The affected packages' tests pass on the reviewed commit: `oldform`, `core` and `cli`, run from a copy extracted to the scratchpad.
+
+```json
+[
+  {
+    "file": "cli/internal/core/clone.go",
+    "line": 241,
+    "summary": "The fix that stops the lock wait at its limit has no test for it. TestContractLockWait sets contractLockWait to 1ms but checks only the warning text. The old 1 s sleep past the limit would pass it too, so a regression would not show. Fix: add a case that holds the lock with a short limit and checks that OpenClone returns well before 1 s.",
+    "failure_scenario": "Breaks the rule in /Users/virajpatel/.claude/CLAUDE.md: \"'Fix the bug' → write a test that reproduces it, then make it pass\". If someone puts back a plain `time.Sleep(time.Second)`, contract waits up to 1 s past contractLockWait and every test still passes.",
+    "severity": "nit"
+  },
+  {
+    "file": "docs/plans/2026-11-28-task-keys-engine/index.json",
+    "line": 115,
+    "summary": "The plan record says U2 is green at commit 60abf78, which ended 2026-11-29T20:13. But this commit changes U2 again: D23 (dated 2026-11-30) lists only U2, and the D23 code is in 1f65986. Fix: record U2's commit and ended after the D23 change (or reopen U2), so the record points at a commit that has the D23 rule.",
+    "failure_scenario": "A later /vwf:execute or a reviewer reads U2's commit 60abf78 and diffs from it. The commit has no UnnamedParts file-name rule and no taskName, so the record names a U2 state that is not the landed one.",
+    "severity": "nit"
+  },
+  {
+    "file": "cli/internal/oldform/tasks.go",
+    "line": 314,
+    "summary": "A part is now accepted when either its file name or its task name matches part_pattern. So a lone `p1-ok.py` passes a `$`-anchored pattern like `^p[0-9]-[a-z]+$` through its task name `p1-ok`, while its file name does not match. A dispatcher that matches file names, which the new comment says own_tasks does, skips that file and check gives no warning. Fix: confirm that the dispatcher of a declared part_pattern matches task names. If it matches file names, check only the name it reads.",
+    "failure_scenario": "A catalog declares part_pattern `^p[0-9]-[a-z]+$`, and a consumer has `grp/p1-ok.py` alone. bootstrap check reports nothing, but a dispatcher that applies the pattern to file names (as own_tasks does with _PART) never runs `p1-ok.py`.",
+    "severity": "nit"
+  },
+  {
+    "file": "cli/internal/oldform/tasks.go",
+    "line": 301,
+    "summary": "taskName's doc says `.py` stays in the name when a *file* of the same name exists. But `names` is filled from every ReadDir entry, folders included, so a folder `10-x/` beside `10-x.py` keeps `.py`. A folder alone does not define the task `grp:10-x`, so if mise strips `.py` there, the depends lookup and the pattern match use the wrong name. Fix: fill `names` only from regular executable files, or say in the doc that folders count, as `os.path.exists` in own_tasks does.",
+    "failure_scenario": "A group folder holds a subfolder `10-x/` and a part `10-x.py`. Another file has `#MISE depends=[\"grp:10-x\"]`. UnnamedParts computes the task name `grp:10-x.py`, misses the depends entry, and can warn about the wrong file.",
+    "severity": "nit"
+  },
+  {
+    "file": "cli/internal/cli/cli.go",
+    "line": 670,
+    "summary": "When the clone does not open after a failed fetch, the contract warning now ends with only \"; the fetch of the clone failed\". The cached clone's last-fetch time from c.Warning is gone. So the user can no longer tell that a cached clone was tried, or how old it is. Fix: keep the time, for example \"; the fetch of the clone failed, and the cached clone of <time> did not open\", or say why it was dropped.",
+    "failure_scenario": "Offline, the cached clone is 6 days old and its VERSION is bad. The warning says the clone did not open and the fetch failed, but not that a 6-day-old cache was the fallback. The user cannot tell whether to fix the network or remove the cache.",
+    "severity": "nit"
+  }
+]
+```

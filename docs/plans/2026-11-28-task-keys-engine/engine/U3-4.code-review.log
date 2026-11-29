@@ -1,0 +1,32 @@
+```json
+[
+  {
+    "file": "cli/internal/core/clone_test.go",
+    "line": 109,
+    "summary": "The new upper bound can make TestLockWait fail on a loaded machine even when takeLock is correct. The test fails if a 50 ms wait takes 500 ms or more, so any scheduler or timer delay over about 450 ms reads as a regression. Fix: raise the upper bound to something like 900 ms. That still catches the old fixed 1 s sleep with less room for false failures.",
+    "failure_scenario": "`mise run test` runs gotestsum in both modules at once, alongside the e2e packages that share the CPU slots (CLAUDE.md notes that a single `mise x` can take more than 1 s under load). If the 50 ms `time.Sleep` plus the `staleLock`/`readPid` file I/O is delayed more than 450 ms, `took >= 500ms` and the test fails even though the wait was capped correctly.",
+    "severity": "nit"
+  },
+  {
+    "file": "cli/internal/core/clone.go",
+    "line": 225,
+    "summary": "takeLock treats every failure of `os.Mkdir(c.lock)` as \"another run holds the lock\". With no limit, a cache that cannot be written makes sync hang forever without a message. With a limit, it gives the misleading error \"another sync holds the clone\". The trigger is a Mkdir error other than EEXIST, such as EACCES or EROFS. The new test covers this function but only for EEXIST. Fix: when Mkdir fails, check `errors.Is(err, fs.ErrExist)` and return the real error otherwise.",
+    "failure_scenario": "The cache folder exists but is read-only (for example, owned by root after a sudo run). `os.Mkdir(lock)` fails with EACCES. `staleLock` also fails to create `.takeover` and returns false, and `readPid` returns \"\" so no note is printed. With `limit == 0` (sync), the loop sleeps 1 s forever. With a limit (contract), the user is told another sync holds the clone, which is false.",
+    "severity": "pre_existing"
+  },
+  {
+    "file": "cli/internal/core/clone.go",
+    "line": 271,
+    "summary": "A lock left by a dead run is never removed if its pid now belongs to another live process, including another user's process (EPERM counts as alive). Unlimited waits then block forever. The cause is that `staleLock` decides liveness only with `kill(pid, 0)`, with no age limit on a lock that has a pid. Fix: also treat a lock with a pid as stale after a generous age (as is done for a lock with no pid), or record a start time or boot id next to the pid.",
+    "failure_scenario": "A sync is killed with SIGKILL while it holds the lock, leaving lock/pid = 4242. After a while macOS reuses pid 4242 for an unrelated long-running process. Every later `bootstrap sync` (no limit) prints \"Waiting for another sync (pid 4242) ...\" and never finishes until someone deletes the lock by hand.",
+    "severity": "pre_existing"
+  },
+  {
+    "file": "docs/plans/2026-11-28-task-keys-engine/index.json",
+    "line": 116,
+    "summary": "The plan index is one commit behind for the work in this range. U2 still lists commit 1f65986 and U3's review range ends at 1f65986, but this commit (e079c83) is itself a U2 change to cli/internal/core/. Fix: make sure the next round's bookkeeping moves U2.commit to e079c83 and U3.range to 1f65986..e079c83. If this lag is the intended convention, ignore this finding.",
+    "failure_scenario": "If the run stops or is resumed after this commit, a reader of index.json would treat 1f65986 as U2's final commit and 60abf78..1f65986 as the reviewed range. The TestLockWait change in e079c83 would then be outside every recorded review range.",
+    "severity": "nit"
+  }
+]
+```
