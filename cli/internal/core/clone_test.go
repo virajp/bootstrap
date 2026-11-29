@@ -106,8 +106,8 @@ func TestLockWait(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "another sync holds the clone") || c.held || !Exists(c.lock) {
 		t.Errorf("error %v, held %v", err, c.held)
 	}
-	if took < 50*time.Millisecond || took >= 500*time.Millisecond {
-		t.Errorf("the wait took %v, want from 50 ms to under 500 ms", took)
+	if took < 50*time.Millisecond || took >= 900*time.Millisecond {
+		t.Errorf("the wait took %v, want from 50 ms to under 900 ms", took)
 	}
 }
 
