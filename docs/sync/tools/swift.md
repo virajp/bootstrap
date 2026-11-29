@@ -81,6 +81,8 @@ this value wins.
 
 `code:lint` and `code:format` run the two gates. A gate skips without its tool
 (SwiftLint from mise, swift-format from the host) and without a `.swift` file.
+The SwiftLint gate skips only when the mise config does not declare SwiftLint.
+A declared tool that mise cannot find fails the gate.
 Each gate gets its files from `gate_files`: the given files, else with
 `--all` every file, else the uncommitted files. Its `# FILES` header takes the
 `.swift` files and skips `*.generated.swift`, `.build/`, `.swiftpm/`,

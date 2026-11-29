@@ -21,9 +21,10 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, f"{os.environ['MISE_PROJECT_ROOT']}/.config/mise/tasks/_scripts")
 import helpers  # noqa: E402
 
-# Shipped with the go tool. Without golangci-lint, the task does not apply and
-# prints nothing. The sync installs golangci-lint only when it finds a go.mod.
-if not helpers.has_tool("golangci-lint"):
+# Shipped with the go tool. When the mise config does not declare
+# golangci-lint, the task does not apply and prints nothing. gate_tool stops
+# the task when golangci-lint is declared but missing. The sync installs golangci-lint only when it finds a go.mod.
+if not helpers.gate_tool("golangci-lint", "golangci-lint"):
   sys.exit(0)
 os.chdir(os.environ["MISE_PROJECT_ROOT"])
 

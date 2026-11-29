@@ -64,7 +64,8 @@ resolves.
 | `setup:deps:25-go`   | Download and verify the modules, report the outdated ones, and with `audit = "govulncheck"` audit them with `govulncheck`. `--upgrade` upgrades them. |
 
 `code:lint` runs the two gates, and `setup` runs `setup:deps:25-go`. Without
-the tool of a task, the task prints nothing and exits 0. A gate with no module
+the tool of a task in the mise config, the task prints nothing and exits 0. A
+gate whose tool is declared but missing fails. A gate with no module
 in its list also prints nothing.
 
 - `code:lint:40-go` and `code:lint:45-gomod` examine modules, not files. A

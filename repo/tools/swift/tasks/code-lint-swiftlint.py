@@ -22,9 +22,10 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, f"{os.environ['MISE_PROJECT_ROOT']}/.config/mise/tasks/_scripts")
 import helpers  # noqa: E402
 
-# Shipped with the swift tool. Without SwiftLint (a host that is not macOS, or
-# swift not in this environment), the task does not apply and prints nothing.
-if not helpers.has_tool("swiftlint"):
+# Shipped with the swift tool. When the mise config does not declare SwiftLint
+# (swift not in this environment), the task does not apply and prints nothing.
+# gate_tool stops the task when SwiftLint is declared but missing.
+if not helpers.gate_tool("swiftlint", "swiftlint"):
   sys.exit(0)
 os.chdir(os.environ["MISE_PROJECT_ROOT"])
 
