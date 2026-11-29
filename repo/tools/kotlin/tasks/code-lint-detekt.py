@@ -39,9 +39,10 @@ def exit_code(code):
 
 
 def main():
-  # Shipped with the kotlin tool. Without detekt, the task does not apply and
-  # prints nothing.
-  if not helpers.has_tool("detekt-cli"):
+  # Shipped with the kotlin tool. When the mise config does not declare
+  # detekt, the task does not apply and prints nothing. gate_tool stops the task
+  # when detekt is declared but missing.
+  if not helpers.gate_tool("detekt-cli", "github:detekt/detekt"):
     sys.exit(0)
   os.chdir(os.environ["MISE_PROJECT_ROOT"])
 

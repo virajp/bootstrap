@@ -110,7 +110,8 @@ resolves.
 `code:format:30-ktlint` checks the Kotlin files with ktlint, and `--fix` formats
 them. `code:lint:30-detekt` lints them with detekt. `code:format` and
 `code:lint`
-run them. A gate skips without its tool and without a Kotlin file.
+run them. A gate skips when the mise config does not declare its tool, and
+without a Kotlin file. A declared tool that mise cannot find fails the gate.
 
 - Each gate gets its files from `gate_files`: the given files, else with
   `--all` every file, else the uncommitted files. It never reads an ignored

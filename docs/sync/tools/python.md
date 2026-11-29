@@ -89,7 +89,9 @@ resolves.
 | `code:lint:70-ruff`    | Lint the `.py` and `.pyi` files with `ruff check`. `--fix` applies the fixes.         |
 | `code:lint:90-uv`      | Fail when a `uv.lock` does not agree with the `pyproject.toml` next to it.            |
 
-`code:lint` runs the three gates. Without ruff or pyrefly, the gate skips.
+`code:lint` runs the three gates. When the mise config does not declare ruff
+or pyrefly, the gate skips. When the tool is declared but mise cannot find it,
+for example after a failed install in CI, the gate fails.
 The tool has no format gate: dprint (`code:format:05-dprint`, with the block
 `ruff` of `dprint.jsonc`) is the one formatter of each `.py` and `.pyi` file,
 also the Python task files. Each gate gets its files from `gate_files`: the

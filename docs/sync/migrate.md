@@ -62,6 +62,7 @@ into `.config/bootstrap/`.
 | A work branch that tracks its base, or a `git branch --unset-upstream` after `git:worktree:create` in a script or a skill                | M58, before the next `git:merge:<branch>` of that branch.                                                                                                  |
 | An `[[IgnoredVulns]]` entry or a `[[PackageOverrides]]` entry of `.config/osv-scanner.toml` for an image of `.tools/docker-compose.yaml` | M59, after the sync.                                                                                                                                       |
 | `[tools.claude]`, or stackgen copies in `.claude/skills/` or `.claude/hooks/npm-normalize.sh`                                            | M62, before the next sync.                                                                                                                                 |
+| A CI job or a hook that passes a gate although its tool did not install, or a `code:sec --staged` hook that scans nothing                | M63, after the sync.                                                                                                                                       |
 
 **WARNING:** Do not delete a file before you move its repository-owned
 content. The sync never restores repository content.
@@ -1913,3 +1914,30 @@ The stackgen plugin wrote older copies of some of these skills, for example in
 6. After `skills = false`, or when an owner tool leaves the selection, the
    seed `references/local.md` stays in a folder with no `SKILL.md`. Tell the
    user that they can delete that folder.
+
+## M63: A gate fails when its declared tool is missing
+
+Three shipped tasks passed without a check. The sync corrects each one, and
+a repository can then fail where it passed before:
+
+- `code:sec:10-gitleaks --staged`, the `sec` pre-commit hook, gave gitleaks
+  `--redact 50` as two arguments. gitleaks read `50` as the path to scan, and
+  the hook passed. Now the task gives `--redact=50`, and the hook scans what is
+  staged. A copy of the files that fails also fails the full scan.
+- A `code:lint` or `code:format` gate skipped when mise could not find its
+  tool. Now it skips only when the mise config does not declare the tool. A
+  declared tool that mise cannot find, for example after a failed install in
+  CI, fails the gate.
+- `setup:ai` emptied the record `tools.claude.plugins.installed` when
+  `claude plugin list --json` failed. Now it stops with code 1 and changes no
+  plugin and no record.
+
+1. Run `mise run setup:configs`.
+2. Run `mise install`, then `mise run code:lint --all` and
+   `mise run code:format --all`. If a gate fails because mise cannot find its
+   tool, fix the install of that tool.
+3. Run `mise run code:sec`. If gitleaks finds a secret in a commit that the
+   hook passed before, remove the secret and rotate it.
+4. If `tools.claude.plugins.installed` in `.config/bootstrap/tools.toml` is an
+   empty list, but `claude plugin list --json` shows project plugins that
+   `setup:ai` installed, add them to the record by hand.

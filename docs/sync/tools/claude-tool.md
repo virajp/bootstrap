@@ -99,8 +99,10 @@ then does these steps in this sequence:
    `bootstrap config get`: code 2 without an engine that answers, for example
    one older than 4.0.0, and code 2 with no catalog (no `--clone`, no
    `BOOTSTRAP_CLONE` and no cache clone; `get` never fetches).
-2. It drops from the record each recorded plugin that is no longer installed at
-   project scope.
+2. It reads the installed plugins with `claude plugin list --json`. If that
+   command fails, or writes no JSON list, the task stops with code 1 and
+   changes no plugin and no record. Then it drops from the record each
+   recorded plugin that is no longer installed at project scope.
 3. It installs each listed plugin that is missing at its scope. If no scope has
    the marketplace of the plugin, it first adds the marketplace from the value,
    at the same scope. Each listed project plugin that is installed, before or
