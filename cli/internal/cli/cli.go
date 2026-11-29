@@ -20,6 +20,7 @@ import (
 	"strconv"
 	"strings"
 	"text/tabwriter"
+	"time"
 
 	"github.com/virajp/bootstrap/cli/internal/contract"
 	"github.com/virajp/bootstrap/cli/internal/core"
@@ -657,20 +658,25 @@ func (a *app) contractCmd(o opts) fail.Code {
 // warning of contract: why the clone did not open, or the warning of a fetch
 // that failed before the cached clone; else "".
 func (a *app) contractIndex() (*source.Index, string) {
-	c, err := core.OpenClone(core.CloneOptions{Getenv: a.getenv, Version: a.version, Catalog: true})
+	c, err := core.OpenClone(core.CloneOptions{Getenv: a.getenv, Version: a.version, Catalog: true, LockWait: contractLockWait})
 	defer c.Cleanup()
-	if err == nil && c.Dir == "" {
-		err = errors.New("no clone of bootstrap")
-	}
 	var idx *source.Index
 	if err == nil {
 		idx, err = source.Source{Root: c.Dir, Side: source.Repo}.Open()
 	}
 	if err != nil {
-		return nil, "the clone of bootstrap did not open, so the ports are the fixed list: " + oneLine(err)
+		msg := "the clone of bootstrap did not open, so the ports are the fixed list: " + oneLine(err)
+		if c.Warning != "" {
+			msg += "; " + c.Warning
+		}
+		return nil, msg
 	}
 	return idx, c.Warning
 }
+
+// contractLockWait is how long contract waits for the lock of the cache
+// that another sync holds; then it gives the fallback ports (D22).
+var contractLockWait = 5 * time.Second
 
 // oneLine gives each message of <err> on one line, joined by "; ".
 func oneLine(err error) string {

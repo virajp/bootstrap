@@ -88,6 +88,23 @@ func TestStaleLock(t *testing.T) {
 	}
 }
 
+// TestLockWait checks that a lock wait with a limit stops on a lock that a
+// live run holds, and that the lock stays (D22).
+func TestLockWait(t *testing.T) {
+	cache := t.TempDir()
+	c := &Clone{Cache: cache, lock: cache + "/lock", note: func(string) {}}
+	if err := os.Mkdir(c.lock, 0o777); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(c.lock+"/pid", []byte(strconv.Itoa(os.Getpid())+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	err := c.takeLock(time.Millisecond)
+	if err == nil || !strings.Contains(err.Error(), "another sync holds the clone") || c.held || !Exists(c.lock) {
+		t.Errorf("error %v, held %v", err, c.held)
+	}
+}
+
 func TestCatalogRule(t *testing.T) {
 	now := time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)
 	offline := problem(fail.Network, "Cannot fetch u: nothing synced", "")

@@ -84,7 +84,7 @@
       "status": "green",
       "started": "2026-11-29T18:43:10.842Z",
       "ended": "2026-11-29T19:35:47.670Z",
-      "commit": "a045857",
+      "commit": "8b8e141",
       "rounds": 2
     },
     {
@@ -112,9 +112,9 @@
       "waits": "It reads the index fields that U1 adds to cli/internal/source (Index and Manifest).",
       "status": "green",
       "started": "2026-11-29T18:50:18.349Z",
-      "ended": "2026-11-29T19:03:46.154Z",
+      "ended": "2026-11-29T19:41:14.998Z",
       "commit": "1bc947d",
-      "rounds": 1
+      "rounds": 2
     },
     {
       "id": "U3",

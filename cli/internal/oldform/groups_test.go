@@ -14,12 +14,19 @@ import (
 // which dispatches the groups grp and other/deps.
 func declaredIndex(t *testing.T) *source.Index {
 	t.Helper()
+	return declaredIndexWith(t, "^p[0-9]-", "")
+}
+
+// declaredIndexWith gives the index of declaredIndex with the part pattern
+// <pattern>, and <extra> at the end of the tools.toml of m.
+func declaredIndexWith(t *testing.T, pattern, extra string) *source.Index {
+	t.Helper()
 	clone := t.TempDir()
 	for rel, text := range map[string]string{
 		"repo/categories.toml": "[category.core]\ntitle = \"Core\"\n",
 		"repo/tools/m/tools.toml": "summary = \"A tool\"\ncategory = \"core\"\ndefault_envs = [ \"dev\" ]\ndepends = []\nroot_only = false\n" +
-			"tasks_root = \"t/tasks\"\npart_pattern = \"^p[0-9]-\"\n\n" +
-			"[tasks.\"grp/_default.py\"]\nsource = \"grp.py\"\ndispatches = [ \"grp\", \"other/deps\" ]\n",
+			"tasks_root = \"t/tasks\"\npart_pattern = \"" + pattern + "\"\n\n" +
+			"[tasks.\"grp/_default.py\"]\nsource = \"grp.py\"\ndispatches = [ \"grp\", \"other/deps\" ]\n" + extra,
 		"repo/tools/m/tasks/grp.py": "#!/usr/bin/env python3\n",
 	} {
 		p := filepath.Join(clone, rel)
@@ -93,5 +100,35 @@ func TestHeaderCopiesDeclared(t *testing.T) {
 	}
 	if got := HeaderCopies(root, nil, idx, nil); got != nil {
 		t.Errorf("no selected tool: %v", got)
+	}
+}
+
+// TestUnnamedPartsPyName: the declared pattern reads the task name of a
+// `.py` file, its file name without `.py`, as mise and own_tasks do.
+func TestUnnamedPartsPyName(t *testing.T) {
+	idx := declaredIndexWith(t, "^p[0-9]-[a-z]+$", "")
+	root := t.TempDir()
+	rootFile(t, root, "t/tasks/grp/p1-ok.py", "#!/bin/bash\n", 0o755)
+	rootFile(t, root, "t/tasks/grp/p2-ok", "#!/bin/bash\n", 0o755)
+	rootFile(t, root, "t/tasks/grp/p3-bad.sh", "#!/bin/bash\n", 0o755)
+	want := []string{"t/tasks/grp/p3-bad.sh"}
+	if got := UnnamedParts(root, idx); !reflect.DeepEqual(got, want) {
+		t.Errorf("unnamed %v, want %v", got, want)
+	}
+}
+
+// TestPartsDeclaredRoot: the task of a part is its target below the declared
+// tasks root (D21), and its old copies stay below the old TasksDir (D13).
+func TestPartsDeclaredRoot(t *testing.T) {
+	idx := declaredIndexWith(t, "^p[0-9]-", "\n[tasks.\"grp/p4-m.py\"]\nsource = \"grp.py\"\nreplaces = [ \""+sum(oldCopy)+"\" ]\n")
+	parts := Parts(idx, []string{"m"})
+	want := []Part{{Tool: "m", Task: "grp/p4-m.py", Replaces: []string{sum(oldCopy)}}}
+	if !reflect.DeepEqual(parts, want) {
+		t.Fatalf("parts %v, want %v", parts, want)
+	}
+	root := t.TempDir()
+	p := taskFile(t, root, "grp", oldCopy, 0o755)
+	if got := KnownCopies(root, parts); len(got) != 1 || got[0].Path != p {
+		t.Errorf("copies %v, want %s", got, p)
 	}
 }

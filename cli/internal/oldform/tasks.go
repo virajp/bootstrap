@@ -305,7 +305,7 @@ func UnnamedParts(root string, idx *source.Index) []string {
 			for _, n := range dependsOf(p) {
 				named[n] = true
 			}
-			if strings.HasPrefix(e.Name(), "_") || re.MatchString(e.Name()) || info.Mode().Perm()&0o111 == 0 {
+			if strings.HasPrefix(e.Name(), "_") || re.MatchString(strings.TrimSuffix(e.Name(), ".py")) || info.Mode().Perm()&0o111 == 0 {
 				continue
 			}
 			cands = append(cands, e.Name())

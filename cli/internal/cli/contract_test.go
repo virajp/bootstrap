@@ -3,11 +3,16 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"os"
+	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/virajp/bootstrap/cli/internal/contract"
+	"github.com/virajp/bootstrap/cli/internal/core"
 	"github.com/virajp/bootstrap/cli/internal/fail"
 )
 
@@ -147,6 +152,51 @@ func TestContractNoCatalog(t *testing.T) {
 	t.Setenv("BOOTSTRAP_CONFIG", writeConfig(t, "jobs = \n"))
 	if code, out, _ := runArgs("contract", "--json"); code != fail.Usage || !strings.Contains(out, `"data":null`) {
 		t.Errorf("a bad config file: code %d, stdout %q", code, out)
+	}
+}
+
+// TestContractLockWait checks that contract stops its wait for a lock that
+// another sync holds: the fallback ports and the one warning (D22).
+func TestContractLockWait(t *testing.T) {
+	setupEnv(t, "/nonexistent/bootstrap/config.toml")
+	cache := t.TempDir()
+	if err := os.Mkdir(cache+"/lock", 0o777); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, cache+"/lock/pid", strconv.Itoa(os.Getpid())+"\n", 0o644)
+	old := contractLockWait
+	contractLockWait = time.Millisecond
+	t.Cleanup(func() { contractLockWait = old })
+	var stdout, stderr bytes.Buffer
+	code := Run("1.0.0", []string{"contract", "--json", "--cache-dir", cache}, strings.NewReader(""), &stdout, &stderr)
+	e := readEnvelope(t, stdout.String())
+	if code != fail.OK || stderr.String() != "" || !strings.Contains(string(e.Data), `"p:<id>:deploy"]`) || len(e.Warnings) != 1 ||
+		e.Warnings[0].Message != "the clone of bootstrap did not open, so the ports are the fixed list: another sync holds the clone" {
+		t.Errorf("code %d, envelope %+v, stderr %q", code, e, stderr.String())
+	}
+}
+
+// TestContractFetchWarning checks that a fetch that failed before a cached
+// clone that does not open gives one warning with both reasons.
+func TestContractFetchWarning(t *testing.T) {
+	setupEnv(t, "/nonexistent/bootstrap/config.toml")
+	cache := t.TempDir()
+	url := filepath.Join(t.TempDir(), "none.git")
+	if out, err := exec.Command("git", "init", "-q", "-b", "main", cache+"/repo").CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v %s", err, out)
+	}
+	if out, err := exec.Command("git", "-C", cache+"/repo", "remote", "add", "origin", url).CombinedOutput(); err != nil {
+		t.Fatalf("git remote: %v %s", err, out)
+	}
+	last := time.Now().Add(-time.Hour).UTC().Format(time.RFC3339)
+	writeFile(t, cache+"/"+core.FetchedName, last+"\n", 0o644)
+	var stdout, stderr bytes.Buffer
+	code := Run("1.0.0", []string{"contract", "--json", "--cache-dir", cache, "--url", url}, strings.NewReader(""), &stdout, &stderr)
+	e := readEnvelope(t, stdout.String())
+	if code != fail.OK || stderr.String() != "" || len(e.Warnings) != 1 ||
+		!strings.Contains(e.Warnings[0].Message, "VERSION of the clone is not MAJOR.MINOR.PATCH") ||
+		!strings.HasSuffix(e.Warnings[0].Message, "; the fetch of the clone failed, so the cached clone of "+last+" is used") {
+		t.Errorf("code %d, envelope %+v, stderr %q", code, e, stderr.String())
 	}
 }
 
