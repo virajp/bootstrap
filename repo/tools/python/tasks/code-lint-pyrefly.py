@@ -23,9 +23,10 @@ sys.path.insert(0, f"{os.environ['MISE_PROJECT_ROOT']}/.config/mise/tasks/_scrip
 import helpers  # noqa: E402
 
 # Shipped with the python tool. The sync installs pyrefly only in a repository
-# with a pyproject.toml. Without pyrefly, the task does not apply and prints
-# nothing.
-if not helpers.has_tool("pyrefly"):
+# with a pyproject.toml. When the mise config does not declare pyrefly, the
+# task does not apply and prints nothing. gate_tool stops the task when pyrefly
+# is declared but missing, for example after a failed install in CI.
+if not helpers.gate_tool("pyrefly", "pipx:pyrefly"):
   sys.exit(0)
 os.chdir(os.environ["MISE_PROJECT_ROOT"])
 

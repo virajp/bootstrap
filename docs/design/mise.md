@@ -753,21 +753,26 @@ for an editor, on a macOS dev host.
 
 Each library is a Python module.
 
-| Library             | Contents                                                                                                                                             |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `helpers.py`        | The print functions, `has_own_task`, `own_tasks`, `bootstrap_get`, `members`, `gate_files`, `usage_files`, `tool` and `has_tool`, of the `mise` tool |
-| `gate_files.py`     | The file list of one `code:format` or `code:lint` gate, of the `mise` tool                                                                           |
-| `checks.py`         | git predicates. They return a bool only. Of the `mise` tool                                                                                          |
-| `merge.py`          | `merge_to_destination_branch`, for the `git:merge:<branch>` tasks, of the `git` tool                                                                 |
-| `placeholder.py`    | For a task that no stack fills yet. It always exits 0. Of the `mise` tool                                                                            |
-| `xcode.py`          | `require_xcode`, `find_xcodeproj` and the simulator functions, of the `swift` tool                                                                   |
-| `worktrees_page.py` | `write_worktrees_page`, the HTML page of `git:worktree:list`, of the `mise` tool                                                                     |
+| Library             | Contents                                                                                                                                                          |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `helpers.py`        | The print functions, `has_own_task`, `own_tasks`, `bootstrap_get`, `members`, `gate_files`, `usage_files`, `tool`, `has_tool` and `gate_tool`, of the `mise` tool |
+| `gate_files.py`     | The file list of one `code:format` or `code:lint` gate, of the `mise` tool                                                                                        |
+| `checks.py`         | git predicates. They return a bool only. Of the `mise` tool                                                                                                       |
+| `merge.py`          | `merge_to_destination_branch`, for the `git:merge:<branch>` tasks, of the `git` tool                                                                              |
+| `placeholder.py`    | For a task that no stack fills yet. It always exits 0. Of the `mise` tool                                                                                         |
+| `xcode.py`          | `require_xcode`, `find_xcodeproj` and the simulator functions, of the `swift` tool                                                                                |
+| `worktrees_page.py` | `write_worktrees_page`, the HTML page of `git:worktree:list`, of the `mise` tool                                                                                  |
 
 ### The rules for task scripts
 
 - Each tool call has the prefix `mise x --`. System commands and `mise` itself
   do not.
 - `mise x -- which <tool>` finds a tool, not `command -v`.
+- A gate finds its tool with `helpers.gate_tool(<command>, <key>)`. It skips
+  only when the mise config does not declare the tool key
+  (`mise ls --current`). A declared tool that mise cannot find, for example
+  after a failed install, fails the gate: a gate that skips it passes with no
+  check.
 - Each task is a Python uv script (`.py`) with the standard library only,
   and imports the libraries of `_scripts/`. Its rules are in "Task scripts"
   of `CLAUDE.md`.

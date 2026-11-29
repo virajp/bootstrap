@@ -34,9 +34,10 @@ def exit_code(code):
 
 
 def main():
-  # Shipped with the kotlin tool. Without ktlint, the task does not apply and
-  # prints nothing.
-  if not helpers.has_tool("ktlint"):
+  # Shipped with the kotlin tool. When the mise config does not declare
+  # ktlint, the task does not apply and prints nothing. gate_tool stops the task
+  # when ktlint is declared but missing.
+  if not helpers.gate_tool("ktlint", "ktlint"):
     sys.exit(0)
   os.chdir(os.environ["MISE_PROJECT_ROOT"])
 

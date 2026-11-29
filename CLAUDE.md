@@ -261,7 +261,8 @@ differs in these points:
   A task imports a module (see "Python tasks" below).
   - `helpers.py`: the print functions (`print_header`, `print_success`,
     `print_wait`, and others), `bootstrap_get`, `tool_value`, `members`,
-    `gate_files`, `usage_files`, `tool`, `has_tool`, `has_own_task` and
+    `gate_files`, `usage_files`, `tool`, `has_tool`, `gate_tool`, `has_own_task`
+    and
     `own_tasks`. Use these functions for all task output. `bold=True` makes a
     status line bold, and `file=sys.stderr` writes it on stderr. Each print
     function flushes its stream. A value of `.config/bootstrap/` has two
@@ -406,8 +407,13 @@ differs in these points:
   in the tool of that language, for example `code:lint:70-ruff` in `python`.
   `code:lint:60-bootstrap` of `mise` follows the same rules for the files of
   the values folder `.config/bootstrap/`:
-  - Without its tool (`mise x -- which <tool>`) or without a file of its
-    language, the gate prints nothing and exits 0. Some gates examine a
+  - When the mise config does not declare its tool, or without a file of its
+    language, the gate prints nothing and exits 0. The gate finds its tool
+    with `helpers.gate_tool(<command>, <key>)`: True when
+    `mise x -- which <command>` finds it, False when `mise ls --current` has
+    no tool key `<key>`. A declared tool that mise cannot find stops the gate
+    with code 1, because a gate that skips a failed install passes with no
+    check. Some gates examine a
     project file instead, for example `pubspec.yaml` for dart and `gradlew`
     for android. The task files load in every environment, also where the
     tool is not installed.
@@ -557,7 +563,11 @@ the module of the test (see "The test cache" below).
   `--from origin/main` with `git:merge:main`; the
   gate_files
   cases run the working tree's `gate_files.py` in a scratch repository with
-  `--debug`; the `run_gate` cases run `code:lint:60-bootstrap`; the orchestrator
+  `--debug`; the `run_gate` cases run `code:lint:60-bootstrap`; the gate_tool
+  cases run
+  `helpers.gate_tool` with a found, an undeclared and a declared but missing
+  tool; the gitleaks cases run `code:sec:10-gitleaks --staged` with and without
+  a staged secret; the orchestrator
   case runs `code:lint` with `--all` and files, and expects exit 2; the Python
   part cases run `own_tasks`, `has_own_task` and the `--all` search with `.py`
   parts.

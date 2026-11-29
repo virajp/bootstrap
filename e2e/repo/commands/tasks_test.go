@@ -102,6 +102,10 @@ state=$AI_STATE
 printf '%s\n' "$*" >> "$state/calls"
 case "$*" in
   "plugin list --json")
+    if [[ ${AI_FAIL:-} == list ]]; then
+      printf '%s\n' 'the stub list fails' >&2
+      exit 1
+    fi
     jq -Rnc --arg root "$AI_ROOT" '[inputs | select(length > 0) | split("|")
       | {id: .[0], scope: .[1]} + (if .[1] == "project" then {projectPath: $root} else {} end)]' \
       < "$state/installed"
@@ -307,6 +311,25 @@ func TestSetupAI(t *testing.T) {
 		Message: "the stub uninstall fails",
 		Check: func(c *rc.Case) {
 			c.CheckThat("setup:ai: a failed uninstall stays recorded (D13)", aiRecord(c, "lsp@tools,old@tools"))
+		}})
+
+	// A plugin list that fails changes nothing: no install, no uninstall, and
+	// the record keeps each plugin, so a later run can still uninstall it.
+	rc.Run(t, rc.Spec{Name: "setup:ai: a failed plugin list", Code: 1,
+		Values: aiRecordValues(`[ "lsp@tools", "old@tools" ]`),
+		Call: func(c *rc.Case) int {
+			if code := aiSetup(c); code != 0 {
+				return code
+			}
+			aiState(c, "installed", "vwf@virajp-plugins|user", "old@tools|project", "lsp@tools|project")
+			aiState(c, "marketplaces", "virajp-plugins", "tools")
+			return aiRun(c, 1, false, "AI_FAIL=list")
+		},
+		Message: "`claude plugin list --json` failed",
+		Check: func(c *rc.Case) {
+			calls := harness.ReadFile(aiCalls(c, 1))
+			c.CheckThat("setup:ai, failed list: no install call", !strings.Contains(calls, "install"))
+			c.CheckThat("setup:ai, failed list: the record is unchanged", aiRecord(c, "lsp@tools,old@tools"))
 		}})
 
 	// A recorded plugin that is not installed leaves the record with no

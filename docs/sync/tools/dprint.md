@@ -86,10 +86,10 @@ finds, for example `dprint.jsonc`. See
 
 ## Tasks
 
-| Task                    | Use                                                                                                                                                                                                                                                                       |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `code:format:05-dprint` | Check the files of `gate_files` with dprint (`--stdin-files`): the given files, else with `--all` every file, else the uncommitted files. It has no `# FILES` header, and dprint picks the files of its plugins. `--fix` formats them. Without dprint, it prints nothing. |
-| `setup:dprint`          | Update the plugin versions in `dprint.jsonc` with `dprint config update`.                                                                                                                                                                                                 |
+| Task                    | Use                                                                                                                                                                                                                                                                                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `code:format:05-dprint` | Check the files of `gate_files` with dprint (`--stdin-files`): the given files, else with `--all` every file, else the uncommitted files. It has no `# FILES` header, and dprint picks the files of its plugins. `--fix` formats them. When the mise config does not declare dprint, it prints nothing. When dprint is declared but missing, it fails. |
+| `setup:dprint`          | Update the plugin versions in `dprint.jsonc` with `dprint config update`.                                                                                                                                                                                                                                                                              |
 
 `code:format` of the `mise` tool runs `code:format:05-dprint` first, then the
 other `code:format:NN-<name>` tasks.
