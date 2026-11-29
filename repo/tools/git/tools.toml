@@ -3,6 +3,8 @@ category = "core"
 default_envs = [ "dev" ]
 depends = []
 description = "The shared .gitignore and .gitattributes, the commit convention, the git-config check, the merge, tag and release tasks and worktrunk. Each repository has it."
+# The task ports of the tasks of the tool.
+ports = [ "git:merge:<branch>", "git:worktree:create", "git:worktree:delete" ]
 root_only = false
 summary = "The shared git config and the merge tasks"
 
