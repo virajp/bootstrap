@@ -15,8 +15,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "APPROVED",
-    "detail": "APPROVED 2026-11-29 by the user"
+    "state": "RUNNING",
+    "detail": "RUNNING — paused at preflight: inherited red wave gate line test \"$(cat cli/VERSION)\" != \"6.2.0\" (engine release of D8 not cut) in .worktrees/all-2026-11-30-0009"
   },
   "consent": {
     "merge": true,
@@ -448,7 +448,15 @@
       "ended": ""
     }
   },
-  "gaps": [],
+  "gaps": [
+    {
+      "id": "G1",
+      "unit": "",
+      "stage": "",
+      "text": "Preflight wave gate line test \"$(cat cli/VERSION)\" != \"6.2.0\" is red: cli/VERSION is 6.2.0, the engine-folder release (D8) is not cut · run stopped before U1; cut the engine release by hand, install it (mise upgrade github:virajp/bootstrap), then resume",
+      "state": "open"
+    }
+  ],
   "overrides": [],
   "run": {
     "worktree": ".worktrees/all-2026-11-30-0009",
