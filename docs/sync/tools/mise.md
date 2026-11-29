@@ -56,7 +56,26 @@ executable file named `NN-<name>`, and skips each other file, `_default`,
 `NN-<name>.py` as the task `NN-<name>` when no `NN-<name>` exists.
 `has_own_task` reads `<file>` when it exists, else `<file>.py`.
 `bootstrap check` warns
-about a file without the prefix in the folder of an orchestrator.
+about a file without the prefix in the folder of an orchestrator. A helper
+file in a group folder, which only another task runs, starts with `_`, for
+example `code/lint/_helper.py`: it gets no warning. A `# MISE depends` line
+does not stop the warning.
+
+The `tools.toml` of the tool declares the task keys that the engine reads
+(see [`docs/design/tools.md`](../../design/tools.md#the-task-keys)):
+
+- `tasks_root = ".config/mise/tasks"`: the folder of the task files.
+- `part_pattern = "^[0-9][0-9]-."`: the rule of a part, the rule of
+  `own_tasks`.
+- `dispatches` on each orchestrator entry: `code/format`, `code/lint`,
+  `code/sec`, `test`, `test/e2e` and `test/golden`, and
+  `["setup/deps", "setup/secrets"]` on `setup/_default.py` and
+  `git/worktree/setup.py`.
+- `ports`: `code:format`, `code:lint`, `code:lsp:check`, `code:sec`,
+  `git:worktree:setup`, `p:<id>:deploy` (no tool ships it), `setup`, `test`,
+  `test:e2e` and `test:golden`.
+- `[hints]` `next = "MISE_ENV=dev mise run setup"`: the `Next:` line of the
+  TUI after a sync.
 
 ## mise tools
 

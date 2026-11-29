@@ -167,11 +167,11 @@
         "U3"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-11-29T22:12:00.274Z",
+      "ended": "2026-11-29T22:15:58.986Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U5",
@@ -215,8 +215,8 @@
     },
     {
       "id": "W4",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-11-29T22:12:00.242Z",
       "ended": ""
     },
     {
@@ -424,28 +424,28 @@
   ],
   "stages": {
     "renders": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "skipped: the plan has no covers (no blueprint slice, no acceptance criteria, no Screens contract)",
       "started": "",
-      "ended": ""
+      "ended": "2026-11-29T22:11:55.165Z"
     },
     "acceptance": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "skipped: the plan has no covers (no blueprint slice, no acceptance criteria, no Screens contract)",
       "started": "",
-      "ended": ""
+      "ended": "2026-11-29T22:11:55.265Z"
     },
     "ux": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "skipped: the plan has no covers (no blueprint slice, no acceptance criteria, no Screens contract)",
       "started": "",
-      "ended": ""
+      "ended": "2026-11-29T22:11:55.362Z"
     },
     "reconcile": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "skipped: no covers (no stamps) and no code unit (nothing to persist); no Reconcile commit",
       "started": "",
-      "ended": ""
+      "ended": "2026-11-29T22:11:55.493Z"
     }
   },
   "gaps": [
@@ -454,6 +454,13 @@
       "unit": "",
       "stage": "",
       "text": "Preflight wave gate line test \"$(cat cli/VERSION)\" != \"6.2.0\" is red: cli/VERSION is 6.2.0, the engine-folder release (D8) is not cut · settled: bootstrap 6.3.0 released and installed, shared worktree merged with main, preflight green on resume",
+      "state": "closed"
+    },
+    {
+      "id": "G2",
+      "unit": "U4",
+      "stage": "",
+      "text": "D13 and 04-docs.md name the new migrate.md item M63, but M63 (a gate fails when its declared tool is missing) landed on main first · citation corrected: the item is M64, the next free number",
       "state": "closed"
     }
   ],

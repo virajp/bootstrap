@@ -69,6 +69,9 @@ The tool also sets:
 | `setup:precommit` | Install the hooks. `--upgrade` also runs `pre-commit autoupdate`, which updates each `rev`.        |
 | `code:precommit`  | Run the hooks on the uncommitted files (staged, changed and new). `--all` runs them on every file. |
 
+The `ports` of the tool are `code:precommit` (see
+[`docs/design/tools.md`](../../design/tools.md#the-task-keys)).
+
 The sync keeps the `rev` of a found block. Thus the `rev` that
 `setup:precommit --upgrade` writes stays at the next sync.
 
