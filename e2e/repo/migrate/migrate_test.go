@@ -347,7 +347,8 @@ func TestTestPorts(t *testing.T) {
 			c.CheckThat("the init move: its depends still runs test:go", c.LogHas("own-test-go"))
 			got = caseEngine(c, nil, "check")
 			c.CheckThat("the init move: check exits 0", got == 0)
-			c.CheckThat("the init move: no warning for test:go (D18)", c.LogLacks("has no NN- name"))
+			c.CheckThat("the init move: a warning for test/go, which only a #MISE depends names (D13)",
+				c.LogHas(tasksDir+"/test/go has no name that matches ^[0-9][0-9]-. (part_pattern of mise), so its dispatcher does not run it"))
 		}})
 	// D8, D20: test/50-local exists, so init moves no file, also not
 	// test/e2e.
@@ -371,7 +372,7 @@ func TestTestPorts(t *testing.T) {
 			ownTask(c, "test/golden/_default", "echo own-golden")
 			ownTask(c, "code/lint/mylint", "echo own-lint")
 		}, Call: engineSeq(quiet("migrate", "--yes"), run("check")),
-		Message: tasksDir + "/code/lint/mylint has no NN- name, so its dispatcher does not run it - rename it to NN-<name>",
+		Message: tasksDir + "/code/lint/mylint has no name that matches ^[0-9][0-9]-. (part_pattern of mise), so its dispatcher does not run it",
 		Check: func(c *rc.Case) {
 			c.CheckThat("the init move: test/golden/_default is test/golden/50-local", taskHas(c, "test/golden/50-local", "own-golden"))
 			c.CheckThat("the init move: the dispatcher of test:golden", isDispatcher(c, "test:golden"))
@@ -388,10 +389,10 @@ func TestTestPorts(t *testing.T) {
 		}})
 	// D2, D6 and D10 of docs/plans/2026-11-28-task-keys-engine: the groups
 	// and the part rule of the catalog. The mise tool of the clone declares
-	// part_pattern, and its dispatcher setup/configs/_default.py dispatches
-	// setup/configs, which the fixed list does not have.
+	// part_pattern, and here its dispatcher setup/configs/_default.py also
+	// dispatches setup/configs, which no tool of the catalog declares.
 	declared := func(c *rc.Case) {
-		declareTaskKeys(c, `part_pattern = "^[0-9][0-9]-."`, "setup/configs/_default.py", `dispatches = [ "setup/configs" ]`)
+		declareTaskKeys(c, "", "setup/configs/_default.py", `dispatches = [ "setup/configs" ]`)
 	}
 	rc.Run(t, rc.Spec{Name: "a declared group: migrate removes its header copy", Values: devValues,
 		Change: func(c *rc.Case) {
@@ -404,16 +405,17 @@ func TestTestPorts(t *testing.T) {
 		Change: func(c *rc.Case) {
 			declared(c)
 			ownTask(c, "setup/configs/mine", "echo own")
-			ownTask(c, "code/lint/mylint", "echo own-lint")
+			ownTask(c, "setup/other/mine", "echo own-other")
 		}, Call: engineSeq(quiet("migrate", "--yes"), run("check")),
 		Message: tasksDir + "/setup/configs/mine has no name that matches ^[0-9][0-9]-. (part_pattern of mise), so its dispatcher does not run it",
 		Check: func(c *rc.Case) {
-			c.CheckThat("a declared group: no warning outside the declared groups", c.LogLacks("code/lint/mylint"))
+			c.CheckThat("a declared group: no warning outside the declared groups", c.LogLacks("setup/other/mine"))
 		}})
 }
 
-// declareTaskKeys adds the top-level line <top> to the tools.toml of the
-// mise tool of the clone, and the line <key> to its [tasks."<entry>"].
+// declareTaskKeys adds the top-level line <top>, when it is not empty, to
+// the tools.toml of the mise tool of the clone, and the line <key> to its
+// [tasks."<entry>"].
 func declareTaskKeys(c *rc.Case, top, entry, key string) {
 	p := c.ClonePath("repo/tools/mise/tools.toml")
 	text := harness.ReadFile(p)
@@ -422,7 +424,10 @@ func declareTaskKeys(c *rc.Case, top, entry, key string) {
 		c.T.Fatalf("%s has no %s", p, head)
 	}
 	text = strings.Replace(text, head, head+key+"\n", 1)
-	harness.WriteFile(c.T, p, top+"\n"+text)
+	if top != "" {
+		text = top + "\n" + text
+	}
+	harness.WriteFile(c.T, p, text)
 }
 
 // The test parts of the tools (R2e D4, D5, D16, D17, D19, D25, D26): init

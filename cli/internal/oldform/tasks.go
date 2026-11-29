@@ -3,7 +3,6 @@ package oldform
 import (
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 
@@ -35,25 +34,16 @@ var TaskPorts = []Move{
 	{From: TasksDir + "/test/golden/_default", To: TasksDir + "/test/golden/" + LocalPart},
 }
 
-// DispatcherDirs are the folders of the dispatchers that run their NN-
-// parts, relative to TasksDir (D15): the fallback when no tool of the
-// catalog declares dispatches.
-var DispatcherDirs = []string{"code/format", "code/lint", "code/sec", "setup/deps", "setup/secrets", "test", "test/e2e", "test/golden"}
-
-// groupsOf gives the folder of the task files of the catalog <idx> (its
-// tasks_root, else TasksDir) and the groups of dispatches of the tools
-// <tools>, or of each tool with <all>. When no tool of the catalog declares
-// dispatches, or <idx> is nil, the groups are DispatcherDirs.
+// groupsOf gives the tasks root of the catalog <idx> and the groups of
+// dispatches of the tools <tools>, or of each tool with <all>. With a nil
+// <idx>, or with no declared tasks root, it gives no group (D10, D16).
 func groupsOf(idx *source.Index, tools []string, all bool) (string, []string) {
 	if idx == nil {
-		return TasksDir, DispatcherDirs
+		return "", nil
 	}
 	root, declared := idx.TasksRoot()
 	if !declared {
-		root = TasksDir
-	}
-	if len(idx.Dispatch) == 0 {
-		return root, DispatcherDirs
+		return "", nil
 	}
 	if all {
 		return root, idx.DispatchGroups()
@@ -242,53 +232,34 @@ func TaskProblems(root, manifest string, show func(string) string) error {
 	return source.Problems(probs)
 }
 
-// partRe is the name of a part that a dispatcher runs, as own_tasks of the
-// helpers finds it: the fallback when no tool declares part_pattern.
-var partRe = regexp.MustCompile(`^[0-9][0-9]-.`)
-
-// partRule gives the part_pattern of the catalog <idx> and the tool that
-// declares it, else partRe and "".
-func partRule(idx *source.Index) (*regexp.Regexp, string) {
-	if idx != nil {
-		if re, tool := idx.PartRule(); re != nil {
-			return re, tool
-		}
-	}
-	return partRe, ""
-}
-
 // UnnamedWarning gives the warning of check for the file <shown>, a result
 // of UnnamedParts with the catalog <idx> (D6).
 func UnnamedWarning(idx *source.Index, shown string) string {
-	re, tool := partRule(idx)
-	if tool == "" {
-		return shown + " has no NN- name, so its dispatcher does not run it - rename it to NN-<name>"
-	}
+	re, tool := idx.PartRule()
 	return shown + " has no name that matches " + re.String() + " (part_pattern of " + tool + "), so its dispatcher does not run it"
 }
 
-// dependsRe is a `#MISE depends` line of a task file.
-var dependsRe = regexp.MustCompile(`^#\s*\[?MISE\]?\s+depends\s*=(.*)$`)
-
-// quotedRe is a quoted item of a depends line.
-var quotedRe = regexp.MustCompile(`"([^"]*)"|'([^']*)'`)
-
-// UnnamedParts gives each executable file in a dispatcher folder of the repo
+// UnnamedParts gives each executable file in a group folder of the repo
 // <root> without a name that matches the part rule, relative to <root>,
 // sorted: a dispatcher does not run it (D15). The folders are the groups of
 // dispatches of each tool of the catalog <idx>, below its tasks root, and
-// the rule its part_pattern; with no declared key, or a nil <idx>, they are
-// DispatcherDirs below TasksDir and the NN- rule. A name that starts with
-// `_` is not a part, and neither is a file whose task name the `#MISE
-// depends` of another file in the same folder names (D18). The task name of
-// a `.py` file is its file name without `.py` when no file of that name
-// without the extension exists, as mise gives it. A file is a part when its
-// file name, as own_tasks reads it, or its task name matches the rule (D23).
-// The output keeps the file name.
+// the rule its part_pattern. With a nil <idx>, or with no declared group or
+// part_pattern, there is nothing to warn about (D10). A name that starts
+// with `_` is not a part. The task name of a `.py` file is its file name
+// without `.py` when no file of that name without the extension exists, as
+// mise gives it. A file is a part when its file name, as own_tasks reads
+// it, or its task name matches the rule (D23). The output keeps the file
+// name.
 func UnnamedParts(root string, idx *source.Index) []string {
+	if idx == nil {
+		return nil
+	}
+	re, _ := idx.PartRule()
+	if re == nil {
+		return nil
+	}
 	root = strings.TrimSuffix(root, "/")
 	tasks, groups := groupsOf(idx, nil, true)
-	re, _ := partRule(idx)
 	var out []string
 	for _, d := range groups {
 		dir := root + "/" + tasks + "/" + d
@@ -296,31 +267,19 @@ func UnnamedParts(root string, idx *source.Index) []string {
 		if err != nil {
 			continue
 		}
-		var cands []string
-		named := map[string]bool{}
 		names := map[string]bool{}
 		for _, e := range entries {
 			names[e.Name()] = true
 		}
 		for _, e := range entries {
-			p := filepath.Join(dir, e.Name())
-			info, err := os.Stat(p)
+			info, err := os.Stat(filepath.Join(dir, e.Name()))
 			if err != nil || !info.Mode().IsRegular() {
 				continue
-			}
-			for _, n := range dependsOf(p) {
-				named[n] = true
 			}
 			if strings.HasPrefix(e.Name(), "_") || re.MatchString(e.Name()) || re.MatchString(taskName(e.Name(), names)) || info.Mode().Perm()&0o111 == 0 {
 				continue
 			}
-			cands = append(cands, e.Name())
-		}
-		task := strings.ReplaceAll(d, "/", ":")
-		for _, n := range cands {
-			if !named[task+":"+taskName(n, names)] {
-				out = append(out, tasks+"/"+d+"/"+n)
-			}
+			out = append(out, tasks+"/"+d+"/"+e.Name())
 		}
 	}
 	sort.Strings(out)
@@ -335,29 +294,6 @@ func taskName(name string, names map[string]bool) string {
 		return base
 	}
 	return name
-}
-
-// dependsOf gives the task names of the `#MISE depends` lines of the file
-// <p>: the first word of each quoted item.
-func dependsOf(p string) []string {
-	b, err := os.ReadFile(p)
-	if err != nil {
-		return nil
-	}
-	var out []string
-	for _, line := range strings.Split(string(b), "\n") {
-		m := dependsRe.FindStringSubmatch(strings.TrimSpace(line))
-		if m == nil {
-			continue
-		}
-		for _, q := range quotedRe.FindAllStringSubmatch(m[1], -1) {
-			item := q[1] + q[2]
-			if f := strings.Fields(item); len(f) > 0 {
-				out = append(out, f[0])
-			}
-		}
-	}
-	return out
 }
 
 // ApplyMoves moves each file of <moves>: From to To, through a temp name next

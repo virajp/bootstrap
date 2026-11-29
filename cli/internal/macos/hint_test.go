@@ -33,12 +33,12 @@ func hintIndex(t *testing.T, keys string) *source.Index {
 }
 
 // TestRestartLine: the line after a sync that needs a new terminal names
-// the hint next of the Mac catalog, else the command of today (D7).
+// the hint next of the Mac catalog; with no hint, it names no command (D7).
 func TestRestartLine(t *testing.T) {
 	if got, want := restartLine(hintIndex(t, "[hints]\nnext = \"run x\"\n")), "open a new terminal, then run: run x"; got != want {
 		t.Errorf("declared: %q, want %q", got, want)
 	}
-	if got, want := restartLine(hintIndex(t, "")), "open a new terminal, then run: mise run updateall:configs"; got != want {
-		t.Errorf("fallback: %q, want %q", got, want)
+	if got, want := restartLine(hintIndex(t, "")), "open a new terminal"; got != want {
+		t.Errorf("no hint: %q, want %q", got, want)
 	}
 }

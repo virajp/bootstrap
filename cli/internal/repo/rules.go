@@ -602,11 +602,12 @@ func (s *state) inSubmodule() bool {
 
 // checkScripts is the part of `bootstrap check` that needs the clone: the
 // selection, the values and the check script of each selected tool. Without
-// BOOTSTRAP_CLONE, it skips them after a line that says so.
+// BOOTSTRAP_CLONE, it skips them after a line that says so; the line also
+// says that the old-forms stage skipped the NN- check (D10).
 func (s *state) checkScripts() fail.Code {
 	clone := s.getenv("BOOTSTRAP_CLONE")
 	if clone == "" || !exists(clone+"/repo/tools") {
-		s.r.Warn("no clone of bootstrap - the check scripts of the tools were skipped")
+		s.r.Warn("no clone of bootstrap - the check scripts of the tools and the NN- check of the task groups were skipped")
 		return fail.OK
 	}
 	s.dir = clone

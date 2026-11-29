@@ -617,7 +617,7 @@ func (a *app) helpOut() io.Writer {
 // contractCmd is `bootstrap contract`: the versions of the JSON contract,
 // the version of the engine, the commands that take --json and the names of
 // the task ports. The ports are those of the catalog (portsOf); a clone that
-// does not open is no error: contract gives the fallback list and one
+// does not open is no error: contract gives an empty list of ports and one
 // warning (D4).
 func (a *app) contractCmd(o opts) fail.Code {
 	commands := jsonCommands()
@@ -665,7 +665,7 @@ func (a *app) contractIndex() (*source.Index, string) {
 		idx, err = source.Source{Root: c.Dir, Side: source.Repo}.Open()
 	}
 	if err != nil {
-		msg := "the clone of bootstrap did not open, so the ports are the fixed list: " + oneLine(err)
+		msg := "the clone of bootstrap did not open, so the list of ports is empty: " + oneLine(err)
 		if c.Warning != "" {
 			msg += "; the fetch of the clone failed"
 		}
@@ -675,7 +675,7 @@ func (a *app) contractIndex() (*source.Index, string) {
 }
 
 // contractLockWait is how long contract waits for the lock of the cache
-// that another sync holds; then it gives the fallback ports (D22).
+// that another sync holds; then it gives an empty list of ports (D22).
 var contractLockWait = 5 * time.Second
 
 // oneLine gives each message of <err> on one line, joined by "; ".
@@ -695,14 +695,14 @@ func oneLine(err error) string {
 }
 
 // portsOf gives the task ports that the tools of the catalog <idx> declare,
-// sorted (D14), else the fallback list contract.Ports.
+// sorted (D14); an empty list with no catalog or no declared port (D16).
 func portsOf(idx *source.Index) []string {
 	if idx != nil {
 		if ports, ok := idx.Ports(); ok {
 			return ports
 		}
 	}
-	return contract.Ports
+	return []string{}
 }
 
 // record keeps an error (<warn> false) or a warning of the envelope. An

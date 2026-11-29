@@ -170,7 +170,8 @@ func TestCheckOwnTestTask(t *testing.T) {
 }
 
 func TestCheckUnnamedPart(t *testing.T) {
-	// D15: an executable part without an NN- name is a warning, code 0.
+	// D10: without BOOTSTRAP_CLONE, check skips the NN- check, and the one
+	// warning of the scripts stage says so; code 0.
 	root := checkRepo(t, repoHead+"environments = [\"dev\"]\n", "format = 3\n")
 	p := root + "/.config/mise/tasks/code/lint/mylint"
 	writeFile(t, p, "#!/bin/bash\n")
@@ -181,24 +182,27 @@ func TestCheckUnnamedPart(t *testing.T) {
 	if code != fail.OK {
 		t.Fatalf("code %d, stderr %q", code, errText)
 	}
-	s := stageOf(t, stages, "old-forms")
-	if s.Status != StagePass || len(s.Findings) != 1 || s.Findings[0].Severity != SevWarning || s.Findings[0].Code != fail.OK ||
-		!strings.Contains(s.Findings[0].Message, "code/lint/mylint has no NN- name") ||
-		!strings.Contains(s.Findings[0].Message, "rename it to NN-<name>") {
+	if s := stageOf(t, stages, "old-forms"); s.Status != StagePass || len(s.Findings) != 0 {
 		t.Errorf("old-forms stage %+v", s)
+	}
+	f := stageOf(t, stages, "scripts").Findings
+	if len(f) != 1 || f[0].Severity != SevWarning || f[0].Code != fail.OK ||
+		f[0].Message != "no clone of bootstrap - the check scripts of the tools and the NN- check of the task groups were skipped" {
+		t.Errorf("scripts findings %+v", f)
 	}
 }
 
-// partsClone writes a clone whose tool m has the keys <keys> and ships
-// the task code/check/_default, which dispatches code/check (D2, D6). It
-// gives the clone.
+// partsClone writes a clone whose tool m declares the tasks root
+// .config/mise/tasks, has the keys <keys> and ships the task
+// code/check/_default, which dispatches code/check (D2, D6). It gives the
+// clone.
 func partsClone(t *testing.T, keys string) string {
 	t.Helper()
 	clone := t.TempDir()
 	writeFile(t, filepath.Join(clone, "cli", "VERSION"), "0.0.1\n")
 	writeFile(t, filepath.Join(clone, "repo", "categories.toml"), "[category.core]\ntitle = \"Core\"\n")
 	writeFile(t, filepath.Join(clone, "repo", "packs.toml"), "[pack.base]\n")
-	writeFile(t, filepath.Join(clone, "repo", "tools", "m", "tools.toml"), contribKeys+keys+
+	writeFile(t, filepath.Join(clone, "repo", "tools", "m", "tools.toml"), contribKeys+"tasks_root = \".config/mise/tasks\"\n"+keys+
 		"\n[tasks.\"code/check/_default\"]\nsource = \"check\"\ndispatches = [ \"code/check\" ]\n")
 	writeFile(t, filepath.Join(clone, "repo", "tools", "m", "tasks", "check"), "#!/bin/bash\n")
 	return clone
@@ -223,11 +227,11 @@ func TestCheckUnnamedPartDeclared(t *testing.T) {
 		t.Errorf("old-forms stage %+v, stderr %q", s, errText)
 	}
 	// A catalog that does not open: old-forms reports no catalog error and
-	// takes the fixed groups and rule (D10); the scripts stage reports it.
+	// skips the NN- check (D10); the scripts stage reports the error.
 	t.Setenv("BOOTSTRAP_CLONE", partsClone(t, "part_pattern = \"(\"\n"))
 	stages, _, _, errText = runCheck(t)
 	s = stageOf(t, stages, "old-forms")
-	if s.Status != StagePass || len(s.Findings) != 1 || !strings.Contains(s.Findings[0].Message, "code/lint/mylint has no NN- name") {
+	if s.Status != StagePass || len(s.Findings) != 0 {
 		t.Errorf("a bad catalog: old-forms stage %+v, stderr %q", s, errText)
 	}
 	if sc := stageOf(t, stages, "scripts"); sc.Status != StageFail || !strings.Contains(errText, "part_pattern '(' is not a regular expression") {

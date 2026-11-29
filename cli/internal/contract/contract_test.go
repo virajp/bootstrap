@@ -48,17 +48,7 @@ func TestWriteNoHTMLEscape(t *testing.T) {
 	}
 }
 
-func TestPorts(t *testing.T) {
-	if len(Ports) != 14 {
-		t.Errorf("len(Ports) = %d, want 14", len(Ports))
-	}
-	seen := map[string]bool{}
-	for _, p := range Ports {
-		if seen[p] {
-			t.Errorf("port %s twice", p)
-		}
-		seen[p] = true
-	}
+func TestSupported(t *testing.T) {
 	if len(Supported) != 1 || Supported[0] != Version {
 		t.Errorf("Supported = %v, want [%d]", Supported, Version)
 	}

@@ -92,12 +92,13 @@ dispatches = [ "code/lint", "test" ]
 	}
 }
 
-func TestTaskKeysFallback(t *testing.T) {
+// TestTaskKeysNone: a catalog with no task key declares no port, no tasks
+// root, no part rule, no hint and no group (D16).
+func TestTaskKeysNone(t *testing.T) {
 	root := t.TempDir()
 	write(t, root, map[string]string{
 		"repo/categories.toml":    catFile,
-		"repo/tools/a/tools.toml": lspTool("[tasks.\"run/x\"]\nsource = \"x\"\n"),
-		"repo/tools/a/tasks/x":    "x",
+		"repo/tools/a/tools.toml": lspTool(""),
 	})
 	x, err := Source{Root: root, Side: Repo}.Open()
 	if err != nil {
@@ -106,7 +107,7 @@ func TestTaskKeysFallback(t *testing.T) {
 	if p, ok := x.Ports(); p != nil || ok {
 		t.Errorf("ports = %v %v", p, ok)
 	}
-	if r, ok := x.TasksRoot(); r != TasksTarget || ok {
+	if r, ok := x.TasksRoot(); r != "" || ok {
 		t.Errorf("tasks root = %q %v", r, ok)
 	}
 	if re, tool := x.PartRule(); re != nil || tool != "" {
@@ -118,14 +119,33 @@ func TestTaskKeysFallback(t *testing.T) {
 	if g := x.DispatchGroups(); len(g) != 0 {
 		t.Errorf("groups = %v", g)
 	}
-	if f := x.Files("a"); len(f) != 1 || f[0].Target != TasksTarget+"/run/x" {
-		t.Errorf("files = %v", f)
+}
+
+// TestTaskKeysNoRoot: a [tasks] entry in a catalog side where no tool
+// declares tasks_root is an error that names the entry (D16).
+func TestTaskKeysNoRoot(t *testing.T) {
+	for _, side := range []struct {
+		side Side
+		dir  string
+		tool string
+	}{{Repo, "repo", lspTool("[tasks.\"run/x\"]\nsource = \"x\"\n")}, {Macos, "macos", macTool("[tasks.\"run/x\"]\nsource = \"x\"\n")}} {
+		root := t.TempDir()
+		write(t, root, map[string]string{
+			side.dir + "/categories.toml":    catFile,
+			side.dir + "/tools/a/tools.toml": side.tool,
+			side.dir + "/tools/a/tasks/x":    "x",
+		})
+		_, err := Source{Root: root, Side: side.side}.Open()
+		want := []string{side.dir + `/tools/a/tools.toml: [tasks."run/x"] has no task root, because no tool declares tasks_root - the clone is older than the engine, or the mise tool lacks tasks_root`}
+		if got := msgs(err); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: messages:\n%s\nwant\n%s", side.dir, strings.Join(got, "\n"), strings.Join(want, "\n"))
+		}
 	}
 }
 
 func TestTaskKeysBad(t *testing.T) {
 	const at = "repo/tools/a/tools.toml: "
-	const rootMsg = `tasks_root must be a clean path relative to the target root, with no . or .. part, for example ".config/mise/tasks"`
+	const rootMsg = `tasks_root must be a clean path relative to the target root, with no . or .. part`
 	cases := []struct {
 		name, rest string
 		want       []string
@@ -166,7 +186,7 @@ func TestTaskKeysBad(t *testing.T) {
 		{"dispatches twice", "[tasks.\"g/_default\"]\nsource = \"x\"\ndispatches = [ \"g\", \"g\" ]\n", []string{
 			at + `[tasks."g/_default"] dispatches has 'g' twice`,
 		}},
-		{"library on any path", "[tasks.\"run/lib\"]\nsource = \"x\"\nlibrary = true\n[tasks.\"_scripts/y\"]\nsource = \"x\"\n", nil},
+		{"library on any path", "tasks_root = \"r\"\n[tasks.\"run/lib\"]\nsource = \"x\"\nlibrary = true\n[tasks.\"_scripts/y\"]\nsource = \"x\"\n", nil},
 		{"library not a bool", "[tasks.\"run/lib\"]\nsource = \"x\"\nlibrary = 1\n", []string{at + `[tasks."run/lib"] library must be true or false`}},
 	}
 	for _, c := range cases {

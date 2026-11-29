@@ -271,7 +271,7 @@ func (s *state) run(args []string) fail.Code {
 func (s *state) sync(dryRun bool) fail.Code {
 	clone := s.getenv("BOOTSTRAP_CLONE")
 	if clone == "" {
-		s.log("BOOTSTRAP_CLONE is not set - run mise run setup:configs, which clones bootstrap")
+		s.log("BOOTSTRAP_CLONE is not set - set it to a clone of bootstrap")
 		return fail.Usage
 	}
 	dir, err := os.MkdirTemp(target.DryRunDir(s.getenv), "bootstrap.")
@@ -699,11 +699,11 @@ func (s *state) check() fail.Code {
 		return s.logAll(err)
 	}))
 	selOK = add(s.checkStage("old-forms", selOK, func() fail.Code {
-		// A file in a dispatcher folder that the dispatcher does not run is
-		// a warning (D15).
-		// The groups and the part rule are those of the catalog when
-		// BOOTSTRAP_CLONE is a clone (D10); a catalog that does not open is
-		// no catalog here: the scripts stage reports it.
+		// A file in a group folder that the dispatcher does not run is a
+		// warning (D15). The groups and the part rule are those of the
+		// catalog when BOOTSTRAP_CLONE is a clone (D10). With no clone, or
+		// a catalog that does not open, there is no NN- check: the line of
+		// the scripts stage says so, or that stage reports the error.
 		var idx *source.Index
 		if clone := s.getenv("BOOTSTRAP_CLONE"); clone != "" && exists(clone+"/repo/tools") {
 			if x, err := s.openIndex(clone); err == nil {

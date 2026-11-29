@@ -44,7 +44,7 @@ var formCases = []formCase{
 		want: "rc=2\n--- stderr\nrepo-sync: repo/packs.toml: [pack.base] a: required must be true or false, not int64\n--- stdout\n"},
 	{name: "repo-entries-ok", side: source.Repo,
 		over: tree{
-			"repo/tools/a/tools.toml": rt("parent = \"b\"\n[files.\"x.json\"]\nsource = \"x.json.merge.toml\"\nmode = \"merge\"\n" +
+			"repo/tools/a/tools.toml": rt("tasks_root = \".config/mise/tasks\"\nparent = \"b\"\n[files.\"x.json\"]\nsource = \"x.json.merge.toml\"\nmode = \"merge\"\n" +
 				"[files.\"y.txt\"]\nsource = \"y.txt.tmpl\"\nmode = \"seed\"\nrender = true\nrequires = [ \"go.mod\" ]\nrequires_found = [ \"pubspec.yaml\" ]\n" +
 				"[files.\".config/d\"]\nsource = \"d\"\n" +
 				"[tasks.\"code/lint/10-a\"]\nsource = \"code-lint-a.tmpl\"\nmode = \"template\"\nrequires_found = [ \"go.mod\" ]\n" +
@@ -62,7 +62,7 @@ var formCases = []formCase{
 		want: "rc=0\n--- stderr\n--- stdout\ntools: a\nsel:\na - default\ndeps:\nvalues:\n{\"a\":{}}\n"},
 	{name: "repo-entries-bad", side: source.Repo,
 		over: tree{
-			"repo/tools/a/tools.toml": rt("parent = \"a\"\n[files.\"x.txt\"]\nmode = \"copy\"\nformat = \"ini\"\nzzz = 1\n" +
+			"repo/tools/a/tools.toml": rt("tasks_root = \".config/mise/tasks\"\nparent = \"a\"\n[files.\"x.txt\"]\nmode = \"copy\"\nformat = \"ini\"\nzzz = 1\n" +
 				"[files.\"y.txt\"]\nsource = \"y.txt\"\nmode = \"merge\"\n" +
 				"[files.\"../z\"]\nsource = \"../z\"\nrequires = [ \"/abs\" ]\nrequires_found = [ \"a/b\" ]\n" +
 				"[files.\"w.txt\"]\nsource = \"w.txt\"\nmode = \"template\"\nrender = true\n" +
@@ -100,7 +100,7 @@ var formCases = []formCase{
 			"--- stdout\n"},
 	{name: "repo-new-keys-ok", side: source.Repo,
 		over: tree{
-			"repo/tools/a/tools.toml": rt("[files.\"x.txt\"]\nsource = \"x.txt\"\nwhen = \"!a.flag\"\nperm = \"600\"\ndir_perm = \"0700\"\n" +
+			"repo/tools/a/tools.toml": rt("tasks_root = \".config/mise/tasks\"\n[files.\"x.txt\"]\nsource = \"x.txt\"\nwhen = \"!a.flag\"\nperm = \"600\"\ndir_perm = \"0700\"\n" +
 				"[tasks.\"run/x\"]\nsource = \"run-x\"\nwhen = \"b.pair.on\"\n"),
 			"repo/tools/a/files/x.txt":    "x",
 			"repo/tools/a/tasks/run-x":    "r",

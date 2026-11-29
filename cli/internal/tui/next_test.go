@@ -35,17 +35,17 @@ func nextIndex(t *testing.T, keys string) *source.Index {
 }
 
 // TestNext: the Next line of the review and after a sync is the hint next
-// of the catalog, else the command of today (D7).
+// of the catalog; with no hint, there is no command (D7).
 func TestNext(t *testing.T) {
 	m := &Model{state: &core.State{Sel: &core.Selected{Idx: nextIndex(t, "[hints]\nnext = \"run x\"\n")}}}
 	if got := m.next(); got != "run x" {
 		t.Errorf("declared: %q", got)
 	}
 	m.state.Sel.Idx = nextIndex(t, "")
-	if got := m.next(); got != nextRepo {
-		t.Errorf("fallback: %q", got)
+	if got := m.next(); got != "" {
+		t.Errorf("no hint: %q", got)
 	}
-	if got := (&Model{}).next(); got != nextRepo {
+	if got := (&Model{}).next(); got != "" {
 		t.Errorf("no state: %q", got)
 	}
 }

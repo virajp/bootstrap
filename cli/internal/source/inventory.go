@@ -20,8 +20,6 @@ const (
 	// ScriptsDir holds the scripts of a tool, which the sync runs from the
 	// clone and never copies.
 	ScriptsDir = "scripts"
-	// TasksTarget is the folder of the task files in a target.
-	TasksTarget = ".config/mise/tasks"
 )
 
 // ScriptNames are the file names of the scripts of a tool. A tool can also
@@ -153,9 +151,9 @@ var tasksKind = entryKind{
 	table: "tasks", dir: TasksDir,
 	modes: []string{"copy", "template"},
 	keys:  []string{"source", "mode", "requires", "requires_found", "library", "when", "replaces", "each", "dispatches"},
-	// The target below the default task root; Index.taskKeyOwners moves it
-	// below a declared tasks_root.
-	target: func(k string) string { return TasksTarget + "/" + k },
+	// The target relative to the task root; Index.taskKeyOwners moves it
+	// below the declared tasks_root.
+	target: func(k string) string { return k },
 }
 
 // replacesRe is one item of `replaces` of a [tasks] entry.

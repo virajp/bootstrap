@@ -12,7 +12,7 @@ func TestEachEntry(t *testing.T) {
 	root := t.TempDir()
 	write(t, root, map[string]string{
 		"repo/categories.toml": "[category.core]\ntitle = \"Core\"\n",
-		"repo/tools/a/tools.toml": lspTool(`
+		"repo/tools/a/tools.toml": lspTool(`tasks_root = ".config/mise/tasks"
 [tasks."rel/{project}/{kind}.py"]
 source = "rel.py.tmpl"
 mode = "template"
