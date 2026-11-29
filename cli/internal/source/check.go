@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/virajp/bootstrap/cli/internal/fail"
@@ -32,6 +33,23 @@ type Index struct {
 	StageInit map[string]bool
 	// Categories is the categories file of the side.
 	Categories *Categories
+	// PortOwner maps each task port of `ports` to the tool that declares it
+	// (repo side).
+	PortOwner map[string]string
+	// TasksRootOwner is the tool that declares `tasks_root`, or empty.
+	TasksRootOwner string
+	// PartPatternOwner is the tool that declares `part_pattern`, or empty
+	// (repo side).
+	PartPatternOwner string
+	// HintOwner maps each key of [hints] to the tool that declares it.
+	HintOwner map[string]string
+	// Dispatch maps each group of `dispatches` to the task entries that name
+	// it (repo side).
+	Dispatch map[string][]Dispatcher
+
+	tasksRoot string
+	partRe    *regexp.Regexp
+	hints     map[string]string
 }
 
 // Has tells if the index has the tool <name>.
@@ -92,6 +110,7 @@ func (s Source) openRepo() (*Index, error) {
 	}
 	cats, probs := s.ReadCategories()
 	x.Categories = cats
+	probs = append(probs, x.taskKeyOwners()...)
 	for _, tool := range x.Names {
 		m := x.Manifests[tool]
 		hasDev := false
@@ -167,6 +186,9 @@ func (x *Index) repoRules(tool string, m *Manifest) []*fail.Error {
 			}
 		}
 	}
+	for _, text := range m.keyBad {
+		add("%s: %s", at, text)
+	}
 	for _, srv := range m.LSP {
 		if srv.Source != "host" && !m.PinsMise(srv.Source) {
 			add("%s: source '%s' of [lsp.%s] is not a mise tool of this tool - name its pin of [mise.tools] or [mise_env.<env>.tools], or write \"host\"", at, srv.Source, srv.Name)
@@ -237,6 +259,7 @@ func (s Source) openMacos() (*Index, error) {
 	}
 	cats, probs := s.ReadCategories()
 	x.Categories = cats
+	probs = append(probs, x.taskKeyOwners()...)
 	for _, name := range x.Names {
 		probs = append(probs, x.macosRules(name)...)
 		probs = append(probs, x.catalogRules(name)...)
@@ -357,11 +380,16 @@ func (x *Index) macosRules(tool string) []*fail.Error {
 			bad("seed is the old key - write a [files.\"<target>\"] table with mode = \"seed\" for each seed")
 		case "seed_requires":
 			bad("[seed_requires] is the old table - write requires = [...] in the [files.\"<target>\"] table of the seed")
-		case "default_envs", "root_only", "mise_env", "formatter", "hosts":
+		case "tasks_root", "hints":
+			// See taskKeys.
+		case "default_envs", "root_only", "mise_env", "formatter", "hosts", "ports", "part_pattern":
 			bad("%s is for repo tools only", k)
 		default:
-			bad("%s is not a key of tools.toml - the keys are description, summary, category, selectable, stage, depends, parent, runtime, [defaults], [questions], [contributes], [files], [tasks] and [mise]", k)
+			bad("%s is not a key of tools.toml - the keys are description, summary, category, selectable, stage, depends, parent, runtime, tasks_root, [defaults], [questions], [contributes], [files], [tasks], [mise] and [hints]", k)
 		}
+	}
+	for _, text := range m.keyBad {
+		bad("%s", text)
 	}
 	return out
 }

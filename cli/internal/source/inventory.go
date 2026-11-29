@@ -151,8 +151,10 @@ var filesKind = entryKind{
 
 var tasksKind = entryKind{
 	table: "tasks", dir: TasksDir,
-	modes:  []string{"copy", "template"},
-	keys:   []string{"source", "mode", "requires", "requires_found", "library", "when", "replaces", "each"},
+	modes: []string{"copy", "template"},
+	keys:  []string{"source", "mode", "requires", "requires_found", "library", "when", "replaces", "each", "dispatches"},
+	// The target below the default task root; Index.taskKeyOwners moves it
+	// below a declared tasks_root.
 	target: func(k string) string { return TasksTarget + "/" + k },
 }
 
@@ -271,15 +273,9 @@ func (s Source) entries(shown, dir string, raw *Obj) ([]FileEntry, []*fail.Error
 				}
 			}
 			if v, has := e.Lookup("library"); has {
-				b, isBool := v.(bool)
-				switch {
-				case !isBool:
+				if _, isBool := v.(bool); !isBool {
 					fail1("library must be true or false")
-				case b != strings.HasPrefix(key, "_scripts/"):
-					fail1("library = true is for a library below _scripts/, and each file below _scripts/ is a library")
 				}
-			} else if strings.HasPrefix(key, "_scripts/") {
-				fail1("a file below _scripts/ is a library - write library = true")
 			}
 			if v, has := e.Lookup("format"); has {
 				f, isStr := v.(string)
@@ -359,6 +355,17 @@ func (s Source) entries(shown, dir string, raw *Obj) ([]FileEntry, []*fail.Error
 						}
 					}
 					fe.Replaces = items
+				}
+			}
+			if v, has := e.Lookup("dispatches"); has && kind.table == "tasks" {
+				if s.Side == Macos {
+					fail1("dispatches is for repo tools only")
+				} else if groups, texts := dispatchesOf(v); texts != nil {
+					for _, t := range texts {
+						fail1("%s", t)
+					}
+				} else {
+					fe.Dispatches = groups
 				}
 			}
 			if v, has := e.Lookup("each"); has {

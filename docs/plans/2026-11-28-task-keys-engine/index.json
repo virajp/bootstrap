@@ -13,8 +13,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "APPROVED",
-    "detail": "APPROVED 2026-11-29 by the user"
+    "state": "RUNNING",
+    "detail": "RUNNING since 2026-11-30T00:12 in /Users/virajpatel/Projects/github.com/virajp/bootstrap/.worktrees/all-2026-11-30-0009"
   },
   "consent": {
     "merge": true,
@@ -81,11 +81,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-11-29T18:43:10.842Z",
+      "ended": "2026-11-29T18:47:36.976Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U2",
@@ -151,7 +151,8 @@
         "docs/design/cli.md",
         "docs/design/repo.md",
         "CLAUDE.md",
-        "README.md"
+        "README.md",
+        "docs/setup/tools.md"
       ],
       "depends_on": [
         "U1",
@@ -189,8 +190,8 @@
   "waves": [
     {
       "id": "W1",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-11-29T18:43:10.805Z",
       "ended": ""
     },
     {
@@ -405,8 +406,21 @@
       "ended": ""
     }
   },
-  "gaps": [],
-  "overrides": [],
+  "gaps": [
+    {
+      "id": "G1",
+      "unit": "U4",
+      "stage": "",
+      "text": "R1 rule-5 finding: docs/setup/tools.md:96 ties library to _scripts/, which D5 falsifies; no unit owned the file · widened U4 owns to docs/setup/tools.md and handed it the DOCS FALSIFIED line",
+      "state": "closed"
+    }
+  ],
+  "overrides": [
+    {
+      "id": "O1",
+      "text": "shared worktree: all-2026-11-30-0009; hold landing"
+    }
+  ],
   "run": {
     "worktree": ".worktrees/all-2026-11-30-0009",
     "log": "~/Library/Caches/vwf/bootstrap/2026-11-28-task-keys-engine.jsonl"
