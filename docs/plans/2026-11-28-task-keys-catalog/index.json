@@ -1,0 +1,454 @@
+{
+  "format": 1,
+  "type": "vwf-change-plan",
+  "title": "The tools declare their task groups, ports, task root, part pattern and hints, and the engine drops its fixed lists",
+  "requires": [
+    "docs/plans/2026-11-28-task-keys-engine"
+  ],
+  "source": [
+    "B31"
+  ],
+  "backlog": [],
+  "backlog_pieces": [
+    "B31"
+  ],
+  "gaps_of": [],
+  "execution": "teams",
+  "status": {
+    "state": "APPROVED",
+    "detail": "APPROVED 2026-11-29 by the user"
+  },
+  "consent": {
+    "merge": true,
+    "end_all_run": false
+  },
+  "gates": {
+    "unit": [
+      "mise x -- mise run code:format --all"
+    ],
+    "wave": [
+      "test \"$(cat cli/VERSION)\" != \"6.2.0\"",
+      "test \"$(mise x -- bootstrap --version)\" = \"$(cat cli/VERSION)\"",
+      "mise x -- mise run code:lint --all"
+    ],
+    "plan": [
+      "mise x -- mise run code:precommit --all",
+      "env CLAUDE_PLUGINS_CLONE=$HOME/Projects/github.com/virajp/claude-plugins mise x -- mise run test"
+    ],
+    "keeps": [
+      {
+        "id": "K1",
+        "check": "After U2: in cli/, build the engine of the tree (mise x -- go build -o <scratch>/bootstrap ./cmd/bootstrap). Run <scratch>/bootstrap contract --json and <scratch>/bootstrap describe --json in this worktree, with BOOTSTRAP_CONFIG at a scratch config file whose clone setting is this worktree (docs/design/cli.md, 'The config file').",
+        "pass": "Both envelopes exit 0, and the ports are the 14 ports of today as a set, sorted by name, each once; the engine source has no list of them (grep -rn '\"code:lint\"' cli/internal --include='*.go' finds only test files)."
+      },
+      {
+        "id": "K2",
+        "check": "After U2: in a scratch git repository with a .config/mise/tasks/code/lint/mylint file (mode 755) and a .config/bootstrap/ of the example polyrepo, run the tree engine's check with BOOTSTRAP_CLONE set to this worktree and BOOTSTRAP_CONFIG at the scratch config file of K1.",
+        "pass": "check warns that code/lint/mylint does not match ^[0-9][0-9]-. (part_pattern of mise). A file .config/mise/tasks/code/lint/_helper gets no warning. A second run with BOOTSTRAP_CLONE unset and BOOTSTRAP_CONFIG at a scratch config file with no clone key gives no NN- warning and the one scripts-stage warning of D10."
+      }
+    ]
+  },
+  "after_landing": [
+    {
+      "id": "A1",
+      "step": "In the main checkout, on a clean main after the landing: mise run setup:configs",
+      "mode": "run",
+      "notes": "The self-sync of CLAUDE.md step 4 (standing consent). The installed engine must be the release that the wave gate requires (the bot commit 'ops: pin bootstrap X.Y.Z' pins it). The sync writes the new tools.toml keys into nothing of this repository: they are catalog data. It writes bootstrap_commit."
+    },
+    {
+      "id": "A2",
+      "step": "plan-management archive docs/plans/2026-11-28-task-keys-catalog, only when the gaps list of this folder has no open entry",
+      "mode": "run",
+      "notes": "The standing consent: archive only with no open gap."
+    }
+  ],
+  "release_levels": [
+    {
+      "id": "bootstrap",
+      "level": "MINOR",
+      "reason": "The ports, the groups, the task root, the part pattern and the hints come from the catalog only. A consumer helper file in a group folder with no _ name and no NN- name now gets a warning (the #MISE depends exception is gone): a new warning, no break."
+    }
+  ],
+  "dependencies": [],
+  "units": [
+    {
+      "id": "U1",
+      "title": "Declare the keys in the mise, git and pre-commit tools, and make test:go a part",
+      "wave": 1,
+      "file": "01-catalog.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "repo/tools/mise/tools.toml",
+        "repo/tools/git/tools.toml",
+        "repo/tools/pre-commit/tools.toml",
+        "macos/tools/mise/tools.toml",
+        ".config/mise/tasks/test/go.py",
+        ".config/mise/tasks/test/10-go.py",
+        ".config/mise/tasks/test/50-local.py"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U2",
+      "title": "Drop the fixed lists of the engine",
+      "wave": 2,
+      "file": "02-engine.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "cli/",
+        "e2e/",
+        "macos/fixtures/"
+      ],
+      "depends_on": [
+        "U1"
+      ],
+      "waits": "Its e2e tests run against the catalog of repo/ and macos/, which must declare the keys (U1) once the fixed lists are gone.",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U3",
+      "title": "Review: the declared keys and the engine without fixed lists",
+      "wave": 3,
+      "file": "03-review.md",
+      "kind": "review",
+      "model": "opus",
+      "owns": [],
+      "depends_on": [
+        "U1",
+        "U2"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0,
+      "range": {
+        "from": "",
+        "to": ""
+      }
+    },
+    {
+      "id": "U4",
+      "title": "Docs",
+      "wave": 4,
+      "file": "04-docs.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "CLAUDE.md",
+        "README.md",
+        "docs/design/tools.md",
+        "docs/design/cli.md",
+        "docs/design/repo.md",
+        "docs/design/mise.md",
+        "docs/sync/tools/mise.md",
+        "docs/sync/tools/git.md",
+        "docs/sync/tools/pre-commit.md",
+        "docs/sync/migrate.md",
+        "docs/setup/tools.md",
+        "docs/memory/decisions/2026-11-28-engine-names-no-domain-knowledge.md"
+      ],
+      "depends_on": [
+        "U1",
+        "U2",
+        "U3"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U5",
+      "title": "Gates",
+      "wave": 5,
+      "file": "05-gates.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "cli/internal/source/testdata/toml-yq.golden"
+      ],
+      "depends_on": [
+        "U4"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    }
+  ],
+  "waves": [
+    {
+      "id": "W1",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W2",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W3",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W4",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W5",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    }
+  ],
+  "shared_files": [
+    {
+      "id": "S1",
+      "file": "docs/**, CLAUDE.md, README.md",
+      "why": "every human-facing doc",
+      "owner": "U4"
+    },
+    {
+      "id": "S2",
+      "file": "cli/internal/source/testdata/toml-yq.golden",
+      "why": "generated from every TOML file of repo/ and macos/ (macos/fixtures/ included); U1 changes four tools.toml files and U2 a fixture",
+      "owner": "U5"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "decision": "How much engine knowledge leaves before B31 (code:check)?",
+      "ruling": "All 12 themes of docs/scratchpad/engine-hardcoding/report.md leave the engine before B31, as a chain of plan folders. User, 2026-11-28: 'Option B'. This folder is plan 1 (T1), catalog half.",
+      "rejected": "T1 only, the rest to the backlog; T1 with T2 and T5",
+      "units": [
+        "U4"
+      ]
+    },
+    {
+      "id": "D2",
+      "decision": "How does a tool declare a dispatcher group?",
+      "ruling": "A key on the task entry that runs the parts: dispatches = [\"<group folder>\", ...], each a folder relative to the task root, for example [tasks.\"code/lint/_default.py\"] dispatches = [\"code/lint\"] and [tasks.\"setup/_default.py\"] dispatches = [\"setup/deps\", \"setup/secrets\"]. Two task entries can name the same group. User, 2026-11-28: 'Option A', then 'Option A'.",
+      "rejected": "a top-level [groups] table; dispatcher = true; a _default.py for setup/deps and setup/secrets",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D3",
+      "decision": "How does the catalog declare the task ports?",
+      "ruling": "A top-level ports = [...] list on each tool: the ports of the tasks the tool ships. The engine collects the ports of all tools of the catalog of the side. The mise tool declares p:<id>:deploy, which no tool ships. Two tools that declare one port are an error of the catalog. User, 2026-11-28: 'Option A'.",
+      "rejected": "port = true on a task entry; one repo/ports.toml",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D4",
+      "decision": "Where does bootstrap contract get the ports?",
+      "ruling": "contract opens the clone, as describe does, with the clone settings of describe. The ports field and contract version 1 stay. contract never fails because of the clone: when the clone is missing, cannot be fetched, does not open, or needs a newer engine, contract prints versions and cli_version, an empty ports list and one warning that says why. User, 2026-11-28: 'Option A', then 'A'.",
+      "rejected": "drop ports from contract; an empty list with no cached clone",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D5",
+      "decision": "Who owns the task root and the _scripts/ rule?",
+      "ruling": "The mise tool of each side declares a top-level tasks_root = \".config/mise/tasks\". Only one tool of a side declares it. The engine dropped the _scripts/ rule in the engine folder. User, 2026-11-28: 'Option A'.",
+      "rejected": "drop [tasks] for [files] entries with task = true",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D6",
+      "decision": "Who owns the NN- part rule?",
+      "ruling": "The repo mise tool declares part_pattern = \"^[0-9][0-9]-.\" (the rule of own_tasks in repo/tools/mise/tasks/helpers.py: two digits, a dash and at least one more character). For each group of dispatches, check warns about a file whose name does not match and does not start with _. The warning names the pattern and the tool that declares it, for example \"has no name that matches ^[0-9][0-9]-. (part_pattern of mise), so its dispatcher does not run it\". The #MISE depends exception goes away in the catalog folder. User, 2026-11-28: 'Option A'; the exact pattern and the text: planner, after the rulings review. As today, the warning is only for a regular file with an exec bit. (Round 3.)",
+      "rejected": "a check script of the mise tool; no warning",
+      "units": [
+        "U1",
+        "U2"
+      ]
+    },
+    {
+      "id": "D7",
+      "decision": "Who owns the task commands of the engine messages?",
+      "ruling": "A [hints] table on the mise tool of each side with one key, next: the command after a sync. Repo: next = \"MISE_ENV=dev mise run setup\" (the TUI 'Next:' line). Mac: next = \"mise run updateall:configs\" (cli/internal/macos/macos.go:417, 'open a new terminal, then run: ...'). With no key, the engine prints no command. The sync key is dropped: the messages of cli/internal/repo/repo.go:268 and cli/internal/macos/macos.go:256 print only when BOOTSTRAP_CLONE is unset or not a clone. They say only what is wrong, for example \"BOOTSTRAP_CLONE is not set: set it to a clone of bootstrap\", with no task name. User, 2026-11-28: 'Option A', then 'A'; the Mac next: planner, rulings review round 3. The Mac fixture catalog macos/fixtures/repo/tools/mise/tools.toml declares next = \"mise run updateall:configs\" (and tasks_root where it has [tasks] entries, D16), so e2e/mac/sync_test.go:626 keeps its expected line; U2 owns macos/fixtures/. (Round 4; user, 2026-11-29: 'agree'.)",
+      "rejected": "neutral text with no command",
+      "units": [
+        "U1",
+        "U2"
+      ]
+    },
+    {
+      "id": "D8",
+      "decision": "How do the engine change and the catalog change land?",
+      "ruling": "Two folders, with a release by hand between them. This catalog folder runs only after the release of the engine folder and only with that release installed: the first wave gate line fails while cli/VERSION is 6.2.0, and the second fails while the installed engine (mise x -- bootstrap --version) is not the version of cli/VERSION (run mise upgrade github:virajp/bootstrap, or mise install, first). The executor runs the wave gate once before wave 1 (vwf change-plan gates-consent.md: once before wave 1, and after every wave), so the run stops before U1. User, 2026-11-28: 'Option A'; the installed-engine line: planner, rulings review round 2.",
+      "rejected": "one folder with no self-sync after the landing",
+      "units": [
+        "U4"
+      ]
+    },
+    {
+      "id": "D9",
+      "decision": "Which side accepts which key? (planner)",
+      "ruling": "The repo side accepts all five keys. The Mac side accepts tasks_root and [hints], and refuses ports, part_pattern and dispatches with the message of a repo-only key (source/check.go macosRules, 'is for repo tools only'), because no Mac group or port exists. On each side, [hints] accepts the key next only, and another key is an error.",
+      "rejected": "accept all keys on both sides",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D10",
+      "decision": "What does check do with no catalog before old-forms? (planner)",
+      "ruling": "With BOOTSTRAP_CLONE set and an index that opens, check reads the groups (dispatches of all catalog tools) and the pattern from the catalog. Without it, or when the index cannot open, check skips the NN- warning. It adds no line of its own: the one warning of the scripts stage (cli/internal/repo/rules.go:609) becomes \"no clone of bootstrap - the check scripts of the tools and the NN- check of the task groups were skipped\", so a check with no clone keeps one warning, as today. When the index cannot open, the scripts stage reports the error once, as today. With no tool that declares part_pattern or a group, there is nothing to warn about. HeaderCopies (migrate) with no selected tool that declares dispatches finds no copies. Text: planner, rulings review round 2.",
+      "rejected": "keep the fixed list as a fallback",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D11",
+      "decision": "Is a review unit needed? (planner)",
+      "ruling": "Yes: the folder changes runnable Go code of the engine and the catalog that it reads. U3 covers U1 and U2.",
+      "rejected": "the wave review only",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D12",
+      "decision": "Execution mode and model (planner, stated)",
+      "ruling": "execution teams; model opus for each unit.",
+      "rejected": "solo",
+      "units": []
+    },
+    {
+      "id": "D13",
+      "decision": "Does oldform keep its own TasksDir? (planner)",
+      "ruling": "oldform keeps its own TasksDir until plan 8 for TaskPorts, the 50-local moves (PlanMoves, TaskProblems) and copyPlaces. UnnamedParts and HeaderCopies use the declared tasks_root. After the init move of an unshaped repository (test/_default to test/50-local), a helper such as test/go that a #MISE depends line names now gets the NN- warning: accepted, M63 tells the user to rename it; U2 flips the assertion of e2e/repo/migrate/migrate_test.go:350 ('no warning for test:go (D18)') to expect the warning. The move does not rename the helper. (Round 4; user, 2026-11-29: 'ok'.)",
+      "rejected": "read tasks_root in the old-form moves now",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D14",
+      "decision": "In which order does the engine give the declared ports? (planner)",
+      "ruling": "Sorted by port name (byte order), each once. This folder changes the tests that pin the order of today.",
+      "rejected": "the order of the tools, then the order of each list",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D16",
+      "decision": "What happens with no declared tasks_root or hint after the fixed lists go? (planner)",
+      "ruling": "A [tasks] entry in a catalog side where no tool declares tasks_root is an error of the catalog that names the entry and says that the clone is older than the engine or the mise tool lacks tasks_root (a newer engine with an older cached clone: accepted, the user fetches a newer clone). A missing hint key prints no command (D7). A catalog with no declared ports gives an empty ports list.",
+      "rejected": "keep the fixed values as defaults",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D17",
+      "decision": "Which decision record does this chain write? (planner)",
+      "ruling": "U4 writes docs/memory/decisions/2026-11-28-engine-names-no-domain-knowledge.md: the engine names no tool and no other domain knowledge (task groups, ports, task paths, env names, branch names, pack names, tool history); the tool config owns it; each new key lands as an engine folder, a release by hand and a catalog folder. It widens the rule of TestEngineNamesNoTool. CLAUDE.md (Layout rule, the cli/ item) says the same in one sentence.",
+      "rejected": "no record until the chain ends",
+      "units": [
+        "U4"
+      ]
+    },
+    {
+      "id": "D18",
+      "decision": "Is the removal of the #MISE depends exception a reversal?",
+      "ruling": "Yes. It reverses D18 of docs/plans/archived/2026-11-14-task-ports (a file whose task a #MISE depends line of the same folder names is not a part and gets no warning) and the accepted false warning of docs/memory/decisions/2026-11-18-python-tasks.md (D14). The user chose it with D6, 2026-11-28: the option text said that the exception goes away. The D17 record names both as reversed.",
+      "rejected": "keep the exception as mise syntax in the engine",
+      "units": [
+        "U2",
+        "U4"
+      ]
+    },
+    {
+      "id": "D19",
+      "decision": "What happens to this repository's own test/go.py, which only the #MISE depends exception keeps from the NN- warning?",
+      "ruling": "Rename .config/mise/tasks/test/go.py to .config/mise/tasks/test/10-go.py: a part of test that runs before 50-local. 50-local.py drops its # MISE depends=[\"test:go\"] line. 10-go.py declares # USAGE flag \"--all\" (accepted, no effect), because the test dispatcher passes its arguments unchanged to each part. The task name test:go becomes test:10-go in CLAUDE.md (:110, :609, :614) and docs/design/cli.md (:75, :1035). User, after the rulings review, 'A'.",
+      "rejected": "test/_go.py with the depends line; accept the warning",
+      "units": [
+        "U1",
+        "U4"
+      ]
+    },
+    {
+      "id": "D20",
+      "decision": "Do the old-form task names of cli/internal/oldform/rename.go stay? (planner, rulings review round 2)",
+      "ruling": "Yes, until plan 8. OldWorktreeCmd and NewWorktreeCmd (mise run setup:worktree, mise run git:worktree:setup, rename.go:18-21, :91, :95) are the migration of an old form. The goal of this folder covers the engine outside cli/internal/oldform/. The U2 grep excludes that folder.",
+      "rejected": "remove them in this folder",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D21",
+      "decision": "Who cuts the MINOR engine release of this folder, and when? (planner, rulings review round 3)",
+      "ruling": "The user, by hand, as for each plan: no plan carries a release step (vwf change-plan gates-consent.md). No consumer needs a release of this folder: it adds no key, and an engine of the engine-folder release reads this catalog. The next release, at the latest the one before the catalog folder of plan 2, includes it. /vwf:execute records the level MINOR in .config/bootstrap/releases.toml at landing.",
+      "rejected": "an after-landing release step",
+      "units": []
+    }
+  ],
+  "stages": {
+    "renders": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "acceptance": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "ux": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "reconcile": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    }
+  },
+  "gaps": [],
+  "overrides": [],
+  "run": {}
+}

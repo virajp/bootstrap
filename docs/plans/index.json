@@ -1,4 +1,41 @@
 {
   "format": 1,
-  "plans": []
+  "plans": [
+    {
+      "id": "2026-11-28-task-keys-engine",
+      "folder": "docs/plans/2026-11-28-task-keys-engine",
+      "kind": "change",
+      "title": "The engine reads task groups, ports, the task root, the part pattern and the hints from tools.toml",
+      "target_repo": null,
+      "priority": 10,
+      "status": "APPROVED",
+      "started": "",
+      "ended": "",
+      "gaps": null,
+      "requires": [],
+      "backlog": [],
+      "backlog_pieces": [
+        "B31"
+      ]
+    },
+    {
+      "id": "2026-11-28-task-keys-catalog",
+      "folder": "docs/plans/2026-11-28-task-keys-catalog",
+      "kind": "change",
+      "title": "The tools declare their task groups, ports, task root, part pattern and hints, and the engine drops its fixed lists",
+      "target_repo": null,
+      "priority": 20,
+      "status": "APPROVED",
+      "started": "",
+      "ended": "",
+      "gaps": null,
+      "requires": [
+        "2026-11-28-task-keys-engine"
+      ],
+      "backlog": [],
+      "backlog_pieces": [
+        "B31"
+      ]
+    }
+  ]
 }
