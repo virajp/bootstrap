@@ -112,9 +112,9 @@
       "waits": "It reads the index fields that U1 adds to cli/internal/source (Index and Manifest).",
       "status": "green",
       "started": "2026-11-29T18:50:18.349Z",
-      "ended": "2026-11-29T20:13:50.614Z",
-      "commit": "60abf78",
-      "rounds": 3
+      "ended": "2026-11-29T20:21:19.653Z",
+      "commit": "1f65986",
+      "rounds": 4
     },
     {
       "id": "U3",
@@ -133,10 +133,10 @@
       "started": "2026-11-29T19:06:09.917Z",
       "ended": "",
       "commit": "",
-      "rounds": 2,
+      "rounds": 3,
       "range": {
-        "from": "4132f6d",
-        "to": "60abf78"
+        "from": "60abf78",
+        "to": "1f65986"
       }
     },
     {
