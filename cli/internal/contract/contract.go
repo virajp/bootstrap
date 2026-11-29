@@ -20,7 +20,9 @@ const Version = 1
 // Supported lists the versions of the contract that this engine prints.
 var Supported = []int{Version}
 
-// Ports are the names of the task ports. <branch> and <id> stand for one
+// Ports are the names of the task ports when no tool of the catalog
+// declares ports: the fallback of contract and describe, which give the
+// declared ports of the catalog first. <branch> and <id> stand for one
 // segment without a colon.
 var Ports = []string{
 	"code:format",

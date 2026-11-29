@@ -120,13 +120,12 @@ Flags
   --jobs <n>           the jobs at a time (default: 2 x the CPU count)
   --verbose            migrate, sync, check, add, remove, replace, detect: print
                        the log line of each target
-  --config <path>      each command except version and contract: the config
-                       file (default: ~/.config/bootstrap/config.toml)
-  --cache-dir <path>   each command except version and contract: the cache
-                       folder
-  --url <url>          each command except version and contract: the clone URL
-  --clone <path>       each command except version and contract: a clone of
-                       bootstrap, with no fetch
+  --config <path>      each command except version: the config file
+                       (default: ~/.config/bootstrap/config.toml)
+  --cache-dir <path>   each command except version: the cache folder
+  --url <url>          each command except version: the clone URL
+  --clone <path>       each command except version: a clone of bootstrap,
+                       with no fetch
 `
 
 // argsOf gives the arguments of a command in its usage line.
@@ -392,7 +391,7 @@ func (a *app) run(args []string) fail.Code {
 	if mac && cmd != "questions" {
 		flags += " no-bootstrap"
 	}
-	if cmd != "version" && cmd != "contract" {
+	if cmd != "version" {
 		flags += " config cache-dir url clone"
 	}
 	if mac && cmd == "migrate" {
@@ -442,15 +441,14 @@ func (a *app) run(args []string) fail.Code {
 		_, _ = fmt.Fprintln(stdout, version)
 		return fail.OK
 	}
-	if cmd == "contract" {
-		// It takes no repository and no config file.
-		return a.contractCmd(o)
-	}
 	// The config file, before any other work.
 	if code := a.applySettings(o); code != fail.OK {
 		return code
 	}
 	switch cmd {
+	case "contract":
+		// It takes no repository.
+		return a.contractCmd(o)
 	case "settings":
 		return a.printSettings(o)
 	case "config":
@@ -617,16 +615,27 @@ func (a *app) helpOut() io.Writer {
 
 // contractCmd is `bootstrap contract`: the versions of the JSON contract,
 // the version of the engine, the commands that take --json and the names of
-// the task ports.
+// the task ports. The ports are those of the catalog (portsOf); a clone that
+// does not open is no error: contract gives the fallback list and one
+// warning (D4).
 func (a *app) contractCmd(o opts) fail.Code {
 	commands := jsonCommands()
+	idx, warn := a.contractIndex()
+	ports := portsOf(idx)
+	if warn != "" {
+		if a.json {
+			a.warnings = append(a.warnings, contract.Item{Message: warn})
+		} else {
+			a.printer().Warn(warn)
+		}
+	}
 	if o.json {
 		a.data = struct {
 			Versions   []int    `json:"versions"`
 			CLIVersion string   `json:"cli_version"`
 			Commands   []string `json:"commands"`
 			Ports      []string `json:"ports"`
-		}{contract.Supported, a.version, commands, contract.Ports}
+		}{contract.Supported, a.version, commands, ports}
 		return fail.OK
 	}
 	versions := make([]string, len(contract.Supported))
@@ -637,9 +646,57 @@ func (a *app) contractCmd(o opts) fail.Code {
 	_, _ = fmt.Fprintf(w, "versions\t%s\n", strings.Join(versions, " "))
 	_, _ = fmt.Fprintf(w, "version\t%s\n", a.version)
 	_, _ = fmt.Fprintf(w, "commands\t%s\n", strings.Join(commands, ", "))
-	_, _ = fmt.Fprintf(w, "ports\t%s\n", strings.Join(contract.Ports, ", "))
+	_, _ = fmt.Fprintf(w, "ports\t%s\n", strings.Join(ports, ", "))
 	_ = w.Flush()
 	return fail.OK
+}
+
+// contractIndex opens the clone and the index of the repo side for
+// contract, with the fetch rule of catalogIndex, but it shows no spinner and
+// no note, and records nothing (D4). It gives the index, or nil, and the one
+// warning of contract: why the clone did not open, or the warning of a fetch
+// that failed before the cached clone; else "".
+func (a *app) contractIndex() (*source.Index, string) {
+	c, err := core.OpenClone(core.CloneOptions{Getenv: a.getenv, Version: a.version, Catalog: true})
+	defer c.Cleanup()
+	if err == nil && c.Dir == "" {
+		err = errors.New("no clone of bootstrap")
+	}
+	var idx *source.Index
+	if err == nil {
+		idx, err = source.Source{Root: c.Dir, Side: source.Repo}.Open()
+	}
+	if err != nil {
+		return nil, "the clone of bootstrap did not open, so the ports are the fixed list: " + oneLine(err)
+	}
+	return idx, c.Warning
+}
+
+// oneLine gives each message of <err> on one line, joined by "; ".
+func oneLine(err error) string {
+	var p *core.Problem
+	if errors.As(err, &p) {
+		return withFix(p.Msg, p.Fix)
+	}
+	var msgs []string
+	for _, m := range source.Messages(err) {
+		msgs = append(msgs, m.Error())
+	}
+	if len(msgs) == 0 {
+		return err.Error()
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// portsOf gives the task ports that the tools of the catalog <idx> declare,
+// sorted (D14), else the fallback list contract.Ports.
+func portsOf(idx *source.Index) []string {
+	if idx != nil {
+		if ports, ok := idx.Ports(); ok {
+			return ports
+		}
+	}
+	return contract.Ports
 }
 
 // record keeps an error (<warn> false) or a warning of the envelope. An

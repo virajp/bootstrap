@@ -36,8 +36,30 @@ var TaskPorts = []Move{
 }
 
 // DispatcherDirs are the folders of the dispatchers that run their NN-
-// parts, relative to TasksDir (D15).
+// parts, relative to TasksDir (D15): the fallback when no tool of the
+// catalog declares dispatches.
 var DispatcherDirs = []string{"code/format", "code/lint", "code/sec", "setup/deps", "setup/secrets", "test", "test/e2e", "test/golden"}
+
+// groupsOf gives the folder of the task files of the catalog <idx> (its
+// tasks_root, else TasksDir) and the groups of dispatches of the tools
+// <tools>, or of each tool with <all>. When no tool of the catalog declares
+// dispatches, or <idx> is nil, the groups are DispatcherDirs.
+func groupsOf(idx *source.Index, tools []string, all bool) (string, []string) {
+	if idx == nil {
+		return TasksDir, DispatcherDirs
+	}
+	root, declared := idx.TasksRoot()
+	if !declared {
+		root = TasksDir
+	}
+	if len(idx.Dispatch) == 0 {
+		return root, DispatcherDirs
+	}
+	if all {
+		return root, idx.DispatchGroups()
+	}
+	return root, idx.DispatchGroupsOf(tools)
+}
 
 // Move is one file that init moves: From to To.
 type Move struct{ From, To string }
@@ -122,7 +144,8 @@ func OwnTasks(root string, listed map[string]bool) []Move {
 const HeaderNote = "remove old copies of the dispatchers"
 
 // HeaderCopies gives each old copy of a dispatcher in the repo <root>: the
-// file <dir>/_default of a folder of DispatcherDirs, when a tool of <tools>
+// file <dir>/_default of a group of dispatches of the tools <tools>
+// (groupsOf, below the tasks root of <idx>), when a tool of <tools>
 // of the index <idx> ships <dir>/_default.py. mise runs the file without an
 // extension, so the old copy hides the new dispatcher. The file is a regular
 // file with the bootstrap header, and <listed> does not name it: before the
@@ -147,9 +170,10 @@ func HeaderCopies(root string, listed map[string]bool, idx *source.Index, tools 
 			}
 		}
 	}
+	tasks, groups := groupsOf(idx, tools, false)
 	var out []Copy
-	for _, dir := range DispatcherDirs {
-		rel := TasksDir + "/" + dir + "/_default"
+	for _, dir := range groups {
+		rel := tasks + "/" + dir + "/_default"
 		tool := ships[rel+".py"]
 		if tool == "" || listed[rel] || manifest.Linked(root, rel) {
 			continue
@@ -219,8 +243,29 @@ func TaskProblems(root, manifest string, show func(string) string) error {
 }
 
 // partRe is the name of a part that a dispatcher runs, as own_tasks of the
-// helpers finds it.
+// helpers finds it: the fallback when no tool declares part_pattern.
 var partRe = regexp.MustCompile(`^[0-9][0-9]-.`)
+
+// partRule gives the part_pattern of the catalog <idx> and the tool that
+// declares it, else partRe and "".
+func partRule(idx *source.Index) (*regexp.Regexp, string) {
+	if idx != nil {
+		if re, tool := idx.PartRule(); re != nil {
+			return re, tool
+		}
+	}
+	return partRe, ""
+}
+
+// UnnamedWarning gives the warning of check for the file <shown>, a result
+// of UnnamedParts with the catalog <idx> (D6).
+func UnnamedWarning(idx *source.Index, shown string) string {
+	re, tool := partRule(idx)
+	if tool == "" {
+		return shown + " has no NN- name, so its dispatcher does not run it - rename it to NN-<name>"
+	}
+	return shown + " has no name that matches " + re.String() + " (part_pattern of " + tool + "), so its dispatcher does not run it"
+}
 
 // dependsRe is a `#MISE depends` line of a task file.
 var dependsRe = regexp.MustCompile(`^#\s*\[?MISE\]?\s+depends\s*=(.*)$`)
@@ -229,16 +274,22 @@ var dependsRe = regexp.MustCompile(`^#\s*\[?MISE\]?\s+depends\s*=(.*)$`)
 var quotedRe = regexp.MustCompile(`"([^"]*)"|'([^']*)'`)
 
 // UnnamedParts gives each executable file in a dispatcher folder of the repo
-// <root> (DispatcherDirs) without an NN- name, relative to <root>, sorted: a
-// dispatcher does not run it (D15). A name that starts with `_` is not a
-// part, and neither is a file whose task name the `#MISE depends` of another
-// file in the same folder names (D18). The task name of a `.py` file is its
-// file name without `.py`, as mise gives it. The output keeps the file name.
-func UnnamedParts(root string) []string {
+// <root> without a name that matches the part rule, relative to <root>,
+// sorted: a dispatcher does not run it (D15). The folders are the groups of
+// dispatches of each tool of the catalog <idx>, below its tasks root, and
+// the rule its part_pattern; with no declared key, or a nil <idx>, they are
+// DispatcherDirs below TasksDir and the NN- rule. A name that starts with
+// `_` is not a part, and neither is a file whose task name the `#MISE
+// depends` of another file in the same folder names (D18). The task name of
+// a `.py` file is its file name without `.py`, as mise gives it. The output
+// keeps the file name.
+func UnnamedParts(root string, idx *source.Index) []string {
 	root = strings.TrimSuffix(root, "/")
+	tasks, groups := groupsOf(idx, nil, true)
+	re, _ := partRule(idx)
 	var out []string
-	for _, d := range DispatcherDirs {
-		dir := root + "/" + TasksDir + "/" + d
+	for _, d := range groups {
+		dir := root + "/" + tasks + "/" + d
 		entries, err := os.ReadDir(dir)
 		if err != nil {
 			continue
@@ -254,7 +305,7 @@ func UnnamedParts(root string) []string {
 			for _, n := range dependsOf(p) {
 				named[n] = true
 			}
-			if strings.HasPrefix(e.Name(), "_") || partRe.MatchString(e.Name()) || info.Mode().Perm()&0o111 == 0 {
+			if strings.HasPrefix(e.Name(), "_") || re.MatchString(e.Name()) || info.Mode().Perm()&0o111 == 0 {
 				continue
 			}
 			cands = append(cands, e.Name())
@@ -262,7 +313,7 @@ func UnnamedParts(root string) []string {
 		task := strings.ReplaceAll(d, "/", ":")
 		for _, n := range cands {
 			if !named[task+":"+strings.TrimSuffix(n, ".py")] {
-				out = append(out, TasksDir+"/"+d+"/"+n)
+				out = append(out, tasks+"/"+d+"/"+n)
 			}
 		}
 	}
