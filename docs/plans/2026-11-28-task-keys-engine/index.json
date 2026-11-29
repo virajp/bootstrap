@@ -407,5 +407,8 @@
   },
   "gaps": [],
   "overrides": [],
-  "run": {}
+  "run": {
+    "worktree": ".worktrees/all-2026-11-30-0009",
+    "log": "~/Library/Caches/vwf/bootstrap/2026-11-28-task-keys-engine.jsonl"
+  }
 }
