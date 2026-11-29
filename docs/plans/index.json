@@ -36,6 +36,44 @@
       "backlog_pieces": [
         "B31"
       ]
+    },
+    {
+      "id": "2026-11-29-mise-keys-engine",
+      "folder": "docs/plans/2026-11-29-mise-keys-engine",
+      "kind": "change",
+      "title": "The engine reads the mise env names, the main env and the mise runner from tools.toml",
+      "target_repo": null,
+      "priority": 30,
+      "status": "APPROVED",
+      "started": "",
+      "ended": "",
+      "gaps": null,
+      "requires": [
+        "2026-11-28-task-keys-catalog"
+      ],
+      "backlog": [],
+      "backlog_pieces": [
+        "B31"
+      ]
+    },
+    {
+      "id": "2026-11-29-mise-keys-catalog",
+      "folder": "docs/plans/2026-11-29-mise-keys-catalog",
+      "kind": "change",
+      "title": "The mise tools declare the env names, the main env and the runner, and the engine drops its fallbacks",
+      "target_repo": null,
+      "priority": 40,
+      "status": "APPROVED",
+      "started": "",
+      "ended": "",
+      "gaps": null,
+      "requires": [
+        "2026-11-29-mise-keys-engine"
+      ],
+      "backlog": [],
+      "backlog_pieces": [
+        "B31"
+      ]
     }
   ]
 }
