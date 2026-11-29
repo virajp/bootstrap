@@ -1,0 +1,382 @@
+{
+  "format": 1,
+  "type": "vwf-change-plan",
+  "title": "The engine reads the mise env names, the main env and the mise runner from tools.toml",
+  "requires": [
+    "docs/plans/2026-11-28-task-keys-catalog"
+  ],
+  "source": [
+    "B31"
+  ],
+  "backlog": [],
+  "backlog_pieces": [
+    "B31"
+  ],
+  "gaps_of": [],
+  "execution": "teams",
+  "status": {
+    "state": "APPROVED",
+    "detail": "APPROVED 2026-11-30 by the user"
+  },
+  "consent": {
+    "merge": true,
+    "end_all_run": false
+  },
+  "gates": {
+    "unit": [
+      "mise x -- mise run code:format --all"
+    ],
+    "wave": [
+      "mise x -- mise run code:lint --all"
+    ],
+    "plan": [
+      "mise x -- mise run code:precommit --all",
+      "env CLAUDE_PLUGINS_CLONE=$HOME/Projects/github.com/virajp/claude-plugins mise x -- mise run test"
+    ],
+    "keeps": [
+      {
+        "id": "K1",
+        "check": "After U2: in cli/, build the engine of the tree (mise x -- go build -o <scratch>/bootstrap ./cmd/bootstrap). Build the engine of the branch base too: git archive <base> cli | tar -x -C <scratch>/base, then in <scratch>/base/cli, mise x -- go build -o <scratch>/bootstrap-base ./cmd/bootstrap. In this worktree (a consumer of its own base pack; --dry-run and lsp write nothing), run <scratch>/bootstrap sync --dry-run and <scratch>/bootstrap lsp --json with BOOTSTRAP_CLONE at this worktree, then the same two commands with <scratch>/bootstrap-base and the same BOOTSTRAP_CLONE. No tool of repo/tools/ declares env_names, main_env or [runner] yet. The installed engine is not used: it can refuse keys of the catalog of the tree. (Round 4; user, 2026-11-30: 'accept all six'.)",
+        "pass": "Both runs of each command exit 0 and give the same output (the planned files, the env files mise.dev.toml and mise.ci.toml, and the lspServers with command mise and args x -- <server>): the fallback works."
+      },
+      {
+        "id": "K2",
+        "check": "After U2: mise x -- go test ./e2e/mac/ in the worktree root, with the tree engine (the harness builds it).",
+        "pass": "Green: the install message of the mise check and the bootstrap step texts are the same as today (e2e/mac/sync_test.go pins them)."
+      }
+    ]
+  },
+  "after_landing": [
+    {
+      "id": "A1",
+      "step": "In the main checkout, on a clean main after the landing: mise run setup:configs",
+      "mode": "run",
+      "notes": "The self-sync of CLAUDE.md step 4 (standing consent). This plan changes no file of repo/tools/ or macos/tools/, so the sync can write only bootstrap_commit."
+    },
+    {
+      "id": "A2",
+      "step": "plan-management archive docs/plans/2026-11-29-mise-keys-engine, only when the gaps list of this folder has no open entry",
+      "mode": "run",
+      "notes": "The standing consent: archive only with no open gap."
+    }
+  ],
+  "release_levels": [
+    {
+      "id": "bootstrap",
+      "level": "MINOR",
+      "reason": "New engine behaviour: tools.toml accepts env_names, main_env and [runner], and the engine reads them. The catalog folder 2026-11-29-mise-keys-catalog needs this release, because an older engine refuses [runner] on the Mac side."
+    }
+  ],
+  "dependencies": [],
+  "units": [
+    {
+      "id": "U1",
+      "title": "Parse and check env_names, main_env and [runner]",
+      "wave": 1,
+      "file": "01-source.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "cli/internal/source/",
+        "cli/internal/selection/form_test.go",
+        "e2e/mac/mac_test.go"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U2",
+      "title": "Read the keys in the env rules, misegen, the defaults, lsp, the runner calls and the Mac sync",
+      "wave": 2,
+      "file": "02-readers.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "cli/internal/misegen/",
+        "cli/internal/repo/",
+        "cli/internal/selection/",
+        "cli/internal/schema/",
+        "cli/internal/core/",
+        "cli/internal/values/",
+        "cli/internal/cli/",
+        "cli/internal/scripts/",
+        "cli/internal/macos/",
+        "cli/internal/tui/"
+      ],
+      "depends_on": [
+        "U1"
+      ],
+      "waits": "It reads the index fields that U1 adds to cli/internal/source (Manifest and Index).",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U3",
+      "title": "Review: the mise keys and their readers",
+      "wave": 3,
+      "file": "03-review.md",
+      "kind": "review",
+      "model": "opus",
+      "owns": [],
+      "depends_on": [
+        "U1",
+        "U2"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0,
+      "range": {
+        "from": "",
+        "to": ""
+      }
+    },
+    {
+      "id": "U4",
+      "title": "Docs",
+      "wave": 4,
+      "file": "04-docs.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "docs/design/mise.md",
+        "docs/design/tools.md",
+        "docs/design/cli.md",
+        "docs/design/mac.md",
+        "docs/design/repo.md",
+        "docs/design/bootstrap-config.md",
+        "CLAUDE.md",
+        "README.md"
+      ],
+      "depends_on": [
+        "U1",
+        "U2",
+        "U3"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U5",
+      "title": "Gates",
+      "wave": 5,
+      "file": "05-gates.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "cli/internal/source/testdata/toml-yq.golden"
+      ],
+      "depends_on": [
+        "U4"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    }
+  ],
+  "waves": [
+    {
+      "id": "W1",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W2",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W3",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W4",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W5",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    }
+  ],
+  "shared_files": [
+    {
+      "id": "S1",
+      "file": "docs/design/*.md, CLAUDE.md, README.md",
+      "why": "the docs that this folder falsifies; docs/sync/tools/mise.md and docs/setup/tools.md describe the keys of the mise tools, which change only in the catalog folder",
+      "owner": "U4"
+    },
+    {
+      "id": "S2",
+      "file": "cli/internal/source/testdata/toml-yq.golden",
+      "why": "the golden reads only repo/ and macos/ (cli/internal/source/toml_test.go); this folder changes neither, so U5 expects no change",
+      "owner": "U5"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "decision": "What does plan 2 (T2, T3) move out of the engine?",
+      "ruling": "mise stays the one fixed config format and task runner of the engine, as the 'tool calls' table of docs/design/cli.md says. Only the values move to the mise tool of each side: the env names, the main env, the mise commands of the engine and the own folder. misegen keeps the mise format: the section classes $entry, $folder and $devonly, the locked override keys, the computed depends and requires_found, the conf.d/<tool>/mise.<env>.toml layout and the mise and mise_env override tables, as internal/format keeps TOML and YAML. User, 2026-11-29: 'ok' (to option A).",
+      "rejected": "the engine agnostic of mise too (mise as one generator of several, the catalog declares the section classes and the layout); T2 only, T3 to the backlog",
+      "units": [
+        "U4"
+      ]
+    },
+    {
+      "id": "D2",
+      "decision": "How does the catalog declare the env model?",
+      "ruling": "Two top-level keys of the repo mise tool: env_names = [\"dev\", \"ci\"], the allowed env names in the order of the files, and main_env = \"dev\". main_env has five roles: it must be in environments; it is the default of environments; it is the default envs of a mise tool with no envs; it is the one env that gets the $devonly sections; it is the env of the LSP servers of bootstrap lsp. Only one tool of the side declares each key (as tasks_root, plan 1 D5); a second one is an error of the catalog. The Mac side refuses both keys, because it has no envs. User, 2026-11-29: 'yes' (to option A).",
+      "rejected": "one key for each role (required_env, a default for mise tools, devonly_env); env_names only, with dev fixed as the main env",
+      "units": [
+        "U1",
+        "U2"
+      ]
+    },
+    {
+      "id": "D3",
+      "decision": "How does the catalog declare the mise commands of the engine?",
+      "ruling": "A [runner] table on the mise tool of each side; each command is a list of arguments. Both sides: exec = [\"mise\", \"x\", \"--\"], the prefix of each tool call of the engine (the formatter which and bash -c, the scripts env -0 and bash, the command of each bootstrap lsp server). Repo: tasks = [\"mise\", \"tasks\", \"ls\", \"--json\", \"--no-global\", \"--hidden\"], the task list of describe. Mac: path = \"~/.local/bin/mise\" and install_hint = \"curl https://mise.run | sh\", the mise check of the Mac sync, and bootstrap = [\"mise\", \"bootstrap\", \"--yes\"], the step after a Mac sync. --no-bootstrap stays a flag of the engine. User, 2026-11-29: 'yes' (to option A).",
+      "rejected": "the commands as keys of [hints] (hints are text for a person); exec only, the other commands stay the tool-calls contract",
+      "units": [
+        "U1",
+        "U2"
+      ]
+    },
+    {
+      "id": "D4",
+      "decision": "Who owns the zz- folders and the conf.d path?",
+      "ruling": "own_folder in [runner] of the mise tool of each side: \"zz-repo\" on the repo side, \"zz-macos\" on the Mac side. The engine checks that no tool folder sorts after it or has its name (source/check.go today), and on the Mac side writes the own file conf.d/<own_folder>/mise.toml from the [mise.*] tables of macos.toml. The conf.d path and the file names mise.<env>.toml stay in misegen: they are the mise format (D1). User, 2026-11-29: 'yes' (to option A).",
+      "rejected": "declare conf_dir too (mise reads only that path); the zz- names stay in the engine",
+      "units": [
+        "U1",
+        "U2"
+      ]
+    },
+    {
+      "id": "D5",
+      "decision": "What mise knowledge stays in the engine? (planner)",
+      "ruling": "MISE_PROJECT_ROOT stays: the engine reads it to find the repository, the values folder and through them the clone, before any catalog can open (cli/internal/core/core.go, cli/internal/cli/values.go). The hints 'mise is not available - install it from https://mise.run' of cli/internal/core/core.go and cli/internal/repo/repo.go stay: they print before the catalog opens. 'mise ls --global --installed --json' (cli/internal/core/packages.go) stays for plan 7 (T7, the Mac packages). The oldform package stays for plan 8. The catalog scripts that set or test MISE_ENV=dev (repo/tools/docker/tasks/setup-external-*.py, repo/tools/mise/tasks/code-lsp-check.py) are catalog data, not engine code: no change.",
+      "rejected": "read them from the catalog (not possible before the catalog opens)",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D6",
+      "decision": "Which side accepts which key, and how is a value checked? (planner)",
+      "ruling": "Repo side: env_names, main_env, and [runner] with exec, tasks and own_folder. Mac side: [runner] with exec, path, install_hint, bootstrap and own_folder. The Mac side refuses env_names and main_env with the message of a repo-only key (source/check.go macosRules, 'is for repo tools only'); each side refuses a [runner] key of the other side, and an unknown [runner] key, with an error that names the key and the tool. Only one tool of a side declares env_names, main_env and each [runner] key; a second owner is an error that names both tools. env_names: a non-empty list of distinct names, each [a-z][a-z0-9-]*. main_env: a name of env_names; env_names and main_env come together, one without the other is an error. exec, tasks and bootstrap: a non-empty list of non-empty strings. path: a string that starts with '~/' and has more than that. install_hint: a non-empty string. own_folder: one path segment [a-z0-9][a-z0-9-]*. The Mac message for an unknown top-level key (cli/internal/source/check.go, the list of Mac keys) gains [runner]; U1 changes the tests that pin it (cli/internal/selection/form_test.go, e2e/mac/mac_test.go). The same tool declares env_names and main_env; when two tools declare them, the catalog has the error 'env_names and main_env must be in the same tool: <tool a> declares env_names, <tool b> declares main_env'. The Mac mise check matches path as today: the real path of the mise on PATH must end with the part of path after '~' (/.local/bin/mise for ~/.local/bin/mise); it does not expand '~/' to HOME, so the e2e shim at <tmp>/shim/.local/bin/mise still passes. (Round 1; user, 2026-11-29: 'A for both'.) path and install_hint come together; one without the other is an error of the catalog that names the tool and the missing key. (Round 4; user, 2026-11-30: 'accept all six'.)",
+      "rejected": "accept all keys on both sides; one owner rule for the whole [runner] table",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D7",
+      "decision": "What does the engine do when no tool declares a key? (planner)",
+      "ruling": "Engine folder: a missing key gives the value of today (env_names dev, ci; main_env dev; exec mise x --; tasks mise tasks ls --json --no-global --hidden; path ~/.local/bin/mise; install_hint curl https://mise.run | sh; bootstrap mise bootstrap --yes; own_folder zz-repo and zz-macos), so no consumer sees a change. Catalog folder: no env_names and main_env means the repo side has no envs, as the Mac side today: the sync writes no mise.<env>.toml, and a values file with a name in environments or env stops with the message that the name is not one of the (empty) list; no exec means that the engine runs each tool directly (the formatter command found with exec.LookPath, the scripts with bash and the environment of the engine, an LSP server with its own command); no tasks means that describe lists no task and no port is present; no path means no mise check; no bootstrap means no bootstrap step (as --no-bootstrap); no own_folder means no sort check on the repo side, and on the Mac side no own file, where own [mise.*] tables in macos.toml stop the sync with an error that names [runner] own_folder. User, 2026-11-29: approved at the shape gate. The sort check of own_folder moves from before the load loop of the manifests (today) to right after it, before each rule error, because own_folder is known only after the manifests load; a load error of a tool now comes before the sort error. U2 regenerates a late-folder golden of cli/internal/selection/testdata/ that changes only by that order, and reports any other change as a QUESTION. Each fallback literal of D7 stays in the file that holds it today (for example the install_hint fallback in cli/internal/macos/sys.go), so the allow list of TestEngineNamesNoTool does not change: the accessors of cli/internal/source/ give the declared value and whether a tool declared it, and the readers apply the fallback. (Round 2 and round 3, planner.)",
+      "rejected": "an error for each missing key",
+      "units": [
+        "U1",
+        "U2"
+      ]
+    },
+    {
+      "id": "D8",
+      "decision": "Where do the defaults and the messages get the names? (planner)",
+      "ruling": "The default of environments (cli/internal/schema/schema.go) and the line that init writes (cli/internal/core/plan.go, environments = [\"dev\"]) take [main_env] when the catalog index is open; without an index, the engine folder uses [\"dev\"] and the catalog folder gives no default (init writes no environments line). The messages keep their text of today with the declared names: 'is not one of dev, ci' joins env_names with ', '; 'must include dev', 'has no dev - each tool must be in dev', 'lists no environments - using dev only' name main_env; the examples env = [\"dev\", \"ci\"] and default_envs = [\"dev\", \"ci\"] quote env_names; the usage example env = [\"dev\"] of cli/internal/values/values.go names main_env. The gomplate templates of cli/internal/misegen/templates.go get env_names and main_env as data, in place of coll.Slice \"dev\" \"ci\" and eq $env \"dev\". The Mac messages of [runner]: the mise check prints 'mise must be installed with `<install_hint>` at <path>, not from a package manager (found: <real path>)', where 'mise' is the base name of path; the bootstrap step prints 'Running <bootstrap joined by spaces>', and '<words> failed with exit code <n>' and '<words> done', where <words> are the arguments before the first one that starts with '-'. With the declared values of today each text is the same as today. User, 2026-11-29: approved at the shape gate. When no mise is on PATH, the found part reads 'no <base name of path> on PATH' ('no mise on PATH' today). (Round 2, planner.)",
+      "rejected": "keep the fixed default and texts",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D9",
+      "decision": "When does each reader get the catalog index? (planner)",
+      "ruling": "Repo sync: it opens the index (s.src.Open() in cli/internal/repo/repo.go) before readEnvs, which runs before the open today. Repo check: it opens the index before its envs stage when BOOTSTRAP_CLONE is set, the same open that plan 1 (D10 of 2026-11-28-task-keys-engine) adds before old-forms, moved one stage earlier; when the index cannot open, the envs and env-rules stages use the fallback of the folder (engine folder: dev, ci and dev; catalog folder: they check only that environments is a list of strings and that each env names an env of environments, and run no name or main_env rule). Mac sync: checkMise runs after the Mac index opens (cli/internal/macos/macos.go, s.src.Open()), not before the clone check. Each other reader already has the index: the formatter calls and the scripts.Runner (built from the index of the side; Runner gains the exec prefix), describe (core.TaskNames gains the tasks command), bootstrap lsp (sel.Idx), the Mac bootstrap step, misegen (its caller passes the names). A reader that cannot reach the index returns a QUESTION.",
+      "rejected": "read the keys in a second, early pass of each tools.toml",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D10",
+      "decision": "How do the engine change and the catalog change land? (planner)",
+      "ruling": "As plan 1 (D8 of 2026-11-28-task-keys-engine): two folders, with a release by hand between them. The engine folder 2026-11-29-mise-keys-engine accepts and reads each new key and keeps the value of today when no tool declares it. The user cuts a release. The catalog folder 2026-11-29-mise-keys-catalog declares the keys and drops the fallbacks. User, 2026-11-29: approved at the shape gate.",
+      "rejected": "one folder",
+      "units": [
+        "U1",
+        "U2"
+      ]
+    },
+    {
+      "id": "D11",
+      "decision": "Is a review unit needed? (planner)",
+      "ruling": "Yes: the folder lands runnable Go code of the engine in cli/internal/. U3 covers U1 and U2.",
+      "rejected": "the wave review only",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D12",
+      "decision": "Execution mode and model (planner, stated)",
+      "ruling": "execution teams; model opus for each unit.",
+      "rejected": "solo",
+      "units": []
+    }
+  ],
+  "stages": {
+    "renders": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "acceptance": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "ux": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "reconcile": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    }
+  },
+  "gaps": [],
+  "overrides": [],
+  "run": {}
+}
