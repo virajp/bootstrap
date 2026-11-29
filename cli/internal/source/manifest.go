@@ -3,6 +3,7 @@ package source
 import (
 	"fmt"
 	"os"
+	"regexp"
 	"strings"
 	"unicode"
 
@@ -129,6 +130,8 @@ type Manifest struct {
 	// PartPattern is `part_pattern` (repo side): the regular expression of
 	// the name of a part of a group; empty when unset or not valid.
 	PartPattern string
+	// partRe is the compiled PartPattern; nil when PartPattern is empty.
+	partRe *regexp.Regexp
 	// Hints holds the keys of [hints]; nil when the table is unset or empty.
 	Hints map[string]string
 

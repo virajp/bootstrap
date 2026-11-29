@@ -71,10 +71,10 @@ func (m *Manifest) taskKeys(side Side) []string {
 			p, isStr := v.(string)
 			if !isStr || p == "" {
 				add("part_pattern must be a regular expression that is not empty")
-			} else if _, err := regexp.Compile(p); err != nil {
+			} else if re, err := regexp.Compile(p); err != nil {
 				add("part_pattern '%s' is not a regular expression: %v", p, err)
 			} else {
-				m.PartPattern = p
+				m.PartPattern, m.partRe = p, re
 			}
 		}
 	}
@@ -173,7 +173,7 @@ func (x *Index) taskKeyOwners() []*fail.Error {
 			if x.PartPatternOwner != "" {
 				dup("part_pattern", x.PartPatternOwner, tool)
 			} else {
-				x.PartPatternOwner, x.partRe = tool, regexp.MustCompile(m.PartPattern)
+				x.PartPatternOwner, x.partRe = tool, m.partRe
 			}
 		}
 		for _, k := range HintKeys {

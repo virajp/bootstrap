@@ -83,9 +83,9 @@
       "waits": "",
       "status": "green",
       "started": "2026-11-29T18:43:10.842Z",
-      "ended": "2026-11-29T18:47:36.976Z",
+      "ended": "2026-11-29T19:35:47.670Z",
       "commit": "a045857",
-      "rounds": 1
+      "rounds": 2
     },
     {
       "id": "U2",
@@ -129,14 +129,14 @@
         "U2"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-11-29T19:06:09.917Z",
       "ended": "",
       "commit": "",
-      "rounds": 0,
+      "rounds": 1,
       "range": {
-        "from": "",
-        "to": ""
+        "from": "5d6cb5c",
+        "to": "4132f6d"
       }
     },
     {
@@ -202,8 +202,8 @@
     },
     {
       "id": "W3",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-11-29T19:06:09.882Z",
       "ended": ""
     },
     {
@@ -378,6 +378,24 @@
       "ruling": "No. The lines mise x -- mise run code:format --all, code:lint --all and code:precommit --all are the lines of the archived plans of this repository (for example 2026-11-28-mac-tools-doc-audit), which ran green: mise passes the flags after the task name to the task.",
       "rejected": "mise run <task> -- --all",
       "units": []
+    },
+    {
+      "id": "D21",
+      "decision": "Q1: Once a tool declares a non-default tasks_root, oldform.Parts (copies.go:58) still trims the fixed TasksDir from a target U1 already moved, so migrate stops removing old copies of the test parts. Fix Parts now, or leave it to plan 8?",
+      "ruling": "Trim idx.TasksRoot() in Parts now (one line in copies.go, U2 Owns), keep copyPlaces on the old TasksDir as D13 rules: old copies still found under any declared root. User, 2026-11-30.",
+      "rejected": "Leave copies.go alone until plan 8 and record the limit; Refuse a tasks_root other than .config/mise/tasks until plan 8",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D22",
+      "decision": "Q2: contract takes the cache lock through core.OpenClone and takeLock waits with no limit, with no wait note (D4), so contract can block silently during a sync. Should its lock wait have a limit?",
+      "ruling": "Add a lock-wait limit to CloneOptions that only contract uses (for example 5 s); after it, contract gives the fallback ports and the one D4 warning (another sync holds the clone): contract never hangs, D4 output rules kept. User, 2026-11-30.",
+      "rejected": "Keep the unlimited wait; Read the cache without the lock when a cached clone exists, fetch only when none exists",
+      "units": [
+        "U2"
+      ]
     }
   ],
   "stages": {
