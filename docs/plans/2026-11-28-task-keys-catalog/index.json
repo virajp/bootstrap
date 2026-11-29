@@ -16,7 +16,7 @@
   "execution": "teams",
   "status": {
     "state": "RUNNING",
-    "detail": "RUNNING since 2026-11-29T21:52:57Z in .worktrees/all-2026-11-30-0009"
+    "detail": "RUNNING — every unit green (U1 182fa44, U2 c75c2e1, U3 clean, U4 dab5cb4, U5 be3dca6), plan gate green, K1 green; waiting on Q1 (keep K2 second run unreachable) in .worktrees/all-2026-11-30-0009"
   },
   "consent": {
     "merge": true,
@@ -190,7 +190,7 @@
       "status": "green",
       "started": "2026-11-29T22:18:33.773Z",
       "ended": "2026-11-29T22:23:16.246Z",
-      "commit": "",
+      "commit": "be3dca6",
       "rounds": 1
     }
   ],
@@ -221,9 +221,9 @@
     },
     {
       "id": "W5",
-      "status": "running",
+      "status": "green",
       "started": "2026-11-29T22:18:33.739Z",
-      "ended": ""
+      "ended": "2026-11-29T22:24:16.887Z"
     }
   ],
   "shared_files": [
