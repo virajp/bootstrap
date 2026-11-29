@@ -1,0 +1,48 @@
+# Security review: branch all-2026-11-30-0009 (cde40b7...HEAD)
+
+Scope: 34 files, +348/-281. Commits c75c2e1 (refactor: the engine has no fixed
+list of task groups, ports or task commands), 182fa44 (ops: the tools declare
+their task groups, ports and hints, and test:go is a part of test), 736a70b
+(merge), f706ff0 (docs: plan state).
+
+Note: the engine's own git preamble read the main checkout (clean, empty
+diff); the review was done on the worktree's branch delta against the base
+cde40b7.
+
+Areas examined:
+
+- `cli/internal/source/taskkeys.go`: task targets now are
+  `tasksRoot + "/" + key`. `tasks_root` is still validated by `tasksRootOK`
+  (no `.`/`..` part, clean relative path), and the `[tasks]` keys keep their
+  existing validation, so no new path traversal into the target. A missing
+  `tasks_root` is now an error per entry rather than a silent default.
+- `cli/internal/source/inventory.go`: the target function returns the key
+  relative to the root; the move below `tasks_root` happens in
+  `taskKeyOwners`. No new write path.
+- `cli/internal/oldform/tasks.go` / `copies.go`: removal of the fixed
+  dispatcher list, the NN- fallback regexp and the `#MISE depends` file
+  parser. `UnnamedParts` only lists file names below the declared groups;
+  it reads nothing and runs nothing. Removing `dependsOf` removes a file read,
+  not adds one.
+- `cli/internal/cli/cli.go`, `cli/internal/contract/contract.go`: the port
+  fallback becomes an empty list. Output only.
+- `cli/internal/macos/macos.go`, `cli/internal/repo/repo.go`,
+  `cli/internal/repo/rules.go`, `cli/internal/tui/review.go`: message text
+  and the `next` hint, which the engine only prints (never executes); the
+  hint comes from the trusted bootstrap clone.
+- `repo/tools/*/tools.toml`, `macos/tools/mise/tools.toml`,
+  `macos/fixtures/...`: declarative data (ports, part_pattern, tasks_root,
+  dispatches, hints). `part_pattern` is a regexp from the trusted clone
+  (regex injection/DoS excluded).
+- `.config/mise/tasks/test/10-go.py`, `50-local.py`: rename plus a USAGE flag
+  and the removal of a depends line. No new command construction.
+- Test files: excluded per the rules.
+
+Candidate findings: none. No change adds a new input source, a new command
+execution, a new file write outside the validated target root, a new
+deserialization path or new secret handling. No candidate reached the
+false-positive filter stage, so no filter sub-tasks ran.
+
+# Result
+
+No high-confidence security vulnerabilities found in this branch delta.

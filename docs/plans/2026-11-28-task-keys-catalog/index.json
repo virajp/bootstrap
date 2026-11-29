@@ -114,7 +114,7 @@
       "status": "green",
       "started": "2026-11-29T21:55:58.153Z",
       "ended": "2026-11-29T22:07:26.626Z",
-      "commit": "",
+      "commit": "c75c2e1",
       "rounds": 1
     },
     {
@@ -130,14 +130,14 @@
         "U2"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-11-29T22:10:04.243Z",
+      "ended": "2026-11-29T22:11:17.290Z",
       "commit": "",
-      "rounds": 0,
+      "rounds": 1,
       "range": {
-        "from": "",
-        "to": ""
+        "from": "cde40b7",
+        "to": "c75c2e1"
       }
     },
     {
@@ -203,15 +203,15 @@
     },
     {
       "id": "W2",
-      "status": "running",
+      "status": "green",
       "started": "2026-11-29T21:55:58.120Z",
-      "ended": ""
+      "ended": "2026-11-29T22:09:53.571Z"
     },
     {
       "id": "W3",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-11-29T22:10:04.208Z",
+      "ended": "2026-11-29T22:11:27.787Z"
     },
     {
       "id": "W4",
