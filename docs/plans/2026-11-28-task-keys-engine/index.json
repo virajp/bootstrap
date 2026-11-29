@@ -160,11 +160,11 @@
         "U3"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-11-29T20:26:36.361Z",
+      "ended": "2026-11-29T20:30:13.616Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 3
     },
     {
       "id": "U5",
@@ -208,8 +208,8 @@
     },
     {
       "id": "W4",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-11-29T20:26:36.324Z",
       "ended": ""
     },
     {
@@ -427,10 +427,10 @@
       "ended": "2026-11-29T20:25:54.209Z"
     },
     "reconcile": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "skipped: no covers (no stamps) and no code unit (nothing to persist); no Reconcile commit",
       "started": "",
-      "ended": ""
+      "ended": "2026-11-29T20:26:36.122Z"
     }
   },
   "gaps": [

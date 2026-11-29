@@ -94,7 +94,7 @@ Each section below gives these items for one tool:
   follow. `<backup>/` starts the target of a `root = "backup"` entry: a real
   file in the backup clone, the key `backup` of `macos.toml`.
 - **Tasks:** each task file below `~/.config/mise/tasks/`. `library` marks a
-  library of `_scripts/`, which is not a task.
+  library, on any path, which is not a task.
 - **Scripts:** the scripts in `scripts/` of the tool. The sync runs them, and
   does not copy them.
 - **Contributes to `<tool>`:** the keys that the tool adds to the values of

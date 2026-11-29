@@ -500,8 +500,11 @@ shows at once.
    of a test port), the schema of `repo.toml`, `tools.toml` and
    `releases.toml` (an unknown key is code 2), `environments`, `env`, the
    structure of `[overrides]`, the members and the folder of each
-   `[projects.<name>]`. A task without an `NN-` name in the folder of a
-   dispatcher is a warning.
+   `[projects.<name>]`. A task without a part name in the folder of a group
+   is a warning. When `BOOTSTRAP_CLONE` is a clone, the groups and the part
+   rule are the `dispatches` and the `part_pattern` of the catalog; else, or
+   while no tool declares them, the fixed groups and the `NN-` rule (see
+   [tools.md](tools.md#the-task-keys)).
 2. With a clone, the rules of the clone: the selection, the values of the tools
    (with the derive scripts), the questions without an answer, the check
    script of each selected tool, and the `projects` list of each tool: its
