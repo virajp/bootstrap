@@ -117,6 +117,20 @@ func TestUnnamedPartsPyName(t *testing.T) {
 	}
 }
 
+// TestUnnamedPartsPyBeside: a `.py` file next to a file of the same name
+// without the extension keeps `.py` in its task name, as mise and own_tasks
+// give it, so p1-ok.py does not match a pattern that p1-ok matches.
+func TestUnnamedPartsPyBeside(t *testing.T) {
+	idx := declaredIndexWith(t, "^p[0-9]-[a-z]+$", "")
+	root := t.TempDir()
+	rootFile(t, root, "t/tasks/grp/p1-ok", "#!/bin/bash\n", 0o755)
+	rootFile(t, root, "t/tasks/grp/p1-ok.py", "#!/bin/bash\n", 0o755)
+	want := []string{"t/tasks/grp/p1-ok.py"}
+	if got := UnnamedParts(root, idx); !reflect.DeepEqual(got, want) {
+		t.Errorf("unnamed %v, want %v", got, want)
+	}
+}
+
 // TestPartsDeclaredRoot: the task of a part is its target below the declared
 // tasks root (D21), and its old copies stay below the old TasksDir (D13).
 func TestPartsDeclaredRoot(t *testing.T) {

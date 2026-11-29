@@ -112,9 +112,9 @@
       "waits": "It reads the index fields that U1 adds to cli/internal/source (Index and Manifest).",
       "status": "green",
       "started": "2026-11-29T18:50:18.349Z",
-      "ended": "2026-11-29T19:41:14.998Z",
-      "commit": "1bc947d",
-      "rounds": 2
+      "ended": "2026-11-29T20:13:50.614Z",
+      "commit": "60abf78",
+      "rounds": 3
     },
     {
       "id": "U3",
@@ -133,10 +133,10 @@
       "started": "2026-11-29T19:06:09.917Z",
       "ended": "",
       "commit": "",
-      "rounds": 1,
+      "rounds": 2,
       "range": {
-        "from": "5d6cb5c",
-        "to": "4132f6d"
+        "from": "4132f6d",
+        "to": "60abf78"
       }
     },
     {
@@ -393,6 +393,15 @@
       "decision": "Q2: contract takes the cache lock through core.OpenClone and takeLock waits with no limit, with no wait note (D4), so contract can block silently during a sync. Should its lock wait have a limit?",
       "ruling": "Add a lock-wait limit to CloneOptions that only contract uses (for example 5 s); after it, contract gives the fallback ports and the one D4 warning (another sync holds the clone): contract never hangs, D4 output rules kept. User, 2026-11-30.",
       "rejected": "Keep the unlimited wait; Read the cache without the lock when a cached clone exists, fetch only when none exists",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D23",
+      "decision": "Q3: With the fallback part rule, 10-.py alone in its group folder gets a check warning because the engine matches the task name (10-) while own_tasks matches the file name. Should the engine accept a part when either its file name or its task name matches the pattern?",
+      "ruling": "Match the file name or the task name: no false warning for 10-.py, and p1-ok.py beside p1-ok is still checked against a $-anchored pattern. User, 2026-11-30.",
+      "rejected": "Keep the task-name match only; Match the file name only, as own_tasks does",
       "units": [
         "U2"
       ]

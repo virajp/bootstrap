@@ -281,8 +281,10 @@ var quotedRe = regexp.MustCompile(`"([^"]*)"|'([^']*)'`)
 // DispatcherDirs below TasksDir and the NN- rule. A name that starts with
 // `_` is not a part, and neither is a file whose task name the `#MISE
 // depends` of another file in the same folder names (D18). The task name of
-// a `.py` file is its file name without `.py`, as mise gives it. The output
-// keeps the file name.
+// a `.py` file is its file name without `.py` when no file of that name
+// without the extension exists, as mise gives it. A file is a part when its
+// file name, as own_tasks reads it, or its task name matches the rule (D23).
+// The output keeps the file name.
 func UnnamedParts(root string, idx *source.Index) []string {
 	root = strings.TrimSuffix(root, "/")
 	tasks, groups := groupsOf(idx, nil, true)
@@ -296,6 +298,10 @@ func UnnamedParts(root string, idx *source.Index) []string {
 		}
 		var cands []string
 		named := map[string]bool{}
+		names := map[string]bool{}
+		for _, e := range entries {
+			names[e.Name()] = true
+		}
 		for _, e := range entries {
 			p := filepath.Join(dir, e.Name())
 			info, err := os.Stat(p)
@@ -305,20 +311,30 @@ func UnnamedParts(root string, idx *source.Index) []string {
 			for _, n := range dependsOf(p) {
 				named[n] = true
 			}
-			if strings.HasPrefix(e.Name(), "_") || re.MatchString(strings.TrimSuffix(e.Name(), ".py")) || info.Mode().Perm()&0o111 == 0 {
+			if strings.HasPrefix(e.Name(), "_") || re.MatchString(e.Name()) || re.MatchString(taskName(e.Name(), names)) || info.Mode().Perm()&0o111 == 0 {
 				continue
 			}
 			cands = append(cands, e.Name())
 		}
 		task := strings.ReplaceAll(d, "/", ":")
 		for _, n := range cands {
-			if !named[task+":"+strings.TrimSuffix(n, ".py")] {
+			if !named[task+":"+taskName(n, names)] {
 				out = append(out, tasks+"/"+d+"/"+n)
 			}
 		}
 	}
 	sort.Strings(out)
 	return out
+}
+
+// taskName gives the task name of the file <name> of a folder with the
+// file names <names>, as mise and own_tasks give it: without `.py` when no
+// file of that name without the extension exists, else the file name.
+func taskName(name string, names map[string]bool) string {
+	if base, ok := strings.CutSuffix(name, ".py"); ok && !names[base] {
+		return base
+	}
+	return name
 }
 
 // dependsOf gives the task names of the `#MISE depends` lines of the file

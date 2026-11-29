@@ -667,7 +667,7 @@ func (a *app) contractIndex() (*source.Index, string) {
 	if err != nil {
 		msg := "the clone of bootstrap did not open, so the ports are the fixed list: " + oneLine(err)
 		if c.Warning != "" {
-			msg += "; " + c.Warning
+			msg += "; the fetch of the clone failed"
 		}
 		return nil, msg
 	}

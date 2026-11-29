@@ -195,7 +195,7 @@ func TestContractFetchWarning(t *testing.T) {
 	e := readEnvelope(t, stdout.String())
 	if code != fail.OK || stderr.String() != "" || len(e.Warnings) != 1 ||
 		!strings.Contains(e.Warnings[0].Message, "VERSION of the clone is not MAJOR.MINOR.PATCH") ||
-		!strings.HasSuffix(e.Warnings[0].Message, "; the fetch of the clone failed, so the cached clone of "+last+" is used") {
+		!strings.HasSuffix(e.Warnings[0].Message, "; the fetch of the clone failed") {
 		t.Errorf("code %d, envelope %+v, stderr %q", code, e, stderr.String())
 	}
 }

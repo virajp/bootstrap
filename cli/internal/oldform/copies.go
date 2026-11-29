@@ -17,8 +17,8 @@ import (
 // copies of the parts of the tool <tool> (D4, D5).
 func CopiesNote(tool string) string { return "remove old copies of the " + tool + " test parts" }
 
-// Part is one task of a tool with `replaces`: the path below TasksDir and
-// the hashes of its known old copies.
+// Part is one task of a tool with `replaces`: the path below the tasks root
+// of the index and the hashes of its known old copies.
 type Part struct {
 	Tool, Task string
 	Replaces   []string

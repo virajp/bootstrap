@@ -238,7 +238,11 @@ func (c *Clone) takeLock(limit time.Duration) error {
 			c.note(fmt.Sprintf("Waiting for another sync (pid %s) ...", pid))
 			waited = true
 		}
-		time.Sleep(time.Second)
+		wait := time.Second
+		if limit > 0 {
+			wait = min(wait, limit-time.Since(start))
+		}
+		time.Sleep(wait)
 	}
 	c.held = true
 	_ = os.WriteFile(c.lock+"/pid", []byte(strconv.Itoa(os.Getpid())+"\n"), 0o644)

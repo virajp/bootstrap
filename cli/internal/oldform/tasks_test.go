@@ -300,6 +300,17 @@ func TestUnnamedParts(t *testing.T) {
 	}
 }
 
+// TestUnnamedPartsFileName: under the fallback rule, 10-.py alone in its
+// folder is a part: its file name matches, as own_tasks reads it, though
+// its task name 10- does not (D23).
+func TestUnnamedPartsFileName(t *testing.T) {
+	root := t.TempDir()
+	taskFile(t, root, "test/10-.py", "#!/usr/bin/env python3\n", 0o755)
+	if got := UnnamedParts(root, nil); got != nil {
+		t.Errorf("unnamed %v, want none", got)
+	}
+}
+
 func writeManifest(t *testing.T, root, rows string) string {
 	t.Helper()
 	p := filepath.Join(root, "manifest.tsv")
