@@ -28,8 +28,8 @@
       "title": "The tools declare their task groups, ports, task root, part pattern and hints, and the engine drops its fixed lists",
       "target_repo": null,
       "priority": 20,
-      "status": "APPROVED",
-      "started": "",
+      "status": "RUNNING",
+      "started": "2026-11-29T20:49:12.355Z",
       "ended": "",
       "gaps": null,
       "requires": [
