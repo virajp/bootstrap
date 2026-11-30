@@ -35,7 +35,7 @@ const repoHead = "format = 3\nrepo_name = \"r\"\ncore_branches = [ \"main\", \"d
 
 func TestReadRepoSelection(t *testing.T) {
 	text := "format = 3\n[tools.b]\nenv = [ \"dev\", \"ci\" ]\nk = 1\n\n[tools.a]\n\n[overrides.tools.b]\nk = 2\n\n[overrides.mise.x]\nv = 1\n"
-	v, err := ReadRepo(folder(t, repoHead, text), "bootstrap")
+	v, err := ReadRepo(folder(t, repoHead, text), "bootstrap", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestReadRepoSelection(t *testing.T) {
 func TestReadRepoCompat(t *testing.T) {
 	repo := repoHead + "[commits]\nscopes = [ \"api\" ]\n[worktree]\nfiles = [ \"a.toml\" ]\n" +
 		"[branches.main]\nlanding = \"pr\"\nmerge_from = [ \"develop\" ]\n[branches.develop]\nlanding = \"direct-commit\"\n"
-	v, err := ReadRepo(folder(t, repo, "format = 3\n[tools.git]\n"), "bootstrap")
+	v, err := ReadRepo(folder(t, repo, "format = 3\n[tools.git]\n"), "bootstrap", "")
 	if err != nil {
 		t.Fatal(err)
 	}

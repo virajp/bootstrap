@@ -371,7 +371,7 @@ func (a *app) toolsGet(sd core.Side, k *valuesKey, raw, env *source.Obj, form st
 		ShownRoot:   sel.Idx.Source.ToolsShown(),
 		ShownValues: k.shown,
 		Overrides:   sel.Over,
-		Derive:      repo.Derive(sd.Root, sd.Values, c.Dir, a.stderr),
+		Derive:      repo.Derive(sd.Root, sd.Values, sel.Idx, a.stderr),
 	})
 	if err != nil {
 		return a.logErr(err)

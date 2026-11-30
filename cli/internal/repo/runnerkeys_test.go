@@ -1,0 +1,114 @@
+package repo
+
+import (
+	"bytes"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/virajp/bootstrap/cli/internal/fail"
+)
+
+// declaredKeys are the keys of the tool own of the declared clone: the
+// environments base and ship, with base as the main environment.
+const declaredKeys = "summary = \"A tool\"\ncategory = \"core\"\ndefault_envs = [\"base\", \"ship\"]\ndepends = []\nroot_only = false\nenv_names = [\"base\", \"ship\"]\nmain_env = \"base\"\n"
+
+// declaredClone writes a git clone with the tool own, which declares
+// env_names, main_env and <rest>.
+func declaredClone(t *testing.T, rest string) string {
+	t.Helper()
+	clone := t.TempDir()
+	writeFile(t, filepath.Join(clone, "cli", "VERSION"), "0.0.1\n")
+	writeFile(t, filepath.Join(clone, "repo", "categories.toml"), "[category.core]\ntitle = \"Core\"\n")
+	writeFile(t, filepath.Join(clone, "repo", "packs.toml"), "[pack.base]\n")
+	writeFile(t, filepath.Join(clone, "repo", "tools", "own", "tools.toml"), declaredKeys+rest)
+	for _, args := range [][]string{
+		{"init", "-q", "-b", "main"}, {"add", "-A"},
+		{"-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "c"},
+	} {
+		if out, err := exec.Command("git", append([]string{"-C", clone}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %s", args, out)
+		}
+	}
+	return clone
+}
+
+// TestCheckDeclaredEnvs: with BOOTSTRAP_CLONE, the envs and env-rules stages
+// of check read the environment names and the main environment of the
+// catalog (D9), with the texts of today (D8).
+func TestCheckDeclaredEnvs(t *testing.T) {
+	clone := declaredClone(t, "")
+	for _, c := range []struct{ envs, tools, stage, want string }{
+		{"environments = [\"base\", \"ship\"]\n", "format = 3\n", "", ""},
+		{"environments = [\"dev\"]\n", "format = 3\n", "envs", "bootstrap/repo.toml is not one of base, ship"},
+		{"environments = [\"ship\"]\n", "format = 3\n", "envs", "bootstrap/repo.toml must include base"},
+		{"environments = [\"base\", \"ship\"]\n", "format = 3\n[tools.own]\nenv = [\"ship\"]\n", "env-rules", "bootstrap/tools.toml has no base - each tool must be in base, for example env = [\"base\", \"ship\"]"},
+		{"environments = [\"base\"]\n", "format = 3\n[tools.own]\nenv = [\"dev\"]\n", "env-rules", "bootstrap/tools.toml: 'dev' is not one of base, ship"},
+		{"", "format = 3\n", "envs", "lists no environments - using base only; add environments = [\"base\", ...]"},
+	} {
+		t.Run(c.want, func(t *testing.T) {
+			checkRepo(t, repoHead+c.envs, c.tools)
+			t.Setenv("BOOTSTRAP_CLONE", clone)
+			var out, errs bytes.Buffer
+			stages, _, _ := Check(&out, &errs)
+			for _, name := range []string{"envs", "env-rules"} {
+				st := stageOf(t, stages, name)
+				var msgs []string
+				for _, f := range st.Findings {
+					msgs = append(msgs, f.Message)
+				}
+				text := strings.Join(msgs, "\n")
+				if name == c.stage {
+					if !strings.Contains(text, c.want) {
+						t.Errorf("stage %s: %q, want %q", name, text, c.want)
+					}
+				} else if st.Status == StageFail {
+					t.Errorf("stage %s fails: %q", name, text)
+				}
+			}
+		})
+	}
+}
+
+// TestSyncDeclared: the sync opens the catalog before it reads the
+// environments (D9), writes a file for each declared environment with the
+// $devonly sections in the main one only, and runs the formatter with the
+// exec prefix of [runner].
+func TestSyncDeclared(t *testing.T) {
+	bin := t.TempDir()
+	log := filepath.Join(t.TempDir(), "log")
+	rx := filepath.Join(bin, "rx")
+	if err := os.WriteFile(rx, []byte("#!/bin/bash\necho \"$*\" >> '"+log+"'\nshift 1\nexec \"$@\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(bin, "fmtx"), []byte("#!/bin/sh\ncat > /dev/null\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	clone := declaredClone(t, "\n[runner]\nexec = [\""+rx+"\", \"run\"]\n\n[formatter]\ncommand = \"fmtx\"\nconfigs = []\n\n[mise.settings]\nk = 1\n\n[mise.vars]\nv = \"1\"\n")
+	root := checkRepo(t, repoHead+"environments = [\"base\", \"ship\"]\n", "format = 3\n\n[tools.own]\n")
+	if out, err := exec.Command("git", "-C", root, "init", "-q", "-b", "main").CombinedOutput(); err != nil {
+		t.Fatalf("git init: %s", out)
+	}
+	t.Setenv("BOOTSTRAP_CLONE", clone)
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	var out, errs bytes.Buffer
+	if code := Run(nil, &out, &errs); code != fail.OK {
+		t.Fatalf("code %d:\n%s", code, errs.String())
+	}
+	conf := filepath.Join(root, ".config", "mise", "conf.d", "own")
+	if got := lines(t, filepath.Join(conf, "mise.base.toml")); strings.Join(got, " ") != "[settings] k = 1 [vars] v = \"1\"" {
+		t.Errorf("mise.base.toml: %q", got)
+	}
+	if got := lines(t, filepath.Join(conf, "mise.ship.toml")); strings.Join(got, " ") != "[settings] k = 1" {
+		t.Errorf("mise.ship.toml: %q", got)
+	}
+	b, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), "run which fmtx\n") || !strings.Contains(string(b), "run bash -c cd \"$1\" && fmtx _ ") {
+		t.Errorf("exec calls:\n%s", b)
+	}
+}

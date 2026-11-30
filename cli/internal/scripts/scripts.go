@@ -109,6 +109,9 @@ type Runner struct {
 	Shown    string // That folder in a message, for example repo/tools.
 	Root     string // The folder where each script runs, below which a job can name its Dir.
 	Jobs     int    // The number of jobs at a time; 0 is BOOTSTRAP_JOBS, else 2 × the CPU count.
+	// Exec is the prefix of each tool call, exec of [runner] of the side;
+	// nil is mise x --.
+	Exec []string
 
 	envs *envCache // The mise environment of each folder of one Run.
 }
@@ -132,7 +135,7 @@ type dirEnv struct {
 // PATH. It runs `mise x -- env -0` once for each folder, so mise also
 // installs the missing tools, as for `mise x -- bash`. On a failure it gives
 // nil.
-func (c *envCache) env(dir string) ([]string, string) {
+func (c *envCache) env(dir string, prefix []string) ([]string, string) {
 	c.mu.Lock()
 	d := c.dirs[dir]
 	if d == nil {
@@ -141,7 +144,7 @@ func (c *envCache) env(dir string) ([]string, string) {
 	}
 	c.mu.Unlock()
 	d.once.Do(func() {
-		cmd := exec.Command("mise", "x", "--", "env", "-0")
+		cmd := command(prefix, "env", "-0")
 		cmd.Dir = dir
 		out, err := cmd.Output()
 		if err != nil {
@@ -156,6 +159,20 @@ func (c *envCache) env(dir string) ([]string, string) {
 		}
 	})
 	return d.env, d.bash
+}
+
+// prefix gives the prefix of each tool call: Exec, else mise x --.
+func (r Runner) prefix() []string {
+	if r.Exec != nil {
+		return r.Exec
+	}
+	return []string{"mise", "x", "--"}
+}
+
+// command is the command <args> after <prefix>.
+func command(prefix []string, args ...string) *exec.Cmd {
+	full := append(append([]string(nil), prefix...), args...)
+	return exec.Command(full[0], full[1:]...)
 }
 
 // findBash gives the first executable bash of <path>, else "bash".
@@ -228,11 +245,11 @@ func (r Runner) one(j Job) Result {
 	// Without the environment of the folder, the job runs as `mise x --
 	// bash`, so the error of mise stays the same.
 	var cmd *exec.Cmd
-	if env, bash := r.envs.env(dir); env != nil {
+	if env, bash := r.envs.env(dir, r.prefix()); env != nil {
 		cmd = exec.Command(bash, r.Path(j.Tool, j.Name))
 		cmd.Env = env
 	} else {
-		cmd = exec.Command("mise", "x", "--", "bash", r.Path(j.Tool, j.Name))
+		cmd = command(r.prefix(), "bash", r.Path(j.Tool, j.Name))
 	}
 	cmd.Dir = dir
 	cmd.Stdin = bytes.NewReader(j.Input)

@@ -84,6 +84,9 @@ type state struct {
 	vals *values.Repo
 	res  *selection.Resolved
 	envs []string // _RS_ENVS
+	// envIdx is the index that gives the environment names and the main
+	// environment (envNames, mainEnv), or nil for their fallbacks.
+	envIdx *source.Index
 
 	// opened is the index of check, which openIndex opens once for the
 	// clone openedAt, with its error.
@@ -305,14 +308,15 @@ func (s *state) sync(dryRun bool) fail.Code {
 		_ = os.RemoveAll(dir)
 		return code
 	}
-	if code := s.readEnvs(); code != fail.OK {
-		return cleanup(code)
-	}
 	s.home = s.homeLink()
 	idx, err := s.src.Open()
 	s.idx = idx
 	if err != nil {
 		return cleanup(s.logAll(err))
+	}
+	s.envIdx = idx
+	if code := s.readEnvs(); code != fail.OK {
+		return cleanup(code)
 	}
 	if code := s.resolve(); code != fail.OK {
 		return cleanup(code)
@@ -430,7 +434,7 @@ func (s *state) sync(dryRun bool) fail.Code {
 
 	// The stage of the formatter, with a copy of its config files of this
 	// repo. Without the command of the formatter, the raw render stays.
-	if f := s.formatter; f != nil && run("", "mise", "x", "--", "which", strings.Fields(f.Command)[0]) {
+	if f := s.formatter; f != nil && s.runExec("", "which", strings.Fields(f.Command)[0]) {
 		if stage, err := os.MkdirTemp(target.DryRunDir(s.getenv), "bootstrap-stage."); err == nil {
 			s.stage = stage
 			s.e.Temps.Add(stage)
@@ -691,6 +695,17 @@ func (s *state) check() fail.Code {
 		rc = max(rc, code)
 		return code == fail.OK
 	}
+	// The catalog of BOOTSTRAP_CLONE, when it is a clone that opens: the
+	// envs and env-rules stages read its environment names and main
+	// environment, and old-forms its groups and part rule (D10). Else they
+	// use the fallbacks.
+	var idx *source.Index
+	if clone := s.getenv("BOOTSTRAP_CLONE"); clone != "" && exists(clone+"/repo/tools") {
+		if x, err := s.openIndex(clone); err == nil {
+			idx = x
+		}
+	}
+	s.envIdx = idx
 	envsOK := add(s.checkStage("envs", true, s.readEnvs))
 	var sel []values.Item
 	selOK := add(s.checkStage("values", true, func() fail.Code {
@@ -704,12 +719,6 @@ func (s *state) check() fail.Code {
 		// catalog when BOOTSTRAP_CLONE is a clone (D10). With no clone, or
 		// a catalog that does not open, there is no NN- check: the line of
 		// the scripts stage says so, or that stage reports the error.
-		var idx *source.Index
-		if clone := s.getenv("BOOTSTRAP_CLONE"); clone != "" && exists(clone+"/repo/tools") {
-			if x, err := s.openIndex(clone); err == nil {
-				idx = x
-			}
-		}
 		for _, p := range oldform.UnnamedParts(s.root, idx) {
 			s.r.Warn(oldform.UnnamedWarning(idx, s.path(s.root+"/"+p)))
 		}
@@ -735,6 +744,7 @@ func (s *state) check() fail.Code {
 		ValuesShown: s.showTools,
 		ProjectRoot: s.root,
 		Getenv:      s.getenv,
+		Index:       s.envIdx,
 	}
 	defer func() { _ = g.Close() }()
 	add(s.checkStage("overrides", true, func() fail.Code { return s.overrides(g, true) }))

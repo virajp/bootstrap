@@ -153,23 +153,31 @@ func (s *state) list(key string) (string, bool) {
 	return strings.TrimRight(out, "\n"), ok
 }
 
+// envNames gives the environment names of the repo side (misegen.Names).
+func (s *state) envNames() []string { return misegen.Names(s.envIdx) }
+
+// mainEnv gives the main environment of the repo side (misegen.Main).
+func (s *state) mainEnv() string { return misegen.Main(s.envIdx) }
+
 // readEnvs is `_rs_envs`: it sets envs to the environments of the values
-// file, in the order of the names of misegen. Without the key, only dev. It
-// gives 2, after a message, for a name other than dev or ci, or no dev.
+// file, in the order of the environment names. Without the key, only the
+// main environment. It gives 2, after a message, for a name that is not an
+// environment name, or no main environment.
 func (s *state) readEnvs() fail.Code {
 	list, ok := s.list("environments")
 	if !ok {
 		s.log("cannot read " + s.show)
 		return fail.Usage
 	}
+	known, main := s.envNames(), s.mainEnv()
 	if strings.Trim(list, "\n ") == "" {
-		s.r.Warn(s.showRepo + " lists no environments - using dev only; add environments = [\"dev\", ...]")
-		list = "dev"
+		s.r.Warn(s.showRepo + " lists no environments - using " + main + " only; add environments = [\"" + main + "\", ...]")
+		list = main
 	}
 	names := fields(list)
 	for _, name := range names {
-		if name != "dev" && name != "ci" {
-			s.log("environment '" + name + "' in " + s.showRepo + " is not one of dev, ci")
+		if !misegen.EnvName(known, name) {
+			s.log("environment '" + name + "' in " + s.showRepo + " is not one of " + strings.Join(known, ", "))
 			return fail.Usage
 		}
 	}
@@ -181,12 +189,12 @@ func (s *state) readEnvs() fail.Code {
 		}
 		return false
 	}
-	if !has("dev") {
-		s.log("environments in " + s.showRepo + " must include dev")
+	if !has(main) {
+		s.log("environments in " + s.showRepo + " must include " + main)
 		return fail.Usage
 	}
 	s.envs = nil
-	for _, n := range misegen.EnvNames {
+	for _, n := range known {
 		if has(n) {
 			s.envs = append(s.envs, n)
 		}
@@ -206,7 +214,7 @@ func (s *state) hasEnv(env string) bool {
 // readSel is `_rs_values_sel`: the `[tools.*]` and `[packs.*]` entries of
 // the values folder, after the schema of its files.
 func (s *state) readSel() ([]values.Item, error) {
-	v, err := values.ReadRepo(s.values, s.show)
+	v, err := values.ReadRepo(s.values, s.show, s.mainEnv())
 	if err != nil {
 		return nil, err
 	}
@@ -215,9 +223,10 @@ func (s *state) readSel() ([]values.Item, error) {
 }
 
 // envRules is `_rs_env_rules`: an `env` of the values file names only
-// environments of this repo, and always dev: each tool must be in dev. It
-// gives 2, after a message, at the first problem.
+// environments of this repo, and always the main environment: each tool must
+// be in it. It gives 2, after a message, at the first problem.
 func (s *state) envRules(sel []values.Item) fail.Code {
+	known, main := s.envNames(), s.mainEnv()
 	for _, it := range sel {
 		// `read -r kind name envs` drops the blanks at the start and the end.
 		envs := strings.Trim(it.Envs, " \t")
@@ -228,11 +237,11 @@ func (s *state) envRules(sel []values.Item) fail.Code {
 			s.log("env of [" + it.Kind + "." + it.Name + "] in " + s.showTools + " is empty - name an environment, or remove env to use default_envs")
 			return fail.Usage
 		}
-		hasDev := strings.Contains(","+envs+",", ",dev,")
+		hasMain := strings.Contains(","+envs+",", ","+main+",")
 		// Split on commas only, so an item with a space fails the name check.
 		for _, env := range strings.Split(envs, ",") {
-			if !misegen.EnvName(env) {
-				s.log("env of [" + it.Kind + "." + it.Name + "] in " + s.showTools + ": '" + env + "' is not one of " + strings.Join(misegen.EnvNames, ", "))
+			if !misegen.EnvName(known, env) {
+				s.log("env of [" + it.Kind + "." + it.Name + "] in " + s.showTools + ": '" + env + "' is not one of " + strings.Join(known, ", "))
 				return fail.Usage
 			}
 			if !s.hasEnv(env) {
@@ -240,8 +249,8 @@ func (s *state) envRules(sel []values.Item) fail.Code {
 				return fail.Usage
 			}
 		}
-		if !hasDev {
-			s.log("env of [" + it.Kind + "." + it.Name + "] in " + s.showTools + " has no dev - each tool must be in dev, for example env = [\"dev\", \"ci\"]")
+		if !hasMain {
+			s.log("env of [" + it.Kind + "." + it.Name + "] in " + s.showTools + " has no " + main + " - each tool must be in " + main + ", for example env = [\"" + strings.Join(known, "\", \"") + "\"]")
 			return fail.Usage
 		}
 	}

@@ -39,11 +39,20 @@ const (
 	valuesName = "macos.toml"
 	tilde      = "~"
 	confTarget = ".config/mise/conf.d"
-	// ownTool is the tool name of the own config of macos.toml.
-	ownTool = "zz-macos"
 	// valuesHeader is the first line of a new macos.toml.
 	valuesHeader = "# The values of the Mac sync of bootstrap. See docs/setup/index.md."
 )
+
+// ownTool gives the tool name of the own config of macos.toml: own_folder
+// of [runner], else zz-macos.
+func (s *state) ownTool() string {
+	if s.idx != nil {
+		if f, ok := s.idx.OwnFolder(); ok {
+			return f
+		}
+	}
+	return "zz-macos"
+}
 
 // Usage is the help text of `bootstrap mac sync`.
 const Usage = `usage: bootstrap mac sync [--dry-run] [--no-bootstrap]
@@ -248,9 +257,6 @@ func (s *state) run(args []string) fail.Code {
 		}
 	}
 
-	if code := s.checkMise(); code != fail.OK {
-		return code
-	}
 	clone := s.getenv("BOOTSTRAP_CLONE")
 	if clone == "" || !isDir(clone+"/"+source.CLIDir) || !isDir(clone+"/macos/tools") {
 		s.log("BOOTSTRAP_CLONE is not a clone of bootstrap - set it to a clone of bootstrap")
@@ -295,6 +301,9 @@ func (s *state) run(args []string) fail.Code {
 		return s.logAll(err)
 	}
 	s.idx = idx
+	if code := s.checkMise(); code != fail.OK {
+		return code
+	}
 	res, err := selection.ResolveMacos(idx, s.values)
 	if err != nil {
 		return s.logAll(err)
@@ -568,7 +577,7 @@ func (s *state) miseGenerate(g *misegen.Generator) {
 		return
 	}
 	w, err := g.OwnConfig(confd, s.res.Tools)
-	add(ownTool, w, err)
+	add(s.ownTool(), w, err)
 }
 
 // inStage is `_ss_in_stage`: <tool> is in the stage init, main or all.
@@ -590,7 +599,7 @@ func (s *state) render(stage string) fail.Code {
 		if !s.inStage(stage, b.tool) {
 			continue
 		}
-		if b.tool == ownTool {
+		if b.tool == s.ownTool() {
 			s.failed += " " + valuesName + "[mise]"
 		} else {
 			s.failed += " " + s.src.ToolsShown() + "/" + b.tool + "/tools.toml[mise]"

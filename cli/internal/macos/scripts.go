@@ -8,7 +8,11 @@ import (
 
 // runner gives the script runner of the run: the scripts run in $HOME.
 func (s *state) runner() scripts.Runner {
-	return scripts.Runner{ToolsDir: s.src.ToolsDir(), Shown: s.src.ToolsShown(), Root: s.home}
+	var run []string
+	if s.idx != nil {
+		run, _ = s.idx.RunnerExec()
+	}
+	return scripts.Runner{ToolsDir: s.src.ToolsDir(), Shown: s.src.ToolsShown(), Root: s.home, Exec: run}
 }
 
 // jobs gives one job of the script <name> for each tool of <tools>, with

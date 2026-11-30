@@ -62,9 +62,15 @@ source = "host"
 // of the repository and the run function.
 func lspRepoOf(t *testing.T, tools map[string]string, selected string) (string, func(args ...string) (fail.Code, string, string)) {
 	t.Helper()
+	return lspRepoEnvs(t, `[ "dev" ]`, tools, selected)
+}
+
+// lspRepoEnvs is lspRepoOf with the default_envs <envs> of each tool.
+func lspRepoEnvs(t *testing.T, envs string, tools map[string]string, selected string) (string, func(args ...string) (fail.Code, string, string)) {
+	t.Helper()
 	setupEnv(t, "/nonexistent/bootstrap/config.toml")
 	clone, root := t.TempDir(), t.TempDir()
-	const keys = catalogKeys + "default_envs = [ \"dev\" ]\ndepends = []\nroot_only = false\n"
+	keys := catalogKeys + "default_envs = " + envs + "\ndepends = []\nroot_only = false\n"
 	writeFile(t, filepath.Join(clone, "cli", "VERSION"), "0.0.1\n", 0o644)
 	writeFile(t, filepath.Join(clone, "repo", "categories.toml"), catalogFile, 0o644)
 	writeFile(t, filepath.Join(clone, "repo", "packs.toml"), "[pack.base]\na = { required = true }\n", 0o644)
@@ -293,5 +299,56 @@ func TestLSPMac(t *testing.T) {
 	code, out, _ := runArgs("mac", "lsp", "--json")
 	if e := readEnvelope(t, out); code != fail.Usage || e.Command != "" {
 		t.Errorf("mac lsp: code %d, envelope %+v", code, e)
+	}
+}
+
+// TestLSPDeclared: with env_names, main_env and exec of [runner], a server
+// is there only when its tool is in the main environment, and its command is
+// the exec prefix.
+func TestLSPDeclared(t *testing.T) {
+	_, run := lspRepoEnvs(t, `[ "base" ]`, map[string]string{"a": `env_names = [ "base", "ship" ]
+main_env = "base"
+
+[runner]
+exec = [ "r", "run" ]
+
+[mise_env.base.tools.da]
+version = "latest"
+
+[lsp.da-lsp]
+command = "da"
+args = [ "--stdio" ]
+extensions = { ".d" = "d" }
+source = "da"
+`,
+		"b": `
+[lsp.host-lsp]
+command = "hl"
+extensions = { ".h" = "h" }
+source = "host"
+`,
+		"c": `
+[lsp.ship-lsp]
+command = "cl"
+extensions = { ".c" = "c" }
+source = "host"
+`,
+	}, "[tools.a]\n\n[tools.b]\n\n[tools.c]\nenv = [ \"ship\" ]\n")
+	code, out, errText := run("lsp", "--json")
+	if code != fail.OK {
+		t.Fatalf("code %d, stdout %q, stderr %q", code, out, errText)
+	}
+	servers, _ := lspJSON(t, readEnvelope(t, out).Data)
+	want := map[string]string{
+		"da-lsp":   `{"command":"r","args":["run","da","--stdio"],"extensionToLanguage":{".d":"d"}}`,
+		"host-lsp": `{"command":"r","args":["run","hl"],"extensionToLanguage":{".h":"h"}}`,
+	}
+	if len(servers) != len(want) {
+		t.Errorf("servers %v", servers)
+	}
+	for n, w := range want {
+		if string(servers[n]) != w {
+			t.Errorf("server %s = %s, want %s", n, servers[n], w)
+		}
 	}
 }

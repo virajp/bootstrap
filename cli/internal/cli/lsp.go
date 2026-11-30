@@ -16,7 +16,8 @@ import (
 
 // lspData is the data of lsp --json, and the lsp field of describe --json:
 // the language servers of the selected tools. Each entry of servers is an
-// entry of the lspServers of Claude, launched with `mise x --`; checks gives
+// entry of the lspServers of Claude, launched with the exec prefix of
+// [runner] (lspExec); checks gives
 // the command and the source of each server, for code:lsp:check.
 type lspData struct {
 	Servers map[string]lspEntry `json:"servers"`
@@ -40,31 +41,34 @@ type lspCheck struct {
 }
 
 // lspOf gives the language servers of the selected tools of <sel> in the
-// repository <root>. A server is there only when its tool is in dev and the
-// requires_found of its source pin is met; a "host" source has no
-// requires_found.
+// repository <root>. A server is there only when its tool is in the main
+// environment and the requires_found of its source pin is met; a "host"
+// source has no requires_found.
 func lspOf(root string, sel *core.Selected) (lspData, error) {
 	d := lspData{
 		Servers: map[string]lspEntry{}, Checks: map[string]lspCheck{},
 		tools: map[string]string{}, lines: map[string]string{},
 	}
 	has := func(name string) bool { return repo.HasFile(root, name) }
-	envs, err := misegen.NewEnvs(source.Repo, []string{"dev"}, sel.Res, sel.Idx.Source.ToolsShown(), has)
+	main := misegen.Main(sel.Idx)
+	envs, err := misegen.NewEnvs(source.Repo, []string{main}, sel.Res, sel.Idx.Source.ToolsShown(), has)
 	if err != nil {
 		return d, err
 	}
+	run := lspExec(sel.Idx)
 	for _, tool := range sel.Tools {
 		m := sel.Idx.Manifests[tool]
-		if m == nil || !envs.In(tool, "dev") {
+		if m == nil || !envs.In(tool, main) {
 			continue
 		}
 		for _, srv := range m.LSP {
-			if !foundFor(m, srv.Source, has) {
+			if !foundFor(m, srv.Source, main, has) {
 				continue
 			}
+			args := append(append(append([]string(nil), run[1:]...), srv.Command), srv.Args...)
 			d.Servers[srv.Name] = lspEntry{
-				Command:             "mise",
-				Args:                append([]string{"x", "--", srv.Command}, srv.Args...),
+				Command:             run[0],
+				Args:                args,
 				ExtensionToLanguage: srv.Extensions,
 				StartupTimeout:      srv.StartupTimeout,
 			}
@@ -76,17 +80,26 @@ func lspOf(root string, sel *core.Selected) (lspData, error) {
 	return d, nil
 }
 
+// lspExec gives the prefix of the command of a server: exec of [runner],
+// else mise x --.
+func lspExec(x *source.Index) []string {
+	if run, ok := x.RunnerExec(); ok {
+		return run
+	}
+	return []string{"mise", "x", "--"}
+}
+
 // foundFor tells if the requires_found of the mise tool <pin> of <m>, in
-// [mise.tools] or in [mise_env.dev.tools], is met. A pin without
+// [mise.tools] or in [mise_env.<main>.tools], is met. A pin without
 // requires_found, and "host", always are.
-func foundFor(m *source.Manifest, pin string, has func(string) bool) bool {
+func foundFor(m *source.Manifest, pin, main string, has func(string) bool) bool {
 	for _, mt := range m.Mise {
 		if mt.Name == pin && !anyFound(mt.RequiresFound, has) {
 			return false
 		}
 	}
 	for _, mt := range m.MiseEnv {
-		if mt.Env == "dev" && mt.Name == pin && !anyFound(mt.RequiresFound, has) {
+		if mt.Env == main && mt.Name == pin && !anyFound(mt.RequiresFound, has) {
 			return false
 		}
 	}

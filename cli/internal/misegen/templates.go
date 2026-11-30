@@ -1,7 +1,8 @@
 package misegen
 
-// The templates of the bash file mise, byte for byte. The test
-// TestTemplatesEqualBash compares them with the bash variables.
+// The templates of the bash file mise, byte for byte, except the environment
+// names (BOOTSTRAP_MISE_ENV_NAMES) and the main environment
+// (BOOTSTRAP_MISE_MAIN_ENV), which come from the index.
 
 // defines is _SE_MISE_DEFINES: the named templates that the override check
 // and the mise template share. "se_leaves" prints the key path of each value
@@ -22,6 +23,7 @@ const overridesTemplate = defines + `<% if has .o "overrides" -%>
 <% $side := env.Getenv "BOOTSTRAP_MISE_SIDE" -%>
 <% $envs := env.Getenv "BOOTSTRAP_MISE_ENVS" -%>
 <% $tools := strings.Split " " (env.Getenv "BOOTSTRAP_MISE_TOOLS") -%>
+<% $names := strings.Split " " (env.Getenv "BOOTSTRAP_MISE_ENV_NAMES") -%>
 <% if not (test.IsKind "map" $ov) %>table	overrides	-
 <% else -%>
 <% $ov = coll.Pick "mise" "mise_env" $ov -%>
@@ -30,7 +32,7 @@ const overridesTemplate = defines + `<% if has .o "overrides" -%>
 <% else if not (test.IsKind "map" $x) %>table	overrides.<% $k %>	-
 <% else if eq $k "mise_env" -%>
 <% range $e, $y := $x -%>
-<% if not (has (coll.Slice "dev" "ci") $e) %>envname	overrides.mise_env.<% $e %>	<% $e %>
+<% if not (has $names $e) %>envname	overrides.mise_env.<% $e %>	<% $e %>
 <% else if not (strings.Contains (printf " %s " $e) $envs) %>env	overrides.mise_env.<% $e %>	<% $e %>
 <% else if not (test.IsKind "map" $y) %>table	overrides.mise_env.<% $e %>	-
 <% end -%>
@@ -44,7 +46,7 @@ const overridesTemplate = defines + `<% if has .o "overrides" -%>
 <% $rest := coll.Slice -%>
 <% $only := "" -%>
 <% if and (eq $k "mise") (gt (len $p) 1) %><% $rest = slice $p 1 -%>
-<% else if and (eq $k "mise_env") (gt (len $p) 2) (has (coll.Slice "dev" "ci") (index $p 1)) (strings.Contains (printf " %s " (index $p 1)) $envs) %><% $rest = slice $p 2 %><% $only = index $p 1 %><% end -%>
+<% else if and (eq $k "mise_env") (gt (len $p) 2) (has $names (index $p 1)) (strings.Contains (printf " %s " (index $p 1)) $envs) %><% $rest = slice $p 2 %><% $only = index $p 1 %><% end -%>
 <% if $rest -%>
 <% if and (gt (len $rest) 2) (eq (index $rest 0) "tools") (has (coll.Slice "envs" "depends" "requires" "requires_found" "files") (index $rest 2)) -%>
 lock	overrides.<% join $p "." %>	-
@@ -124,7 +126,7 @@ const miseTemplate = defines + `<% $m := dict %><% if has .t "mise" %><% $m = .t
 <% else if has $folder $s -%>
 <% if $in %><% $out = coll.Merge (dict $s $body) $out %><% end -%>
 <% else if has $devonly $s -%>
-<% if and $in (or $macos (eq $env "dev")) %><% $out = coll.Merge (dict $s $body) $out %><% end -%>
+<% if and $in (or $macos (eq $env (env.Getenv "BOOTSTRAP_MISE_MAIN_ENV"))) %><% $out = coll.Merge (dict $s $body) $out %><% end -%>
 <% else -%>
 <% test.Fail (printf "[mise.%s] is not supported in a tools.toml" $s) -%>
 <% end -%>

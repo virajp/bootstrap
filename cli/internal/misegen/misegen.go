@@ -31,11 +31,31 @@ import (
 const MacosValues = "macos.toml"
 
 // EnvNames are the environment names that a tools.toml can use in
-// `default_envs` and `envs`, in their order (_SE_MISE_ENV_NAMES).
+// `default_envs` and `envs`, in their order (_SE_MISE_ENV_NAMES), when no
+// tool declares env_names.
 var EnvNames = []string{"dev", "ci"}
 
-// envNamesText is _SE_MISE_ENV_NAMES with ", " between the names.
-var envNamesText = strings.Join(EnvNames, ", ")
+// Names gives the environment names of the repo side of <x>: env_names of a
+// tool, else EnvNames.
+func Names(x *source.Index) []string {
+	if x != nil {
+		if n, ok := x.EnvNames(); ok {
+			return n
+		}
+	}
+	return EnvNames
+}
+
+// Main gives the main environment of the repo side of <x>: main_env of a
+// tool, else dev.
+func Main(x *source.Index) string {
+	if x != nil {
+		if m, ok := x.MainEnv(); ok {
+			return m
+		}
+	}
+	return "dev"
+}
 
 func usage(format string, args ...any) *fail.Error { return fail.New(fail.Usage, format, args...) }
 
@@ -47,12 +67,12 @@ func checkSide(side source.Side) error {
 	return usage("misegen: the side must be repo or macos, not '%s'", side)
 }
 
-// EnvName is `_se_mise_env_name`: true when <name> is one of EnvNames.
-func EnvName(name string) bool {
+// EnvName is `_se_mise_env_name`: true when <name> is one of <names>.
+func EnvName(names []string, name string) bool {
 	if name == "" || strings.ContainsAny(name, " \t\n\v\f\r") {
 		return false
 	}
-	for _, n := range EnvNames {
+	for _, n := range names {
 		if n == name {
 			return true
 		}
@@ -106,7 +126,7 @@ func (e *Envs) ToolWords() string { return e.tools.String() }
 func (e *Envs) MiseWords() string { return e.mise.String() }
 
 // NewEnvs is `_se_mise_envs`. <selected> holds the environments of the
-// values file, in the order of EnvNames. <r> is the resolved selection: its
+// values file, in the order of the environment names (Names). <r> is the resolved selection: its
 // Sel entries, its Deps rows, and the default_envs and the [mise.tools] entries
 // of each tool of r.Tools. <shown> is the tools folder in a message
 // (repo/tools). <hasFile> finds a name of `requires_found`, of a
@@ -123,6 +143,7 @@ func NewEnvs(side source.Side, selected []string, r *selection.Resolved, shown s
 	if side != source.Repo {
 		return e, nil
 	}
+	names, main := Names(r.Index), Main(r.Index)
 	// The bash function reads text: build each input as the same words.
 	sel := words(nil)
 	for _, w := range selected {
@@ -224,7 +245,7 @@ func NewEnvs(side source.Side, selected []string, r *selection.Resolved, shown s
 			allowed = f[1]
 		}
 		if allowed == "-" {
-			allowed = "dev"
+			allowed = main
 		}
 		present := len(found[name]) == 0
 		for _, item := range found[name] {
@@ -234,8 +255,8 @@ func NewEnvs(side source.Side, selected []string, r *selection.Resolved, shown s
 			}
 		}
 		for _, n := range strings.Fields(strings.ReplaceAll(allowed, ",", " ")) {
-			if !EnvName(n) {
-				return nil, usage("envs of mise tool '%s' in %s/%s/tools.toml: '%s' is not one of %s", name, shown, en.tool, n, envNamesText)
+			if !EnvName(names, n) {
+				return nil, usage("envs of mise tool '%s' in %s/%s/tools.toml: '%s' is not one of %s", name, shown, en.tool, n, strings.Join(names, ", "))
 			}
 		}
 		only := strings.ReplaceAll(allowed, ",", ", ")

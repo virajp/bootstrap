@@ -61,7 +61,7 @@ func runRepo(c pcase, log source.Logger) (int, string) {
 	if err != nil {
 		return int(source.LogAll(log, err)), ""
 	}
-	v, err := values.ReadRepo(c.values, c.shown)
+	v, err := values.ReadRepo(c.values, c.shown, "")
 	if err != nil {
 		return int(source.LogAll(log, err)), ""
 	}

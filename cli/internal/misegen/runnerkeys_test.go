@@ -1,0 +1,140 @@
+package misegen
+
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/virajp/bootstrap/cli/internal/selection"
+	"github.com/virajp/bootstrap/cli/internal/source"
+)
+
+// openClone writes <files> below a new clone and opens its side <side>.
+func openClone(t *testing.T, side source.Side, files map[string]string) *source.Index {
+	t.Helper()
+	clone := t.TempDir()
+	writeFile(t, filepath.Join(clone, string(side), "categories.toml"), "[category.core]\ntitle = \"Core\"\n")
+	for p, body := range files {
+		writeFile(t, filepath.Join(clone, string(side), "tools", p), body)
+	}
+	idx, err := source.Source{Root: clone, Side: side}.Open()
+	if err != nil {
+		t.Fatalf("open: %v", source.Messages(err))
+	}
+	return idx
+}
+
+// declaredTool is a repo tool that declares the environments base and ship,
+// with base as the main environment.
+const declaredTool = `summary = "T"
+category = "core"
+default_envs = [ "base", "ship" ]
+depends = []
+root_only = false
+env_names = [ "base", "ship" ]
+main_env = "base"
+
+[mise.settings]
+k = 1
+
+[mise.vars]
+v = "1"
+`
+
+// TestNamesFallback: without an index, or with an index that declares no
+// env_names and main_env, the names are dev, ci and the main env is dev.
+func TestNamesFallback(t *testing.T) {
+	if !reflect.DeepEqual(Names(nil), []string{"dev", "ci"}) || Main(nil) != "dev" {
+		t.Errorf("nil index: %v %q", Names(nil), Main(nil))
+	}
+	plain := strings.NewReplacer("env_names = [ \"base\", \"ship\" ]\nmain_env = \"base\"\n", "", "base", "dev", "ship", "ci").Replace(declaredTool)
+	idx := openClone(t, source.Repo, map[string]string{"a/tools.toml": plain})
+	if !reflect.DeepEqual(Names(idx), []string{"dev", "ci"}) || Main(idx) != "dev" {
+		t.Errorf("no keys: %v %q", Names(idx), Main(idx))
+	}
+}
+
+// TestDeclaredEnvs: the environment names and the main environment of the
+// index: a file for each selected environment, the $devonly sections in the
+// main environment only, a mise tool with no envs in the main environment
+// only, and the names in the messages.
+func TestDeclaredEnvs(t *testing.T) {
+	idx := openClone(t, source.Repo, map[string]string{"a/tools.toml": declaredTool})
+	if !reflect.DeepEqual(Names(idx), []string{"base", "ship"}) || Main(idx) != "base" {
+		t.Fatalf("names %v, main %q", Names(idx), Main(idx))
+	}
+	r := &selection.Resolved{Index: idx, Sel: []selection.Entry{{Tool: "a", Envs: "-", Src: "tools.a"}}, Tools: []string{"a"}}
+	envs, err := NewEnvs(source.Repo, []string{"base", "ship"}, r, "repo/tools", func(string) bool { return false })
+	if err != nil {
+		t.Fatalf("envs: %v", source.Messages(err))
+	}
+	g := &Generator{Side: source.Repo, ToolsDir: idx.Source.ToolsDir(), Shown: "repo/tools", Envs: envs, Index: idx, Tools: r.Tools}
+	defer func() { _ = g.Close() }()
+	confd := t.TempDir()
+	written, err := g.Render("a", confd)
+	if err != nil || !reflect.DeepEqual(written, []string{"a/mise.base.toml", "a/mise.ship.toml"}) {
+		t.Fatalf("render: %v %v", written, source.Messages(err))
+	}
+	body := func(name string) string {
+		b, err := os.ReadFile(filepath.Join(confd, "a", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := string(b)
+		if i := strings.Index(s, "\n\n"); i >= 0 {
+			s = s[i+2:]
+		}
+		return s
+	}
+	if got, want := body("mise.base.toml"), "[settings]\nk = 1\n\n[vars]\nv = \"1\"\n"; got != want {
+		t.Errorf("mise.base.toml:\n%s\nwant\n%s", got, want)
+	}
+	if got, want := body("mise.ship.toml"), "[settings]\nk = 1\n"; got != want {
+		t.Errorf("mise.ship.toml:\n%s\nwant\n%s", got, want)
+	}
+
+	// A mise tool with no envs is in the main environment only.
+	main := openClone(t, source.Repo, map[string]string{"a/tools.toml": declaredTool + "\n[mise.tools.tx]\nversion = \"1\"\n"})
+	r.Index = main
+	if _, err := NewEnvs(source.Repo, []string{"base", "ship"}, r, "repo/tools", func(string) bool { return false }); err == nil ||
+		source.Messages(err)[0].Msg != "repo/tools/a/tools.toml: default_envs has 'ship', but its mise tool 'tx' allows only base" {
+		t.Errorf("envs of tx: %v", source.Messages(err))
+	}
+
+	// A mise tool that names an environment that is not declared.
+	bad := openClone(t, source.Repo, map[string]string{"a/tools.toml": declaredTool + "\n[mise.tools.ty]\nversion = \"1\"\nenvs = [ \"dev\" ]\n"})
+	r.Index = bad
+	if _, err := NewEnvs(source.Repo, []string{"base"}, r, "repo/tools", func(string) bool { return false }); err == nil ||
+		source.Messages(err)[0].Msg != "envs of mise tool 'ty' in repo/tools/a/tools.toml: 'dev' is not one of base, ship" {
+		t.Errorf("envs dev: %v", source.Messages(err))
+	}
+
+	// An override of an environment that is not declared.
+	vals := filepath.Join(t.TempDir(), "tools.toml")
+	writeFile(t, vals, "[overrides.mise_env.dev.settings]\nk = 2\n")
+	g.Values, g.ValuesShown = vals, "tools.toml"
+	err = g.Overrides([]string{"a"}, []string{"base", "ship"}, false)
+	if m := source.Messages(err); len(m) != 1 || m[0].Msg != "overrides.mise_env.dev in tools.toml: 'dev' is not one of base, ship" {
+		t.Errorf("overrides: %v", m)
+	}
+}
+
+// TestDeclaredOwnFolder: the own config of macos.toml goes to the folder of
+// own_folder of [runner].
+func TestDeclaredOwnFolder(t *testing.T) {
+	idx := openClone(t, source.Macos, map[string]string{"m/tools.toml": "summary = \"T\"\ncategory = \"core\"\n\n[runner]\nown_folder = \"yy-own\"\n"})
+	vals := filepath.Join(t.TempDir(), "macos.toml")
+	writeFile(t, vals, "[mise.settings]\nk = 1\n")
+	g := &Generator{Side: source.Macos, ToolsDir: idx.Source.ToolsDir(), Shown: "macos/tools", Values: vals, ValuesShown: "macos.toml", Index: idx}
+	defer func() { _ = g.Close() }()
+	confd := t.TempDir()
+	written, err := g.OwnConfig(confd, nil)
+	if err != nil || !reflect.DeepEqual(written, []string{"yy-own/mise.toml"}) {
+		t.Fatalf("own config: %v %v", written, source.Messages(err))
+	}
+	if _, err := os.Stat(filepath.Join(confd, "yy-own", "mise.toml")); err != nil {
+		t.Error(err)
+	}
+}

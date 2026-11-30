@@ -134,3 +134,38 @@ func TestRunEnvOnce(t *testing.T) {
 		}
 	}
 }
+
+// TestRunExec: the scripts run with the prefix of Exec, exec of [runner],
+// in place of mise x --.
+func TestRunExec(t *testing.T) {
+	for _, failEnv := range []bool{false, true} {
+		dir, root, bin := t.TempDir(), t.TempDir(), t.TempDir()
+		log := filepath.Join(t.TempDir(), "log")
+		fail := ""
+		if failEnv {
+			fail = `[ "$2" = env ] && exit 1` + "\n"
+		}
+		rx := filepath.Join(bin, "rx")
+		body := "#!/bin/bash\necho \"$*\" >> '" + log + "'\n" + fail + "shift 1\nexec \"$@\"\n"
+		if err := os.WriteFile(rx, []byte(body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		writeScript(t, dir, "a", Detect, "cat > /dev/null; echo ok\n")
+		r := Runner{ToolsDir: dir, Shown: "repo/tools", Root: root, Exec: []string{rx, "run"}}
+		res := r.Run([]Job{{Tool: "a", Name: Detect}})
+		if res[0].Code != 0 || strings.TrimSpace(string(res[0].Stdout)) != "ok" {
+			t.Errorf("failEnv=%v result %+v", failEnv, res[0])
+		}
+		b, err := os.ReadFile(log)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := "run env -0\n"
+		if failEnv {
+			want += "run bash " + r.Path("a", Detect) + "\n"
+		}
+		if string(b) != want {
+			t.Errorf("failEnv=%v calls %q, want %q", failEnv, b, want)
+		}
+	}
+}

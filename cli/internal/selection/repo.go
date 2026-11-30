@@ -68,11 +68,15 @@ func ResolveRepo(idx *source.Index, v *values.Repo, inSubmodule bool) (*Resolved
 		}
 		return append([]string(nil), m.Depends...), nil
 	}
+	names, declared := idx.EnvNames()
+	if !declared {
+		names = source.EnvNames
+	}
 	done := func(tool string) error {
 		m := idx.Manifests[tool]
 		for _, env := range m.DefaultEnvs {
-			if !envNameOK(env) {
-				return usage("default_envs of %s/%s/tools.toml: '%s' is not one of %s", shown, tool, env, strings.Join(source.EnvNames, ", "))
+			if !envNameOK(names, env) {
+				return usage("default_envs of %s/%s/tools.toml: '%s' is not one of %s", shown, tool, env, strings.Join(names, ", "))
 			}
 		}
 		if m.RootOnly && inSubmodule {
@@ -87,8 +91,8 @@ func ResolveRepo(idx *source.Index, v *values.Repo, inSubmodule bool) (*Resolved
 	return &Resolved{Index: idx, Sel: sel, Tools: w.Visited, Deps: w.Deps, Keep: keepTools(sel, w.Deps)}, nil
 }
 
-func envNameOK(name string) bool {
-	for _, n := range source.EnvNames {
+func envNameOK(names []string, name string) bool {
+	for _, n := range names {
 		if n == name {
 			return name != "" && !strings.ContainsAny(name, " \t\n")
 		}

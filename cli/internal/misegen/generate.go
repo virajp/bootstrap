@@ -48,6 +48,8 @@ type Generator struct {
 	Ships func(tool, path string) bool
 	// Index and Tools are the clone and the selected tools: the generator
 	// computes the `depends` of each mise tool from them. Nil: no depends.
+	// The environment names, the main environment and the own folder come
+	// from Index too (Names, Main, ownFolder), else their fallbacks.
 	Index *source.Index
 	Tools []string
 	// Derived holds the `mise` and `mise_env` tables that the derive script
@@ -56,6 +58,25 @@ type Generator struct {
 	Derived map[string]*source.Obj
 
 	work string
+}
+
+// ownFolder is the folder of the own config of the values file (macos):
+// own_folder of [runner], else zz-macos.
+func (g *Generator) ownFolder() string {
+	if g.Index != nil {
+		if f, ok := g.Index.OwnFolder(); ok {
+			return f
+		}
+	}
+	return "zz-macos"
+}
+
+// envData gives the environment names and the main environment to a
+// template.
+func (g *Generator) envData(vars map[string]string) map[string]string {
+	vars["BOOTSTRAP_MISE_ENV_NAMES"] = spaceSep(Names(g.Index))
+	vars["BOOTSTRAP_MISE_MAIN_ENV"] = Main(g.Index)
+	return vars
 }
 
 func (g *Generator) getenv(name string) string {
@@ -159,11 +180,11 @@ func (g *Generator) Overrides(tools, envs []string, local bool) error {
 		}
 		ctx["tool_"+tool] = t
 	}
-	out, err := tmpl.Render("<arg>", []byte(overridesTemplate), ctx, &tmpl.Options{Env: g.envWith(map[string]string{
+	out, err := tmpl.Render("<arg>", []byte(overridesTemplate), ctx, &tmpl.Options{Env: g.envWith(g.envData(map[string]string{
 		"BOOTSTRAP_MISE_SIDE":  string(g.Side),
 		"BOOTSTRAP_MISE_ENVS":  envw,
 		"BOOTSTRAP_MISE_TOOLS": spaceSep(tools),
-	})})
+	}))})
 	if err != nil {
 		return bad()
 	}
@@ -186,7 +207,7 @@ func (g *Generator) Overrides(tools, envs []string, local bool) error {
 				continue
 			}
 			if problem == "envname" {
-				msg = fmt.Sprintf("%s in %s: '%s' is not one of %s", path, show, arg, envNamesText)
+				msg = fmt.Sprintf("%s in %s: '%s' is not one of %s", path, show, arg, strings.Join(Names(g.Index), ", "))
 			} else {
 				msg = fmt.Sprintf("%s in %s: '%s' is not in environments:%s", path, show, arg, strings.TrimSuffix(envw, " "))
 			}
@@ -310,7 +331,8 @@ func (g *Generator) Render(tool, confd string) ([]string, error) {
 }
 
 // OwnConfig is `_se_mise_own_config`, only on the macos side: it generates
-// the [mise.*] tables of the values file into <confd>/zz-macos/mise.toml.
+// the [mise.*] tables of the values file into <confd>/<own folder>/mise.toml
+// (ownFolder).
 // The `.all` of a render holds the values of the tools of <tools>. A values
 // file without a [mise] table gets no file. It gives the written files, as
 // Render does.
@@ -343,7 +365,8 @@ func (g *Generator) OwnConfig(confd string, tools []string) ([]string, error) {
 	for _, t := range strings.Split(list, " ") {
 		keep[t] = true
 	}
-	src, err := g.read(g.Values, MacosValues, "zz-macos", func(all map[string]any) map[string]any {
+	own := g.ownFolder()
+	src, err := g.read(g.Values, MacosValues, own, func(all map[string]any) map[string]any {
 		some := map[string]any{}
 		for k, v := range all {
 			if keep[k] {
@@ -359,7 +382,7 @@ func (g *Generator) OwnConfig(confd string, tools []string) ([]string, error) {
 	if err != nil || !full {
 		return nil, err
 	}
-	w, err := put(MacosValues+" [mise]", filepath.Join(confd, "zz-macos"), "mise.toml", body)
+	w, err := put(MacosValues+" [mise]", filepath.Join(confd, own), "mise.toml", body)
 	if err != nil {
 		return nil, err
 	}
@@ -555,13 +578,13 @@ func (g *Generator) generate(tool, src, values, env, in, note, shown string) (bo
 	}
 	var out []byte
 	if terr == nil {
-		out, terr = tmpl.Render("<arg>", []byte(miseTemplate), ctx, &tmpl.Options{Env: g.envWith(map[string]string{
+		out, terr = tmpl.Render("<arg>", []byte(miseTemplate), ctx, &tmpl.Options{Env: g.envWith(g.envData(map[string]string{
 			"BOOTSTRAP_MISE_SIDE": string(g.Side),
 			"BOOTSTRAP_MISE_OWN":  own,
 			"BOOTSTRAP_MISE_ENV":  env,
 			"BOOTSTRAP_MISE_ENVS": miseEnvs,
 			"BOOTSTRAP_MISE_IN":   in,
-		})})
+		}))})
 	}
 	if terr != nil {
 		msg := ""
