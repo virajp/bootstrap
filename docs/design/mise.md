@@ -16,9 +16,8 @@ stops the sync is in
 
 ## Rules
 
-- In a repository, `mise` is ONLY used in the environments of `env_names`,
-  `dev` & `ci` while no tool declares it (see
-  [tools.md](tools.md#the-mise-keys)). The Mac
+- In a repository, `mise` is ONLY used in the environments of `env_names`
+  (see [tools.md](tools.md#the-mise-keys)). The Mac
   side
   has no environments
 - `mise` configuration is always stored in `.config/` folder
@@ -113,10 +112,10 @@ The folder that the owner customizes is in
 
 The consumer selects its environments with `environments` in the values file.
 The names are `env_names`, and the main environment is `main_env`, of the
-`mise` tool of `repo/tools/` (see [tools.md](tools.md#the-mise-keys)). While no
-tool declares them, the engine uses the names `dev` and `ci` and the main
-environment `dev`, which this table shows. The catalog plan
-`2026-11-29-mise-keys-catalog` removes this fallback.
+`mise` tool of `repo/tools/` (see [tools.md](tools.md#the-mise-keys)), which
+declares the names `dev` and `ci` and the main environment `dev` of this table.
+A catalog where no tool declares them has no environments: the sync writes no
+`mise.<env>.toml`.
 
 | Environment | Rule      | Use                                      |
 | ----------- | --------- | ---------------------------------------- |
@@ -132,6 +131,7 @@ environment that
 `environments`
 does not select. Without `environments`, the sync uses the main environment
 only and logs a
+warning. Without `main_env` in the catalog, it uses no environment and logs no
 warning.
 
 The sync and `check` read the names from the catalog, so they open it before
@@ -214,11 +214,11 @@ The sync sorts each `[mise.<section>]` table into one of three classes:
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
 | Entry    | `tools`, `tool_alias`, `plugins`                                                                                                                                             | The environments of each entry               |
 | Folder   | `settings`, `env`, `tool_config`, `task_config`, `task_templates`, `doctor`, `deps`, `oci`                                                                                   | Each environment where the folder has a tool |
-| Dev only | `vars`, `secrets`, `redactions`, `shell_alias`, `hooks`, `watch_files`, `daemons`, `daemon_groups`, `daemons_settings`, `daemon_providers`, `tasks`, `bootstrap`, `dotfiles` | The main environment (`dev`) only            |
+| Dev only | `vars`, `secrets`, `redactions`, `shell_alias`, `hooks`, `watch_files`, `daemons`, `daemon_groups`, `daemons_settings`, `daemon_providers`, `tasks`, `bootstrap`, `dotfiles` | The main environment (`main_env`) only       |
 
 `[mise.bootstrap.*]` and `[mise.dotfiles]` are dev only, like `[tasks]`, because
 CI is not a machine to provision. "Dev only" is the main environment:
-`main_env`, else `dev`.
+`main_env`.
 
 A `[mise_env.<env>.<section>]` table adds content to one environment only. Its
 section must be in one of the three classes. The sync writes it only when the
@@ -362,7 +362,7 @@ refuses environments.
 | Rule                            | `repo`                                                    | `macos`                                                   |
 | ------------------------------- | --------------------------------------------------------- | --------------------------------------------------------- |
 | Output                          | `conf.d/<tool>/mise.<env>.toml`, one for each environment | `conf.d/<tool>/mise.toml`, one for each tool with content |
-| Dev-only sections               | Only in the main environment (`dev`)                      | Written, because the Mac uses no environments             |
+| Dev-only sections               | Only in the main environment (`main_env`)                 | Written, because the Mac uses no environments             |
 | `[mise_env.*]`                  | Valid                                                     | A manifest error                                          |
 | `envs` of a mise tool           | Valid                                                     | A tool error                                              |
 | `requires_found` of a mise tool | Valid                                                     | A tool error                                              |
@@ -379,7 +379,9 @@ clone, selected or not. See [tools.md](tools.md#the-toolstoml-file).
 
 The own config, only on the `macos` side, writes the `[mise.*]` tables
 of the values file into `conf.d/<own folder>/mise.toml`: `own_folder` of
-`[runner]` of the Mac `mise` tool, else `zz-macos`. It
+`[runner]` of the Mac `mise` tool. Without `own_folder`, `[mise.*]` tables in
+the values file stop the sync with an error that names `[runner]`
+`own_folder`. It
 uses the same section
 list. The header is:
 
@@ -433,7 +435,7 @@ mise tool gets the environments of its tool.
 2. Each dependency gets the environments of the tool that needs it: a tool of
    the `depends` key. The sync repeats this step until nothing changes.
 3. The sync keeps only the environments that the values file selects.
-4. Each tool must be in the main environment (`main_env`, else `dev`). An
+4. Each tool must be in the main environment (`main_env`). An
    `env` without it stops the sync. A
    `default_envs` without it also
    stops the sync.
@@ -521,8 +523,8 @@ is different: see [cli.md](cli.md#overrides-of-a-shared-file).
 
 mise loads the folders of `conf.d/` in name order, and a later folder wins.
 The name of the own folder of a side is `own_folder` of `[runner]` of its `mise`
-tool (see [tools.md](tools.md#the-mise-keys)). While no tool declares it, the
-engine uses `zz-repo` and `zz-macos`, the names of this table.
+tool (see [tools.md](tools.md#the-mise-keys)): `zz-repo` and `zz-macos`, the
+names of this table. A side where no tool declares it has no own folder.
 
 | Folder     | Side    | Owner          | Files                                                                                                                   |
 | ---------- | ------- | -------------- | ----------------------------------------------------------------------------------------------------------------------- |

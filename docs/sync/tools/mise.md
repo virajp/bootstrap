@@ -77,6 +77,22 @@ The `tools.toml` of the tool declares the task keys that the engine reads
 - `[hints]` `next = "MISE_ENV=dev mise run setup"`: the `Next:` line of the
   TUI after a sync.
 
+It also declares the mise keys that the engine reads (see
+[`docs/design/tools.md`](../../design/tools.md#the-mise-keys)):
+
+- `env_names = ["dev", "ci"]`: the names of the environments, in the order of
+  the files `mise.<env>.toml`.
+- `main_env = "dev"`: the environment that each `environments` and `env` must
+  include, the default of `environments`, the default `envs` of a mise tool,
+  the one environment of the dev-only sections, and the environment of the
+  servers of `bootstrap lsp`.
+- `[runner]` `exec = ["mise", "x", "--"]`: the prefix of each tool call of the
+  engine.
+- `[runner]` `tasks = ["mise", "tasks", "ls", "--json", "--no-global",
+  "--hidden"]`: the task list of `bootstrap describe`.
+- `[runner]` `own_folder = "zz-repo"`: the folder of the repository in
+  `conf.d/`. No tool folder can have this name or sort after it.
+
 ## mise tools
 
 | mise tool                 | Version  | Environments | Note                                                                                                                                                                                 |

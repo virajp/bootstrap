@@ -504,7 +504,8 @@ shows at once.
    `releases.toml` (an unknown key is code 2), `environments`, `env` (with the
    environment names of the catalog when `BOOTSTRAP_CLONE` is a clone, also of
    a catalog that opens with a problem when one tool declares both `env_names`
-   and `main_env`; else `dev`, `ci` and the main environment `dev`), the
+   and `main_env`; else only that `environments` is a list of strings and that
+   each `env` names one of them), the
    structure of `[overrides]`, the members and the folder of each
    `[projects.<name>]`. A task without a part name in the folder of a group
    is a warning. When `BOOTSTRAP_CLONE` is a clone, the groups and the part
