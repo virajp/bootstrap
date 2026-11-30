@@ -106,6 +106,22 @@ func TestCheckDeclaredEnvsBadMain(t *testing.T) {
 	}
 }
 
+// TestCheckDeclaredEnvsTwoTools: env_names and main_env of two tools never
+// pair, so an index that opened with that problem gives neither to check
+// and both fallbacks apply: environments = ["dev"] passes the envs stage.
+func TestCheckDeclaredEnvsTwoTools(t *testing.T) {
+	clone := declaredClone(t, "")
+	writeFile(t, filepath.Join(clone, "repo", "tools", "own", "tools.toml"), strings.Replace(strings.Replace(declaredKeys, "env_names = [\"base\", \"ship\"]", "env_names = [\"x\", \"y\"]", 1), "main_env = \"base\"", "main_env = \"Z\"", 1))
+	writeFile(t, filepath.Join(clone, "repo", "tools", "p-tool", "tools.toml"), "summary = \"A tool\"\ncategory = \"core\"\ndefault_envs = [\"p\"]\ndepends = []\nroot_only = false\nenv_names = [\"p\", \"q\"]\nmain_env = \"p\"\n")
+	checkRepo(t, repoHead+"environments = [\"dev\"]\n", "format = 3\n")
+	t.Setenv("BOOTSTRAP_CLONE", clone)
+	var out, errs bytes.Buffer
+	stages, _, _ := Check(&out, &errs)
+	if st := stageOf(t, stages, "envs"); st.Status == StageFail || len(st.Findings) != 0 {
+		t.Errorf("envs: %v %+v, want a pass with the fallbacks", st.Status, st.Findings)
+	}
+}
+
 // TestSyncDeclared: the sync opens the catalog before it reads the
 // environments (D9), writes a file for each declared environment with the
 // $devonly sections in the main one only, and runs the formatter with the

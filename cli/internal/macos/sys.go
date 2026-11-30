@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"syscall"
 
@@ -63,10 +64,18 @@ func lookPath(name, path string) string {
 // command finds the executable of <name>: a name with a "/" is a path, with
 // a leading "~/" under HOME and a relative path against HOME, the folder the
 // command runs in, and is used when it is an executable file; each other
-// name is searched in PATH (lookPath). It gives "" when none is found.
+// name is searched in PATH (lookPath) and made absolute, because the
+// command runs in HOME. It gives "" when none is found.
 func (s *state) command(name string) string {
 	if !strings.Contains(name, "/") {
-		return lookPath(name, s.getenv("PATH"))
+		p := lookPath(name, s.getenv("PATH"))
+		if p == "" {
+			return ""
+		}
+		if abs, err := filepath.Abs(p); err == nil {
+			return abs
+		}
+		return p
 	}
 	if strings.HasPrefix(name, "~/") {
 		name = s.getenv("HOME") + name[1:]

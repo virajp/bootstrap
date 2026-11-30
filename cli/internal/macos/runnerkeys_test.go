@@ -186,3 +186,37 @@ func TestBootstrapRelative(t *testing.T) {
 		t.Errorf("command of a missing relative path = %q", got)
 	}
 }
+
+// TestCommandPathAbsolute: a bare name found through an empty or a relative
+// PATH entry is made absolute against the folder of the engine, because the
+// command runs in HOME.
+func TestCommandPathAbsolute(t *testing.T) {
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{"rt", filepath.Join("bin", "rb")} {
+		if err := os.WriteFile(filepath.Join(dir, f), []byte("#!/bin/sh\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Chdir(dir)
+	for _, c := range []struct{ name, path, want string }{
+		{"rt", ":/none", filepath.Join(dir, "rt")},
+		{"rb", "bin", filepath.Join(dir, "bin", "rb")},
+		{"rn", "bin", ""},
+	} {
+		s := &state{getenv: func(k string) string {
+			if k == "PATH" {
+				return c.path
+			}
+			return "/h"
+		}}
+		if got := s.command(c.name); got != c.want {
+			t.Errorf("command(%q) with PATH %q = %q, want %q", c.name, c.path, got, c.want)
+		}
+	}
+}

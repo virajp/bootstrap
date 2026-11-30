@@ -697,17 +697,19 @@ func (s *state) check() fail.Code {
 	}
 	// The catalog of BOOTSTRAP_CLONE, when it is a clone: the envs and
 	// env-rules stages read the environment names and main environment of
-	// its index, also of an index that opened with a problem when it
-	// declares both (D9), and old-forms its groups and part rule when it
-	// opens with none (D10). Else they use the fallbacks.
+	// its index, also of an index that opened with a problem when one tool
+	// declares both (D9, PairedEnvs), and old-forms its groups and part rule
+	// when it opens with none (D10). Else they use the fallbacks.
 	var idx, envIdx *source.Index
 	if clone := s.getenv("BOOTSTRAP_CLONE"); clone != "" && exists(clone+"/repo/tools") {
 		x, err := s.openIndex(clone)
 		if err == nil {
 			idx = x
 		}
-		if x != nil && (err == nil || (x.EnvNamesOwner != "" && x.MainEnvOwner != "")) {
-			envIdx = x
+		if x != nil {
+			if _, _, paired := x.PairedEnvs(); err == nil || paired {
+				envIdx = x
+			}
 		}
 	}
 	s.envIdx = envIdx
