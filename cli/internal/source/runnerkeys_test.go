@@ -255,7 +255,8 @@ func TestRunnerKeysMacosSecondOwner(t *testing.T) {
 }
 
 // TestRunnerKeysDefaultEnvs: each default_envs needs the declared main_env,
-// and the message names it and quotes env_names; with none, dev and dev, ci.
+// and the message names it and quotes env_names; with none, there is no
+// main env and no check (D7).
 func TestRunnerKeysDefaultEnvs(t *testing.T) {
 	_, got := openSide(t, Repo, map[string]string{
 		"a/tools.toml": envTool(`[ "base" ]`, "env_names = [ \"base\", \"ci\" ]\nmain_env = \"base\"\n"),
@@ -266,7 +267,7 @@ func TestRunnerKeysDefaultEnvs(t *testing.T) {
 		t.Errorf("messages:\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 	_, got = openSide(t, Repo, map[string]string{"a/tools.toml": envTool(`[ "ci" ]`, "")})
-	want = []string{`default_envs of repo/tools/a/tools.toml has no dev - each tool must be in dev, for example default_envs = ["dev", "ci"]`}
+	want = nil
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("messages:\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
@@ -274,7 +275,7 @@ func TestRunnerKeysDefaultEnvs(t *testing.T) {
 
 // TestRunnerKeysOwnFolder: no tool folder sorts after the declared
 // own_folder or has its name; a folder after zz-repo or zz-macos is then
-// valid. Without own_folder, the folders of today hold.
+// valid. Without own_folder, there is no sort check (D7).
 func TestRunnerKeysOwnFolder(t *testing.T) {
 	cases := []struct {
 		name string
@@ -286,10 +287,10 @@ func TestRunnerKeysOwnFolder(t *testing.T) {
 		{"repo declared", Repo, "m-own", "n", []string{"tool folder repo/tools/n sorts after m-own or is named m-own - rename it, because conf.d/m-own/ must load last"}},
 		{"repo declared name", Repo, "m-own", "m-own", []string{"tool folder repo/tools/m-own sorts after m-own or is named m-own - rename it, because conf.d/m-own/ must load last"}},
 		{"repo declared after", Repo, "zzz", "zz-repo", nil},
-		{"repo fallback", Repo, "", "zz-repo", []string{"tool folder repo/tools/zz-repo sorts after zz-repo or is named zz-repo - rename it, because conf.d/zz-repo/ must load last"}},
+		{"repo undeclared", Repo, "", "zz-repo", nil},
 		{"macos declared", Macos, "m-own", "n", []string{"tool folder macos/tools/n sorts after m-own or is named m-own - rename it, because conf.d/m-own/ must load last"}},
 		{"macos declared after", Macos, "zzz", "zz-macos", nil},
-		{"macos fallback", Macos, "", "zz-macos", []string{"tool folder macos/tools/zz-macos sorts after zz-macos or is named zz-macos - rename it, because conf.d/zz-macos/ must load last"}},
+		{"macos undeclared", Macos, "", "zz-macos", nil},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -410,7 +411,8 @@ func TestRunnerKeysPairedEnvs(t *testing.T) {
 }
 
 // TestRunnerKeysLateFolderBadOwnFolder: an own_folder that is not valid
-// leaves the fallback, and its problem shows with the late-folder error.
+// leaves no own folder, so only its problem shows: there is no sort check
+// (D7).
 func TestRunnerKeysLateFolderBadOwnFolder(t *testing.T) {
 	for _, side := range []Side{Repo, Macos} {
 		tool, own := lspTool, "zz-repo"
@@ -424,7 +426,6 @@ func TestRunnerKeysLateFolderBadOwnFolder(t *testing.T) {
 		})
 		want := []string{
 			sd + "/tools/a/tools.toml: [runner] own_folder must be one folder name [a-z0-9][a-z0-9-]*",
-			"tool folder " + sd + "/tools/" + own + " sorts after " + own + " or is named " + own + " - rename it, because conf.d/" + own + "/ must load last",
 		}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: messages:\n%s\nwant\n%s", side, strings.Join(got, "\n"), strings.Join(want, "\n"))

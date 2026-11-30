@@ -1,7 +1,8 @@
 // Package scripts runs the scripts of a tool: the files `derive`, `check`,
 // `after`, `detect` and `migrate-<tool>` in `<side>/tools/<tool>/scripts/` of
 // the clone. The engine never copies them. Each one runs as `bash <path>`
-// with the environment of `mise x` in its folder, which mise resolves once
+// with the environment of the exec prefix of [runner] (`mise x`) in its
+// folder, which mise resolves once
 // for each folder of a Run, in the target root, with one JSON object on
 // stdin. The jobs run in parallel, and the
 // results come back in the order of the jobs. A job can run in a folder
@@ -110,7 +111,8 @@ type Runner struct {
 	Root     string // The folder where each script runs, below which a job can name its Dir.
 	Jobs     int    // The number of jobs at a time; 0 is BOOTSTRAP_JOBS, else 2 × the CPU count.
 	// Exec is the prefix of each tool call, exec of [runner] of the side;
-	// nil is mise x --.
+	// nil: each script runs with bash and the environment of the engine
+	// (D7).
 	Exec []string
 
 	envs *envCache // The mise environment of each folder of one Run.
@@ -131,10 +133,10 @@ type dirEnv struct {
 	bash string
 }
 
-// env gives the environment that the exec prefix <prefix> (`mise x --` by
-// default) gives in <dir>, and the bash of its PATH. It runs
-// `<prefix> env -0` once for each folder, so mise also installs the missing
-// tools, as for `<prefix> bash`. On a failure it gives nil.
+// env gives the environment that the exec prefix <prefix> gives in <dir>,
+// and the bash of its PATH. It runs `<prefix> env -0` once for each folder,
+// so mise also installs the missing tools, as for `<prefix> bash`. On a
+// failure it gives nil.
 func (c *envCache) env(dir string, prefix []string) ([]string, string) {
 	c.mu.Lock()
 	d := c.dirs[dir]
@@ -159,14 +161,6 @@ func (c *envCache) env(dir string, prefix []string) ([]string, string) {
 		}
 	})
 	return d.env, d.bash
-}
-
-// prefix gives the prefix of each tool call: Exec, else mise x --.
-func (r Runner) prefix() []string {
-	if r.Exec != nil {
-		return r.Exec
-	}
-	return []string{"mise", "x", "--"}
 }
 
 // command is the command <args> after <prefix>.
@@ -242,14 +236,17 @@ func (r Runner) one(j Job) Result {
 	if j.Dir != "" && j.Dir != "." {
 		dir = filepath.Join(r.Root, j.Dir)
 	}
-	// Without the environment of the folder, the job runs as `mise x --
-	// bash`, so the error of mise stays the same.
+	// Without the environment of the folder, the job runs as `<prefix>
+	// bash`, so the error of the runner stays the same. Without a prefix,
+	// it runs with bash and the environment of the engine (D7).
 	var cmd *exec.Cmd
-	if env, bash := r.envs.env(dir, r.prefix()); env != nil {
+	if len(r.Exec) == 0 {
+		cmd = exec.Command("bash", r.Path(j.Tool, j.Name))
+	} else if env, bash := r.envs.env(dir, r.Exec); env != nil {
 		cmd = exec.Command(bash, r.Path(j.Tool, j.Name))
 		cmd.Env = env
 	} else {
-		cmd = command(r.prefix(), "bash", r.Path(j.Tool, j.Name))
+		cmd = command(r.Exec, "bash", r.Path(j.Tool, j.Name))
 	}
 	cmd.Dir = dir
 	cmd.Stdin = bytes.NewReader(j.Input)

@@ -98,9 +98,9 @@ func fakeMise(t *testing.T, log string, failEnv bool) {
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 }
 
-// TestRunEnvOnce: mise resolves each folder of a Run once, and the scripts
-// run with bash. When `mise x -- env -0` fails, each script runs as
-// `mise x -- bash`.
+// TestRunEnvOnce: with the exec prefix mise x -- of today, mise resolves
+// each folder of a Run once, and the scripts run with bash. When
+// `mise x -- env -0` fails, each script runs as `mise x -- bash`.
 func TestRunEnvOnce(t *testing.T) {
 	for _, failEnv := range []bool{false, true} {
 		dir := t.TempDir()
@@ -113,7 +113,7 @@ func TestRunEnvOnce(t *testing.T) {
 		for _, tool := range []string{"a", "b", "c"} {
 			writeScript(t, dir, tool, Detect, "cat > /dev/null; basename \"$PWD\"\n")
 		}
-		r := Runner{ToolsDir: dir, Shown: "repo/tools", Root: root}
+		r := Runner{ToolsDir: dir, Shown: "repo/tools", Root: root, Exec: []string{"mise", "x", "--"}}
 		res := r.Run([]Job{
 			{Tool: "a", Name: Detect}, {Tool: "b", Name: Detect}, {Tool: "c", Name: Detect},
 			{Tool: "a", Name: Detect, Dir: "sub"}, {Tool: "b", Name: Detect, Dir: "sub"},
@@ -167,5 +167,23 @@ func TestRunExec(t *testing.T) {
 		if string(b) != want {
 			t.Errorf("failEnv=%v calls %q, want %q", failEnv, b, want)
 		}
+	}
+}
+
+// TestRunNoExec: with no exec prefix, each script runs with bash and the
+// environment of the engine, and no runner is called (D7).
+func TestRunNoExec(t *testing.T) {
+	dir, root := t.TempDir(), t.TempDir()
+	log := filepath.Join(t.TempDir(), "log")
+	fakeMise(t, log, false)
+	t.Setenv("BOOTSTRAP_NOEXEC_PROBE", "seen")
+	writeScript(t, dir, "a", Detect, "cat > /dev/null; echo \"$BOOTSTRAP_NOEXEC_PROBE\"\n")
+	r := Runner{ToolsDir: dir, Shown: "repo/tools", Root: root}
+	res := r.Run([]Job{{Tool: "a", Name: Detect}})
+	if res[0].Code != 0 || strings.TrimSpace(string(res[0].Stdout)) != "seen" {
+		t.Errorf("job = %d %q %q", res[0].Code, res[0].Stdout, res[0].Stderr)
+	}
+	if _, err := os.Stat(log); !os.IsNotExist(err) {
+		t.Errorf("a runner was called: %v", err)
 	}
 }

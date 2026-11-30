@@ -27,13 +27,9 @@ const (
 // VERSION is the minimum version of the engine that the clone needs.
 const CLIDir = "cli"
 
-// EnvNames are the mise environments that the repo side knows when no tool
-// declares env_names.
-var EnvNames = []string{"dev", "ci"}
-
 // The accessors of env_names, main_env and [runner]: each gives the value
-// that a tool of the side declares, and tells if one does. They hold no
-// fallback: the reader applies its own.
+// that a tool of the side declares, and tells if one does. A key that no
+// tool declares has no value (D7).
 
 // EnvNames gives env_names (repo side).
 func (x *Index) EnvNames() ([]string, bool) { return x.envNames, x.EnvNamesOwner != "" }

@@ -51,6 +51,10 @@ func lspOf(root string, sel *core.Selected) (lspData, error) {
 	}
 	has := func(name string) bool { return repo.HasFile(root, name) }
 	main := misegen.Main(sel.Idx)
+	if main == "" {
+		// No main_env: no tool is in an env, so no server (D7).
+		return d, nil
+	}
 	envs, err := misegen.NewEnvs(source.Repo, []string{main}, sel.Res, sel.Idx.Source.ToolsShown(), has)
 	if err != nil {
 		return d, err
@@ -65,10 +69,10 @@ func lspOf(root string, sel *core.Selected) (lspData, error) {
 			if !foundFor(m, srv.Source, main, has) {
 				continue
 			}
-			args := append(append(append([]string(nil), run[1:]...), srv.Command), srv.Args...)
+			full := append(append(append([]string(nil), run...), srv.Command), srv.Args...)
 			d.Servers[srv.Name] = lspEntry{
-				Command:             run[0],
-				Args:                args,
+				Command:             full[0],
+				Args:                full[1:],
 				ExtensionToLanguage: srv.Extensions,
 				StartupTimeout:      srv.StartupTimeout,
 			}
@@ -81,12 +85,10 @@ func lspOf(root string, sel *core.Selected) (lspData, error) {
 }
 
 // lspExec gives the prefix of the command of a server: exec of [runner],
-// else mise x --.
+// else none, and the server runs its own command (D7).
 func lspExec(x *source.Index) []string {
-	if run, ok := x.RunnerExec(); ok {
-		return run
-	}
-	return []string{"mise", "x", "--"}
+	run, _ := x.RunnerExec()
+	return run
 }
 
 // foundFor tells if the requires_found of the mise tool <pin> of <m>, in

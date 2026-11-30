@@ -10,7 +10,7 @@
 //     conf.d/<tool>/mise.toml (macos) of one tool (`_se_mise_render`).
 //   - Generator.OwnConfig: conf.d/<own_folder>/mise.toml from the [mise]
 //     tables of macos.toml (`_se_mise_own_config`), with own_folder of
-//     [runner] (else zz-macos).
+//     [runner].
 //
 // Each render goes through internal/tmpl with the gomplate templates of the
 // bash engine, byte for byte. Each message is a *fail.Error in the returned
@@ -31,31 +31,27 @@ import (
 // the override note (_SE_MISE_MACOS_VALUES).
 const MacosValues = "macos.toml"
 
-// EnvNames are the environment names that a tools.toml can use in
-// `default_envs` and `envs`, in their order (_SE_MISE_ENV_NAMES), when no
-// tool declares env_names.
-var EnvNames = []string{"dev", "ci"}
-
-// Names gives the environment names of the repo side of <x>: env_names of a
-// tool, else EnvNames.
+// Names gives the environment names of the repo side of <x>, the names that
+// a tools.toml can use in `default_envs` and `envs`, in their order
+// (_SE_MISE_ENV_NAMES): env_names of a tool, else none (D7).
 func Names(x *source.Index) []string {
 	if x != nil {
 		if n, ok := x.EnvNames(); ok {
 			return n
 		}
 	}
-	return EnvNames
+	return nil
 }
 
 // Main gives the main environment of the repo side of <x>: main_env of a
-// tool, else dev.
+// tool, else "" (D7).
 func Main(x *source.Index) string {
 	if x != nil {
 		if m, ok := x.MainEnv(); ok {
 			return m
 		}
 	}
-	return "dev"
+	return ""
 }
 
 func usage(format string, args ...any) *fail.Error { return fail.New(fail.Usage, format, args...) }

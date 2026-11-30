@@ -10,11 +10,23 @@ import (
 // TestRequiresFoundAny: a mise tool with two names in requires_found is in
 // the config when any one of them is found, and not when neither is (D38).
 func TestRequiresFoundAny(t *testing.T) {
+	idx := openClone(t, source.Repo, map[string]string{"a/tools.toml": `summary = "T"
+category = "core"
+default_envs = [ "dev" ]
+depends = []
+root_only = false
+env_names = [ "dev", "ci" ]
+main_env = "dev"
+
+[mise.tools.pa]
+requires_found = [ "one.json", "two.json" ]
+version = "latest"
+
+[mise.tools.pb]
+version = "latest"
+`})
 	r := &selection.Resolved{
-		Index: &source.Index{Manifests: map[string]*source.Manifest{"a": {
-			Tool: "a",
-			Mise: []source.MiseTool{{Name: "pa", RequiresFound: []string{"one.json", "two.json"}}, {Name: "pb"}},
-		}}},
+		Index: idx,
 		Sel:   []selection.Entry{{Tool: "a", Envs: "dev", Src: "tools.a"}},
 		Tools: []string{"a"},
 	}

@@ -72,7 +72,7 @@ var Repo = []Key{
 	{Path: "commits", Type: Table, Sync: true},
 	{Path: "commits.style", Type: String, Enum: []string{"conventional"}, Sync: true, Default: "conventional"},
 	{Path: "commits.scopes", Type: StringList, Sync: true},
-	{Path: "environments", Type: StringList, Sync: true, Default: []any{"dev"}},
+	{Path: "environments", Type: StringList, Sync: true},
 	{Path: "bootstrap_commit", Type: String},
 	{Path: "worktree", Type: Table, Sync: true},
 	{Path: "worktree.files", Type: StringList, Sync: true},

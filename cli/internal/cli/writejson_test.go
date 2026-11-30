@@ -31,7 +31,11 @@ func writeRepo(t *testing.T) (string, string, func(args ...string) (fail.Code, s
 		"a": `{"result":"match","evidence":["f"],"message":"m"}`,
 		"c": `{"result":"match","evidence":["g"],"message":"n"}`,
 	} {
-		writeFile(t, filepath.Join(clone, "repo", "tools", tool, "tools.toml"), keys, 0o644)
+		body := keys
+		if tool == "a" {
+			body += envKeys + runnerTOML
+		}
+		writeFile(t, filepath.Join(clone, "repo", "tools", tool, "tools.toml"), body, 0o644)
 		writeFile(t, filepath.Join(clone, "repo", "tools", tool, "scripts", "detect"), "#!/bin/bash\necho '"+out+"'\n", 0o755)
 	}
 	writeFile(t, filepath.Join(clone, "repo", "tools", "q", "tools.toml"), keys+"\n[questions.name]\nquestion = \"N?\"\n", 0o644)

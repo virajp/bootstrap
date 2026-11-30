@@ -15,8 +15,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "APPROVED",
-    "detail": "APPROVED 2026-11-30 by the user"
+    "state": "COMPLETE",
+    "detail": "COMPLETE 2026-12-01 — da653ca..0eec1ca (11 commits)"
   },
   "consent": {
     "merge": true,
@@ -84,11 +84,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-11-30T20:06:35.658Z",
+      "ended": "2026-11-30T20:07:29.786Z",
+      "commit": "da653ca",
+      "rounds": 1
     },
     {
       "id": "U2",
@@ -106,11 +106,11 @@
         "U1"
       ],
       "waits": "Its tests read the declared keys of repo/tools/mise/tools.toml and macos/tools/mise/tools.toml that U1 writes.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-11-30T20:11:21.707Z",
+      "ended": "2026-11-30T20:54:28.064Z",
+      "commit": "bc88d1a",
+      "rounds": 2
     },
     {
       "id": "U3",
@@ -125,14 +125,14 @@
         "U2"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-11-30T20:36:04.385Z",
+      "ended": "2026-11-30T20:55:06.892Z",
       "commit": "",
-      "rounds": 0,
+      "rounds": 2,
       "range": {
-        "from": "",
-        "to": ""
+        "from": "9e49974589d96004ddd7ea11b607caf2df2a2ea4",
+        "to": "c57f07acdf566a22ed302bfd207e48468115e1f3"
       }
     },
     {
@@ -160,11 +160,11 @@
         "U3"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-11-30T20:57:48.400Z",
+      "ended": "2026-11-30T21:02:31.359Z",
+      "commit": "6ab1380",
+      "rounds": 1
     },
     {
       "id": "U5",
@@ -180,43 +180,43 @@
         "U4"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-11-30T21:05:58.249Z",
+      "ended": "2026-11-30T21:12:22.827Z",
+      "commit": "f8a7d58",
+      "rounds": 1
     }
   ],
   "waves": [
     {
       "id": "W1",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-11-30T20:06:35.582Z",
+      "ended": "2026-11-30T20:10:16.212Z"
     },
     {
       "id": "W2",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-11-30T20:11:21.624Z",
+      "ended": "2026-11-30T20:35:02.624Z"
     },
     {
       "id": "W3",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-11-30T20:36:04.312Z",
+      "ended": "2026-11-30T20:56:47.755Z"
     },
     {
       "id": "W4",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-11-30T20:57:48.327Z",
+      "ended": "2026-11-30T21:05:58.101Z"
     },
     {
       "id": "W5",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-11-30T21:05:58.175Z",
+      "ended": "2026-11-30T21:14:34.265Z"
     }
   ],
   "shared_files": [
@@ -356,32 +356,49 @@
   ],
   "stages": {
     "renders": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "skipped: no covers — a change plan has no blueprint slice",
       "started": "",
-      "ended": ""
+      "ended": "2026-11-30T20:57:43.332Z"
     },
     "acceptance": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "skipped: no covers — a change plan has no blueprint slice",
       "started": "",
-      "ended": ""
+      "ended": "2026-11-30T20:57:43.108Z"
     },
     "ux": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "skipped: no covers — a change plan has no blueprint slice",
       "started": "",
-      "ended": ""
+      "ended": "2026-11-30T20:57:43.223Z"
     },
     "reconcile": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "skipped: no covers (no stamps) and no code unit (nothing to persist)",
       "started": "",
-      "ended": ""
+      "ended": "2026-11-30T20:57:43.475Z"
     }
   },
-  "gaps": [],
-  "overrides": [],
+  "gaps": [
+    {
+      "id": "G1",
+      "unit": "",
+      "stage": "",
+      "text": "K1 pass names the line 'bootstrap_commit would change to <id>' as the one allowed difference; the run's sync --dry-run instead differs only in the '[INFO] bootstrap <commit> · 14 tools · env dev' line, which names each clone's commit (45a954f vs bcd3acc) · the same per-clone commit difference K1 allows; lsp --json identical, both pairs exit 0, no non-test '\"dev\", \"ci\"' literal — K1 passed",
+      "state": "closed"
+    }
+  ],
+  "overrides": [
+    {
+      "id": "O1",
+      "text": "shared worktree: all-2026-12-01-0119; hold landing"
+    },
+    {
+      "id": "O2",
+      "text": "shared worktree: all-2026-12-01-0119; land: yes; skip after-landing"
+    }
+  ],
   "run": {
     "worktree": ".worktrees/all-2026-12-01-0119",
     "log": "~/Library/Caches/vwf/bootstrap/2026-11-29-mise-keys-catalog.jsonl"

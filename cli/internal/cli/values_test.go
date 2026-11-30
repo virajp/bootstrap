@@ -30,7 +30,7 @@ func valuesRepoClone(t *testing.T) (string, string, func(args ...string) (fail.C
 	writeFile(t, filepath.Join(clone, "cli", "VERSION"), "0.0.1\n", 0o644)
 	writeFile(t, filepath.Join(clone, "repo", "categories.toml"), catalogFile, 0o644)
 	writeFile(t, filepath.Join(clone, "repo", "packs.toml"), "[pack.base]\na = { required = true }\n", 0o644)
-	writeFile(t, filepath.Join(clone, "repo", "tools", "a", "tools.toml"), keys+"\n[defaults]\nflag = true\ncount = 1\nlist = [ \"x\" ]\n\n[questions.name]\nquestion = \"N?\"\n", 0o644)
+	writeFile(t, filepath.Join(clone, "repo", "tools", "a", "tools.toml"), keys+envKeys+"\n[defaults]\nflag = true\ncount = 1\nlist = [ \"x\" ]\n\n[questions.name]\nquestion = \"N?\"\n"+runnerTOML, 0o644)
 	writeFile(t, filepath.Join(clone, "repo", "tools", "b", "tools.toml"), keys+"\n[defaults]\nflag = true\n", 0o644)
 	dir := filepath.Join(root, ".config", "bootstrap")
 	writeFile(t, filepath.Join(dir, "repo.toml"), "# Head.\nformat = 3\nrepo_name = \"x\"\ncore_branches = [ \"main\" ]\n\n[branches.main]\n# The landing.\nlanding = \"pr\"\n", 0o644)
@@ -60,7 +60,7 @@ func TestConfigGet(t *testing.T) {
 		{[]string{`repo.branches."release.1".landing`}, `{"key":"repo.branches.\"release.1\".landing","value":"direct-merge","source":"default"}`},
 		{[]string{"repo.branches"}, `{"key":"repo.branches","value":{"main":{"landing":"pr"}},"source":"file"}`},
 		{[]string{"repo.core_branches"}, `{"key":"repo.core_branches","value":["main"],"source":"file"}`},
-		{[]string{"repo.environments"}, `{"key":"repo.environments","value":["dev"],"source":"default"}`},
+		{[]string{"repo.environments"}, `{"key":"repo.environments","value":null,"source":"default"}`},
 		{[]string{"repo.commits.style"}, `{"key":"repo.commits.style","value":"conventional","source":"default"}`},
 		{[]string{"repo.product_name"}, `{"key":"repo.product_name","value":null,"source":"default"}`},
 		{[]string{"releases.web"}, `{"key":"releases.web","value":"NONE","source":"default"}`},
@@ -106,7 +106,7 @@ func contribRepo(t *testing.T, list string) (string, string) {
 	writeFile(t, filepath.Join(clone, "cli", "VERSION"), "0.0.1\n", 0o644)
 	writeFile(t, filepath.Join(clone, "repo", "categories.toml"), catalogFile, 0o644)
 	writeFile(t, filepath.Join(clone, "repo", "packs.toml"), "[pack.base]\na = { required = true }\n", 0o644)
-	writeFile(t, filepath.Join(clone, "repo", "tools", "a", "tools.toml"), keys+"\n[defaults]\nlist = [ \"x\" ]\nflag = true\n", 0o644)
+	writeFile(t, filepath.Join(clone, "repo", "tools", "a", "tools.toml"), keys+envKeys+"\n[defaults]\nlist = [ \"x\" ]\nflag = true\n"+runnerTOML, 0o644)
 	writeFile(t, filepath.Join(clone, "repo", "tools", "c", "tools.toml"), keys+"\n[contributes.a]\nlist = [ \"y\" ]\n\n[contributes.a.extra]\nk = \"v\"\n", 0o644)
 	dir := filepath.Join(root, ".config", "bootstrap")
 	writeFile(t, filepath.Join(dir, "repo.toml"), "format = 3\nrepo_name = \"x\"\ncore_branches = [ \"main\" ]\n", 0o644)

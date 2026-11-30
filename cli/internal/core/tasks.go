@@ -10,13 +10,12 @@ import (
 )
 
 // TaskNames gives the names of the mise tasks of the repository <root>,
-// sorted: the command <list>, tasks of [runner]; nil is `mise tasks ls
-// --json --no-global --hidden`, so a global task is left out and a hidden
-// task is in (D19, D27). A failure of mise, for example an untrusted config,
-// is code 1.
+// sorted: the command <list>, tasks of [runner], which leaves out a global
+// task and lists a hidden one (D19, D27). Nil: no task (D7). A failure of
+// mise, for example an untrusted config, is code 1.
 func TaskNames(root string, list []string) ([]string, error) {
-	if list == nil {
-		list = []string{"mise", "tasks", "ls", "--json", "--no-global", "--hidden"}
+	if len(list) == 0 {
+		return []string{}, nil
 	}
 	out, err := run(root, list[0], list[1:]...)
 	if err != nil {

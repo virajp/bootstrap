@@ -39,7 +39,7 @@ func TestUsage(t *testing.T) {
 		t.Errorf("macos envs: want an empty result, got %+v %v", e, err)
 	}
 	for name, want := range map[string]bool{"dev": true, "ci": true, "prod": false, "": false, "d ev": false, "dev ": false} {
-		if EnvName(EnvNames, name) != want {
+		if EnvName([]string{"dev", "ci"}, name) != want {
 			t.Errorf("EnvName(%q) = %v", name, !want)
 		}
 	}

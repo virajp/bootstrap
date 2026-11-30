@@ -23,8 +23,9 @@ func contribClone(t *testing.T, extra map[string]string) string {
 	writeFile(t, filepath.Join(clone, "cli", "VERSION"), "0.0.1\n")
 	writeFile(t, filepath.Join(clone, "repo", "categories.toml"), "[category.core]\ntitle = \"Core\"\n")
 	writeFile(t, filepath.Join(clone, "repo", "packs.toml"), "[pack.base]\n")
+	// own also declares the env names and the main env of today (D14).
 	writeFile(t, filepath.Join(clone, "repo", "tools", "own", "tools.toml"),
-		contribKeys+"\n[files.\"list.txt\"]\nmode = \"merge\"\nsource = \"list.merge.toml\"\n")
+		contribKeys+"env_names = [\"dev\", \"ci\"]\nmain_env = \"dev\"\n\n[files.\"list.txt\"]\nmode = \"merge\"\nsource = \"list.merge.toml\"\n")
 	writeFile(t, filepath.Join(clone, "repo", "tools", "own", "files", "list.merge.toml"),
 		"format = \"text\"\ncomment = \"#\"\n\n[[item]]\nvalue = \"a\"\n\n[[item]]\nvalue = \"b\"\n")
 	for name, body := range extra {

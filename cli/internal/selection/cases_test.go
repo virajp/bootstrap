@@ -85,8 +85,13 @@ func catalogKeys(text string) string {
 	return head + text
 }
 
-// A small repo clone: three packs, four tools. The pack base has one
-// required member.
+// miseTool is the repo tool that declares the env names, the main env and
+// the own folder of today: the engine has no fallback for them (D14).
+const miseTool = "default_envs = [ \"dev\" ]\ndepends = []\nroot_only = false\n" + catalogHead +
+	"env_names = [ \"dev\", \"ci\" ]\nmain_env = \"dev\"\n\n[runner]\nown_folder = \"zz-repo\"\n"
+
+// A small repo clone: three packs, four tools and the tool mise. The pack
+// base has one required member.
 var repoBase = tree{
 	"repo/packs.toml": `[pack.base]
 a = { required = true }
@@ -98,11 +103,12 @@ c = {}
 [pack.nested]
 "pack:extra" = {}
 `,
-	"repo/tools/a/tools.toml": rt(""),
-	"repo/tools/b/tools.toml": rt(""),
-	"repo/tools/c/tools.toml": rt(""),
-	"repo/tools/d/tools.toml": rt(""),
-	"repo/categories.toml":    categories,
+	"repo/tools/a/tools.toml":    rt(""),
+	"repo/tools/b/tools.toml":    rt(""),
+	"repo/tools/c/tools.toml":    rt(""),
+	"repo/tools/d/tools.toml":    rt(""),
+	"repo/tools/mise/tools.toml": miseTool,
+	"repo/categories.toml":       categories,
 }
 
 const repoValues = "environments = [ \"dev\" ]\n"
@@ -134,6 +140,7 @@ m3 = {}
 	"macos/tools/m2/tools.toml":          mt("description = \"two\"\n"),
 	"macos/tools/m3/tools.toml":          mt("description = \"three\"\n"),
 	"macos/tools/m4/tools.toml":          mt("description = \"four\"\n"),
+	"macos/tools/mise/tools.toml":        mt("description = \"mise\"\n\n[runner]\nown_folder = \"zz-macos\"\n"),
 	"macos/categories.toml":              categories,
 }
 
@@ -340,7 +347,7 @@ var macosCases = []macosCase{
 	{name: "bad-folder-name", over: tree{"macos/tools/.hidden/tools.toml": ""}, values: "-"},
 	{name: "late-folder", over: tree{"macos/tools/zz-macos/tools.toml": ""}, values: "-"},
 	{name: "late-folder-after", over: tree{"macos/tools/zzz/tools.toml": ""}, values: "-"},
-	{name: "no-tools", over: tree{"macos/tools/macos-setup/tools.toml": "-", "macos/tools/m1/tools.toml": "-", "macos/tools/m2/tools.toml": "-", "macos/tools/m3/tools.toml": "-", "macos/tools/m4/tools.toml": "-", "macos/tools/.keep": ""}, values: "-"},
+	{name: "no-tools", over: tree{"macos/tools/macos-setup/tools.toml": "-", "macos/tools/m1/tools.toml": "-", "macos/tools/m2/tools.toml": "-", "macos/tools/m3/tools.toml": "-", "macos/tools/m4/tools.toml": "-", "macos/tools/mise/tools.toml": "-", "macos/tools/.keep": ""}, values: "-"},
 	{name: "no-packs-file", over: tree{"macos/packs.toml": "-"}, values: "-"},
 	{name: "no-base-pack", over: tree{"macos/packs.toml": "[pack.p]\nm2 = {}\n"}, values: "-"},
 	{name: "pack-is-tool", over: tree{"macos/packs.toml": "[pack.base]\nmacos-setup = { required = true }\n[pack.m2]\nm1 = {}\n"}, values: "-"},

@@ -120,10 +120,12 @@ func ReadFolder(dir, shown string) (repo, tools *source.Obj, err error) {
 // `_rs_values_sel` does. <shown> is the folder as a message names it. The
 // error is the first problem, with code 2. The `env` names are not checked
 // here: they need the environments of the repo. <main> is the main
-// environment of the catalog, for the examples of a message; empty: dev.
+// environment of the catalog, for the examples of a message; empty: no
+// example of env (D8).
 func ReadRepo(dir, shown, main string) (*Repo, error) {
-	if main == "" {
-		main = "dev"
+	example := ""
+	if main != "" {
+		example = " env = [\"" + main + "\"]"
 	}
 	repo, tools, err := ReadFolder(dir, shown)
 	if err != nil {
@@ -142,7 +144,7 @@ func ReadRepo(dir, shown, main string) (*Repo, error) {
 			if kind == "tools" {
 				name = "node"
 			}
-			return nil, usage("%s in %s is a list, the old format - write one table for each entry, for example [%s.%s] env = [\"%s\"]; the pack base is always added", kind, shown, kind, name, main)
+			return nil, usage("%s in %s is a list, the old format - write one table for each entry, for example [%s.%s]%s; the pack base is always added", kind, shown, kind, name, example)
 		}
 		for _, name := range table.Keys() {
 			e, ok := table.Get(name).(*source.Obj)
@@ -160,7 +162,10 @@ func ReadRepo(dir, shown, main string) (*Repo, error) {
 			if e.Has("env") {
 				l, ok := e.Get("env").([]any)
 				if !ok {
-					return nil, usage("[%s.%s] in %s: env must be a list, for example env = [\"%s\"]", kind, name, shown, main)
+					if main == "" {
+						return nil, usage("[%s.%s] in %s: env must be a list", kind, name, shown)
+					}
+					return nil, usage("[%s.%s] in %s: env must be a list, for example%s", kind, name, shown, example)
 				}
 				it.Env = make([]string, len(l))
 				for i, x := range l {

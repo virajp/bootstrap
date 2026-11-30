@@ -87,15 +87,15 @@ is
 `"init"`.
 
 `default_envs` and the `envs` of a mise tool can name only the environment
-names of `env_names` (`dev` and `ci` while no tool declares it), the scope of
+names of `env_names`, the scope of
 `bootstrap`. Any other name stops the sync. A name of `default_envs`
 that
 the values file selects, and that a mise tool of the tool does not allow in its
 `envs`,
 stops the sync. See
 [mise.md](mise.md#the-environments-of-a-mise-tool). A
-`default_envs` without the main environment (`main_env`, `dev` while no tool
-declares it) stops the sync, also for a tool that
+`default_envs` without the main environment (`main_env`) stops the sync, also
+for a tool that
 the values
 file does not select.
 
@@ -153,7 +153,8 @@ These stop the sync with code 2:
 
 The engine has no fixed value for a key. A side where no tool declares
 `ports` has no port, and a side where no tool declares `dispatches` or
-`part_pattern` has no group to examine.
+`part_pattern` has no group to examine. For the mise keys, see
+[The mise keys](#the-mise-keys).
 
 ### The mise keys
 
@@ -182,14 +183,14 @@ declares them.
 - `[runner]`: a table of the mise commands of the engine. Each command is a
   list of arguments.
 
-| Key            | `repo`   | `macos`  | Value                                                                                                      | Value while no tool declares it                                |
-| -------------- | -------- | -------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `exec`         | Optional | Optional | A command: the prefix of each tool call of the engine. See [cli.md](cli.md#the-tool-calls).                | `["mise", "x", "--"]`                                          |
-| `tasks`        | Optional | Refused  | A command: the task list of `describe`, as JSON.                                                           | `["mise", "tasks", "ls", "--json", "--no-global", "--hidden"]` |
-| `path`         | Refused  | Optional | A string that starts with `~/`: the path of mise for the mise check of the Mac sync. See [mac.md](mac.md). | `"~/.local/bin/mise"`                                          |
-| `install_hint` | Refused  | Optional | A string: the install command of the message of the mise check.                                            | `"curl https://mise.run \| sh"`                                |
-| `bootstrap`    | Refused  | Optional | A command: the step after a Mac sync. `--no-bootstrap` skips it.                                           | `["mise", "bootstrap", "--yes"]`                               |
-| `own_folder`   | Optional | Optional | One folder name `[a-z0-9][a-z0-9-]*`: the folder of the owner in `conf.d/`, which loads last.              | `"zz-repo"` (repo), `"zz-macos"` (Mac)                         |
+| Key            | `repo`   | `macos`  | Value                                                                                                      | Result when no tool declares it                                                                    |
+| -------------- | -------- | -------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `exec`         | Optional | Optional | A command: the prefix of each tool call of the engine. See [cli.md](cli.md#the-tool-calls).                | The engine runs each tool directly.                                                                |
+| `tasks`        | Optional | Refused  | A command: the task list of `describe`, as JSON.                                                           | `describe` lists no task, and no port is present.                                                  |
+| `path`         | Refused  | Optional | A string that starts with `~/`: the path of mise for the mise check of the Mac sync. See [mac.md](mac.md). | The Mac sync has no mise check.                                                                    |
+| `install_hint` | Refused  | Optional | A string: the install command of the message of the mise check.                                            | It comes with `path`.                                                                              |
+| `bootstrap`    | Refused  | Optional | A command: the step after a Mac sync. `--no-bootstrap` skips it.                                           | No step after a Mac sync, as with `--no-bootstrap`.                                                |
+| `own_folder`   | Optional | Optional | One folder name `[a-z0-9][a-z0-9-]*`: the folder of the owner in `conf.d/`, which loads last.              | No folder rule. On the Mac side, no own file: own `[mise.*]` tables in `macos.toml` stop the sync. |
 
 These stop the sync with code 2:
 
@@ -205,10 +206,13 @@ These stop the sync with code 2:
   the mise check can never find.
 - A `path` without `install_hint`, or an `install_hint` without `path`.
 
-While no tool declares a key, the engine uses the value of the last column, so a
-catalog without the keys gives the same result as before. This fallback is
-temporary: the catalog plan `2026-11-29-mise-keys-catalog` declares the keys in
-the `mise` tool of each side and removes it.
+The engine has no fixed value for a mise key: it reads only the declared
+values, and a key that no tool declares has the result of the last column. A
+side where no tool declares `env_names` and `main_env` has no environments, as
+the Mac side: the sync writes no `mise.<env>.toml`, and a name in
+`environments` or `env` stops the sync, because it is not one of the empty
+list. The `mise` tool of each side declares the keys with the values that the
+engine used before.
 
 ### The catalog keys
 
@@ -279,13 +283,13 @@ The sync never copies the categories file.
 ### The folder rules
 
 - A repo tool folder must not have the name of the own folder of the side
-  (`own_folder` of `[runner]`, `zz-repo` while no tool declares it), and its
+  (`own_folder` of `[runner]`, `zz-repo` in the `mise` tool), and its
   name must not sort after it in byte order. A Mac tool folder has the same
-  rule for the own folder of the Mac side (`zz-macos` while no tool declares
-  it). If not, the
+  rule for the own folder of the Mac side (`zz-macos` in the `mise` tool). If
+  not, the
   sync
   stops, because the folder of the owner in `conf.d/` must load
-  last. See
+  last. A side where no tool declares `own_folder` has no such rule. See
   [mise.md](mise.md#zz-repo-and-zz-macos). The engine examines this rule after
   it loads the `tools.toml` of each tool, because `own_folder` is in one of
   them: the error of a `tools.toml` that does not load comes first. See
@@ -526,7 +530,7 @@ the tool provides for an editor. `bootstrap lsp`, the `lsp` field of
 | `source`          | Necessary. The mise tool of the same tool that provides `command`, in `[mise.tools]` or `[mise_env.<env>.tools]`, or `"host"`. |
 
 A server follows its source pin: it is listed only when its tool is in the main
-environment (`main_env`, `dev` while no tool declares it)
+environment (`main_env`)
 and the `requires_found` of its source pin is met. `"host"` is a command of the
 host, for example `sourcekit-lsp` of Xcode. An `[lsp]` table has no
 `requires_found` of its own.

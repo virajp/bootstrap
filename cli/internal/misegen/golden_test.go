@@ -232,6 +232,8 @@ func (r *runner) macos(c mcase) {
 		own := tools
 		if c.mode == "own" {
 			own = nil
+			// own_folder of [runner] names the folder of the own config.
+			g.Index, _ = src.Open()
 		}
 		w, err := g.OwnConfig(confd, own)
 		r.step("own", err)

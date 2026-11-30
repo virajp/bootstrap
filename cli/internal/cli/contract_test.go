@@ -64,6 +64,9 @@ func portsClone(t *testing.T, need, a, b string) string {
 		if ports != "" {
 			body += "ports = " + ports + "\n"
 		}
+		if name == "a" {
+			body += envKeys + runnerTOML
+		}
 		writeFile(t, filepath.Join(clone, "repo", "tools", name, "tools.toml"), body, 0o644)
 	}
 	return clone

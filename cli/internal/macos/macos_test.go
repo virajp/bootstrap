@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/virajp/bootstrap/cli/internal/report"
+	"github.com/virajp/bootstrap/cli/internal/source"
 	"github.com/virajp/bootstrap/cli/internal/target"
 )
 
@@ -34,7 +35,12 @@ func TestLookPath(t *testing.T) {
 	}
 }
 
+// TestCheckMise: the mise check with the [runner] path and install_hint of
+// the Mac mise tool of today gives the texts of today; without path there is
+// no check (D7).
 func TestCheckMise(t *testing.T) {
+	idx := runnerIndex(t, "path = \"~/.local/bin/mise\"\ninstall_hint = \"curl https://mise.run | sh\"\n")
+	bare := runnerIndex(t, "exec = [ \"mise\", \"x\", \"--\" ]\n")
 	dir, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -56,16 +62,22 @@ func TestCheckMise(t *testing.T) {
 		t.Fatal(err)
 	}
 	const msg = "[ERROR] mise must be installed with `curl https://mise.run | sh` at ~/.local/bin/mise, not from a package manager (found: "
-	cases := []struct{ path, want string }{
-		{good, ""},
-		{other, msg + filepath.Join(other, "mise") + ")\n"},
-		{linked, msg + filepath.Join(other, "mise") + ")\n"},
-		{filepath.Join(dir, "none"), msg + "no mise on PATH)\n"},
+	cases := []struct {
+		idx        *source.Index
+		path, want string
+	}{
+		{idx, good, ""},
+		{idx, other, msg + filepath.Join(other, "mise") + ")\n"},
+		{idx, linked, msg + filepath.Join(other, "mise") + ")\n"},
+		{idx, filepath.Join(dir, "none"), msg + "no mise on PATH)\n"},
+		{bare, other, ""},
+		{bare, filepath.Join(dir, "none"), ""},
+		{nil, filepath.Join(dir, "none"), ""},
 	}
 	for _, c := range cases {
 		var buf bytes.Buffer
 		r := report.NewReport(&buf, report.Options{Prefix: Prefix})
-		s := &state{r: r, e: &target.Env{Report: r}, pwd: dir,
+		s := &state{r: r, e: &target.Env{Report: r}, pwd: dir, idx: c.idx,
 			getenv: func(k string) string {
 				if k == "PATH" {
 					return c.path

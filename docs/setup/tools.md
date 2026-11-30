@@ -1001,6 +1001,14 @@ mise installs into `~/Applications`. The place of `macos.toml` is fixed, at
   `open a new terminal, then run: mise run updateall:configs`. The Mac side
   refuses `ports`, `part_pattern` and `dispatches`. See
   [tools.md](../design/tools.md#the-task-keys).
+- **Runner:** `[runner]` declares the mise commands of the engine:
+  `exec = ["mise", "x", "--"]`, the prefix of each tool call;
+  `path = "~/.local/bin/mise"` and `install_hint = "curl https://mise.run |
+  sh"`,
+  the mise check of the Mac sync; `bootstrap = ["mise", "bootstrap", "--yes"]`,
+  the step of the first setup; and `own_folder = "zz-macos"`, the folder of
+  `conf.d/` that gets the `[mise.*]` tables of `macos.toml`. See
+  [tools.md](../design/tools.md#the-mise-keys).
 - **Contributes to `visual-studio-code`:** `extensions`
 - **Defaults:** `skill.lines`, an empty table. `homebrew`, `mas`, `setapp`
   and `macos-defaults` add their lines.

@@ -5,6 +5,12 @@ category = "core"
 default_envs = [ "dev", "ci" ]
 depends = []
 description = "The shared mise config, the task library, the setup and code orchestrators, and the entry of the sync: setup:configs and the gate code:lint:60-bootstrap. Each repository has it."
+# The allowed env names, in the order of the files mise.<env>.toml.
+env_names = [ "dev", "ci" ]
+# The env that each environments list needs: the default of environments and
+# of a mise tool with no envs, the env of the $devonly sections and of the LSP
+# servers of bootstrap lsp.
+main_env = "dev"
 # The name rule of a part of a group, the rule of own_tasks of helpers.py.
 part_pattern = "^[0-9][0-9]-."
 # The task ports of the tasks of the tool, and p:<id>:deploy, which no tool ships.
@@ -88,6 +94,13 @@ os = "macos"
 [mise_env.ci.settings]
 disable_tools = [ "github:virajp/bootstrap" ]
 os = "linux"
+
+# The mise commands of the engine: exec is the prefix of each tool call, tasks
+# the task list of describe. No tool folder sorts after own_folder.
+[runner]
+exec = [ "mise", "x", "--" ]
+own_folder = "zz-repo"
+tasks = [ "mise", "tasks", "ls", "--json", "--no-global", "--hidden" ]
 
 # The files of the tool, below files/.
 [files.".config/bootstrap/config-files.toml"]

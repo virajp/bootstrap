@@ -5,3 +5,12 @@ summary = "The tool that pack base must have"
 # The commands of the messages of the engine: next is the command after a sync.
 [hints]
 next = "mise run updateall:configs"
+
+# The commands of the runner, as the mise tool of macos/tools declares them:
+# the engine has no fallback for them.
+[runner]
+bootstrap = [ "mise", "bootstrap", "--yes" ]
+exec = [ "mise", "x", "--" ]
+install_hint = "curl https://mise.run | sh"
+own_folder = "zz-macos"
+path = "~/.local/bin/mise"

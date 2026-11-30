@@ -111,7 +111,7 @@ func TestBootstrapDeclared(t *testing.T) {
 	if got := (&state{idx: idx}).ownTool(); got != "yy-own" {
 		t.Errorf("own tool %q", got)
 	}
-	if got := (&state{}).ownTool(); got != "zz-macos" {
+	if got := (&state{}).ownTool(); got != "" {
 		t.Errorf("own tool without an index %q", got)
 	}
 }

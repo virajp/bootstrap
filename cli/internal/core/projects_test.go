@@ -53,8 +53,13 @@ func projectFixture(t *testing.T, tools map[string]projectTool, selected []strin
 	}
 	write(filepath.Join(clone, "repo", "categories.toml"), "[category.core]\ntitle = \"Core\"\n[category.languages]\ntitle = \"Languages\"\n[category.package-managers]\ntitle = \"Package managers\"\n[category.containers]\ntitle = \"Containers\"\n", 0o644)
 	write(filepath.Join(clone, "repo", "packs.toml"), "[pack.base]\n", 0o644)
+	texts := map[string]string{}
 	for name, tl := range tools {
-		text := "summary = \"A tool\"\ncategory = \"" + tl.category + "\"\ndefault_envs = [ \"dev\" ]\ndepends = []\nroot_only = " + map[bool]string{true: "true", false: "false"}[tl.rootOnly] + "\n"
+		texts[name] = "summary = \"A tool\"\ncategory = \"" + tl.category + "\"\ndefault_envs = [ \"dev\" ]\ndepends = []\nroot_only = " + map[bool]string{true: "true", false: "false"}[tl.rootOnly] + "\n"
+	}
+	texts = declareRepo(texts)
+	for name, tl := range tools {
+		text := texts[name]
 		write(filepath.Join(clone, "repo", "tools", name, "tools.toml"), text, 0o644)
 		write(filepath.Join(clone, "repo", "tools", name, "scripts", "detect"), tl.script, 0o755)
 	}

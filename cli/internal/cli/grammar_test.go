@@ -125,7 +125,11 @@ func detectRepo(t *testing.T) (string, string, func(args ...string) (fail.Code, 
 		"a": `{"result":"match","evidence":["f"],"message":"m"}`,
 		"c": `{"result":"match","evidence":["g"],"message":"n"}`,
 	} {
-		writeFile(t, filepath.Join(clone, "repo", "tools", tool, "tools.toml"), keys, 0o644)
+		body := keys
+		if tool == "a" {
+			body += envKeys + runnerTOML
+		}
+		writeFile(t, filepath.Join(clone, "repo", "tools", tool, "tools.toml"), body, 0o644)
 		writeFile(t, filepath.Join(clone, "repo", "tools", tool, "scripts", "detect"), "#!/bin/bash\necho '"+out+"'\n", 0o755)
 	}
 	dir := filepath.Join(root, ".config", "bootstrap")
@@ -244,7 +248,7 @@ func TestMacDetectAdd(t *testing.T) {
 	writeFile(t, filepath.Join(clone, "macos", "tools", "pkgtool", "tools.toml"),
 		catalogKeys+"\n[mise.bootstrap.packages]\n\"brew:pkgfmla\" = \"latest\"\n", 0o644)
 	writeFile(t, filepath.Join(clone, "macos", "tools", "appcmd", "tools.toml"),
-		catalogKeys+"\n[mise.bootstrap.packages]\n\"brew:mas\" = \"latest\"\n", 0o644)
+		catalogKeys+"\n[mise.bootstrap.packages]\n\"brew:mas\" = \"latest\"\n"+macRunnerTOML, 0o644)
 	writeFile(t, filepath.Join(bin, "brew"), "#!/bin/sh\ncase \"$1 $2\" in\n"+
 		"leaves*|\"list --formula\") printf 'pkgfmla\\nloosefmla\\n' ;;\n\"list --cask\") echo loosecask ;;\nesac\n", 0o755)
 	writeFile(t, filepath.Join(bin, "mas"), "#!/bin/sh\necho '123  Some App  (1.0)'\n", 0o755)

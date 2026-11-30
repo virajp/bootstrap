@@ -43,15 +43,15 @@ k = 1
 v = "1"
 `
 
-// TestNamesFallback: without an index, or with an index that declares no
-// env_names and main_env, the names are dev, ci and the main env is dev.
-func TestNamesFallback(t *testing.T) {
-	if !reflect.DeepEqual(Names(nil), []string{"dev", "ci"}) || Main(nil) != "dev" {
+// TestNamesUndeclared: without an index, or with an index that declares no
+// env_names and main_env, there is no env name and no main env (D7).
+func TestNamesUndeclared(t *testing.T) {
+	if Names(nil) != nil || Main(nil) != "" {
 		t.Errorf("nil index: %v %q", Names(nil), Main(nil))
 	}
-	plain := strings.NewReplacer("env_names = [ \"base\", \"ship\" ]\nmain_env = \"base\"\n", "", "base", "dev", "ship", "ci").Replace(declaredTool)
+	plain := strings.NewReplacer("env_names = [ \"base\", \"ship\" ]\nmain_env = \"base\"\n", "", "default_envs = [ \"base\", \"ship\" ]", "default_envs = []").Replace(declaredTool)
 	idx := openClone(t, source.Repo, map[string]string{"a/tools.toml": plain})
-	if !reflect.DeepEqual(Names(idx), []string{"dev", "ci"}) || Main(idx) != "dev" {
+	if Names(idx) != nil || Main(idx) != "" {
 		t.Errorf("no keys: %v %q", Names(idx), Main(idx))
 	}
 }
@@ -136,5 +136,25 @@ func TestDeclaredOwnFolder(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(confd, "yy-own", "mise.toml")); err != nil {
 		t.Error(err)
+	}
+}
+
+// TestOwnConfigUndeclared: with no own_folder, [mise] tables in macos.toml
+// stop the sync with an error that names [runner] own_folder, and a
+// macos.toml without them gets no file (D7).
+func TestOwnConfigUndeclared(t *testing.T) {
+	idx := openClone(t, source.Macos, map[string]string{"m/tools.toml": "summary = \"T\"\ncategory = \"core\"\n"})
+	vals := filepath.Join(t.TempDir(), "macos.toml")
+	g := &Generator{Side: source.Macos, ToolsDir: idx.Source.ToolsDir(), Shown: "macos/tools", Values: vals, ValuesShown: "macos.toml", Index: idx}
+	defer func() { _ = g.Close() }()
+	writeFile(t, vals, "format = 2\n")
+	if written, err := g.OwnConfig(t.TempDir(), nil); err != nil || written != nil {
+		t.Errorf("no [mise]: %v %v", written, source.Messages(err))
+	}
+	writeFile(t, vals, "[mise.settings]\nk = 1\n")
+	_, err := g.OwnConfig(t.TempDir(), nil)
+	want := "macos.toml has [mise] tables, but no tool of macos/tools declares [runner] own_folder - declare it, or remove the [mise] tables"
+	if m := source.Messages(err); len(m) != 1 || m[0].Error() != want {
+		t.Errorf("own config: %v", m)
 	}
 }

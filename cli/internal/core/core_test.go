@@ -24,7 +24,39 @@ import (
 const (
 	catalogKeys = "summary = \"A tool\"\ncategory = \"core\"\n"
 	catalogFile = "[category.core]\ntitle = \"Core\"\n"
+	// envKeys and runnerTOML declare the env names, the main env and the
+	// [runner] of the repo mise tool of today: the engine has no fallback
+	// for them (D14).
+	envKeys    = "env_names = [ \"dev\", \"ci\" ]\nmain_env = \"dev\"\n"
+	runnerTOML = "\n[runner]\nexec = [ \"mise\", \"x\", \"--\" ]\ntasks = [ \"mise\", \"tasks\", \"ls\", \"--json\", \"--no-global\", \"--hidden\" ]\nown_folder = \"zz-repo\"\n"
 )
+
+// declareRepo gives the texts of the tools.toml files <tools> of a repo
+// side with envKeys and runnerTOML on the first tool, unless a tool already
+// declares env_names or [runner].
+func declareRepo(tools map[string]string) map[string]string {
+	out := map[string]string{}
+	first := ""
+	env, runner := true, true
+	for name, text := range tools {
+		out[name] = text
+		if first == "" || name < first {
+			first = name
+		}
+		env = env && !strings.Contains(text, "env_names")
+		runner = runner && !strings.Contains(text, "[runner]")
+	}
+	if first == "" {
+		return out
+	}
+	if env {
+		out[first] = envKeys + out[first]
+	}
+	if runner {
+		out[first] += runnerTOML
+	}
+	return out
+}
 
 // fixture is a clone with the tools <tools> and the packs file <packs> on
 // the side <side>, and a folder with the values file <values>. On the repo
@@ -45,6 +77,9 @@ func fixture(t *testing.T, side source.Side, tools map[string]string, packs, val
 		if err := os.WriteFile(p, []byte(text), 0o755); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if side == source.Repo {
+		tools = declareRepo(tools)
 	}
 	for name, text := range tools {
 		write(filepath.Join(clone, string(side), "tools", name, "tools.toml"), catalogKeys+text)
