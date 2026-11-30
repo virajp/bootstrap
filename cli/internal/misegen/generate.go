@@ -181,11 +181,17 @@ func (g *Generator) Overrides(tools, envs []string, local bool) error {
 		}
 		ctx["tool_"+tool] = t
 	}
-	out, err := tmpl.Render("<arg>", []byte(overridesTemplate), ctx, &tmpl.Options{Env: g.envWith(g.envData(map[string]string{
+	vars := g.envData(map[string]string{
 		"BOOTSTRAP_MISE_SIDE":  string(g.Side),
 		"BOOTSTRAP_MISE_ENVS":  envw,
 		"BOOTSTRAP_MISE_TOOLS": spaceSep(tools),
-	}))})
+	})
+	// With no catalog index, there is no name rule (D9): each env of
+	// environments is a name, so the env, table and lock rules still run.
+	if g.Index == nil {
+		vars["BOOTSTRAP_MISE_ENV_NAMES"] = envw
+	}
+	out, err := tmpl.Render("<arg>", []byte(overridesTemplate), ctx, &tmpl.Options{Env: g.envWith(vars)})
 	if err != nil {
 		return bad()
 	}
@@ -207,12 +213,9 @@ func (g *Generator) Overrides(tools, envs []string, local bool) error {
 			if strings.ReplaceAll(envw, " ", "") == "" {
 				continue
 			}
-			// With no catalog index, there is no name rule (D9), as in
-			// readEnvs and envRules.
-			if problem == "envname" && g.Index == nil {
-				continue
-			}
-			if problem == "envname" {
+			// With no catalog index, the names are environments, so an
+			// envname problem is an env not in environments.
+			if problem == "envname" && g.Index != nil {
 				msg = fmt.Sprintf("%s in %s: '%s' is not one of %s", path, show, arg, strings.Join(Names(g.Index), ", "))
 			} else {
 				msg = fmt.Sprintf("%s in %s: '%s' is not in environments:%s", path, show, arg, strings.TrimSuffix(envw, " "))

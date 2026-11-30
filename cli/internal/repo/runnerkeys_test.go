@@ -225,14 +225,28 @@ func TestCheckUndeclaredEnvs(t *testing.T) {
 
 // TestCheckNoIndexMiseEnvOverride: with no catalog, the overrides stage runs
 // no name rule on [overrides.mise_env.<env>] (D9): an env of environments
-// gives no "is not one of" error with an empty list.
+// passes, and the env and lock rules still run.
 func TestCheckNoIndexMiseEnvOverride(t *testing.T) {
-	checkRepo(t, repoHead+"environments = [\"prod\"]\n", "format = 3\n[overrides.mise_env.prod.settings]\nexperimental = true\n")
-	var out, errs bytes.Buffer
-	stages, _, _ := Check(&out, &errs)
-	for _, f := range stageOf(t, stages, "overrides").Findings {
-		if strings.Contains(f.Message, "is not one of") {
-			t.Errorf("overrides: %q", f.Message)
+	for _, c := range []struct{ name, values, want string }{
+		{"prod", "[overrides.mise_env.prod.settings]\nexperimental = true\n", ""},
+		{"staging", "[overrides.mise_env.staging.settings]\nexperimental = true\n", "is not in environments: prod"},
+		{"lock", "[overrides.mise_env.prod.tools.node]\nenvs = [\"prod\"]\n", "cannot be overridden"},
+	} {
+		checkRepo(t, repoHead+"environments = [\"prod\"]\n", "format = 3\n"+c.values)
+		var out, errs bytes.Buffer
+		stages, _, _ := Check(&out, &errs)
+		st := stageOf(t, stages, "overrides")
+		var msgs []string
+		for _, f := range st.Findings {
+			msgs = append(msgs, f.Message)
+		}
+		text := strings.Join(msgs, "\n")
+		if c.want == "" {
+			if st.Status == StageFail || text != "" {
+				t.Errorf("%s: overrides %v %q, want a pass", c.name, st.Status, text)
+			}
+		} else if st.Status != StageFail || !strings.Contains(text, c.want) {
+			t.Errorf("%s: overrides %v %q, want %q", c.name, st.Status, text, c.want)
 		}
 	}
 }

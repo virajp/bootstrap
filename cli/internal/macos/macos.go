@@ -455,7 +455,7 @@ func restartLine(idx *source.Index) string {
 // the init stage and stops with fail.Terminal: the rest needs a new
 // terminal, then bootstrap mac sync. Without <bootstrap>, or when no tool
 // declares bootstrap of [runner] (D7), it runs no bootstrap step, no after
-// script and warns of no new terminal, and gives fail.OK. It sets no
+// script, prints no new-terminal warning, and gives fail.OK. It sets no
 // bootstrap_commit: only a sync of each tool does.
 func (s *state) firstSetup(dryRun, bootstrap bool, manifestFile string) fail.Code {
 	s.e.DryRun = dryRun

@@ -109,8 +109,8 @@
       "status": "running",
       "started": "2026-11-30T20:11:21.707Z",
       "ended": "",
-      "commit": "7e398ae",
-      "rounds": 1
+      "commit": "c57f07a",
+      "rounds": 2
     },
     {
       "id": "U3",
@@ -129,10 +129,10 @@
       "started": "2026-11-30T20:36:04.385Z",
       "ended": "",
       "commit": "",
-      "rounds": 1,
+      "rounds": 2,
       "range": {
-        "from": "45a954fbe69e21e661399fb0ec056758e7f6eb40",
-        "to": "9e49974589d96004ddd7ea11b607caf2df2a2ea4"
+        "from": "9e49974589d96004ddd7ea11b607caf2df2a2ea4",
+        "to": "c57f07acdf566a22ed302bfd207e48468115e1f3"
       }
     },
     {

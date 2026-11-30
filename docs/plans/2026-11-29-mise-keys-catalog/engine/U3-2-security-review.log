@@ -1,0 +1,50 @@
+# Security review: branch all-2026-12-01-0119 against main (U3, round 2)
+
+Scope: `git diff main...HEAD` in the worktree, the non-test code (`cli/internal/**`
+and the `tools.toml` files of `repo/tools/mise`, `macos/tools/mise` and
+`macos/fixtures`). The skill's own git preamble ran in the main checkout and saw
+an empty diff, so the delta was collected from the worktree.
+
+No high-confidence vulnerabilities found.
+
+The delta removes the engine's hard-coded fallbacks: the `mise x --` exec prefix,
+`mise bootstrap --yes`, the `~/.local/bin/mise` path check, the `zz-macos` and
+`zz-repo` own folders, the `dev`/`ci` env names, the `dev` main env and the
+`mise tasks ls` task list. The catalog's `tools.toml` (`[runner]`, `env_names`,
+`main_env`) is now the only source for them. Each candidate path below was traced:
+
+- Empty own folder (`cli/internal/misegen/generate.go` OwnConfig,
+  `cli/internal/macos/macos.go` ownTool)
+  - OwnConfig returns a usage error before `workDir()` or any write when the
+    values file has `[mise]` tables and no tool declares `own_folder`. It
+    returns nil, nil when the values file has no `[mise]` table.
+  - An empty `ownTool()` is used only as a label and in a name comparison,
+    never in a path.
+  - So `conf.d//mise.toml` is never produced.
+- Env names reaching `mise.<env>.toml` (`cli/internal/repo/rules.go` readEnvs
+  and envRules)
+  - The lenient path (no name rule) runs only when `envIdx == nil`. That
+    happens only in `check()`, without a usable `BOOTSTRAP_CLONE`.
+  - In that path the names feed validation and `Generator.Overrides`
+    problem lines only. Nothing is written.
+  - `sync()` and `Derive` set `envIdx = idx`, so each name is still checked
+    against `env_names`. With none declared, every name fails, which is
+    stricter than before.
+  - A traversal value such as `../x` cannot reach a file write.
+- Removed mise path check (`cli/internal/macos/sys.go` checkMise)
+  - This was an install integrity check, not a security boundary.
+  - It is skipped only when the trusted catalog declares no `[runner] path`.
+    The shipped `macos/tools/mise/tools.toml` still declares it.
+- Bare `bash` and `exec.LookPath` (`cli/internal/scripts/scripts.go`,
+  `cli/internal/repo/sys.go`)
+  - These resolve through the engine's PATH, a trusted environment value.
+    `mise x -- bash` also resolved bash through PATH before.
+  - Script paths still come from the trusted clone.
+- LSP server command (`cli/internal/cli/lsp.go`) and bootstrap step
+  (`cli/internal/macos/sys.go`)
+  - Both use argv that comes only from the trusted catalog.
+  - The bootstrap step runs only when `[runner] bootstrap` is declared.
+
+Non-security note, not a vulnerability: `cli/internal/macos/macos.go:477`
+(`firstSetup`) calls `s.idx.RunnerBootstrap()` without the nil check that
+`ownTool` has. If `s.idx` can be nil there, it is a crash.

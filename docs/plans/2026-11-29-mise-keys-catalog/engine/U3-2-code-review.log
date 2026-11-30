@@ -1,0 +1,48 @@
+The fix commit (c57f07a) mostly changes comments and the plan index. It has one functional Go change: the `envname` skip in `misegen.Overrides`. That skip goes too far. When `bootstrap check` runs with no catalog index, it now stops checking `[overrides.mise_env.*]` tables at all, not just their names. I found this by reading the template; I did not run it. Of the U3 review's six findings, this commit fixes two: #2, the override name rule, and #6, the `firstSetup` comment. The most serious one it leaves open is #1: a new engine fails against an old cache clone.
+
+```json
+[
+  {
+    "file": "cli/internal/misegen/generate.go",
+    "line": 212,
+    "summary": "With no catalog, `bootstrap check` now passes a `[overrides.mise_env.<env>]` table whose env is not in `environments`. The template emits `envname` and `env` from one if/else-if chain. With an empty `$names` list, every env takes the `envname` branch, so the `env` (not in environments) problem and the `table` problem are never emitted. The new `problem == \"envname\" && g.Index == nil` skip then drops the only line left. The comment says this matches readEnvs and envRules, but envRules with no index still requires each env to be in environments (TestCheckNoIndexEnvs case 3). Fix: when g.Index is nil, still test `arg` against `envw` and report the 'is not in environments' message, or make the template treat empty $names as 'any name'.",
+    "failure_scenario": "repo.toml has environments = [\"prod\"], and tools.toml has [overrides.mise_env.staging.settings] experimental = true. Run `bootstrap check` with BOOTSTRAP_CLONE unset, not a clone, or pointing at an index that fails without paired env keys. Before this commit: an error. Now the overrides stage passes, and the values file is reported valid. A later sync that has the catalog fails on the same file with 'staging' is not one of dev, ci. The e2e case '--check, [overrides.mise_env.ci] without ci in environments' shows this error is the intended behaviour.",
+    "severity": "important"
+  },
+  {
+    "file": "cli/internal/misegen/templates.go",
+    "line": 47,
+    "summary": "With no index, the `lock` rule never runs on a `[overrides.mise_env.<env>.tools.<t>.envs|depends|requires|files]` override, so check now passes an override that sync must refuse. The leaves branch sets `$rest` for a mise_env path only when `(has $names (index $p 1))`. With empty `$names` that never holds, so no `lock` line is emitted. Before this commit the `envname` error still failed the stage. The Go-side skip at generate.go:212 makes it a silent pass. Fix: in the leaves branch, when no names are declared, test only that the env is in `$envs`. Or keep the problem visible on the no-index path.",
+    "failure_scenario": "environments = [\"prod\"] with [overrides.mise_env.prod.tools.node] envs = [\"prod\"]. `bootstrap check` with no clone reports nothing in the overrides stage. The same override under [overrides.mise.tools.node] gives the lock error, and so does a sync with the catalog.",
+    "severity": "important"
+  },
+  {
+    "file": "cli/internal/repo/runnerkeys_test.go",
+    "line": 230,
+    "summary": "The new TestCheckNoIndexMiseEnvOverride only asserts that no finding contains 'is not one of'. It passes even if the overrides stage fails for another reason, and it does not pin that an undeclared env or a locked key is still refused. That is why the over-broad skip above went unnoticed. Fix: assert that the overrides stage passes for env prod. Add cases where [overrides.mise_env.staging] gives 'is not in environments: prod' and a locked `envs` key gives the lock message with no index.",
+    "failure_scenario": "Change Overrides to `continue` on every mise_env problem, or let the stage fail with a different message: the test still passes.",
+    "severity": "nit"
+  },
+  {
+    "file": "cli/internal/repo/rules.go",
+    "line": 186,
+    "summary": "This fix round leaves U3 code-review finding 1 open: a new engine still fails on every consumer whose cache clone has no env_names. The error is `environment 'dev' ... is not one of ` with an empty list. It hits `check` and `code:lint:60-bootstrap`, which never fetch. cli/VERSION only sets a minimum engine version, so a new engine can still run against an old clone. Fix: name the missing catalog key in the message when Names(idx) is empty, or force a fresh clone. Or record why this is deferred before the release level is set to PATCH.",
+    "failure_scenario": "Engine built at c57f07a, cache clone at 45a954f (main today), consumer with environments = [\"dev\"]: `bootstrap check` gives rc=2 'is not one of ' (the reviewer reproduced this). The same empty-list text comes from envRules, NewEnvs, selection/repo.go and the Overrides envname message when the index is non-nil but declares no env_names.",
+    "severity": "pre_existing"
+  },
+  {
+    "file": "docs/plans/2026-11-29-mise-keys-catalog/index.json",
+    "line": 109,
+    "summary": "The committed plan state for U2 is inconsistent. Its status goes back from green to running and `ended` is cleared. Yet `rounds` stays 1 and `commit` still names 7e398ae, though this commit is U2's second round (c57f07a). Fix: bump U2 rounds to 2 and record the new commit when the round ends, or make sure plan-management rewrites these fields.",
+    "failure_scenario": "A resume or a `plan-management` listing reads U2 as round 1 with commit 7e398ae and misses that c57f07a carries the review fixes.",
+    "severity": "nit"
+  },
+  {
+    "file": "cli/internal/macos/macos.go",
+    "line": 458,
+    "summary": "The rewritten firstSetup comment says that with no declared bootstrap it 'warns of no new terminal'. That reads as if it prints a warning; the code prints no warning and returns fail.OK after `Summary(0)`. The new-terminal line also still hard-codes 'then run: bootstrap mac sync' and does not use restartLine and the catalog hint `next` that this branch introduced for the same purpose. Fix: reword it to 'prints no new-terminal warning'. Check whether line 493 should use the `next` hint.",
+    "failure_scenario": "Someone reading the comment expects a warning line when no tool declares [runner] bootstrap and finds none. A catalog that changes hint `next` gets a different command in the sync restart line than in the first-setup line.",
+    "severity": "nit"
+  }
+]
+```
