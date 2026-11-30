@@ -721,14 +721,12 @@ func (m *Manifest) runnerKeys(side Side) []string {
 }
 
 // runnerPathOK tells whether <s> starts with ~/ and names a file below it:
-// no trailing slash, and the clean part after ~/ is not ., does not start
-// with .. and has no base name . or ...
+// the part after ~/ is clean (no ., .. or empty segment and no trailing
+// slash), is not . or .., and does not start with .. or /.
 func runnerPathOK(s string) bool {
 	rest, ok := strings.CutPrefix(s, "~/")
-	if !ok || strings.HasSuffix(s, "/") {
+	if !ok || path.Clean(rest) != rest {
 		return false
 	}
-	c := path.Clean(rest)
-	base := path.Base(rest)
-	return c != "." && c != ".." && !strings.HasPrefix(c, "../") && base != "." && base != ".."
+	return rest != "." && rest != ".." && !strings.HasPrefix(rest, "../") && !strings.HasPrefix(rest, "/")
 }

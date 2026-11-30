@@ -219,6 +219,9 @@ func TestRunnerKeysMacosBad(t *testing.T) {
 		{"path ~/a/.", "[runner]\npath = \"~/a/.\"\ninstall_hint = \"h\"\n", []string{at + "[runner] path must be a string that starts with ~/ and names a file below it"}},
 		{"path ~/../x", "[runner]\npath = \"~/../x\"\ninstall_hint = \"h\"\n", []string{at + "[runner] path must be a string that starts with ~/ and names a file below it"}},
 		{"path ~/a/../../x", "[runner]\npath = \"~/a/../../x\"\ninstall_hint = \"h\"\n", []string{at + "[runner] path must be a string that starts with ~/ and names a file below it"}},
+		{"path ~/./.local/bin/mise", "[runner]\npath = \"~/./.local/bin/mise\"\ninstall_hint = \"h\"\n", []string{at + "[runner] path must be a string that starts with ~/ and names a file below it"}},
+		{"path ~/a/../.local/bin/mise", "[runner]\npath = \"~/a/../.local/bin/mise\"\ninstall_hint = \"h\"\n", []string{at + "[runner] path must be a string that starts with ~/ and names a file below it"}},
+		{"path ~//.local/bin/mise", "[runner]\npath = \"~//.local/bin/mise\"\ninstall_hint = \"h\"\n", []string{at + "[runner] path must be a string that starts with ~/ and names a file below it"}},
 		{"path alone", "[runner]\npath = \"~/r\"\n", []string{at + "[runner] has path but no install_hint - declare both"}},
 		{"install_hint alone", "[runner]\ninstall_hint = \"h\"\n", []string{at + "[runner] has install_hint but no path - declare both"}},
 		{"install_hint empty", "[runner]\npath = \"~/r\"\ninstall_hint = \"\"\n", []string{at + "[runner] install_hint must be a string that is not empty"}},
@@ -379,6 +382,49 @@ func TestRunnerKeysLateFolderOtherOwners(t *testing.T) {
 		want := []string{
 			"[runner] exec is declared in " + sd + "/tools/a and in " + sd + "/tools/b - keep one",
 			"tool folder " + sd + "/tools/n sorts after m-own or is named m-own - rename it, because conf.d/m-own/ must load last",
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: messages:\n%s\nwant\n%s", side, strings.Join(got, "\n"), strings.Join(want, "\n"))
+		}
+	}
+}
+
+// TestRunnerKeysPairedEnvs: env_names and main_env of two tools never pair.
+func TestRunnerKeysPairedEnvs(t *testing.T) {
+	x, _ := openSide(t, Repo, map[string]string{
+		"a/tools.toml": envTool(`[ "x" ]`, "env_names = [ \"x\", \"y\" ]\nmain_env = \"Z\"\n"),
+		"b/tools.toml": envTool(`[ "p" ]`, "env_names = [ \"p\", \"q\" ]\nmain_env = \"p\"\n"),
+	})
+	if x.EnvNamesOwner != "a" || x.MainEnvOwner != "b" {
+		t.Fatalf("owners: env_names %q, main_env %q, want a and b", x.EnvNamesOwner, x.MainEnvOwner)
+	}
+	if names, main, ok := x.PairedEnvs(); ok {
+		t.Errorf("PairedEnvs() = %v, %q, true, want not ok", names, main)
+	}
+	x, _ = openSide(t, Repo, map[string]string{
+		"a/tools.toml": envTool(`[ "p" ]`, "env_names = [ \"p\", \"q\" ]\nmain_env = \"p\"\n"),
+	})
+	if names, main, ok := x.PairedEnvs(); !ok || main != "p" || !reflect.DeepEqual(names, []string{"p", "q"}) {
+		t.Errorf("PairedEnvs() = %v, %q, %v, want [p q], p, true", names, main, ok)
+	}
+}
+
+// TestRunnerKeysLateFolderBadOwnFolder: an own_folder that is not valid
+// leaves the fallback, and its problem shows with the late-folder error.
+func TestRunnerKeysLateFolderBadOwnFolder(t *testing.T) {
+	for _, side := range []Side{Repo, Macos} {
+		tool, own := lspTool, "zz-repo"
+		if side == Macos {
+			tool, own = macTool, "zz-macos"
+		}
+		sd := string(side)
+		_, got := openSide(t, side, map[string]string{
+			"a/tools.toml":      tool("[runner]\nown_folder = \"-x\"\n"),
+			own + "/tools.toml": tool(""),
+		})
+		want := []string{
+			sd + "/tools/a/tools.toml: [runner] own_folder must be one folder name [a-z0-9][a-z0-9-]*",
+			"tool folder " + sd + "/tools/" + own + " sorts after " + own + " or is named " + own + " - rename it, because conf.d/" + own + "/ must load last",
 		}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: messages:\n%s\nwant\n%s", side, strings.Join(got, "\n"), strings.Join(want, "\n"))

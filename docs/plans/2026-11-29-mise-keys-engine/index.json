@@ -16,7 +16,7 @@
   "execution": "teams",
   "status": {
     "state": "RUNNING",
-    "detail": "RUNNING in .worktrees/all-2026-11-30-0009 — W1, W2 green; review row U3 at round 2, fixes uncommitted, waiting on Q3"
+    "detail": "RUNNING in .worktrees/all-2026-11-30-0009 — W1, W2 green; review row U3 at round 3"
   },
   "consent": {
     "merge": true,
@@ -115,8 +115,8 @@
       "status": "green",
       "started": "2026-11-30T04:11:45.188Z",
       "ended": "2026-11-30T04:26:53.567Z",
-      "commit": "c364a0f",
-      "rounds": 4
+      "commit": "a7b4565",
+      "rounds": 5
     },
     {
       "id": "U3",
@@ -135,10 +135,10 @@
       "started": "2026-11-30T04:31:15.341Z",
       "ended": "",
       "commit": "",
-      "rounds": 2,
+      "rounds": 3,
       "range": {
         "from": "82728ea",
-        "to": "c364a0f"
+        "to": "a7b4565"
       }
     },
     {

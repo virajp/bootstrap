@@ -1,0 +1,55 @@
+I found 7 problems in `c364a0f..a7b4565`: two marked important, two pre-existing and three nits. Line numbers are from the `a7b4565` tree; your working tree on `main` doesn't include these commits.
+
+```json
+[
+  {
+    "file": "cli/internal/repo/repo.go",
+    "line": 709,
+    "summary": "The check can still pair `env_names` from one tool with `main_env` from another, so the commit's goal of a paired env index is not fully met. The new guard only asks that both owners are set (`x.EnvNamesOwner != \"\" && x.MainEnvOwner != \"\"`). `runnerOwners` fills each owner on its own: the first tool with a valid `env_names` and the first tool with a valid `main_env`. Those can be different tools when the index opened with a duplicate-owner problem. The same gap is in `checkMain` (cli/internal/source/check.go:147) and in `initEnv` (cli/internal/core/plan.go:667). Fix: also require `x.EnvNamesOwner == x.MainEnvOwner`, or have `runnerOwners` take `main_env` only from the tool that owns `env_names`.",
+    "failure_scenario": "Tool `a` declares `env_names = [\"x\",\"y\"]` and `main_env = \"Z\"` (not valid, so `a` gets no MainEnv). Tool `b` declares `env_names = [\"p\",\"q\"]` and `main_env = \"p\"`. `namesAt` and `mainAt` are both `a`, so there is no same-tool error. `EnvNamesOwner` is `a` with [x,y] and `MainEnvOwner` is `b` with p. The open returns a duplicate `env_names` error, but both owners are set, so `envIdx = x`. The envs and env-rules stages then check `environments` against the names x, y with main env p, which is not one of them. `initEnv` also writes `environments = [\"p\"]` for a new repo.toml.",
+    "severity": "important"
+  },
+  {
+    "file": "cli/internal/source/manifest.go",
+    "line": 726,
+    "summary": "`runnerPathOK` still accepts `[runner] path` values that the Mac mise check can never match. It cleans the path to reject `.` and `..` at the end, but it does not require the original to equal its clean form. `checkMise` compares the raw text after `~` as a suffix of the real path of mise. So `~/./.local/bin/mise`, `~/a/../.local/bin/mise` and `~//.local/bin/mise` all pass validation and then fail every Mac sync. Fix: also require `path.Clean(rest) == rest`, or refuse any `.`, `..` or empty segment.",
+    "failure_scenario": "The catalog sets `[runner] path = \"~/./.local/bin/mise\"`. `runnerPathOK` returns true. `checkMise` resolves mise to `/Users/me/.local/bin/mise`, and that is never a suffix match for `/./.local/bin/mise`. Every `bootstrap mac sync` stops with 'mise must be installed with ... (found: /Users/me/.local/bin/mise)', even though mise is in the right place.",
+    "severity": "important"
+  },
+  {
+    "file": "cli/internal/macos/sys.go",
+    "line": 49,
+    "summary": "A `[runner] bootstrap` command found through a relative PATH entry is checked in one folder and run from another. The new `command()` code fixes this for a relative path that contains `/`. The bare-name branch still calls `lookPath`, which turns an empty PATH entry into `./name` and a relative entry `bin` into `bin/name`. Both are stat-ed against the engine's current folder. `bootstrap()` then sets `cmd.Dir = HOME`, and Go evaluates a relative `Path` against `Dir`. The U3-2 log already names this case, and it stays unfixed. Fix: in `command()`, make the `lookPath` result absolute against the engine's folder (`filepath.Abs`) before returning it, or resolve relative PATH entries against HOME.",
+    "failure_scenario": "PATH is `:/usr/bin`, the engine runs in `/tmp/x`, and `/tmp/x/mise` exists. `lookPath` returns `./mise`. `exec.Command(\"./mise\")` with `Dir=$HOME` runs `$HOME/mise` if it exists, or fails with exit 1 and 'mise bootstrap failed'.",
+    "severity": "pre_existing"
+  },
+  {
+    "file": "cli/internal/source/check.go",
+    "line": 122,
+    "summary": "A `[runner] own_folder` value that is not valid is hidden behind a late-folder error that names the fallback folder. `runnerKeys` drops a bad `own_folder` without marking it declared, so `own` falls back to `zz-repo` / `zz-macos`. Its error text lives in `m.keyBad`, which is added only in `repoRules` / `macosRules`. Those run after the early return of the late-folder check. Fix: when the late check fails, also add the `own_folder` problems from `keyBad`, or report the bad `own_folder` before the sort check.",
+    "failure_scenario": "Tool `mise` declares `own_folder = \"Zz_own\"` (not valid) and the catalog has a folder `zz-site`. Open returns only 'tool folder repo/tools/zz-site sorts after zz-repo ...'. The user never sees '[runner] own_folder must be one folder name' and renames the wrong thing.",
+    "severity": "pre_existing"
+  },
+  {
+    "file": "cli/internal/core/plan.go",
+    "line": 667,
+    "summary": "The change to `initEnv` does nothing, and its guard differs from the one in `check`. `MainEnv()` is ok only when `MainEnvOwner` is set, and a tool gets `MainEnv` only when its own `EnvNames` is valid, which always sets `EnvNamesOwner`. So the added `x.EnvNamesOwner != \"\"` term never changes the result. The new comment says 'declares env_names and main_env', but the code tests only one of them, while repo.go:709 tests both. Fix: use the same guard in both places, ideally one shared helper that also checks the owners are the same tool (see the first finding).",
+    "failure_scenario": "A reader trusts the comment and believes `initEnv` gained a pairing check. In fact its behavior matches the code before the change, and it can drift from `check`'s guard in later edits.",
+    "severity": "nit"
+  },
+  {
+    "file": "cli/internal/source/check.go",
+    "line": 122,
+    "summary": "When two tools declare `own_folder`, `openRepo` and `openMacos` return only the owner problems. That drops a late-folder error even for a folder that is late under every declared value. The same branch is in openMacos at line 392. Fix: keep the late-folder error when the folder is late against every declared `own_folder` value (or against `zz-repo` / `zz-macos`), or accept and document the two-step fix.",
+    "failure_scenario": "Tools `a` and `b` declare `own_folder = \"m-own\"` and `own_folder = \"n-own\"`, and a folder `zz-x` exists. Open reports only '[runner] own_folder is declared in ... and in ...'. After the user removes the duplicate, a second run shows the late-folder error for `zz-x`, which was knowable on the first run.",
+    "severity": "nit"
+  },
+  {
+    "file": "docs/plans/2026-11-29-mise-keys-engine/index.json",
+    "line": 19,
+    "summary": "The plan status says 'fixes uncommitted, waiting on Q3' in the same commit that commits the fixes and records the Q3 ruling as D15. The U1 row's `commit` is also set to `364b1d6`, which is the U3 review fix commit ('fix: the own folder and the runner path checks'), not a U1 build commit. Fix: update `status.detail` to the real state and check that the U1/U2 `commit` fields name the intended commits.",
+    "failure_scenario": "`/vwf:execute` or plan-management reads the status and thinks U3 is still waiting on Q3 with uncommitted work. A reader of the U1 row goes to a review-fix commit for the U1 change.",
+    "severity": "nit"
+  }
+]
+```

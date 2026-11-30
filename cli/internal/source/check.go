@@ -119,15 +119,7 @@ func (s Source) openRepo() (*Index, error) {
 		own = "zz-repo"
 	}
 	if late := firstFrom(folders, own); late != "" {
-		if x.ownFolderTwice() {
-			// A second owner of own_folder makes <own> uncertain: name the
-			// owners only.
-			return x, Problems(owners)
-		}
-		if len(owners) > 0 {
-			return x, Problems(append(owners, lateFolder(shown, late, own)))
-		}
-		return x, lateFolder(shown, late, own)
+		return x, x.lateProblems(shown, late, own, owners)
 	}
 	cats, probs := s.ReadCategories()
 	x.Categories = cats
@@ -144,7 +136,7 @@ func (s Source) openRepo() (*Index, error) {
 	// A tool that declares env_names or main_env with a value that is not
 	// valid leaves no main env: the check of default_envs then waits for
 	// the problems of that tool.
-	checkMain := x.MainEnvOwner != "" && x.EnvNamesOwner != ""
+	_, _, checkMain := x.PairedEnvs()
 	if !checkMain {
 		checkMain = true
 		for _, tool := range x.Names {
@@ -187,6 +179,34 @@ func (s Source) openRepo() (*Index, error) {
 // folder <own> of the side, or has its name.
 func lateFolder(shown, late, own string) *fail.Error {
 	return fail.New(fail.Usage, "tool folder %s/%s sorts after %s or is named %s - rename it, because conf.d/%s/ must load last", shown, late, own, own, own)
+}
+
+// lateProblems gives the problems of a tool folder <late> that sorts after
+// <own>: the own_folder problems of each tool (a value that is not valid
+// leaves the fallback <own>), the owners, then the late folder. A second
+// owner of own_folder makes <own> uncertain: the late folder is then not
+// named.
+func (x *Index) lateProblems(shown, late, own string, owners []*fail.Error) error {
+	var probs []*fail.Error
+	for _, tool := range x.Names {
+		m := x.Manifests[tool]
+		if m == nil {
+			continue
+		}
+		for _, text := range m.keyBad {
+			if strings.HasPrefix(text, "[runner] own_folder ") {
+				probs = append(probs, fail.New(fail.Usage, "%s: %s", x.Source.ManifestShown(tool), text))
+			}
+		}
+	}
+	probs = append(probs, owners...)
+	if x.ownFolderTwice() {
+		return Problems(probs)
+	}
+	if len(probs) > 0 {
+		return Problems(append(probs, lateFolder(shown, late, own)))
+	}
+	return lateFolder(shown, late, own)
 }
 
 // ownFolderTwice tells whether two tools of the index declare [runner]
@@ -389,13 +409,7 @@ func (s Source) openMacos() (*Index, error) {
 		own = "zz-macos"
 	}
 	if late := firstFrom(x.Names, own); late != "" {
-		if x.ownFolderTwice() {
-			return x, Problems(owners)
-		}
-		if len(owners) > 0 {
-			return x, Problems(append(owners, lateFolder(shown, late, own)))
-		}
-		return x, lateFolder(shown, late, own)
+		return x, x.lateProblems(shown, late, own, owners)
 	}
 	cats, probs := s.ReadCategories()
 	x.Categories = cats
