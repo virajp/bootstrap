@@ -162,15 +162,27 @@ func (s *state) mainEnv() string { return misegen.Main(s.envIdx) }
 // readEnvs is `_rs_envs`: it sets envs to the environments of the values
 // file, in the order of the environment names. Without the key, only the
 // main environment. It gives 2, after a message, for a name that is not an
-// environment name, or no main environment.
+// environment name, or no main environment. Without an index (envIdx nil,
+// D9), environments is only a list of strings, in its own order. With an
+// index and no main_env, an empty list gives no environment, and no name is
+// an environment name (D7).
 func (s *state) readEnvs() fail.Code {
 	list, ok := s.list("environments")
 	if !ok {
 		s.log("cannot read " + s.show)
 		return fail.Usage
 	}
+	if s.envIdx == nil {
+		s.envs = nil
+		for _, n := range fields(list) {
+			if !s.hasEnv(n) {
+				s.envs = append(s.envs, n)
+			}
+		}
+		return fail.OK
+	}
 	known, main := s.envNames(), s.mainEnv()
-	if strings.Trim(list, "\n ") == "" {
+	if strings.Trim(list, "\n ") == "" && main != "" {
 		s.r.Warn(s.showRepo + " lists no environments - using " + main + " only; add environments = [\"" + main + "\", ...]")
 		list = main
 	}
@@ -189,7 +201,7 @@ func (s *state) readEnvs() fail.Code {
 		}
 		return false
 	}
-	if !has(main) {
+	if main != "" && !has(main) {
 		s.log("environments in " + s.showRepo + " must include " + main)
 		return fail.Usage
 	}
@@ -224,9 +236,11 @@ func (s *state) readSel() ([]values.Item, error) {
 
 // envRules is `_rs_env_rules`: an `env` of the values file names only
 // environments of this repo, and always the main environment: each tool must
-// be in it. It gives 2, after a message, at the first problem.
+// be in it. It gives 2, after a message, at the first problem. Without an
+// index (envIdx nil, D9), it runs no name and no main environment rule.
 func (s *state) envRules(sel []values.Item) fail.Code {
 	known, main := s.envNames(), s.mainEnv()
+	lenient := s.envIdx == nil
 	for _, it := range sel {
 		// `read -r kind name envs` drops the blanks at the start and the end.
 		envs := strings.Trim(it.Envs, " \t")
@@ -237,10 +251,10 @@ func (s *state) envRules(sel []values.Item) fail.Code {
 			s.log("env of [" + it.Kind + "." + it.Name + "] in " + s.showTools + " is empty - name an environment, or remove env to use default_envs")
 			return fail.Usage
 		}
-		hasMain := strings.Contains(","+envs+",", ","+main+",")
+		hasMain := main == "" || strings.Contains(","+envs+",", ","+main+",")
 		// Split on commas only, so an item with a space fails the name check.
 		for _, env := range strings.Split(envs, ",") {
-			if !misegen.EnvName(known, env) {
+			if !lenient && !misegen.EnvName(known, env) {
 				s.log("env of [" + it.Kind + "." + it.Name + "] in " + s.showTools + ": '" + env + "' is not one of " + strings.Join(known, ", "))
 				return fail.Usage
 			}

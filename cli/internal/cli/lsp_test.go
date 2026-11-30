@@ -62,7 +62,12 @@ source = "host"
 // of the repository and the run function.
 func lspRepoOf(t *testing.T, tools map[string]string, selected string) (string, func(args ...string) (fail.Code, string, string)) {
 	t.Helper()
-	return lspRepoEnvs(t, `[ "dev" ]`, tools, selected)
+	withEnv := map[string]string{}
+	for name, rest := range tools {
+		withEnv[name] = rest
+	}
+	withEnv["a"] = envKeys + tools["a"] + runnerTOML
+	return lspRepoEnvs(t, `[ "dev" ]`, withEnv, selected)
 }
 
 // lspRepoEnvs is lspRepoOf with the default_envs <envs> of each tool.
@@ -350,5 +355,23 @@ source = "host"
 		if string(servers[n]) != w {
 			t.Errorf("server %s = %s, want %s", n, servers[n], w)
 		}
+	}
+}
+
+// TestLSPNoMainEnv: with no env_names and main_env, no tool is in an env, so
+// bootstrap lsp lists no server (D7).
+func TestLSPNoMainEnv(t *testing.T) {
+	_, run := lspRepoEnvs(t, `[]`, map[string]string{"a": `
+[lsp.host-lsp]
+command = "hl"
+extensions = { ".h" = "h" }
+source = "host"
+`}, "[tools.a]\n")
+	code, out, errText := run("lsp", "--json")
+	if code != fail.OK {
+		t.Fatalf("code %d, stdout %q, stderr %q", code, out, errText)
+	}
+	if servers, _ := lspJSON(t, readEnvelope(t, out).Data); len(servers) != 0 {
+		t.Errorf("servers %v, want none", servers)
 	}
 }

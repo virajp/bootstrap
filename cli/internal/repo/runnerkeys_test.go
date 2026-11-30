@@ -73,10 +73,10 @@ func TestCheckDeclaredEnvs(t *testing.T) {
 }
 
 // TestCheckDeclaredEnvsProblem: an index that opens with a problem outside
-// the env keys (a tool folder after zz-repo) still gives the environment
+// the env keys (a tool folder after own_folder) still gives the environment
 // names and the main environment to the envs stage of check (D9).
 func TestCheckDeclaredEnvsProblem(t *testing.T) {
-	clone := declaredClone(t, "")
+	clone := declaredClone(t, "\n[runner]\nown_folder = \"zz-repo\"\n")
 	writeFile(t, filepath.Join(clone, "repo", "tools", "zzz-late", "tools.toml"), "summary = \"A tool\"\ncategory = \"core\"\ndefault_envs = [\"base\"]\ndepends = []\nroot_only = false\n")
 	checkRepo(t, repoHead+"environments = [\"ship\"]\n", "format = 3\n")
 	t.Setenv("BOOTSTRAP_CLONE", clone)
@@ -93,7 +93,8 @@ func TestCheckDeclaredEnvsProblem(t *testing.T) {
 
 // TestCheckDeclaredEnvsBadMain: an index whose main_env is not one of its
 // env_names keeps env_names but no main_env, so check takes neither from it
-// and both fallbacks apply: environments = ["dev"] passes the envs stage.
+// and checks only that environments is a list of strings (D9):
+// environments = ["dev"] passes the envs stage.
 func TestCheckDeclaredEnvsBadMain(t *testing.T) {
 	clone := declaredClone(t, "")
 	writeFile(t, filepath.Join(clone, "repo", "tools", "own", "tools.toml"), strings.Replace(declaredKeys, "main_env = \"base\"", "main_env = \"Base\"", 1))
@@ -102,13 +103,14 @@ func TestCheckDeclaredEnvsBadMain(t *testing.T) {
 	var out, errs bytes.Buffer
 	stages, _, _ := Check(&out, &errs)
 	if st := stageOf(t, stages, "envs"); st.Status == StageFail || len(st.Findings) != 0 {
-		t.Errorf("envs: %v %+v, want a pass with the fallbacks", st.Status, st.Findings)
+		t.Errorf("envs: %v %+v, want a pass with no name rule", st.Status, st.Findings)
 	}
 }
 
 // TestCheckDeclaredEnvsTwoTools: env_names and main_env of two tools never
-// pair, so an index that opened with that problem gives neither to check
-// and both fallbacks apply: environments = ["dev"] passes the envs stage.
+// pair, so an index that opened with that problem gives neither to check,
+// which checks only that environments is a list of strings (D9):
+// environments = ["dev"] passes the envs stage.
 func TestCheckDeclaredEnvsTwoTools(t *testing.T) {
 	clone := declaredClone(t, "")
 	writeFile(t, filepath.Join(clone, "repo", "tools", "own", "tools.toml"), strings.Replace(strings.Replace(declaredKeys, "env_names = [\"base\", \"ship\"]", "env_names = [\"x\", \"y\"]", 1), "main_env = \"base\"", "main_env = \"Z\"", 1))
@@ -118,7 +120,7 @@ func TestCheckDeclaredEnvsTwoTools(t *testing.T) {
 	var out, errs bytes.Buffer
 	stages, _, _ := Check(&out, &errs)
 	if st := stageOf(t, stages, "envs"); st.Status == StageFail || len(st.Findings) != 0 {
-		t.Errorf("envs: %v %+v, want a pass with the fallbacks", st.Status, st.Findings)
+		t.Errorf("envs: %v %+v, want a pass with no name rule", st.Status, st.Findings)
 	}
 }
 
@@ -160,5 +162,63 @@ func TestSyncDeclared(t *testing.T) {
 	}
 	if !strings.Contains(string(b), "run which fmtx\n") || !strings.Contains(string(b), "run bash -c cd \"$1\" && fmtx _ ") {
 		t.Errorf("exec calls:\n%s", b)
+	}
+}
+
+// TestCheckNoIndexEnvs: with no catalog, the envs and env-rules stages run
+// no name and no main environment rule: any names pass, an empty list gives
+// no environment and no warning, and an env must still name an environment
+// of environments (D9).
+func TestCheckNoIndexEnvs(t *testing.T) {
+	for _, c := range []struct{ envs, tools, stage, want string }{
+		{"environments = [\"prod\", \"qa\"]\n", "format = 3\n[tools.own]\nenv = [\"qa\"]\n", "", ""},
+		{"", "format = 3\n", "", ""},
+		{"environments = [\"prod\"]\n", "format = 3\n[tools.own]\nenv = [\"qa\"]\n", "env-rules", "bootstrap/tools.toml is not in environments: prod"},
+	} {
+		t.Run(c.envs+c.tools, func(t *testing.T) {
+			checkRepo(t, repoHead+c.envs, c.tools)
+			var out, errs bytes.Buffer
+			stages, _, _ := Check(&out, &errs)
+			for _, name := range []string{"envs", "env-rules"} {
+				st := stageOf(t, stages, name)
+				var msgs []string
+				for _, f := range st.Findings {
+					msgs = append(msgs, f.Message)
+				}
+				text := strings.Join(msgs, "\n")
+				if name == c.stage {
+					if !strings.Contains(text, c.want) {
+						t.Errorf("stage %s: %q, want %q", name, text, c.want)
+					}
+				} else if st.Status == StageFail || len(st.Findings) != 0 {
+					t.Errorf("stage %s: %v %q", name, st.Status, text)
+				}
+			}
+		})
+	}
+}
+
+// TestCheckUndeclaredEnvs: a catalog that opens with no env_names and
+// main_env has no envs: a name in environments is not one of the empty
+// list, and no environments gives no environment and no warning (D7).
+func TestCheckUndeclaredEnvs(t *testing.T) {
+	clone := declaredClone(t, "")
+	writeFile(t, filepath.Join(clone, "repo", "tools", "own", "tools.toml"), "summary = \"A tool\"\ncategory = \"core\"\ndefault_envs = []\ndepends = []\nroot_only = false\n")
+	for _, c := range []struct{ envs, want string }{
+		{"environments = [\"dev\"]\n", "bootstrap/repo.toml is not one of "},
+		{"", ""},
+	} {
+		checkRepo(t, repoHead+c.envs, "format = 3\n")
+		t.Setenv("BOOTSTRAP_CLONE", clone)
+		var out, errs bytes.Buffer
+		stages, _, _ := Check(&out, &errs)
+		var msgs []string
+		for _, f := range stageOf(t, stages, "envs").Findings {
+			msgs = append(msgs, f.Message)
+		}
+		text := strings.Join(msgs, "\n")
+		if (c.want == "" && text != "") || !strings.Contains(text, c.want) {
+			t.Errorf("%q: envs %q, want %q", c.envs, text, c.want)
+		}
 	}
 }

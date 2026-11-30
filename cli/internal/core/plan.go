@@ -654,7 +654,11 @@ func (p *PlanResult) initFolder() error {
 	// The templates need repo_name: the name of the folder. A blank line
 	// after format keeps it first: the dprint sortKeys of a consumer sorts
 	// only the keys of one block.
-	p.RepoNew = []byte(RepoHeader + "\n\n" + format + "\ncore_branches = [ " + strings.Join(list, ", ") + " ]\nenvironments = [ " + q(initEnv(sd.Clone)) + " ]\nrepo_name = " + q(filepath.Base(sd.Root)) + "\n")
+	envLine := ""
+	if main := initEnv(sd.Clone); main != "" {
+		envLine = "environments = [ " + q(main) + " ]\n"
+	}
+	p.RepoNew = []byte(RepoHeader + "\n\n" + format + "\ncore_branches = [ " + strings.Join(list, ", ") + " ]\n" + envLine + "repo_name = " + q(filepath.Base(sd.Root)) + "\n")
 	p.Changes = append(p.Changes, oldform.Change{Path: repoFile, Content: p.RepoNew, Note: "create " + values.RepoName})
 	return nil
 }
@@ -662,7 +666,7 @@ func (p *PlanResult) initFolder() error {
 // initEnv gives the environment of a new repo.toml: main_env of the catalog
 // of the clone <clone> when its index declares one, also an index that
 // opened with a problem when one tool declares env_names and main_env
-// (PairedEnvs), else dev.
+// (PairedEnvs), else "": init then writes no environments line (D8).
 func initEnv(clone string) string {
 	if clone != "" {
 		if x, err := (source.Source{Root: clone, Side: source.Repo}).Open(); x != nil {
@@ -673,7 +677,7 @@ func initEnv(clone string) string {
 			}
 		}
 	}
-	return "dev"
+	return ""
 }
 
 // OldValuesOf gives the old values file of the repository <root>.

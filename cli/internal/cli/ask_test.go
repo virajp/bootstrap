@@ -41,6 +41,16 @@ const (
 	catalogFile = "[category.core]\ntitle = \"Core\"\n"
 )
 
+// envKeys and runnerTOML declare the env names, the main env and the
+// [runner] of the repo mise tool of today on one tool of a test catalog:
+// the engine has no fallback for them (D14).
+const (
+	envKeys    = "env_names = [ \"dev\", \"ci\" ]\nmain_env = \"dev\"\n"
+	runnerTOML = "\n[runner]\nexec = [ \"mise\", \"x\", \"--\" ]\ntasks = [ \"mise\", \"tasks\", \"ls\", \"--json\", \"--no-global\", \"--hidden\" ]\n"
+	// macRunnerTOML is the [runner] of the Mac mise tool of today.
+	macRunnerTOML = "\n[runner]\nexec = [ \"mise\", \"x\", \"--\" ]\npath = \"~/.local/bin/mise\"\ninstall_hint = \"curl https://mise.run | sh\"\nbootstrap = [ \"mise\", \"bootstrap\", \"--yes\" ]\nown_folder = \"zz-macos\"\n"
+)
+
 // askIndex gives the Mac index of the tool t with the questions of askTOML,
 // and of the tool u that needs t.
 func askIndex(t *testing.T, tools map[string]string) *source.Index {

@@ -112,3 +112,20 @@ func TestMergeEmpty(t *testing.T) {
 		t.Errorf("Merge(empty) = %v, %v", r, err)
 	}
 }
+
+// TestReadRepoExample: the usage text of env names main_env in its example,
+// and gives no example of env when the catalog declares no main_env (D8).
+func TestReadRepoExample(t *testing.T) {
+	for _, c := range []struct{ tools, main, want string }{
+		{"format = 3\ntools = [ \"a\" ]\n", "base", `for example [tools.node] env = ["base"]; the pack base is always added`},
+		{"format = 3\ntools = [ \"a\" ]\n", "", "for example [tools.node]; the pack base is always added"},
+		{"format = 3\n[tools.a]\nenv = \"base\"\n", "base", `[tools.a] in bootstrap/tools.toml: env must be a list, for example env = ["base"]`},
+		{"format = 3\n[tools.a]\nenv = \"base\"\n", "", "[tools.a] in bootstrap/tools.toml: env must be a list"},
+	} {
+		_, err := ReadRepo(folder(t, repoHead, c.tools), "bootstrap", c.main)
+		m := source.Messages(err)
+		if len(m) != 1 || !strings.HasSuffix(m[0].Error(), c.want) {
+			t.Errorf("main %q, %q: %v, want the end %q", c.main, c.tools, m, c.want)
+		}
+	}
+}

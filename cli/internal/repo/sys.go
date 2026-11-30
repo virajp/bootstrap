@@ -74,14 +74,24 @@ func command(dir string, stderr io.Writer, name string, args ...string) (string,
 }
 
 // execPrefix gives the prefix of each tool call: exec of [runner] of the
-// index of the run, else mise x --.
+// index of the run, else none, and the tool runs directly (D7).
 func (s *state) execPrefix() []string {
 	if s.idx != nil {
 		if run, ok := s.idx.RunnerExec(); ok {
 			return run
 		}
 	}
-	return []string{"mise", "x", "--"}
+	return nil
+}
+
+// hasCommand tells if the command <name> is there: `which` with the prefix
+// of each tool call, else exec.LookPath (D7).
+func (s *state) hasCommand(name string) bool {
+	if s.execPrefix() == nil {
+		_, err := exec.LookPath(name)
+		return err == nil
+	}
+	return s.runExec("", "which", name)
 }
 
 // execCmd is the command <args> with the prefix of each tool call.

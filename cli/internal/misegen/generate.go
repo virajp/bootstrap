@@ -49,7 +49,8 @@ type Generator struct {
 	// Index and Tools are the clone and the selected tools: the generator
 	// computes the `depends` of each mise tool from them. Nil: no depends.
 	// The environment names, the main environment and the own folder come
-	// from Index too (Names, Main, ownFolder), else their fallbacks.
+	// from Index too (Names, Main, ownFolder); a key that no tool declares
+	// has no value (D7).
 	Index *source.Index
 	Tools []string
 	// Derived holds the `mise` and `mise_env` tables that the derive script
@@ -61,14 +62,14 @@ type Generator struct {
 }
 
 // ownFolder is the folder of the own config of the values file (macos):
-// own_folder of [runner], else zz-macos.
+// own_folder of [runner], else "" (D7).
 func (g *Generator) ownFolder() string {
 	if g.Index != nil {
 		if f, ok := g.Index.OwnFolder(); ok {
 			return f
 		}
 	}
-	return "zz-macos"
+	return ""
 }
 
 // envData gives the environment names and the main environment to a
@@ -332,7 +333,8 @@ func (g *Generator) Render(tool, confd string) ([]string, error) {
 
 // OwnConfig is `_se_mise_own_config`, only on the macos side: it generates
 // the [mise.*] tables of the values file into <confd>/<own folder>/mise.toml
-// (ownFolder).
+// (ownFolder). With [mise] tables and no own folder, it gives an error that
+// names [runner] own_folder (D7).
 // The `.all` of a render holds the values of the tools of <tools>. A values
 // file without a [mise] table gets no file. It gives the written files, as
 // Render does.
@@ -350,6 +352,10 @@ func (g *Generator) OwnConfig(confd string, tools []string) ([]string, error) {
 	if m, isMap := v.(map[string]any); !isMap || !hasKey(m, "mise") {
 		return nil, nil
 	}
+	own := g.ownFolder()
+	if own == "" {
+		return nil, usage("%s has [mise] tables, but no tool of %s declares [runner] own_folder - declare it, or remove the [mise] tables", g.ValuesShown, g.Shown)
+	}
 	if err := g.workDir(); err != nil {
 		return nil, err
 	}
@@ -365,7 +371,6 @@ func (g *Generator) OwnConfig(confd string, tools []string) ([]string, error) {
 	for _, t := range strings.Split(list, " ") {
 		keep[t] = true
 	}
-	own := g.ownFolder()
 	src, err := g.read(g.Values, MacosValues, own, func(all map[string]any) map[string]any {
 		some := map[string]any{}
 		for k, v := range all {

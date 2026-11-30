@@ -111,7 +111,7 @@ func Open(sd Side) (*State, error) {
 func ReadRaw(sd Side, file string) (*source.Obj, error) {
 	if !sd.Mac {
 		// No catalog index is open here (D9, D13): main is "", so the usage
-		// example names dev, not main_env of the catalog.
+		// text has no example of env (D8).
 		v, err := values.ReadRepo(file, sd.Show(file), "")
 		if err != nil {
 			return nil, err

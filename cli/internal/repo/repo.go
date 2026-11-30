@@ -85,7 +85,8 @@ type state struct {
 	res  *selection.Resolved
 	envs []string // _RS_ENVS
 	// envIdx is the index that gives the environment names and the main
-	// environment (envNames, mainEnv), or nil for their fallbacks.
+	// environment (envNames, mainEnv), or nil: no index, and readEnvs and
+	// envRules run no name rule (D9).
 	envIdx *source.Index
 
 	// opened is the index of check, which openIndex opens once for the
@@ -434,7 +435,7 @@ func (s *state) sync(dryRun bool) fail.Code {
 
 	// The stage of the formatter, with a copy of its config files of this
 	// repo. Without the command of the formatter, the raw render stays.
-	if f := s.formatter; f != nil && s.runExec("", "which", strings.Fields(f.Command)[0]) {
+	if f := s.formatter; f != nil && s.hasCommand(strings.Fields(f.Command)[0]) {
 		if stage, err := os.MkdirTemp(target.DryRunDir(s.getenv), "bootstrap-stage."); err == nil {
 			s.stage = stage
 			s.e.Temps.Add(stage)
@@ -699,7 +700,8 @@ func (s *state) check() fail.Code {
 	// env-rules stages read the environment names and main environment of
 	// its index, also of an index that opened with a problem when one tool
 	// declares both (D9, PairedEnvs), and old-forms its groups and part rule
-	// when it opens with none (D10). Else they use the fallbacks.
+	// when it opens with none (D10). Else they check only that environments
+	// is a list of strings and that each env names one of them (D9).
 	var idx, envIdx *source.Index
 	if clone := s.getenv("BOOTSTRAP_CLONE"); clone != "" && exists(clone+"/repo/tools") {
 		x, err := s.openIndex(clone)

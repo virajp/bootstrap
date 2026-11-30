@@ -89,7 +89,9 @@ func TestCheckPass(t *testing.T) {
 }
 
 func TestCheckFailAndSkipped(t *testing.T) {
+	clone := declaredClone(t, "")
 	checkRepo(t, repoHead+"environments = [\"prod\"]\n", "format = 3\n")
+	t.Setenv("BOOTSTRAP_CLONE", clone)
 	stages, _, code, errText := runCheck(t)
 	if code != fail.Usage {
 		t.Fatalf("code %d, stderr %q", code, errText)

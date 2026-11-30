@@ -44,14 +44,14 @@ const (
 )
 
 // ownTool gives the tool name of the own config of macos.toml: own_folder
-// of [runner], else zz-macos.
+// of [runner], else "" (D7).
 func (s *state) ownTool() string {
 	if s.idx != nil {
 		if f, ok := s.idx.OwnFolder(); ok {
 			return f
 		}
 	}
-	return "zz-macos"
+	return ""
 }
 
 // Usage is the help text of `bootstrap mac sync`.
@@ -471,7 +471,8 @@ func (s *state) firstSetup(dryRun, bootstrap bool, manifestFile string) fail.Cod
 		s.r.Summary(1)
 		return fail.Other
 	}
-	if !bootstrap {
+	// No bootstrap of [runner]: no bootstrap step, as --no-bootstrap (D7).
+	if _, declared := s.idx.RunnerBootstrap(); !bootstrap || !declared {
 		s.r.Summary(0)
 		return fail.OK
 	}

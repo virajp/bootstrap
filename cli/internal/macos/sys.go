@@ -90,21 +90,20 @@ func (s *state) command(name string) string {
 }
 
 // checkMise is `_ss_check_mise`: mise must be the standalone install at
-// path of [runner] (else ~/.local/bin/mise), never a copy of a package
-// manager. The real path of the command on PATH, the base name of path, must
-// end with path after ~. Each link is followed, so a link into another
-// folder also fails. It gives 2, after a message with install_hint of
-// [runner] (else curl https://mise.run | sh).
+// path of [runner], never a copy of a package manager. The real path of the
+// command on PATH, the base name of path, must end with path after ~. Each
+// link is followed, so a link into another folder also fails. It gives 2,
+// after a message with install_hint of [runner]. Without path, there is no
+// check (D7); path and install_hint come together.
 func (s *state) checkMise() fail.Code {
-	path, hint := "~/.local/bin/mise", "curl https://mise.run | sh"
-	if s.idx != nil {
-		if p, ok := s.idx.RunnerPath(); ok {
-			path = p
-		}
-		if h, ok := s.idx.RunnerInstallHint(); ok {
-			hint = h
-		}
+	if s.idx == nil {
+		return fail.OK
 	}
+	path, ok := s.idx.RunnerPath()
+	if !ok {
+		return fail.OK
+	}
+	hint, _ := s.idx.RunnerInstallHint()
 	name := path[strings.LastIndex(path, "/")+1:]
 	real := ""
 	if found := lookPath(name, s.getenv("PATH")); found != "" {
@@ -142,14 +141,11 @@ func gitHead(dir string) string {
 	return out
 }
 
-// after a message, when it fails.
+// bootstrap runs bootstrap of [runner] in HOME, the step after a sync. It
+// gives 1, after a message, when it fails. The caller runs it only when a
+// tool declares bootstrap (D7).
 func (s *state) bootstrap() fail.Code {
-	args := []string{"mise", "bootstrap", "--yes"}
-	if s.idx != nil {
-		if b, ok := s.idx.RunnerBootstrap(); ok {
-			args = b
-		}
-	}
+	args, _ := s.idx.RunnerBootstrap()
 	// The words of a message: the arguments before the first flag.
 	words := args
 	for i, a := range args {

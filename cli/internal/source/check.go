@@ -114,37 +114,21 @@ func (s Source) openRepo() (*Index, error) {
 		return x, loadErr
 	}
 	owners := x.runnerOwners()
-	own, ok := x.OwnFolder()
-	if !ok {
-		own = "zz-repo"
-	}
-	if late := firstFrom(folders, own); late != "" {
-		return x, x.lateProblems(shown, late, own, owners)
+	// No own_folder: no sort check (D7).
+	if own, ok := x.OwnFolder(); ok {
+		if late := firstFrom(folders, own); late != "" {
+			return x, x.lateProblems(shown, late, own, owners)
+		}
 	}
 	cats, probs := s.ReadCategories()
 	x.Categories = cats
 	probs = append(probs, x.taskKeyOwners()...)
 	probs = append(probs, owners...)
-	main, ok := x.MainEnv()
-	if !ok {
-		main = "dev"
-	}
-	names, ok := x.EnvNames()
-	if !ok {
-		names = EnvNames
-	}
-	// A tool that declares env_names or main_env with a value that is not
-	// valid leaves no main env: the check of default_envs then waits for
+	// Each default_envs needs main_env only when one tool declares
+	// env_names and main_env (D7): a catalog without them has no envs, and
+	// a value that is not valid leaves no main env, so the check waits for
 	// the problems of that tool.
-	_, _, checkMain := x.PairedEnvs()
-	if !checkMain {
-		checkMain = true
-		for _, tool := range x.Names {
-			if raw := x.Manifests[tool].Raw; raw.Has("env_names") || raw.Has("main_env") {
-				checkMain = false
-			}
-		}
-	}
+	names, main, checkMain := x.PairedEnvs()
 	for _, tool := range x.Names {
 		m := x.Manifests[tool]
 		if checkMain && !oneOf(main, m.DefaultEnvs) {
@@ -182,10 +166,9 @@ func lateFolder(shown, late, own string) *fail.Error {
 }
 
 // lateProblems gives the problems of a tool folder <late> that sorts after
-// <own>: the own_folder problems of each tool (a value that is not valid
-// leaves the fallback <own>), the owners, then the late folder. A second
-// owner of own_folder makes <own> uncertain: the late folder is then not
-// named.
+// <own>: the own_folder problems of each tool, the owners, then the late
+// folder. A second owner of own_folder makes <own> uncertain: the late
+// folder is then not named.
 func (x *Index) lateProblems(shown, late, own string, owners []*fail.Error) error {
 	var probs []*fail.Error
 	for _, tool := range x.Names {
@@ -404,12 +387,11 @@ func (s Source) openMacos() (*Index, error) {
 		x.Manifests[name] = m
 	}
 	owners := x.runnerOwners()
-	own, ok := x.OwnFolder()
-	if !ok {
-		own = "zz-macos"
-	}
-	if late := firstFrom(x.Names, own); late != "" {
-		return x, x.lateProblems(shown, late, own, owners)
+	// No own_folder: no sort check (D7).
+	if own, ok := x.OwnFolder(); ok {
+		if late := firstFrom(x.Names, own); late != "" {
+			return x, x.lateProblems(shown, late, own, owners)
+		}
 	}
 	cats, probs := s.ReadCategories()
 	x.Categories = cats

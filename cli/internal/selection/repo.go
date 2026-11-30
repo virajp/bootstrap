@@ -68,10 +68,8 @@ func ResolveRepo(idx *source.Index, v *values.Repo, inSubmodule bool) (*Resolved
 		}
 		return append([]string(nil), m.Depends...), nil
 	}
-	names, declared := idx.EnvNames()
-	if !declared {
-		names = source.EnvNames
-	}
+	// No env_names: the repo side has no envs, so each name fails (D7).
+	names, _ := idx.EnvNames()
 	done := func(tool string) error {
 		m := idx.Manifests[tool]
 		for _, env := range m.DefaultEnvs {
