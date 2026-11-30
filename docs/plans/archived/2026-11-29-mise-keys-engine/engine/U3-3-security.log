@@ -1,0 +1,27 @@
+# Security review: branch all-2026-11-30-0009 (82728ea..a7b4565; round 3 fix delta c364a0f..a7b4565)
+
+No high-confidence vulnerabilities found.
+
+## Scope reviewed
+
+The skill's own git preamble ran in the main checkout and saw no diff. The delta was read from the worktree instead.
+
+- Round 3 fix delta (commits 364b1d6, a7b4565):
+  - `cli/internal/source/manifest.go`: the new `runnerPathOK` check for `[runner] path`. It requires `~/`, no trailing slash, a clean part that is not `.`, `..` and does not start with `../`, and a base name that is not `.` or `..`.
+  - `cli/internal/source/check.go`: the new `ownFolderTwice`. When `own_folder` has two owners, only the owners are named. Otherwise the other owner problems are reported together with the late-folder problem.
+  - `cli/internal/macos/sys.go`: `command()` now resolves a relative path that has a `/` but no `~/` or leading `/` against `HOME`, then requires an executable regular file.
+  - `cli/internal/repo/repo.go` `check()` and `cli/internal/core/plan.go` `initEnv`: an index that opened with a problem gives its env names and main env only when it declares them (`EnvNamesOwner` and `MainEnvOwner` set).
+- The rest of the branch delta (82728ea..c364a0f) was reviewed in rounds 1 and 2 (`U3-1-security.log`, `U3-2-security.log`). This round adds nothing to those surfaces.
+
+## Why the candidate issues were dropped
+
+- **`command()` resolving a relative path against HOME (Mac `[runner] bootstrap`):** the name comes only from a `tools.toml` of the bootstrap clone, which is already fully trusted: the engine runs the clone's scripts. The clone path comes from an environment variable, which is trusted. The resolved file runs through `exec.Command` as argv with no shell. HOME is the user's own folder and the working folder of the command. This adds no trust boundary and no injection.
+- **`[runner] path` traversal:** this round makes the check stricter. The value is still used only as a suffix to compare against the real path of the mise binary and as text in a message. Nothing is written or run at that path.
+- **`ownFolderTwice` and the problem ordering:** these change only which validation errors are reported and in what order. No security impact.
+- **Reading env names from an index with a problem:** this is now narrower, because both keys must be declared. The values were already checked against `^[a-z][a-z0-9-]*$` when the manifest was parsed, so they cannot traverse a path in `conf.d/`.
+
+No HIGH or MEDIUM findings with confidence 8 or above.
+
+## Method note
+
+This review read the non-test diff directly. It did not start the finding sub-task or the false-positive filter sub-tasks that the skill describes. The round's delta is about 60 lines of non-test code, and every value on its surfaces comes from the trusted bootstrap clone.

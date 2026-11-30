@@ -35,7 +35,7 @@ func testState(t *testing.T, root string, env map[string]string, buf *bytes.Buff
 	s := &state{stderr: buf, r: r, e: &target.Env{Report: r, Pwd: root}, root: root, pwd: root,
 		values: dir, show: ".config/bootstrap", showRepo: ".config/bootstrap/repo.toml", showTools: ".config/bootstrap/tools.toml",
 		getenv: func(k string) string { return env[k] }}
-	v, err := values.ReadRepo(dir, s.show)
+	v, err := values.ReadRepo(dir, s.show, "")
 	if err != nil {
 		t.Fatal(err)
 	}

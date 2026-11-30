@@ -57,7 +57,8 @@ func SelectionOf(sd Side, file, overridesOf string) (*Selected, error) {
 	} else {
 		v := &values.Repo{Path: file, Raw: source.NewObj(), User: source.NewObj()}
 		if Exists(file) {
-			if v, err = values.ReadRepo(file, shown); err != nil {
+			main, _ := idx.MainEnv()
+			if v, err = values.ReadRepo(file, shown, main); err != nil {
 				return nil, err
 			}
 		}
@@ -109,7 +110,9 @@ func Open(sd Side) (*State, error) {
 // gives a problem for each old form.
 func ReadRaw(sd Side, file string) (*source.Obj, error) {
 	if !sd.Mac {
-		v, err := values.ReadRepo(file, sd.Show(file))
+		// No catalog index is open here (D9, D13): main is "", so the usage
+		// example names dev, not main_env of the catalog.
+		v, err := values.ReadRepo(file, sd.Show(file), "")
 		if err != nil {
 			return nil, err
 		}
@@ -213,7 +216,8 @@ func (s *State) Closure(start []string) map[string]bool {
 // repository, or in $HOME on the Mac.
 func (s *State) Runner() scripts.Runner {
 	src := s.Sel.Idx.Source
-	return scripts.Runner{ToolsDir: src.ToolsDir(), Shown: src.ToolsShown(), Root: s.Home()}
+	run, _ := s.Sel.Idx.RunnerExec()
+	return scripts.Runner{ToolsDir: src.ToolsDir(), Shown: src.ToolsShown(), Root: s.Home(), Exec: run}
 }
 
 // Input gives the JSON input of a script of <tool>: the [tools.<from>]

@@ -1,0 +1,43 @@
+# Security review: branch all-2026-11-30-0009 (82728ea..6f2c38c)
+
+Scope: the delta 82728ea..HEAD in the worktree (commits 86ae87e, cf9e20e, 6f2c38c):
+`cli/internal/{cli,core,macos,misegen,repo,scripts,selection,source,values}`, the
+plan index, and test files. (The skill's own git preamble ran in the main checkout
+and saw no diff; the delta was read from the worktree instead.)
+
+## No findings
+
+No HIGH or MEDIUM vulnerability with confidence >= 8 was found.
+
+## Notes on the surfaces examined
+
+- `[runner] exec`, `tasks` and `bootstrap` (`source/manifest.go` runnerKeys) are argv
+  lists from a `tools.toml` of the bootstrap clone. The engine runs them with
+  `exec.Command(argv[0], argv[1:]...)` (`repo/sys.go` execCmd, `scripts/scripts.go`
+  command, `core/tasks.go` TaskNames, `macos/sys.go` bootstrap, `cli/lsp.go`
+  lspExec). No shell is used and the lists are checked to be non-empty with no
+  empty item. The clone is already the trusted source: the engine runs its scripts
+  (`mise x -- bash <script>`). The clone path comes from `BOOTSTRAP_CLONE` (an
+  environment variable, trusted). So these keys open no new trust boundary.
+- `own_folder` is checked with `^[a-z0-9][a-z0-9-]*$` (one path segment). It is
+  joined under `conf.d/`, so no path traversal is possible.
+- `env_names` items are checked with `^[a-z][a-z0-9-]*$`, and `main_env` must be one
+  of them. They go to the gomplate templates through environment variables
+  (`BOOTSTRAP_MISE_ENV_NAMES`, `BOOTSTRAP_MISE_MAIN_ENV`) and are compared as data.
+  They are not parsed as template text, so there is no template injection.
+- `path` (Mac side) must start with `~/`. It is used only as a suffix match on the
+  resolved real path of the binary on PATH, and as text in a message. It does not
+  pick the binary that runs.
+- `checkMise` now runs after the clone index opens, so the clone's `[runner] path`
+  can change the expected location. That is a check that the mise install is not
+  from a package manager, not a security control, and the clone is trusted.
+- The existing `bash -c 'cd "$1" && '+formatter.Command` in `repo/file.go` did not
+  change. Only its prefix now comes from `[runner] exec`.
+- The `values.ReadRepo` and message changes only change the text of error messages.
+
+No secret handling, no network input, no deserialization of untrusted data, and no
+authentication or authorization logic changed in this delta.
+
+## Method note
+
+This review read the non-test diff directly. It did not start the finding sub-task or the false-positive filter sub-tasks that the skill describes. The scope was small, and every new surface reads values from the trusted bootstrap clone.

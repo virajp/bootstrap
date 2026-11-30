@@ -115,7 +115,10 @@ copy and uses `cp -R`, as on Linux.
   unknown
   key stops it with code 2.
 - It examines the `tools.toml` of each tool of the clone, selected or not. See
-  [tools.md](tools.md).
+  [tools.md](tools.md). It opens the clone this way before it reads
+  `environments`, because the environment names and the main environment are
+  `env_names` and `main_env` of the catalog (see
+  [tools.md](tools.md#the-mise-keys)).
 - An old form of the values stops the sync with "run bootstrap migrate". See
   [bootstrap-config.md](bootstrap-config.md#old-forms).
 - A task of the repository at the place of a test port (for example its own
@@ -498,7 +501,10 @@ shows at once.
 
 1. The local rules: the old forms (also a task of the repository at the place
    of a test port), the schema of `repo.toml`, `tools.toml` and
-   `releases.toml` (an unknown key is code 2), `environments`, `env`, the
+   `releases.toml` (an unknown key is code 2), `environments`, `env` (with the
+   environment names of the catalog when `BOOTSTRAP_CLONE` is a clone, also of
+   a catalog that opens with a problem when one tool declares both `env_names`
+   and `main_env`; else `dev`, `ci` and the main environment `dev`), the
    structure of `[overrides]`, the members and the folder of each
    `[projects.<name>]`. A task without a part name in the folder of a group
    is a warning. When `BOOTSTRAP_CLONE` is a clone, the groups and the part

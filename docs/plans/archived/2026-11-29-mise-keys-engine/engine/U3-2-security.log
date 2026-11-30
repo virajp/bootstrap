@@ -1,0 +1,20 @@
+# Security review: branch all-2026-11-30-0009 (82728ea..c364a0f; round 2 fix delta 6f2c38c..c364a0f)
+
+No high-confidence vulnerabilities found.
+
+## Scope reviewed
+
+- `cli/internal/source/manifest.go`: the new `env_names`, `main_env` and `[runner]` keys (`exec`, `tasks`, `bootstrap`, `path`, `install_hint`, `own_folder`), parsed from `tools.toml`.
+- `cli/internal/source/check.go`: the index rules for the owners of those keys, and the round 2 change that reports the owner problems before the late-folder problem, and skips the `default_envs` check while a tool's `env_names`/`main_env` is invalid.
+- `cli/internal/scripts/scripts.go`, `cli/internal/repo/{scripts,sys}.go`, `cli/internal/macos/{scripts,sys}.go`: the exec prefix (`[runner] exec`, else `mise x --`), the Mac `bootstrap` command and its new `command` resolver (a `~/` path or a PATH lookup), and `checkMise` with `[runner] path` and `install_hint`.
+- `cli/internal/misegen/*`, `cli/internal/core/{plan,state,tasks}.go`, `cli/internal/repo/{repo,rules}.go`, `cli/internal/values/values.go`: the env names and main env in the generated `conf.d/<tool>/mise.<env>.toml` paths and in the values checks, `own_folder` in `conf.d/<own_folder>/`, and `initEnv`/`check` reading an index that opened with a problem (round 2).
+
+## Why the candidate issues were dropped
+
+- **Command execution from `[runner] exec`, `tasks` and `bootstrap`:** these lists come only from `tools.toml` in the bootstrap clone (`repo/tools/` or `macos/tools/`). The engine already runs the clone's scripts with bash and renders its templates, so the clone is fully trusted. The values are passed to `exec.Command` as argv with no shell, so there is no injection. These keys add no new trust boundary.
+- **Path traversal through env names and `own_folder`:** `env_names` must match `^[a-z][a-z0-9-]*$`, `main_env` must be one of `env_names`, and `own_folder` must match `^[a-z0-9][a-z0-9-]*$`. A value that fails these checks is not kept. Neither can hold `/` or `..`, so the `conf.d/` paths built from them stay in the config folder.
+- **`[runner] path` with `..`:** in `checkMise`, `path` is used only to pick the base name for a PATH lookup and as the suffix of the real path to compare against. Nothing is written or run at that path. When the Mac `bootstrap` command is a `~/` path, `command()` checks that it is an executable file, and its value comes from the trusted clone.
+- **Round 2: an index that opened with problems is still read for `main_env` (`initEnv`, `check`):** only values the manifest already validated are used. The open problems are still reported, and the clone is trusted either way.
+- **`install_hint` in a log message:** this is clone-owned text shown in a message and never run.
+
+No HIGH or MEDIUM findings with confidence 8 or above.

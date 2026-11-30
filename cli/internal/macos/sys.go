@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"syscall"
 
@@ -60,24 +61,64 @@ func lookPath(name, path string) string {
 	return ""
 }
 
+// command finds the executable of <name>: a name with a "/" is a path, with
+// a leading "~/" under HOME and a relative path against HOME, the folder the
+// command runs in, and is used when it is an executable file; each other
+// name is searched in PATH (lookPath) and made absolute, because the
+// command runs in HOME. It gives "" when none is found.
+func (s *state) command(name string) string {
+	if !strings.Contains(name, "/") {
+		p := lookPath(name, s.getenv("PATH"))
+		if p == "" {
+			return ""
+		}
+		if abs, err := filepath.Abs(p); err == nil {
+			return abs
+		}
+		return p
+	}
+	if strings.HasPrefix(name, "~/") {
+		name = s.getenv("HOME") + name[1:]
+	} else if !strings.HasPrefix(name, "/") {
+		name = s.getenv("HOME") + "/" + name
+	}
+	info, err := os.Stat(name)
+	if err != nil || info.IsDir() || syscall.Access(name, 1) != nil {
+		return ""
+	}
+	return name
+}
+
 // checkMise is `_ss_check_mise`: mise must be the standalone install at
-// ~/.local/bin/mise, never a copy of a package manager. Each link is
-// followed, so a link into another folder also fails. It gives 2, after a
-// message.
+// path of [runner] (else ~/.local/bin/mise), never a copy of a package
+// manager. The real path of the command on PATH, the base name of path, must
+// end with path after ~. Each link is followed, so a link into another
+// folder also fails. It gives 2, after a message with install_hint of
+// [runner] (else curl https://mise.run | sh).
 func (s *state) checkMise() fail.Code {
+	path, hint := "~/.local/bin/mise", "curl https://mise.run | sh"
+	if s.idx != nil {
+		if p, ok := s.idx.RunnerPath(); ok {
+			path = p
+		}
+		if h, ok := s.idx.RunnerInstallHint(); ok {
+			hint = h
+		}
+	}
+	name := path[strings.LastIndex(path, "/")+1:]
 	real := ""
-	if found := lookPath("mise", s.getenv("PATH")); found != "" {
+	if found := lookPath(name, s.getenv("PATH")); found != "" {
 		real = s.abs(found)
 		if r, ok := manifest.Real(real); ok {
 			real = r
 		}
 	}
-	if !strings.HasSuffix(real, "/.local/bin/mise") {
+	if !strings.HasSuffix(real, strings.TrimPrefix(path, "~")) {
 		shown := real
 		if shown == "" {
-			shown = "no mise on PATH"
+			shown = "no " + name + " on PATH"
 		}
-		s.log("mise must be installed with `curl https://mise.run | sh` at ~/.local/bin/mise, not from a package manager (found: %s)", shown)
+		s.log("%s must be installed with `%s` at %s, not from a package manager (found: %s)", name, hint, path, shown)
 		return fail.Usage
 	}
 	return fail.OK
@@ -103,11 +144,26 @@ func gitHead(dir string) string {
 
 // after a message, when it fails.
 func (s *state) bootstrap() fail.Code {
-	s.r.Step("Running mise bootstrap --yes")
+	args := []string{"mise", "bootstrap", "--yes"}
+	if s.idx != nil {
+		if b, ok := s.idx.RunnerBootstrap(); ok {
+			args = b
+		}
+	}
+	// The words of a message: the arguments before the first flag.
+	words := args
+	for i, a := range args {
+		if strings.HasPrefix(a, "-") {
+			words = args[:i]
+			break
+		}
+	}
+	what := strings.Join(words, " ")
+	s.r.Step("Running " + strings.Join(args, " "))
 	rc := 127
-	if mise := lookPath("mise", s.getenv("PATH")); mise != "" {
+	if bin := s.command(args[0]); bin != "" {
 		rc = 0
-		cmd := exec.Command(mise, "bootstrap", "--yes")
+		cmd := exec.Command(bin, args[1:]...)
 		cmd.Dir = s.getenv("HOME")
 		cmd.Stdout = s.stdout
 		cmd.Stderr = s.stderr
@@ -123,9 +179,9 @@ func (s *state) bootstrap() fail.Code {
 		}
 	}
 	if rc != 0 {
-		s.log("mise bootstrap failed with exit code %d", rc)
+		s.log("%s failed with exit code %d", what, rc)
 		return fail.Other
 	}
-	s.r.Success("mise bootstrap done")
+	s.r.Success(what + " done")
 	return fail.OK
 }

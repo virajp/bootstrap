@@ -73,10 +73,26 @@ func command(dir string, stderr io.Writer, name string, args ...string) (string,
 	return strings.TrimRight(string(out), "\n"), err == nil
 }
 
-// run runs <name> with <args> in the folder <dir> and drops its output. It
-// gives true when the command succeeds.
-func run(dir string, name string, args ...string) bool {
-	cmd := exec.Command(name, args...)
+// execPrefix gives the prefix of each tool call: exec of [runner] of the
+// index of the run, else mise x --.
+func (s *state) execPrefix() []string {
+	if s.idx != nil {
+		if run, ok := s.idx.RunnerExec(); ok {
+			return run
+		}
+	}
+	return []string{"mise", "x", "--"}
+}
+
+// execCmd is the command <args> with the prefix of each tool call.
+func (s *state) execCmd(args ...string) *exec.Cmd {
+	full := append(append([]string(nil), s.execPrefix()...), args...)
+	return exec.Command(full[0], full[1:]...)
+}
+
+// runExec is run of <args> with the prefix of each tool call.
+func (s *state) runExec(dir string, args ...string) bool {
+	cmd := s.execCmd(args...)
 	cmd.Dir = dir
 	return cmd.Run() == nil
 }

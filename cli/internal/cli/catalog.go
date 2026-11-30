@@ -252,7 +252,8 @@ func (a *app) describe(o opts) fail.Code {
 	if err != nil {
 		return a.logErr(err)
 	}
-	tasks, err := core.TaskNames(sd.Root)
+	list, _ := sel.Idx.RunnerTasks()
+	tasks, err := core.TaskNames(sd.Root, list)
 	if err != nil {
 		return a.logErr(err)
 	}

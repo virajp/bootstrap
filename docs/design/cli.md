@@ -24,7 +24,11 @@ The engine knows only its frame:
 
 - mise: it generates the mise config of each tool and writes it first, it runs
   `mise x`, and on the Mac it needs the standalone mise. It runs
-  `mise bootstrap --yes` only for the first setup of a Mac.
+  `mise bootstrap --yes` only for the first setup of a Mac. The environment
+  names, the main environment, these commands and the own folder of
+  `conf.d/` come from the mise keys of the catalog (see
+  [tools.md](tools.md#the-mise-keys)), with the values of today while no tool
+  declares them.
 - git: the repository, the members, the clone and `bootstrap_commit`.
 - The values folder `.config/bootstrap/` (the Mac values file and its
   overrides file), its schema, the packs, the manifest, the header,
@@ -293,8 +297,11 @@ Mac. It takes no tool or pack names: `add tool` and `add pack` select tools.
 
 1. On the repo side, a new values folder gets `tools.toml` and `repo.toml`,
    each with a header comment and `format = 3`. `repo.toml` also gets
-   `core_branches`, `environments = [ "dev" ]` and `repo_name`, the name of the
-   folder, because the templates need it. `core_branches` is the `main` and
+   `core_branches`, `environments = [ "<main env>" ]` and `repo_name`, the name
+   of the folder, because the templates need it. `<main env>` is `main_env` of
+   the catalog of the clone (see [tools.md](tools.md#the-mise-keys)), also of a
+   catalog that opens with a problem when one tool declares both `env_names`
+   and `main_env`; else it is `dev`. `core_branches` is the `main` and
    `develop` that exist, else the current branch, born or unborn. With neither
    and a detached `HEAD`, `migrate` stops with code 2 and the fix "check out a
    branch, then run bootstrap migrate again". `tools.toml` gets a table for each
@@ -653,8 +660,10 @@ vscode
 `lsp` prints the language servers of the selected tools: each `[lsp.<server>]`
 table of a selected tool (see
 [tools.md](tools.md#the-lsp-table)). It writes nothing. A server is listed only
-when its tool is in `dev`, and the `requires_found` of its source pin, in
-`[mise.tools]` or `[mise_env.dev.tools]`, is met: any one of its names is found
+when its tool is in the main environment (`main_env`, else `dev`), and the
+`requires_found` of its source pin, in
+`[mise.tools]` or `[mise_env.<main env>.tools]`, is met: any one of its names is
+found
 at the root or down to 4 folders below it. A pin without `requires_found`, and
 the source `host`, are always met. An `[lsp]` table has no gate of its own.
 
@@ -663,7 +672,8 @@ extensions. The last line counts the servers. With `--json`, `data` is
 `{"servers", "checks"}`:
 
 - `servers` maps each server to an entry of the `lspServers` of Claude, so a
-  plugin copies it verbatim: `command` is `mise`, `args` is
+  plugin copies it verbatim: `command` and the first `args` are the `exec`
+  prefix of `[runner]`, else `mise x --`: `command` is `mise`, `args` is
   `["x", "--", <command>, <args>…]`, `extensionToLanguage` is the
   `extensions` table, and `startupTimeout` is `startup_timeout`, left out when
   it is not set.
@@ -1031,8 +1041,13 @@ the repository at the place of a test port (see [`migrate`](#migrate)), an error
 for `mise run setup:worktree` in `.config/wt.toml` or in a
 `[members.<name>].worktree_install`, and a warning for each executable file
 in a group folder whose file name and task name do not match the part rule.
-When `BOOTSTRAP_CLONE` is a clone, `check` opens the catalog before
-`old-forms`: the groups are the `dispatches` of each tool of the catalog,
+When `BOOTSTRAP_CLONE` is a clone, `check` opens the catalog before its
+`envs` stage. The `envs` and `env-rules` stages read the environment names and
+the main environment from it (see [tools.md](tools.md#the-mise-keys)): from a
+catalog that opens, and also from one that opens with a problem when one tool
+declares both `env_names` and `main_env`. Else they use `dev`, `ci` and `dev`.
+In `old-forms`, which uses only a catalog that opens with no problem, the groups
+are the `dispatches` of each tool of the catalog,
 selected or not, below its `tasks_root`, and the rule is its `part_pattern`,
 with the warning `<file> has no name that matches <pattern> (part_pattern of
 <tool>), so its dispatcher does not run it`. A catalog that does not open is
@@ -1076,7 +1091,8 @@ exits 0, gives an empty list of ports, and adds one warning that tells why (in
 the envelope with `--json`, else one line on stderr). When the fetch fails
 but the cached clone opens, it gives the ports of the cached clone and the
 warning of the fetch. `describe`
-runs `mise tasks ls --json --no-global --hidden` in the repository, so a global
+runs `mise tasks ls --json --no-global --hidden` (`tasks` of `[runner]`, else
+this command) in the repository, so a global
 task is left out and a hidden task is in, and gives each port `present`. A
 patterned port, such as `git:merge:<branch>`, also has `tasks`, the names of
 the tasks that match it: `<branch>` and `<id>` match one segment without a
@@ -1308,7 +1324,11 @@ in its own process (`internal/format`). Thus the sync operates in a shell
 without `MISE_ENV=dev`, before a first sync, on a new machine and in a scratch
 folder.
 
-The engine runs these commands:
+The engine runs these commands. mise stays the config format and the task
+runner of the engine, but the commands come from `[runner]` of the `mise` tool
+of the side (see [tools.md](tools.md#the-mise-keys)): `mise x --` is `exec`,
+the task list of `describe` is `tasks`, and `mise bootstrap --yes` is
+`bootstrap`. The table shows the commands while no tool declares them.
 
 | Side    | Command                                                                                                                                          |
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -1341,6 +1361,8 @@ from the clone, and never copies them.
   resolves each folder once, not once for each script. When
   `mise x -- env -0` fails, each script of that folder runs as
   `mise x -- bash <script>`, so the error of mise goes into the messages.
+  `mise x --` is the `exec` prefix of `[runner]` of the side, else this
+  command.
   `detect` also runs
   a detect script in each project folder, and `check` in the folder of each
   project of the `projects` list of the tool. See
@@ -1460,6 +1482,7 @@ stage in one call: `mise x -- bash -c "cd <stage> && <command>"`, with the
 paths of the files on stdin, one for each line. A plain file needs no step,
 because its source in bootstrap is already formatted.
 
+`mise x --` is the `exec` prefix of `[runner]`, else this command.
 Without the command of the formatter (`mise x -- which`), or if the formatter
 fails for a file, the raw render of that file stays. Without this step, the
 format hook changes the render, and the next sync writes it back.
@@ -1955,7 +1978,9 @@ warning says so.
 `▸ Running mise bootstrap --yes` before the command and `✔ mise bootstrap done`
 after a success. The output of
 mise stays as it is. A failure is the error `✗ mise bootstrap failed with exit
-code <rc>`.
+code <rc>`. With a `bootstrap` of `[runner]`, the first line names the whole
+command, and the other lines its arguments before the first one that starts
+with `-`.
 
 **The style rule.** One rule turns the glyphs and the colors on and off
 together: `FORCE_COLOR` (not `0`) turns them on, `NO_COLOR` turns them off, and
@@ -2111,8 +2136,22 @@ and 5. Code 4 is only for the Mac side: see
 - A catalog key of a tool that breaks a rule, and a categories file that breaks
   a rule. See [tools.md](tools.md#the-catalog-keys).
 - A `required` key outside the pack `base`, or on a nested pack.
-- A tool folder that is named `zz-repo` or `zz-macos` for its side, or whose
-  name sorts after that name.
+- A tool folder that has the name of the own folder of its side
+  (`own_folder` of `[runner]`, else `zz-repo` or `zz-macos`), or whose name
+  sorts after that name. The engine examines this rule after it loads each
+  `tools.toml`, so a `tools.toml` that does not load stops the sync first.
+  Then the errors come in this order: a bad `own_folder` of each tool (which
+  leaves the fallback name), the second owners of the mise keys and the pair
+  errors of `env_names` and `main_env` (`env_names and main_env must be in
+  the same tool: …`, and `env_names needs main_env in the same tool - declare
+  both` or the reverse), then the folder. When two tools declare `own_folder`,
+  the name is not certain, and the
+  folder error is left out.
+- A bad mise key (see [tools.md](tools.md#the-mise-keys)): a bad value of
+  `env_names`, `main_env` or a key of `[runner]`, a `[runner]` key of the other
+  side or an unknown one, a second tool that declares one of them,
+  `env_names` and `main_env` that are not together in one tool, and a `path`
+  without `install_hint` or the reverse.
 - A file of a tool folder outside `files/`, `tasks/` and `scripts/` (the old
   form), a file below `files/` or `tasks/` without an entry, and a file of
   `scripts/` that is not a script of a tool.
@@ -2141,12 +2180,14 @@ and 5. Code 4 is only for the Mac side: see
 **Code 2, only on the repo side:**
 
 - A values file in the old list format (`tools = [...]`, `packs = [...]`).
-- A bad `environments`: an unknown name, or a list without `dev`.
-- A bad `env`: a name that is not in `environments`, a list without `dev`, an
-  empty list, or an item with a space.
-- A name other than `dev` and `ci` in the `default_envs` or the `envs` of a
-  `tools.toml`, and a `default_envs` without `dev`, also of a tool that is not
-  selected.
+- A bad `environments`: an unknown name, or a list without the main
+  environment. The names are `env_names` and the main environment is
+  `main_env`, else `dev`, `ci` and `dev`.
+- A bad `env`: a name that is not in `environments`, a list without the main
+  environment, an empty list, or an item with a space.
+- A name that is not in `env_names` (else `dev` and `ci`) in the
+  `default_envs` or the `envs` of a `tools.toml`, and a `default_envs` without
+  the main environment, also of a tool that is not selected.
 - An environment that a mise tool does not allow in its `envs`, also of a
   dependency or through `default_envs`.
 - `requires` or `files` in a `[mise_env.<env>.tools]` entry, and a
@@ -2193,14 +2234,15 @@ and 5. Code 4 is only for the Mac side: see
 
 **Code 2, only on the Mac side:**
 
-- A `mise` that is not at `~/.local/bin/mise`.
+- A `mise` that is not at `path` of `[runner]`, else `~/.local/bin/mise`.
 - A `HOME` that is not set.
 - A Mac with a manifest and no `macos.toml` at its fixed place. See
   [mac.md](mac.md#the-place-of-macostoml).
 - A `BOOTSTRAP_CLONE` without `cli/` or `macos/tools/`.
 - A `macos.toml` that breaks a rule, also a `[overrides.mise_env.*]` table.
 - A nested run of `updateall:configs`.
-- A key of a Mac `tools.toml` that is for repo tools only, a `requires_found` of
+- A key of a Mac `tools.toml` that is for repo tools only (also `env_names`
+  and `main_env`), a `requires_found` of
   a `[files]` table, and a `[mise_env.*]`, an `envs` or a `requires_found` of a
   mise tool.
 - Two selected tools that ship one target, and a tool that ships a file below

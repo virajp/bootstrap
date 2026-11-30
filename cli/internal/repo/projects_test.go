@@ -92,7 +92,7 @@ func TestProjectLinks(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.idx = idx
-	if s.vals, err = values.ReadRepo(s.values, "values"); err != nil {
+	if s.vals, err = values.ReadRepo(s.values, "values", ""); err != nil {
 		t.Fatal(err)
 	}
 	if code := s.projectLinks(); code != fail.OK {

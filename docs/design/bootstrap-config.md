@@ -334,11 +334,19 @@ The commit scopes of `.config/git-conventional-commits.yaml`, for example
 
 ### `environments`
 
-The mise environments of the repository, from `dev` and `ci`
+The mise environments of the repository, from the names of `env_names` of the
+catalog (see [tools.md](tools.md#the-mise-keys)). While no tool declares
+`env_names` and `main_env`, the names are `dev` and `ci`, and the main
+environment is `dev`. The catalog plan `2026-11-29-mise-keys-catalog` removes
+this fallback.
 
-- `dev` is necessary. `ci` is optional
-- Without the key, the sync uses `dev` only and prints a message.
-- An unknown name, or a list without `dev`, stops the sync.
+- The main environment (`main_env`, else `dev`) is necessary. The other names
+  are optional
+- Without the key, the sync uses the main environment only and prints a
+  message. `migrate` writes `environments = [ "<main env>" ]` in a new
+  `repo.toml`. `bootstrap config get environments` opens no catalog, so its
+  default stays `["dev"]`.
+- An unknown name, or a list without the main environment, stops the sync.
 - The sync writes `conf.d/<folder>/mise.<env>.toml` only for these
   environments. See [mise.md](mise.md).
 

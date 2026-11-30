@@ -129,11 +129,18 @@ prompt](../setup/index.md) handles it.
 ## mise
 
 mise must be the standalone install of `curl https://mise.run | sh`, at
-`~/.local/bin/mise`, so that `mise self-update` manages it. The engine resolves
-the `mise` on `PATH` through each symlink. When there is no `mise`, or its real
-path does not end with `/.local/bin/mise` (for example a Homebrew copy), the run
-stops with code 2 and names the path that it found. This check is the first
-step of the front-end.
+`~/.local/bin/mise`, so that `mise self-update` manages it. The path and the
+install command are `path` and `install_hint` of `[runner]` of the Mac `mise`
+tool (see [tools.md](tools.md#the-mise-keys)); while no tool declares them, the
+engine uses `~/.local/bin/mise` and `curl https://mise.run | sh`. The engine
+resolves the command on `PATH` with the base name of `path` (`mise`) through
+each symlink. When there is no such command, or its real path does not end with
+`path` after `~` (`/.local/bin/mise`; the engine does not expand `~` to
+`$HOME`), for example a Homebrew copy, the run stops with code 2 with
+``<name> must be installed with `<install_hint>` at <path>, not from a
+package manager (found: <real path>)``, or `(found: no <name> on PATH)`. This
+check runs after the front-end opens the catalog of the clone (the
+`tools.toml` of each Mac tool), because `[runner]` is in it.
 
 `BOOTSTRAP_CLONE` must be a folder with `cli/` and `macos/tools/`. The
 command line sets it. See
@@ -148,14 +155,14 @@ is the sample. Its
 overrides file is `macos.overrides.toml` next to it. See
 [cli.md](cli.md#the-values-of-a-tool).
 
-| Key                       | Meaning                                                                                                                          |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `backup`                  | A string, not empty. The backup clone. `~` at the start is `$HOME`. See [The backup clone](#the-backup-clone).                   |
-| `format`                  | The integer `2`, the form of the file. A file without it is an old form: run `bootstrap mac migrate`.                            |
-| `bootstrap_commit`        | A string. The commit of the last clean run that changed a file. The sync writes it. See [cli.md](cli.md#bootstrap_commit).       |
-| `[tools.<name>]`          | A table. It selects the tool, and each key is a value of the tool. See [cli.md](cli.md#the-values-of-a-tool).                    |
-| `[overrides.mise.<path>]` | It changes the generated mise config. See [mise.md](mise.md#the-overrides).                                                      |
-| `[mise.*]`                | The own mise config of the user. It goes to `conf.d/zz-macos/mise.toml`. See [mise.md](mise.md#the-own-config-of-a-values-file). |
+| Key                       | Meaning                                                                                                                                                                           |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `backup`                  | A string, not empty. The backup clone. `~` at the start is `$HOME`. See [The backup clone](#the-backup-clone).                                                                    |
+| `format`                  | The integer `2`, the form of the file. A file without it is an old form: run `bootstrap mac migrate`.                                                                             |
+| `bootstrap_commit`        | A string. The commit of the last clean run that changed a file. The sync writes it. See [cli.md](cli.md#bootstrap_commit).                                                        |
+| `[tools.<name>]`          | A table. It selects the tool, and each key is a value of the tool. See [cli.md](cli.md#the-values-of-a-tool).                                                                     |
+| `[overrides.mise.<path>]` | It changes the generated mise config. See [mise.md](mise.md#the-overrides).                                                                                                       |
+| `[mise.*]`                | The own mise config of the user. It goes to `conf.d/<own folder>/mise.toml`: `own_folder` of `[runner]`, else `zz-macos`. See [mise.md](mise.md#the-own-config-of-a-values-file). |
 
 These stop the sync:
 
@@ -231,9 +238,10 @@ Two Mac sources do not follow this rule, each from its old copy:
 
 ## The run order
 
-1. The front-end examines its flags, mise and the clone, and finds the place of
+1. The front-end examines its flags and the clone, and finds the place of
    `macos.toml`.
-2. It reads `macos.toml` and each `tools.toml`, and it resolves the selection.
+2. It reads `macos.toml` and each `tools.toml`, examines mise (see
+   [mise](#mise)), and resolves the selection.
 3. It merges the values of the tools, with the derive scripts. A question of a
    selected tool without an answer stops the run with code 2. An optional
    question can have no answer. A question of a group needs no answer, but its
@@ -288,7 +296,10 @@ no manifest it runs the first setup in place of the sync:
    `macos.toml`.
 3. It writes the manifest with the rows of the init stage.
 4. It runs `mise bootstrap --yes` from `$HOME`, unless `--no-bootstrap` is set.
-   A failure of this step ends the run with code 1.
+   The command is `bootstrap` of `[runner]` of the Mac `mise` tool, else
+   `mise bootstrap --yes`. In its first argument, a `~/` or relative path
+   starts at `$HOME`, an absolute path is used as it is, and any other name
+   is found on `PATH`. A failure of this step ends the run with code 1.
 5. It runs the `after` script of each init-stage tool, prints the reasons of a
    script that asks for a restart, and prints
    `the first setup is done: open a new terminal, then run: bootstrap mac sync`.
@@ -326,7 +337,9 @@ the Mac:
   commit, it reads `↻ bootstrap an unknown commit · <n> tools`.
 - The `mise bootstrap` of a first setup prints `▸ Running mise bootstrap --yes`
   before it and `✔ mise bootstrap done` after a success. The output of mise
-  stays as it is.
+  stays as it is. With a `bootstrap` of `[runner]`, the step line names the
+  whole command, and the other lines name its arguments before the first one
+  that starts with `-`.
 - The run has one last line. A return of exit 4 has no last line.
 - `FAILED: <list>` stays by default, before the last line.
 - `log` of the entry task is an info line, and `log_error` is an error line.
@@ -454,7 +467,8 @@ The manifest is `macos-generated.tsv` of the cache. It is outside the clone, so
 Each owned target of a selected tool, each generated mise file, and each item
 that bootstrap added to a shared file has one row. The row of a target in the
 backup clone (`root = "backup"`) has the path `@backup/<target>`. The file
-`conf.d/zz-macos/mise.toml` has the tool `zz-macos`. A clean run writes the
+`conf.d/<own folder>/mise.toml` has the tool `<own folder>` (`own_folder` of
+`[runner]`, else `zz-macos`). A clean run writes the
 manifest after the stale rule. The first setup writes the rows of the init
 stage before its `mise bootstrap`. A
 dry run prints the stale files and writes no manifest. The stale rule examines

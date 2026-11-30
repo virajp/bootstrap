@@ -3,6 +3,7 @@ package source
 import (
 	"fmt"
 	"os"
+	"path"
 	"regexp"
 	"strings"
 	"unicode"
@@ -134,6 +135,14 @@ type Manifest struct {
 	partRe *regexp.Regexp
 	// Hints holds the keys of [hints]; nil when the table is unset or empty.
 	Hints map[string]string
+	// EnvNames is `env_names` (repo side): the env names in the order of the
+	// files; nil when unset or not valid.
+	EnvNames []string
+	// MainEnv is `main_env` (repo side), a name of EnvNames; empty when
+	// unset or not valid.
+	MainEnv string
+	// Runner holds the keys of [runner].
+	Runner Runner
 
 	// keyBad holds the texts of the problems of the task keys.
 	keyBad []string
@@ -143,6 +152,20 @@ type Manifest struct {
 
 	// lines is the flat form that the rules read (repo side).
 	lines []mline
+}
+
+// Runner is the [runner] table of a tool: the commands of the runner that
+// the engine calls. A key that the table does not have, or whose value is
+// not valid, is empty, and Declared does not hold it.
+type Runner struct {
+	Exec        []string // The prefix of each tool call.
+	Tasks       []string // The command that lists the tasks (repo side).
+	Bootstrap   []string // The step after a sync (Mac side).
+	Path        string   // The path of the runner, ~/<path> (Mac side).
+	InstallHint string   // The install command of the runner (Mac side).
+	OwnFolder   string   // The config folder that loads last.
+	// Declared holds each key of the table whose value the manifest kept.
+	Declared map[string]bool
 }
 
 // mline is one line of the flat manifest form of `_RS_MANIFEST_TEMPLATE`.
@@ -240,6 +263,7 @@ func (s Source) LoadManifest(tool string) (*Manifest, error) {
 		m.Parent = v
 	}
 	m.keyBad = m.taskKeys(s.Side)
+	m.keyBad = append(m.keyBad, m.runnerKeys(s.Side)...)
 	m.Files, m.probs = s.entries(s.ManifestShown(tool), s.ToolDir(tool), raw)
 	m.MiseOrder = miseOrder(s.ToolDir(tool) + "/tools.toml")
 	m.probs = append(m.probs, miseDependsKeys(s.ManifestShown(tool), raw)...)
@@ -555,4 +579,154 @@ func miseDependsKeys(shown string, raw *Obj) []*fail.Error {
 		}
 	}
 	return out
+}
+
+// RunnerKeys are the keys of [runner] on each side.
+var RunnerKeys = map[Side][]string{
+	Repo:  {"exec", "tasks", "own_folder"},
+	Macos: {"exec", "path", "install_hint", "bootstrap", "own_folder"},
+}
+
+// envNameRe is an env name of env_names.
+var envNameRe = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+
+// ownFolderRe is the value of own_folder: one path segment.
+var ownFolderRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
+
+// andList joins <items> as "a, b and c".
+func andList(items []string) string {
+	if len(items) < 2 {
+		return strings.Join(items, "")
+	}
+	return strings.Join(items[:len(items)-1], ", ") + " and " + items[len(items)-1]
+}
+
+// runnerKeys reads env_names and main_env (repo side) and the [runner]
+// table into the fields of the manifest, and gives the text of each problem.
+// Only a valid value is kept. env_names and main_env are read on the repo
+// side only: macosRules refuses them on the Mac side. Whether env_names and
+// main_env, or path and install_hint, come together is a rule of the index
+// and of this table: see runnerOwners.
+func (m *Manifest) runnerKeys(side Side) []string {
+	t := m.Raw
+	var bad []string
+	add := func(format string, args ...any) { bad = append(bad, fmt.Sprintf(format, args...)) }
+	if side == Repo {
+		if v, has := t.Lookup("env_names"); has {
+			items, good := checkedList(v)
+			if !good {
+				add("env_names must be a non-empty list of env names")
+			} else {
+				seen, ok := map[string]bool{}, true
+				for _, n := range items {
+					switch {
+					case !envNameRe.MatchString(n):
+						add("env_names: '%s' is not an env name - a name is [a-z][a-z0-9-]*", n)
+						ok = false
+					case seen[n]:
+						add("env_names has '%s' twice", n)
+						ok = false
+					}
+					seen[n] = true
+				}
+				if ok {
+					m.EnvNames = items
+				}
+			}
+		}
+		if v, has := t.Lookup("main_env"); has {
+			s, isStr := v.(string)
+			switch {
+			case !isStr || s == "":
+				add("main_env must be the name of an env of env_names")
+			case m.EnvNames != nil && !oneOf(s, m.EnvNames):
+				add("main_env '%s' is not one of env_names (%s)", s, strings.Join(m.EnvNames, ", "))
+			case m.EnvNames != nil:
+				m.MainEnv = s
+			}
+		}
+	}
+	v, has := t.Lookup("runner")
+	if !has {
+		return bad
+	}
+	r, isMap := v.(*Obj)
+	if !isMap {
+		add("[runner] must be a table")
+		return bad
+	}
+	keys, other := RunnerKeys[side], RunnerKeys[Macos]
+	otherSide := "Mac"
+	if side == Macos {
+		other, otherSide = RunnerKeys[Repo], "repo"
+	}
+	m.Runner.Declared = map[string]bool{}
+	for _, k := range r.Keys() {
+		if !oneOf(k, keys) {
+			if oneOf(k, other) {
+				add("[runner] %s is for %s tools only", k, otherSide)
+			} else {
+				add("[runner] %s is not a key of [runner] - the keys are %s", k, andList(keys))
+			}
+			continue
+		}
+		val := r.Get(k)
+		switch k {
+		case "exec", "tasks", "bootstrap":
+			items, good := checkedList(val)
+			if !good || oneOf("", items) {
+				add("[runner] %s must be a non-empty list of strings that are not empty", k)
+				continue
+			}
+			switch k {
+			case "exec":
+				m.Runner.Exec = items
+			case "tasks":
+				m.Runner.Tasks = items
+			default:
+				m.Runner.Bootstrap = items
+			}
+		case "path":
+			s, isStr := val.(string)
+			if !isStr || !runnerPathOK(s) {
+				add("[runner] path must be a string that starts with ~/ and names a file below it")
+				continue
+			}
+			m.Runner.Path = s
+		case "install_hint":
+			s, isStr := val.(string)
+			if !isStr || s == "" {
+				add("[runner] install_hint must be a string that is not empty")
+				continue
+			}
+			m.Runner.InstallHint = s
+		case "own_folder":
+			s, isStr := val.(string)
+			if !isStr || !ownFolderRe.MatchString(s) {
+				add("[runner] own_folder must be one folder name [a-z0-9][a-z0-9-]*")
+				continue
+			}
+			m.Runner.OwnFolder = s
+		}
+		m.Runner.Declared[k] = true
+	}
+	if side == Macos && r.Has("path") != r.Has("install_hint") {
+		if r.Has("path") {
+			add("[runner] has path but no install_hint - declare both")
+		} else {
+			add("[runner] has install_hint but no path - declare both")
+		}
+	}
+	return bad
+}
+
+// runnerPathOK tells whether <s> starts with ~/ and names a file below it:
+// the part after ~/ is clean (no ., .. or empty segment and no trailing
+// slash), is not . or .., and does not start with .. or /.
+func runnerPathOK(s string) bool {
+	rest, ok := strings.CutPrefix(s, "~/")
+	if !ok || path.Clean(rest) != rest {
+		return false
+	}
+	return rest != "." && rest != ".." && !strings.HasPrefix(rest, "../") && !strings.HasPrefix(rest, "/")
 }

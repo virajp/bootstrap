@@ -43,33 +43,36 @@ copied: the engine runs it from the clone. See
 Each tool folder has a `tools.toml`. A Mac tool folder without it stops the
 sync.
 
-| Key                                             | `repo`    | `macos`   | Meaning                                                                                                                          |
-| ----------------------------------------------- | --------- | --------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `default_envs`                                  | Necessary | Refused   | A list: the environments of the tool when the values file gives it no `env`, for example `["dev"]`. It must include `dev`.       |
-| `depends`                                       | Optional  | Optional  | The tools that the sync adds with this one, transitively. On the repo side, each gets the environments of this tool.             |
-| `root_only`                                     | Optional  | Refused   | `true`: the tool is not for a submodule member. See [repo.md](repo.md#root_only).                                                |
-| `description`                                   | Optional  | Optional  | A string: the text that tells the adopting AI, and later the TUI, what the tool is. A value that is not a string stops the sync. |
-| `summary`                                       | Necessary | Necessary | A string of 47 characters or fewer: one short line about the tool, for the TUI.                                                  |
-| `category`                                      | Necessary | Necessary | A string: the id of a category of the categories file of the side. See [The categories file](#the-categories-file).              |
-| `selectable`                                    | Optional  | Optional  | A boolean, `true` when the key is missing. `false`: a command does not select the tool by its name, only as a dependency.        |
-| `hosts`                                         | Optional  | Refused   | A list of the mise OS names `macos`, `linux` and `windows`: the hosts where a command can select the tool. No key: each host.    |
-| `parent`                                        | Optional  | Optional  | The name of another tool, for example `parent = "node"` in `pnpm` and `aube`. Tools with the same parent can replace each other. |
-| `stage`                                         | Not read  | Optional  | `"init"` puts the tool in the first setup of a Mac. See [mac.md](mac.md#the-first-setup-and-exit-4).                             |
-| `runtime`                                       | Not read  | Optional  | A list of paths relative to `$HOME`: the files that the program of the tool writes. See [mac.md](mac.md#the-backup-clone).       |
-| `[files."<target>"]`                            | Optional  | Optional  | The source, the mode and the condition of one config file. See [The `[files]` table](#the-files-table).                          |
-| `[tasks."<path>"]`                              | Optional  | Optional  | The source, the mode and the condition of one task file. See [The `[tasks]` table](#the-tasks-table).                            |
-| `[defaults]`                                    | Optional  | Optional  | The values of the tool. See [below](#the-defaults-questions-and-contributes-tables).                                             |
-| `[questions.<key>]`                             | Optional  | Optional  | The question for one value.                                                                                                      |
-| `[contributes.<tool>]`                          | Optional  | Optional  | Values for another selected tool, for example the hooks of `pre-commit` or the extensions of `vscode`.                           |
-| `[[contributes_items.<owner>."<target>".item]]` | Optional  | Unknown   | Items for a merge-mode file of another tool. See [below](#the-defaults-questions-and-contributes-tables).                        |
-| `[formatter]`                                   | Optional  | Refused   | The formatter of the sync. See [The `[formatter]` table](#the-formatter-table).                                                  |
-| `[lsp.<server>]`                                | Optional  | Unknown   | One language server of the tool. See [The `[lsp]` table](#the-lsp-table).                                                        |
-| `[mise.*]`                                      | Optional  | Optional  | The mise config of the tool. See [mise.md](mise.md#the-mise-sections).                                                           |
-| `[mise_env.<env>.*]`                            | Optional  | Refused   | More mise config for one environment. See [mise.md](mise.md#the-mise-sections).                                                  |
-| `ports`                                         | Optional  | Refused   | A list: the task ports of the tasks of the tool. See [The task keys](#the-task-keys).                                            |
-| `tasks_root`                                    | Optional  | Optional  | The folder of the task files in the target. See [The task keys](#the-task-keys).                                                 |
-| `part_pattern`                                  | Optional  | Refused   | The name rule of a part of a group. See [The task keys](#the-task-keys).                                                         |
-| `[hints]`                                       | Optional  | Optional  | The commands of the messages of the engine. See [The task keys](#the-task-keys).                                                 |
+| Key                                             | `repo`    | `macos`   | Meaning                                                                                                                                                                                     |
+| ----------------------------------------------- | --------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `default_envs`                                  | Necessary | Refused   | A list: the environments of the tool when the values file gives it no `env`, for example `["dev"]`. It must include the main environment (`main_env`, see [The mise keys](#the-mise-keys)). |
+| `depends`                                       | Optional  | Optional  | The tools that the sync adds with this one, transitively. On the repo side, each gets the environments of this tool.                                                                        |
+| `root_only`                                     | Optional  | Refused   | `true`: the tool is not for a submodule member. See [repo.md](repo.md#root_only).                                                                                                           |
+| `description`                                   | Optional  | Optional  | A string: the text that tells the adopting AI, and later the TUI, what the tool is. A value that is not a string stops the sync.                                                            |
+| `summary`                                       | Necessary | Necessary | A string of 47 characters or fewer: one short line about the tool, for the TUI.                                                                                                             |
+| `category`                                      | Necessary | Necessary | A string: the id of a category of the categories file of the side. See [The categories file](#the-categories-file).                                                                         |
+| `selectable`                                    | Optional  | Optional  | A boolean, `true` when the key is missing. `false`: a command does not select the tool by its name, only as a dependency.                                                                   |
+| `hosts`                                         | Optional  | Refused   | A list of the mise OS names `macos`, `linux` and `windows`: the hosts where a command can select the tool. No key: each host.                                                               |
+| `parent`                                        | Optional  | Optional  | The name of another tool, for example `parent = "node"` in `pnpm` and `aube`. Tools with the same parent can replace each other.                                                            |
+| `stage`                                         | Not read  | Optional  | `"init"` puts the tool in the first setup of a Mac. See [mac.md](mac.md#the-first-setup-and-exit-4).                                                                                        |
+| `runtime`                                       | Not read  | Optional  | A list of paths relative to `$HOME`: the files that the program of the tool writes. See [mac.md](mac.md#the-backup-clone).                                                                  |
+| `[files."<target>"]`                            | Optional  | Optional  | The source, the mode and the condition of one config file. See [The `[files]` table](#the-files-table).                                                                                     |
+| `[tasks."<path>"]`                              | Optional  | Optional  | The source, the mode and the condition of one task file. See [The `[tasks]` table](#the-tasks-table).                                                                                       |
+| `[defaults]`                                    | Optional  | Optional  | The values of the tool. See [below](#the-defaults-questions-and-contributes-tables).                                                                                                        |
+| `[questions.<key>]`                             | Optional  | Optional  | The question for one value.                                                                                                                                                                 |
+| `[contributes.<tool>]`                          | Optional  | Optional  | Values for another selected tool, for example the hooks of `pre-commit` or the extensions of `vscode`.                                                                                      |
+| `[[contributes_items.<owner>."<target>".item]]` | Optional  | Unknown   | Items for a merge-mode file of another tool. See [below](#the-defaults-questions-and-contributes-tables).                                                                                   |
+| `[formatter]`                                   | Optional  | Refused   | The formatter of the sync. See [The `[formatter]` table](#the-formatter-table).                                                                                                             |
+| `[lsp.<server>]`                                | Optional  | Unknown   | One language server of the tool. See [The `[lsp]` table](#the-lsp-table).                                                                                                                   |
+| `[mise.*]`                                      | Optional  | Optional  | The mise config of the tool. See [mise.md](mise.md#the-mise-sections).                                                                                                                      |
+| `[mise_env.<env>.*]`                            | Optional  | Refused   | More mise config for one environment. See [mise.md](mise.md#the-mise-sections).                                                                                                             |
+| `ports`                                         | Optional  | Refused   | A list: the task ports of the tasks of the tool. See [The task keys](#the-task-keys).                                                                                                       |
+| `tasks_root`                                    | Optional  | Optional  | The folder of the task files in the target. See [The task keys](#the-task-keys).                                                                                                            |
+| `part_pattern`                                  | Optional  | Refused   | The name rule of a part of a group. See [The task keys](#the-task-keys).                                                                                                                    |
+| `[hints]`                                       | Optional  | Optional  | The commands of the messages of the engine. See [The task keys](#the-task-keys).                                                                                                            |
+| `env_names`                                     | Optional  | Refused   | The names of the mise environments. See [The mise keys](#the-mise-keys).                                                                                                                    |
+| `main_env`                                      | Optional  | Refused   | The main mise environment. See [The mise keys](#the-mise-keys).                                                                                                                             |
+| `[runner]`                                      | Optional  | Optional  | The mise commands of the engine and its own folder. See [The mise keys](#the-mise-keys).                                                                                                    |
 
 The sync examines the `tools.toml` of each tool of the clone, selected or not.
 
@@ -83,15 +86,16 @@ as `depend`. `depends` must be a list of tool names. The only value of `stage`
 is
 `"init"`.
 
-`default_envs` and the `envs` of a mise tool can name only `dev` and `ci`, the
-scope of
+`default_envs` and the `envs` of a mise tool can name only the environment
+names of `env_names` (`dev` and `ci` while no tool declares it), the scope of
 `bootstrap`. Any other name stops the sync. A name of `default_envs`
 that
 the values file selects, and that a mise tool of the tool does not allow in its
 `envs`,
 stops the sync. See
 [mise.md](mise.md#the-environments-of-a-mise-tool). A
-`default_envs` without `dev` stops the sync, also for a tool that
+`default_envs` without the main environment (`main_env`, `dev` while no tool
+declares it) stops the sync, also for a tool that
 the values
 file does not select.
 
@@ -150,6 +154,61 @@ These stop the sync with code 2:
 The engine has no fixed value for a key. A side where no tool declares
 `ports` has no port, and a side where no tool declares `dispatches` or
 `part_pattern` has no group to examine.
+
+### The mise keys
+
+`env_names`, `main_env` and `[runner]` at the top level are the mise keys. mise
+stays the one config format and task runner of the engine (see
+[cli.md](cli.md#the-tool-calls)), but the engine reads these values from the
+catalog: the names of the environments, the main environment, the mise commands
+of the engine and the own folder of `conf.d/`. The `mise` tool of each side
+declares them.
+
+- `env_names` (repo side): a non-empty list of distinct environment names, each
+  `[a-z][a-z0-9-]*`, in the order of the files, for example `["dev", "ci"]`.
+  `environments`, `env`, `default_envs`, the `envs` of a mise tool and
+  `[mise_env.<env>]` can name only these names.
+- `main_env` (repo side): a name of `env_names`, for example `"dev"`. It is the
+  environment that `environments` and each `env` must include, the default of
+  `environments`, the default `envs` of a mise tool, the one environment that
+  gets the dev-only sections (see [mise.md](mise.md#the-mise-sections)), and
+  the environment of the servers of `bootstrap lsp`.
+- `env_names` and `main_env` come together, in one tool. One without the other
+  stops the sync with `env_names needs main_env in the same tool - declare
+  both` (or the reverse), and two tools with one key each stop it with
+  `env_names and main_env must be in the same tool: <tool a> declares
+  env_names, <tool b> declares main_env`. The Mac side has no environments: it
+  refuses both keys with `is for repo tools only`.
+- `[runner]`: a table of the mise commands of the engine. Each command is a
+  list of arguments.
+
+| Key            | `repo`   | `macos`  | Value                                                                                                      | Value while no tool declares it                                |
+| -------------- | -------- | -------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `exec`         | Optional | Optional | A command: the prefix of each tool call of the engine. See [cli.md](cli.md#the-tool-calls).                | `["mise", "x", "--"]`                                          |
+| `tasks`        | Optional | Refused  | A command: the task list of `describe`, as JSON.                                                           | `["mise", "tasks", "ls", "--json", "--no-global", "--hidden"]` |
+| `path`         | Refused  | Optional | A string that starts with `~/`: the path of mise for the mise check of the Mac sync. See [mac.md](mac.md). | `"~/.local/bin/mise"`                                          |
+| `install_hint` | Refused  | Optional | A string: the install command of the message of the mise check.                                            | `"curl https://mise.run \| sh"`                                |
+| `bootstrap`    | Refused  | Optional | A command: the step after a Mac sync. `--no-bootstrap` skips it.                                           | `["mise", "bootstrap", "--yes"]`                               |
+| `own_folder`   | Optional | Optional | One folder name `[a-z0-9][a-z0-9-]*`: the folder of the owner in `conf.d/`, which loads last.              | `"zz-repo"` (repo), `"zz-macos"` (Mac)                         |
+
+These stop the sync with code 2:
+
+- A second tool of a side that declares `env_names`, `main_env` or one key of
+  `[runner]`: `<key> is declared in <tool a> and in <tool b> - keep one`.
+- A `[runner]` key of the other side (`is for repo tools only`, `is for Mac
+  tools only`), and a key that is not a key of `[runner]`.
+- A command that is not a non-empty list of strings that are not empty, an
+  `install_hint` that is not a non-empty string, and an `own_folder` that is
+  not one folder name.
+- A `path` that does not start with `~/`, that names no file below it, or that
+  is not clean: a `.` or `..` part, an empty part or a slash at the end, which
+  the mise check can never find.
+- A `path` without `install_hint`, or an `install_hint` without `path`.
+
+While no tool declares a key, the engine uses the value of the last column, so a
+catalog without the keys gives the same result as before. This fallback is
+temporary: the catalog plan `2026-11-29-mise-keys-catalog` declares the keys in
+the `mise` tool of each side and removes it.
 
 ### The catalog keys
 
@@ -219,13 +278,18 @@ The sync never copies the categories file.
 
 ### The folder rules
 
-- A repo tool folder must not be `zz-repo`, and its name must not sort after
-  `zz-repo`
-  in byte order. A Mac tool folder has the same rule for `zz-macos`. If not, the
+- A repo tool folder must not have the name of the own folder of the side
+  (`own_folder` of `[runner]`, `zz-repo` while no tool declares it), and its
+  name must not sort after it in byte order. A Mac tool folder has the same
+  rule for the own folder of the Mac side (`zz-macos` while no tool declares
+  it). If not, the
   sync
   stops, because the folder of the owner in `conf.d/` must load
   last. See
-  [mise.md](mise.md#zz-repo-and-zz-macos).
+  [mise.md](mise.md#zz-repo-and-zz-macos). The engine examines this rule after
+  it loads the `tools.toml` of each tool, because `own_folder` is in one of
+  them: the error of a `tools.toml` that does not load comes first. See
+  [cli.md](cli.md#the-exit-codes) for the order of the errors.
 - A Mac tool folder name has no whitespace and does not start with a dot.
 - A folder whose name starts with `_` is a common tool, for example
   `_security_base`. It
@@ -461,7 +525,8 @@ the tool provides for an editor. `bootstrap lsp`, the `lsp` field of
 | `startup_timeout` | An integer of milliseconds above 0. Left out of the output when it is not set.                                                 |
 | `source`          | Necessary. The mise tool of the same tool that provides `command`, in `[mise.tools]` or `[mise_env.<env>.tools]`, or `"host"`. |
 
-A server follows its source pin: it is listed only when its tool is in `dev`
+A server follows its source pin: it is listed only when its tool is in the main
+environment (`main_env`, `dev` while no tool declares it)
 and the `requires_found` of its source pin is met. `"host"` is a command of the
 host, for example `sourcekit-lsp` of Xcode. An `[lsp]` table has no
 `requires_found` of its own.

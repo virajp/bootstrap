@@ -629,8 +629,9 @@ func (p *PlanResult) initValues() error {
 
 // initFolder gives the files of the values folder that init creates:
 // tools.toml (p.Next) and repo.toml (p.RepoNew), each with format = 3. A new
-// repo.toml has the name of the folder as repo_name, dev as its environment,
-// and the core branches of CoreBranches.
+// repo.toml has the name of the folder as repo_name, the main environment of
+// the catalog as its environment (initEnv), and the core branches of
+// CoreBranches.
 func (p *PlanResult) initFolder() error {
 	sd := p.Side
 	format := fmt.Sprintf("%s = %d\n", oldform.FormatKey, values.Format)
@@ -653,9 +654,26 @@ func (p *PlanResult) initFolder() error {
 	// The templates need repo_name: the name of the folder. A blank line
 	// after format keeps it first: the dprint sortKeys of a consumer sorts
 	// only the keys of one block.
-	p.RepoNew = []byte(RepoHeader + "\n\n" + format + "\ncore_branches = [ " + strings.Join(list, ", ") + " ]\nenvironments = [ \"dev\" ]\nrepo_name = " + q(filepath.Base(sd.Root)) + "\n")
+	p.RepoNew = []byte(RepoHeader + "\n\n" + format + "\ncore_branches = [ " + strings.Join(list, ", ") + " ]\nenvironments = [ " + q(initEnv(sd.Clone)) + " ]\nrepo_name = " + q(filepath.Base(sd.Root)) + "\n")
 	p.Changes = append(p.Changes, oldform.Change{Path: repoFile, Content: p.RepoNew, Note: "create " + values.RepoName})
 	return nil
+}
+
+// initEnv gives the environment of a new repo.toml: main_env of the catalog
+// of the clone <clone> when its index declares one, also an index that
+// opened with a problem when one tool declares env_names and main_env
+// (PairedEnvs), else dev.
+func initEnv(clone string) string {
+	if clone != "" {
+		if x, err := (source.Source{Root: clone, Side: source.Repo}).Open(); x != nil {
+			if _, _, paired := x.PairedEnvs(); err == nil || paired {
+				if m, ok := x.MainEnv(); ok {
+					return m
+				}
+			}
+		}
+	}
+	return "dev"
 }
 
 // OldValuesOf gives the old values file of the repository <root>.

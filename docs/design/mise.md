@@ -16,7 +16,9 @@ stops the sync is in
 
 ## Rules
 
-- In a repository, `mise` is ONLY used in `dev` & `ci` environments. The Mac
+- In a repository, `mise` is ONLY used in the environments of `env_names`,
+  `dev` & `ci` while no tool declares it (see
+  [tools.md](tools.md#the-mise-keys)). The Mac
   side
   has no environments
 - `mise` configuration is always stored in `.config/` folder
@@ -110,20 +112,31 @@ The folder that the owner customizes is in
 ## Environments
 
 The consumer selects its environments with `environments` in the values file.
+The names are `env_names`, and the main environment is `main_env`, of the
+`mise` tool of `repo/tools/` (see [tools.md](tools.md#the-mise-keys)). While no
+tool declares them, the engine uses the names `dev` and `ci` and the main
+environment `dev`, which this table shows. The catalog plan
+`2026-11-29-mise-keys-catalog` removes this fallback.
 
 | Environment | Rule      | Use                                      |
 | ----------- | --------- | ---------------------------------------- |
 | `dev`       | Necessary | Local development. Each tool is in `dev` |
 | `ci`        | Optional  | The CI build and the examination of code |
 
-Any other name stops the sync. `bootstrap` is only for `dev` and
-`ci`: a
-`tools.toml` names only these two in `default_envs` and `envs`, and any other
+Any other name stops the sync. `bootstrap` is only for the names of
+`env_names`: a
+`tools.toml` names only these in `default_envs` and `envs`, and any other
 name
-stops the sync. The sync ignores each environment that
+stops the sync. The main environment is necessary. The sync ignores each
+environment that
 `environments`
-does not select. Without `environments`, the sync uses `dev` only and logs a
+does not select. Without `environments`, the sync uses the main environment
+only and logs a
 warning.
+
+The sync and `check` read the names from the catalog, so they open it before
+they read `environments`. See [cli.md](cli.md#the-json-contract) ("The stages
+of `check`").
 
 ## `.config/mise.toml`
 
@@ -201,10 +214,11 @@ The sync sorts each `[mise.<section>]` table into one of three classes:
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
 | Entry    | `tools`, `tool_alias`, `plugins`                                                                                                                                             | The environments of each entry               |
 | Folder   | `settings`, `env`, `tool_config`, `task_config`, `task_templates`, `doctor`, `deps`, `oci`                                                                                   | Each environment where the folder has a tool |
-| Dev only | `vars`, `secrets`, `redactions`, `shell_alias`, `hooks`, `watch_files`, `daemons`, `daemon_groups`, `daemons_settings`, `daemon_providers`, `tasks`, `bootstrap`, `dotfiles` | `dev` only                                   |
+| Dev only | `vars`, `secrets`, `redactions`, `shell_alias`, `hooks`, `watch_files`, `daemons`, `daemon_groups`, `daemons_settings`, `daemon_providers`, `tasks`, `bootstrap`, `dotfiles` | The main environment (`dev`) only            |
 
 `[mise.bootstrap.*]` and `[mise.dotfiles]` are dev only, like `[tasks]`, because
-CI is not a machine to provision.
+CI is not a machine to provision. "Dev only" is the main environment:
+`main_env`, else `dev`.
 
 A `[mise_env.<env>.<section>]` table adds content to one environment only. Its
 section must be in one of the three classes. The sync writes it only when the
@@ -348,7 +362,7 @@ refuses environments.
 | Rule                            | `repo`                                                    | `macos`                                                   |
 | ------------------------------- | --------------------------------------------------------- | --------------------------------------------------------- |
 | Output                          | `conf.d/<tool>/mise.<env>.toml`, one for each environment | `conf.d/<tool>/mise.toml`, one for each tool with content |
-| Dev-only sections               | Only in `dev`                                             | Written, because the Mac uses no environments             |
+| Dev-only sections               | Only in the main environment (`dev`)                      | Written, because the Mac uses no environments             |
 | `[mise_env.*]`                  | Valid                                                     | A manifest error                                          |
 | `envs` of a mise tool           | Valid                                                     | A tool error                                              |
 | `requires_found` of a mise tool | Valid                                                     | A tool error                                              |
@@ -364,7 +378,9 @@ clone, selected or not. See [tools.md](tools.md#the-toolstoml-file).
 ### The own config of a values file
 
 The own config, only on the `macos` side, writes the `[mise.*]` tables
-of the values file into `conf.d/zz-macos/mise.toml`. It uses the same section
+of the values file into `conf.d/<own folder>/mise.toml`: `own_folder` of
+`[runner]` of the Mac `mise` tool, else `zz-macos`. It
+uses the same section
 list. The header is:
 
 ```text
@@ -383,7 +399,7 @@ A `[mise.tools.<name>]` table has the mise keys of the tool, for example
 
 | Key              | Meaning                                                                                                                                         |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `envs`           | The environments that the mise tool allows. The default is `["dev"]`. Not written.                                                              |
+| `envs`           | The environments that the mise tool allows. The default is the main environment, `["dev"]`. Not written.                                        |
 | `requires_found` | A list of file names. The sync writes the entry only when it finds any one of the names at the root or down to 4 folders below it. Not written. |
 
 A `[mise.tools.<name>]` table has no `depends`: the sync computes it, and a
@@ -417,8 +433,9 @@ mise tool gets the environments of its tool.
 2. Each dependency gets the environments of the tool that needs it: a tool of
    the `depends` key. The sync repeats this step until nothing changes.
 3. The sync keeps only the environments that the values file selects.
-4. Each tool must be in `dev`. An `env` without `dev` stops the sync. A
-   `default_envs` without `dev` also
+4. Each tool must be in the main environment (`main_env`, else `dev`). An
+   `env` without it stops the sync. A
+   `default_envs` without it also
    stops the sync.
    The sync examines the `default_envs` of each tool of the clone, also of a
    tool that the values file does not select, so the tests of `bootstrap`
@@ -503,6 +520,9 @@ is different: see [cli.md](cli.md#overrides-of-a-shared-file).
 ### `zz-repo` and `zz-macos`
 
 mise loads the folders of `conf.d/` in name order, and a later folder wins.
+The name of the own folder of a side is `own_folder` of `[runner]` of its `mise`
+tool (see [tools.md](tools.md#the-mise-keys)). While no tool declares it, the
+engine uses `zz-repo` and `zz-macos`, the names of this table.
 
 | Folder     | Side    | Owner          | Files                                                                                                                   |
 | ---------- | ------- | -------------- | ----------------------------------------------------------------------------------------------------------------------- |

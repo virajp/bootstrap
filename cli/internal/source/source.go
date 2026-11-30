@@ -27,8 +27,55 @@ const (
 // VERSION is the minimum version of the engine that the clone needs.
 const CLIDir = "cli"
 
-// EnvNames are the mise environments that the repo side knows.
+// EnvNames are the mise environments that the repo side knows when no tool
+// declares env_names.
 var EnvNames = []string{"dev", "ci"}
+
+// The accessors of env_names, main_env and [runner]: each gives the value
+// that a tool of the side declares, and tells if one does. They hold no
+// fallback: the reader applies its own.
+
+// EnvNames gives env_names (repo side).
+func (x *Index) EnvNames() ([]string, bool) { return x.envNames, x.EnvNamesOwner != "" }
+
+// MainEnv gives main_env (repo side).
+func (x *Index) MainEnv() (string, bool) { return x.mainEnv, x.MainEnvOwner != "" }
+
+// PairedEnvs gives env_names and main_env (repo side) when one tool
+// declares both: values that two tools declare never pair.
+func (x *Index) PairedEnvs() (names []string, main string, ok bool) {
+	if x.EnvNamesOwner == "" || x.EnvNamesOwner != x.MainEnvOwner {
+		return nil, "", false
+	}
+	return x.envNames, x.mainEnv, true
+}
+
+// RunnerExec gives exec of [runner]: the prefix of each tool call.
+func (x *Index) RunnerExec() ([]string, bool) { return x.runner.Exec, x.runner.Declared["exec"] }
+
+// RunnerTasks gives tasks of [runner] (repo side): the command that lists
+// the tasks.
+func (x *Index) RunnerTasks() ([]string, bool) { return x.runner.Tasks, x.runner.Declared["tasks"] }
+
+// RunnerBootstrap gives bootstrap of [runner] (Mac side): the step after a
+// sync.
+func (x *Index) RunnerBootstrap() ([]string, bool) {
+	return x.runner.Bootstrap, x.runner.Declared["bootstrap"]
+}
+
+// RunnerPath gives path of [runner] (Mac side): ~/<path of the runner>.
+func (x *Index) RunnerPath() (string, bool) { return x.runner.Path, x.runner.Declared["path"] }
+
+// RunnerInstallHint gives install_hint of [runner] (Mac side).
+func (x *Index) RunnerInstallHint() (string, bool) {
+	return x.runner.InstallHint, x.runner.Declared["install_hint"]
+}
+
+// OwnFolder gives own_folder of [runner]: the config folder that loads
+// last.
+func (x *Index) OwnFolder() (string, bool) {
+	return x.runner.OwnFolder, x.runner.Declared["own_folder"]
+}
 
 // Source is the clone copy of bootstrap, seen from one side.
 type Source struct {

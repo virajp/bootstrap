@@ -13,7 +13,11 @@ import (
 // runner gives the script runner of the run: the scripts run in the root of
 // the repository.
 func (s *state) runner() scripts.Runner {
-	return scripts.Runner{ToolsDir: s.src.ToolsDir(), Shown: toolsShown, Root: s.root}
+	var run []string
+	if s.idx != nil {
+		run, _ = s.idx.RunnerExec()
+	}
+	return scripts.Runner{ToolsDir: s.src.ToolsDir(), Shown: toolsShown, Root: s.root, Exec: run}
 }
 
 // memberList gives the members of the repo, once in each run. <name> starts
@@ -91,20 +95,21 @@ func (s *state) derive(tools []string, base map[string]*source.Obj) (map[string]
 
 // Derive gives the derive step of the merge of a sync, for config get
 // (D35): values.Input.Derive of the repository <root> with the values folder
-// <valuesDir> and the clone <clone>. The scripts run from the clone in the
-// root, with the input of a sync. Their `mise` and `mise_env` tables go to
+// <valuesDir> and the index <idx> of the clone. The scripts run from the
+// clone in the root, with the input of a sync. Their `mise` and `mise_env` tables go to
 // the generator of a sync only, so they are not in the values it gives. The
 // messages of the members and the stderr of the scripts go to <stderr>.
-func Derive(root, valuesDir, clone string, stderr io.Writer) func([]string, map[string]*source.Obj) (map[string]*source.Obj, error) {
+func Derive(root, valuesDir string, idx *source.Index, stderr io.Writer) func([]string, map[string]*source.Obj) (map[string]*source.Obj, error) {
 	s := newState(io.Discard, stderr)
 	s.root = root
 	s.values = valuesDir
 	s.show = s.path(valuesDir)
 	s.showRepo = s.path(values.RepoFile(valuesDir))
 	s.showTools = s.path(values.ToolsFile(valuesDir))
-	s.src = source.Source{Root: clone, Side: source.Repo}
+	s.src = idx.Source
+	s.idx, s.envIdx = idx, idx
 	return func(tools []string, base map[string]*source.Obj) (map[string]*source.Obj, error) {
-		v, err := values.ReadRepo(valuesDir, s.show)
+		v, err := values.ReadRepo(valuesDir, s.show, s.mainEnv())
 		if err != nil {
 			return nil, err
 		}

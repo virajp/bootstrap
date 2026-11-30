@@ -3,7 +3,6 @@ package repo
 import (
 	"errors"
 	"os"
-	"os/exec"
 	"strings"
 	"text/template"
 
@@ -282,7 +281,7 @@ func (s *state) format() {
 	if len(files) == 0 {
 		return
 	}
-	cmd := exec.Command("mise", "x", "--", "bash", "-c", `cd "$1" && `+s.formatter.Command, "_", s.stage)
+	cmd := s.execCmd("bash", "-c", `cd "$1" && `+s.formatter.Command, "_", s.stage)
 	cmd.Dir = s.root
 	cmd.Stdin = strings.NewReader(strings.Join(files, "\n") + "\n")
 	_ = cmd.Run()
