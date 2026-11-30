@@ -149,3 +149,40 @@ func TestBootstrapPath(t *testing.T) {
 		}
 	}
 }
+
+// TestBootstrapRelative: a relative bootstrap command with a "/" is found
+// and run under HOME, the folder it runs in, not the folder of the engine.
+func TestBootstrapRelative(t *testing.T) {
+	home := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(home, "bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, "bin", "rt"), []byte("#!/bin/sh\n[ \"$*\" = \"boot --yes\" ] || exit 9\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(t.TempDir()) // the engine runs in another folder
+	for _, c := range []struct{ cmd, want string }{
+		{"bin/rt", "bin/rt boot done"},
+		{"./bin/rt", "./bin/rt boot done"},
+		{"bin/none", "bin/none boot failed with exit code 127"},
+	} {
+		idx := runnerIndex(t, "bootstrap = [ \""+c.cmd+"\", \"boot\", \"--yes\" ]\n")
+		var buf bytes.Buffer
+		r := report.NewReport(&buf, report.Options{Prefix: Prefix})
+		s := &state{r: r, e: &target.Env{Report: r}, idx: idx, stdout: &buf, stderr: &buf,
+			getenv: func(k string) string {
+				if k == "HOME" {
+					return home
+				}
+				return ""
+			}}
+		code := s.bootstrap()
+		out := buf.String()
+		if !strings.Contains(out, c.want) || (code == 0) != strings.HasSuffix(c.want, "done") {
+			t.Errorf("%s: code %d, output %q, want %q", c.cmd, code, out, c.want)
+		}
+	}
+	if got := (&state{getenv: func(string) string { return "/h" }}).command("./x/y"); got != "" {
+		t.Errorf("command of a missing relative path = %q", got)
+	}
+}

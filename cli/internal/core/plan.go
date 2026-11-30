@@ -661,10 +661,10 @@ func (p *PlanResult) initFolder() error {
 
 // initEnv gives the environment of a new repo.toml: main_env of the catalog
 // of the clone <clone> when its index declares one, also an index that
-// opened with a problem, else dev.
+// opened with a problem when it declares env_names and main_env, else dev.
 func initEnv(clone string) string {
 	if clone != "" {
-		if x, _ := (source.Source{Root: clone, Side: source.Repo}).Open(); x != nil {
+		if x, err := (source.Source{Root: clone, Side: source.Repo}).Open(); x != nil && (err == nil || x.EnvNamesOwner != "") {
 			if m, ok := x.MainEnv(); ok {
 				return m
 			}

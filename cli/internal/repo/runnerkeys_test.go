@@ -91,6 +91,21 @@ func TestCheckDeclaredEnvsProblem(t *testing.T) {
 	}
 }
 
+// TestCheckDeclaredEnvsBadMain: an index whose main_env is not one of its
+// env_names keeps env_names but no main_env, so check takes neither from it
+// and both fallbacks apply: environments = ["dev"] passes the envs stage.
+func TestCheckDeclaredEnvsBadMain(t *testing.T) {
+	clone := declaredClone(t, "")
+	writeFile(t, filepath.Join(clone, "repo", "tools", "own", "tools.toml"), strings.Replace(declaredKeys, "main_env = \"base\"", "main_env = \"Base\"", 1))
+	checkRepo(t, repoHead+"environments = [\"dev\"]\n", "format = 3\n")
+	t.Setenv("BOOTSTRAP_CLONE", clone)
+	var out, errs bytes.Buffer
+	stages, _, _ := Check(&out, &errs)
+	if st := stageOf(t, stages, "envs"); st.Status == StageFail || len(st.Findings) != 0 {
+		t.Errorf("envs: %v %+v, want a pass with the fallbacks", st.Status, st.Findings)
+	}
+}
+
 // TestSyncDeclared: the sync opens the catalog before it reads the
 // environments (D9), writes a file for each declared environment with the
 // $devonly sections in the main one only, and runs the formatter with the

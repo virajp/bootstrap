@@ -61,14 +61,17 @@ func lookPath(name, path string) string {
 }
 
 // command finds the executable of <name>: a name with a "/" is a path, with
-// a leading "~/" under HOME, and is used when it is an executable file; each
-// other name is searched in PATH (lookPath). It gives "" when none is found.
+// a leading "~/" under HOME and a relative path against HOME, the folder the
+// command runs in, and is used when it is an executable file; each other
+// name is searched in PATH (lookPath). It gives "" when none is found.
 func (s *state) command(name string) string {
 	if !strings.Contains(name, "/") {
 		return lookPath(name, s.getenv("PATH"))
 	}
 	if strings.HasPrefix(name, "~/") {
 		name = s.getenv("HOME") + name[1:]
+	} else if !strings.HasPrefix(name, "/") {
+		name = s.getenv("HOME") + "/" + name
 	}
 	info, err := os.Stat(name)
 	if err != nil || info.IsDir() || syscall.Access(name, 1) != nil {
