@@ -16,7 +16,7 @@
   "execution": "teams",
   "status": {
     "state": "RUNNING",
-    "detail": "RUNNING since 2026-11-30T20:02:10Z in .worktrees/all-2026-12-01-0119"
+    "detail": "RUNNING — green, held to land at the end of the all run on all-2026-12-01-0119"
   },
   "consent": {
     "merge": true,
@@ -380,7 +380,15 @@
       "ended": "2026-11-30T20:57:43.475Z"
     }
   },
-  "gaps": [],
+  "gaps": [
+    {
+      "id": "G1",
+      "unit": "",
+      "stage": "",
+      "text": "K1 pass names the line 'bootstrap_commit would change to <id>' as the one allowed difference; the run's sync --dry-run instead differs only in the '[INFO] bootstrap <commit> · 14 tools · env dev' line, which names each clone's commit (45a954f vs bcd3acc) · the same per-clone commit difference K1 allows; lsp --json identical, both pairs exit 0, no non-test '\"dev\", \"ci\"' literal — K1 passed",
+      "state": "closed"
+    }
+  ],
   "overrides": [
     {
       "id": "O1",
