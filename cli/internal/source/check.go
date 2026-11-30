@@ -46,8 +46,16 @@ type Index struct {
 	// Dispatch maps each group of `dispatches` to the task entries that name
 	// it (repo side).
 	Dispatch map[string][]Dispatcher
+	// EnvNamesOwner and MainEnvOwner are the tools that declare env_names
+	// and main_env, or empty (repo side).
+	EnvNamesOwner, MainEnvOwner string
+	// RunnerOwner maps each key of [runner] to the tool that declares it.
+	RunnerOwner map[string]string
 
 	tasksRoot string
+	envNames  []string
+	mainEnv   string
+	runner    Runner
 	partRe    *regexp.Regexp
 	hints     map[string]string
 }
@@ -86,9 +94,6 @@ func (s Source) openRepo() (*Index, error) {
 	if err != nil {
 		return x, fail.New(fail.Usage, "cannot list the tool folders of the clone")
 	}
-	if late := firstFrom(folders, "zz-repo"); late != "" {
-		return x, fail.New(fail.Usage, "tool folder %s/%s sorts after zz-repo or is named zz-repo - rename it, because conf.d/zz-repo/ must load last", shown, late)
-	}
 	for _, f := range folders {
 		if _, err := os.Stat(filepath.Join(s.ToolDir(f), "tools.toml")); err == nil {
 			x.Names = append(x.Names, f)
@@ -108,19 +113,30 @@ func (s Source) openRepo() (*Index, error) {
 		// loop above stops at that file.
 		return x, loadErr
 	}
+	owners := x.runnerOwners()
+	own, ok := x.OwnFolder()
+	if !ok {
+		own = "zz-repo"
+	}
+	if late := firstFrom(folders, own); late != "" {
+		return x, lateFolder(shown, late, own)
+	}
 	cats, probs := s.ReadCategories()
 	x.Categories = cats
 	probs = append(probs, x.taskKeyOwners()...)
+	probs = append(probs, owners...)
+	main, ok := x.MainEnv()
+	if !ok {
+		main = "dev"
+	}
+	names, ok := x.EnvNames()
+	if !ok {
+		names = EnvNames
+	}
 	for _, tool := range x.Names {
 		m := x.Manifests[tool]
-		hasDev := false
-		for _, e := range m.DefaultEnvs {
-			if e == "dev" {
-				hasDev = true
-			}
-		}
-		if !hasDev {
-			probs = append(probs, fail.New(fail.Usage, "default_envs of %s/%s/tools.toml has no dev - each tool must be in dev, for example default_envs = [\"dev\", \"ci\"]", shown, tool))
+		if !oneOf(main, m.DefaultEnvs) {
+			probs = append(probs, fail.New(fail.Usage, "default_envs of %s/%s/tools.toml has no %s - each tool must be in %s, for example default_envs = [\"%s\"]", shown, tool, main, main, strings.Join(names, "\", \"")))
 			return x, Problems(probs)
 		}
 		for _, mt := range m.Mise {
@@ -145,6 +161,87 @@ func (s Source) openRepo() (*Index, error) {
 		probs = append(probs, x.parentRule(tool)...)
 	}
 	return x, Problems(probs)
+}
+
+// lateFolder is the error of a tool folder <late> that sorts after the own
+// folder <own> of the side, or has its name.
+func lateFolder(shown, late, own string) *fail.Error {
+	return fail.New(fail.Usage, "tool folder %s/%s sorts after %s or is named %s - rename it, because conf.d/%s/ must load last", shown, late, own, own, own)
+}
+
+// runnerOwners collects env_names, main_env and the keys of [runner] of the
+// tools of the index, each with the tool that declares it. A second owner of
+// one of them is an error that names both tools. env_names and main_env
+// come together, in one tool.
+func (x *Index) runnerOwners() []*fail.Error {
+	shown := x.Source.ToolsShown()
+	var out []*fail.Error
+	x.RunnerOwner = map[string]string{}
+	x.runner = Runner{Declared: map[string]bool{}}
+	dup := func(what, first, second string) {
+		out = append(out, fail.New(fail.Usage, "%s is declared in %s/%s and in %s/%s - keep one", what, shown, first, shown, second))
+	}
+	var namesAt, mainAt string // The first tools that have the keys, valid or not.
+	for _, tool := range x.Names {
+		m := x.Manifests[tool]
+		if m == nil {
+			continue
+		}
+		if x.Source.Side == Repo && namesAt == "" && m.Raw.Has("env_names") {
+			namesAt = tool
+		}
+		if x.Source.Side == Repo && mainAt == "" && m.Raw.Has("main_env") {
+			mainAt = tool
+		}
+		if m.EnvNames != nil {
+			if x.EnvNamesOwner != "" {
+				dup("env_names", x.EnvNamesOwner, tool)
+			} else {
+				x.EnvNamesOwner, x.envNames = tool, m.EnvNames
+			}
+		}
+		if m.MainEnv != "" {
+			if x.MainEnvOwner != "" {
+				dup("main_env", x.MainEnvOwner, tool)
+			} else {
+				x.MainEnvOwner, x.mainEnv = tool, m.MainEnv
+			}
+		}
+		for _, k := range RunnerKeys[x.Source.Side] {
+			if !m.Runner.Declared[k] {
+				continue
+			}
+			if other, taken := x.RunnerOwner[k]; taken {
+				dup("[runner] "+k, other, tool)
+				continue
+			}
+			x.RunnerOwner[k] = tool
+			x.runner.Declared[k] = true
+			switch k {
+			case "exec":
+				x.runner.Exec = m.Runner.Exec
+			case "tasks":
+				x.runner.Tasks = m.Runner.Tasks
+			case "bootstrap":
+				x.runner.Bootstrap = m.Runner.Bootstrap
+			case "path":
+				x.runner.Path = m.Runner.Path
+			case "install_hint":
+				x.runner.InstallHint = m.Runner.InstallHint
+			case "own_folder":
+				x.runner.OwnFolder = m.Runner.OwnFolder
+			}
+		}
+	}
+	switch {
+	case namesAt != "" && mainAt != "" && namesAt != mainAt:
+		out = append(out, fail.New(fail.Usage, "env_names and main_env must be in the same tool: %s/%s declares env_names, %s/%s declares main_env", shown, namesAt, shown, mainAt))
+	case namesAt != "" && mainAt == "":
+		out = append(out, fail.New(fail.Usage, "%s: env_names needs main_env in the same tool - declare both", x.Source.ManifestShown(namesAt)))
+	case namesAt == "" && mainAt != "":
+		out = append(out, fail.New(fail.Usage, "%s: main_env needs env_names in the same tool - declare both", x.Source.ManifestShown(mainAt)))
+	}
+	return out
 }
 
 // repoRules is `_rs_manifest_rules`: the old keys, the `[files]` tables,
@@ -247,9 +344,6 @@ func (s Source) openMacos() (*Index, error) {
 	if len(x.Names) == 0 {
 		return x, fail.New(fail.Usage, "the clone has no tool in %s", shown)
 	}
-	if late := firstFrom(x.Names, "zz-macos"); late != "" {
-		return x, fail.New(fail.Usage, "tool folder %s/%s sorts after zz-macos or is named zz-macos - rename it, because conf.d/zz-macos/ must load last", shown, late)
-	}
 	for _, name := range x.Names {
 		m, err := s.LoadManifest(name)
 		if err != nil {
@@ -257,9 +351,18 @@ func (s Source) openMacos() (*Index, error) {
 		}
 		x.Manifests[name] = m
 	}
+	owners := x.runnerOwners()
+	own, ok := x.OwnFolder()
+	if !ok {
+		own = "zz-macos"
+	}
+	if late := firstFrom(x.Names, own); late != "" {
+		return x, lateFolder(shown, late, own)
+	}
 	cats, probs := s.ReadCategories()
 	x.Categories = cats
 	probs = append(probs, x.taskKeyOwners()...)
+	probs = append(probs, owners...)
 	for _, name := range x.Names {
 		probs = append(probs, x.macosRules(name)...)
 		probs = append(probs, x.catalogRules(name)...)
@@ -382,10 +485,12 @@ func (x *Index) macosRules(tool string) []*fail.Error {
 			bad("[seed_requires] is the old table - write requires = [...] in the [files.\"<target>\"] table of the seed")
 		case "tasks_root", "hints":
 			// See taskKeys.
-		case "default_envs", "root_only", "mise_env", "formatter", "hosts", "ports", "part_pattern":
+		case "runner":
+			// See runnerKeys.
+		case "default_envs", "root_only", "mise_env", "formatter", "hosts", "ports", "part_pattern", "env_names", "main_env":
 			bad("%s is for repo tools only", k)
 		default:
-			bad("%s is not a key of tools.toml - the keys are description, summary, category, selectable, stage, depends, parent, runtime, tasks_root, [defaults], [questions], [contributes], [files], [tasks], [mise] and [hints]", k)
+			bad("%s is not a key of tools.toml - the keys are description, summary, category, selectable, stage, depends, parent, runtime, tasks_root, [defaults], [questions], [contributes], [files], [tasks], [mise], [runner] and [hints]", k)
 		}
 	}
 	for _, text := range m.keyBad {
