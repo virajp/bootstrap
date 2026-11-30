@@ -16,7 +16,7 @@
   "execution": "teams",
   "status": {
     "state": "RUNNING",
-    "detail": "RUNNING — every unit green (U1 182fa44, U2 c75c2e1, U3 clean, U4 dab5cb4, U5 be3dca6), plan gate green, K1 green; waiting on Q1 (keep K2 second run unreachable) in .worktrees/all-2026-11-30-0009"
+    "detail": "RUNNING — green, held to land at the end of the all run on all-2026-11-30-0009"
   },
   "consent": {
     "merge": true,
@@ -420,6 +420,15 @@
       "ruling": "The user, by hand, as for each plan: no plan carries a release step (vwf change-plan gates-consent.md). No consumer needs a release of this folder: it adds no key, and an engine of the engine-folder release reads this catalog. The next release, at the latest the one before the catalog folder of plan 2, includes it. /vwf:execute records the level MINOR in .config/bootstrap/releases.toml at landing.",
       "rejected": "an after-landing release step",
       "units": []
+    },
+    {
+      "id": "D22",
+      "decision": "Q1: Keep K2 second run (check with BOOTSTRAP_CLONE unset and no clone key gives no NN- warning and the D10 scripts-stage line) cannot pass, because bootstrap check always opens a clone (cache or fetch, cli/internal/cli/cli.go:964); how should the run treat it?",
+      "ruling": "Accept K2 as passed: the first run passed by hand, and TestCheckUnnamedPart proves the D10 no-clone path; record a decision that the CLI always opens a clone, so the second run cannot be reached — the plan is held for landing with no engine change.",
+      "rejected": "Re-run K2 second half after the landing, the keep an open gap and the folder not archived; Change the engine so bootstrap check with no clone setting skips the clone, U2 re-dispatched and U3 re-run",
+      "units": [
+        "U2"
+      ]
     }
   ],
   "stages": {
