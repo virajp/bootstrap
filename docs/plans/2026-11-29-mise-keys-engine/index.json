@@ -16,7 +16,7 @@
   "execution": "teams",
   "status": {
     "state": "RUNNING",
-    "detail": "RUNNING in .worktrees/all-2026-11-30-0009 — W1, W2 green; review row U3 at round 3"
+    "detail": "RUNNING in .worktrees/all-2026-11-30-0009 — W1, W2 green; U3 green; wave 3 review waiting on Q4, Q5, Q6"
   },
   "consent": {
     "merge": true,
@@ -115,7 +115,7 @@
       "status": "green",
       "started": "2026-11-30T04:11:45.188Z",
       "ended": "2026-11-30T04:26:53.567Z",
-      "commit": "a7b4565",
+      "commit": "b459c14",
       "rounds": 5
     },
     {
@@ -131,14 +131,14 @@
         "U2"
       ],
       "waits": "",
-      "status": "running",
+      "status": "green",
       "started": "2026-11-30T04:31:15.341Z",
-      "ended": "",
+      "ended": "2026-11-30T12:55:45.409Z",
       "commit": "",
       "rounds": 3,
       "range": {
         "from": "82728ea",
-        "to": "a7b4565"
+        "to": "b459c14"
       }
     },
     {
@@ -206,9 +206,9 @@
     },
     {
       "id": "W3",
-      "status": "running",
+      "status": "green",
       "started": "2026-11-30T04:31:15.305Z",
-      "ended": ""
+      "ended": "2026-11-30T17:03:04.956Z"
     },
     {
       "id": "W4",
@@ -374,6 +374,36 @@
       "rejected": "Pass main_env from the clone index when sd.Clone is set, as initEnv does; Leave it with the code comment alone",
       "units": [
         "U2"
+      ]
+    },
+    {
+      "id": "D16",
+      "decision": "Q4: When the catalog index opens with an unrelated problem but one tool declares both env_names and main_env, do the env stages of check and the environments line of init use the declared values or the folder fallback?",
+      "ruling": "Keep the fixes and record that, for the env readers, an index that loaded with one tool declaring both keys counts as open even when Open returned problems — check and init follow the catalog names, and U4 documents it. (User, 2026-11-30; amends D8 and D9.)",
+      "rejected": "Revert to D9 and D8 as written: any Open problem means the fallback",
+      "units": [
+        "U2",
+        "U4"
+      ]
+    },
+    {
+      "id": "D17",
+      "decision": "Q5: Should D7 allow the new error order of the sort check (lateProblems)?",
+      "ruling": "Amend D7 to the order lateProblems uses — the own_folder value errors and the owner errors come first, then the late-folder error, which is left out when two tools declare own_folder; U4 documents it in docs/design/cli.md. (User, 2026-11-30; amends D7.)",
+      "rejected": "Restore D7: the late-folder error alone, before every rule error",
+      "units": [
+        "U1",
+        "U4"
+      ]
+    },
+    {
+      "id": "D18",
+      "decision": "Q6: Should the Mac [runner] path check stay stricter than D6?",
+      "ruling": "Amend D6 to the stricter check — a ~/ path that path.Clean would change (. and .. segments, empty segments, a trailing slash) is refused, because it could never pass the Mac mise check; the message text stays the same. (User, 2026-11-30; amends D6.)",
+      "rejected": "Restore D6 as written",
+      "units": [
+        "U1",
+        "U4"
       ]
     }
   ],
