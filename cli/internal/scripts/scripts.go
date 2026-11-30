@@ -124,17 +124,17 @@ type envCache struct {
 }
 
 // dirEnv is the environment of one folder: the variables and the bash of
-// its PATH. env is nil when `mise x -- env -0` failed.
+// its PATH. env is nil when `<prefix> env -0` failed.
 type dirEnv struct {
 	once sync.Once
 	env  []string
 	bash string
 }
 
-// env gives the environment that `mise x` gives in <dir>, and the bash of its
-// PATH. It runs `mise x -- env -0` once for each folder, so mise also
-// installs the missing tools, as for `mise x -- bash`. On a failure it gives
-// nil.
+// env gives the environment that the exec prefix <prefix> (`mise x --` by
+// default) gives in <dir>, and the bash of its PATH. It runs
+// `<prefix> env -0` once for each folder, so mise also installs the missing
+// tools, as for `<prefix> bash`. On a failure it gives nil.
 func (c *envCache) env(dir string, prefix []string) ([]string, string) {
 	c.mu.Lock()
 	d := c.dirs[dir]

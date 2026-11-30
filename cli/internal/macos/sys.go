@@ -60,6 +60,23 @@ func lookPath(name, path string) string {
 	return ""
 }
 
+// command finds the executable of <name>: a name with a "/" is a path, with
+// a leading "~/" under HOME, and is used when it is an executable file; each
+// other name is searched in PATH (lookPath). It gives "" when none is found.
+func (s *state) command(name string) string {
+	if !strings.Contains(name, "/") {
+		return lookPath(name, s.getenv("PATH"))
+	}
+	if strings.HasPrefix(name, "~/") {
+		name = s.getenv("HOME") + name[1:]
+	}
+	info, err := os.Stat(name)
+	if err != nil || info.IsDir() || syscall.Access(name, 1) != nil {
+		return ""
+	}
+	return name
+}
+
 // checkMise is `_ss_check_mise`: mise must be the standalone install at
 // path of [runner] (else ~/.local/bin/mise), never a copy of a package
 // manager. The real path of the command on PATH, the base name of path, must
@@ -132,7 +149,7 @@ func (s *state) bootstrap() fail.Code {
 	what := strings.Join(words, " ")
 	s.r.Step("Running " + strings.Join(args, " "))
 	rc := 127
-	if bin := lookPath(args[0], s.getenv("PATH")); bin != "" {
+	if bin := s.command(args[0]); bin != "" {
 		rc = 0
 		cmd := exec.Command(bin, args[1:]...)
 		cmd.Dir = s.getenv("HOME")

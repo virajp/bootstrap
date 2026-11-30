@@ -115,3 +115,37 @@ func TestBootstrapDeclared(t *testing.T) {
 		t.Errorf("own tool without an index %q", got)
 	}
 }
+
+// TestBootstrapPath: a bootstrap command given as a path, absolute or under
+// ~/, runs that file without a search of PATH.
+func TestBootstrapPath(t *testing.T) {
+	home := t.TempDir()
+	bin := filepath.Join(home, ".local", "bin")
+	if err := os.MkdirAll(bin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(bin, "rt"), []byte("#!/bin/sh\n[ \"$*\" = \"boot --yes\" ] || exit 9\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ cmd, want string }{
+		{"~/.local/bin/rt", "~/.local/bin/rt boot done"},
+		{filepath.Join(bin, "rt"), filepath.Join(bin, "rt") + " boot done"},
+		{"~/.local/bin/none", "~/.local/bin/none boot failed with exit code 127"},
+	} {
+		idx := runnerIndex(t, "bootstrap = [ \""+c.cmd+"\", \"boot\", \"--yes\" ]\n")
+		var buf bytes.Buffer
+		r := report.NewReport(&buf, report.Options{Prefix: Prefix})
+		s := &state{r: r, e: &target.Env{Report: r}, idx: idx, stdout: &buf, stderr: &buf,
+			getenv: func(k string) string {
+				if k == "HOME" {
+					return home
+				}
+				return "" // no PATH: a path command needs no search
+			}}
+		code := s.bootstrap()
+		out := buf.String()
+		if !strings.Contains(out, c.want) || (code == 0) != strings.HasSuffix(c.want, "done") {
+			t.Errorf("%s: code %d, output %q, want %q", c.cmd, code, out, c.want)
+		}
+	}
+}

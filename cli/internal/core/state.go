@@ -110,6 +110,8 @@ func Open(sd Side) (*State, error) {
 // gives a problem for each old form.
 func ReadRaw(sd Side, file string) (*source.Obj, error) {
 	if !sd.Mac {
+		// No catalog index is open here (D9, D13): main is "", so the usage
+		// example names dev, not main_env of the catalog.
 		v, err := values.ReadRepo(file, sd.Show(file), "")
 		if err != nil {
 			return nil, err

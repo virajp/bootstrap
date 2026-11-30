@@ -695,17 +695,20 @@ func (s *state) check() fail.Code {
 		rc = max(rc, code)
 		return code == fail.OK
 	}
-	// The catalog of BOOTSTRAP_CLONE, when it is a clone that opens: the
-	// envs and env-rules stages read its environment names and main
-	// environment, and old-forms its groups and part rule (D10). Else they
-	// use the fallbacks.
-	var idx *source.Index
+	// The catalog of BOOTSTRAP_CLONE, when it is a clone: the envs and
+	// env-rules stages read the environment names and main environment of
+	// its index, also of an index that opened with a problem (D9), and
+	// old-forms its groups and part rule when it opens with none (D10).
+	// Else they use the fallbacks.
+	var idx, envIdx *source.Index
 	if clone := s.getenv("BOOTSTRAP_CLONE"); clone != "" && exists(clone+"/repo/tools") {
-		if x, err := s.openIndex(clone); err == nil {
+		x, err := s.openIndex(clone)
+		envIdx = x
+		if err == nil {
 			idx = x
 		}
 	}
-	s.envIdx = idx
+	s.envIdx = envIdx
 	envsOK := add(s.checkStage("envs", true, s.readEnvs))
 	var sel []values.Item
 	selOK := add(s.checkStage("values", true, func() fail.Code {

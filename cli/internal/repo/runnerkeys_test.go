@@ -72,6 +72,25 @@ func TestCheckDeclaredEnvs(t *testing.T) {
 	}
 }
 
+// TestCheckDeclaredEnvsProblem: an index that opens with a problem outside
+// the env keys (a tool folder after zz-repo) still gives the environment
+// names and the main environment to the envs stage of check (D9).
+func TestCheckDeclaredEnvsProblem(t *testing.T) {
+	clone := declaredClone(t, "")
+	writeFile(t, filepath.Join(clone, "repo", "tools", "zzz-late", "tools.toml"), "summary = \"A tool\"\ncategory = \"core\"\ndefault_envs = [\"base\"]\ndepends = []\nroot_only = false\n")
+	checkRepo(t, repoHead+"environments = [\"ship\"]\n", "format = 3\n")
+	t.Setenv("BOOTSTRAP_CLONE", clone)
+	var out, errs bytes.Buffer
+	stages, _, _ := Check(&out, &errs)
+	var msgs []string
+	for _, f := range stageOf(t, stages, "envs").Findings {
+		msgs = append(msgs, f.Message)
+	}
+	if text := strings.Join(msgs, "\n"); !strings.Contains(text, "must include base") {
+		t.Errorf("envs: %q, want the main environment base", text)
+	}
+}
+
 // TestSyncDeclared: the sync opens the catalog before it reads the
 // environments (D9), writes a file for each declared environment with the
 // $devonly sections in the main one only, and runs the formatter with the

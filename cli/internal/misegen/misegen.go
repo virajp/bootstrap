@@ -8,8 +8,9 @@
 //     file (`_se_mise_overrides`).
 //   - Generator.Render: the files conf.d/<tool>/mise.<env>.toml (repo) or
 //     conf.d/<tool>/mise.toml (macos) of one tool (`_se_mise_render`).
-//   - Generator.OwnConfig: conf.d/zz-macos/mise.toml from the [mise] tables
-//     of macos.toml (`_se_mise_own_config`).
+//   - Generator.OwnConfig: conf.d/<own_folder>/mise.toml from the [mise]
+//     tables of macos.toml (`_se_mise_own_config`), with own_folder of
+//     [runner] (else zz-macos).
 //
 // Each render goes through internal/tmpl with the gomplate templates of the
 // bash engine, byte for byte. Each message is a *fail.Error in the returned
