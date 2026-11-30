@@ -5,6 +5,7 @@
 # ///
 # MISE description="Vet and format-check the Go modules of cli/ and of the root"
 # MISE tools={uv="latest", python="3.14"}
+# USAGE flag "--all" help="no effect: the test dispatcher passes its arguments to each part"
 
 # Runs `go vet` and a `gofmt` check in the two Go modules of this repository:
 # cli/ (the engine) and the root (the end-to-end tests of e2e/). The task

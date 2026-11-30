@@ -995,6 +995,12 @@ mise installs into `~/Applications`. The place of `macos.toml` is fixed, at
   - `~/.config/mise/tasks/upgrade/macos/download.py`
   - `~/.config/mise/tasks/upgrade/macos/upgrade.py`
   - `~/.config/mise/tasks/upgrade/power.py`
+- **Task keys:** `tasks_root = ".config/mise/tasks"`, the folder of the task
+  files below `$HOME`, and `[hints]` `next = "mise run updateall:configs"`:
+  a sync that needs a new terminal ends with
+  `open a new terminal, then run: mise run updateall:configs`. The Mac side
+  refuses `ports`, `part_pattern` and `dispatches`. See
+  [tools.md](../design/tools.md#the-task-keys).
 - **Contributes to `visual-studio-code`:** `extensions`
 - **Defaults:** `skill.lines`, an empty table. `homebrew`, `mas`, `setapp`
   and `macos-defaults` add their lines.

@@ -112,15 +112,16 @@ commands of its messages. The engine names no task: it reads these keys.
   (see [cli.md](cli.md#the-json-contract)).
 - `tasks_root`: the folder of the task files in the target, a clean relative
   path with no `.` or `..` part, for example `".config/mise/tasks"`. The
-  `mise` tool of each side declares it. Each `[tasks]` target is below it;
-  with no `tasks_root`, below `.config/mise/tasks`.
+  `mise` tool of each side declares it. Each `[tasks]` target is below it.
 - `part_pattern`: a Go regular expression, the name rule of a part of a group,
   for example `"^[0-9][0-9]-."` (two digits, a dash and at least one more
   character, the rule of `own_tasks`). `bootstrap check` warns about a part
   that does not match it (see [The task files](#the-tasks-table)).
 - `[hints]`: one key, `next`, the command after a sync. On the repo side, the
   TUI shows it in its `Next:` line. On the Mac side, a sync that needs a new
-  terminal ends with `open a new terminal, then run: <next>`.
+  terminal ends with `open a new terminal, then run: <next>`. With no `next`,
+  the engine names no command: the TUI shows no `Next:` line, and the Mac
+  line is `open a new terminal`.
 - `dispatches`, on a `[tasks]` entry: the groups whose parts the task runs,
   for example `dispatches = ["code/lint"]` on `code/lint/_default.py`, and
   `dispatches = ["setup/deps", "setup/secrets"]` on `setup/_default.py`. A
@@ -141,14 +142,14 @@ These stop the sync with code 2:
   `<what> is declared in <tool folder> and in <tool folder> - keep one`.
 - On the Mac side, `ports`, `part_pattern` and `dispatches`, with the message
   `is for repo tools only`: the Mac side has no group and no port.
+- A `[tasks]` entry on a side where no tool declares `tasks_root`, with the
+  message `[tasks."<path>"] has no task root, because no tool declares
+  tasks_root - the clone is older than the engine, or the mise tool lacks
+  tasks_root`.
 
-While no tool declares a key, the engine uses the fixed value of the earlier
-engines: the 14 ports of `contract.Ports`, the groups `code/format`,
-`code/lint`, `code/sec`, `setup/deps`, `setup/secrets`, `test`, `test/e2e`
-and `test/golden`, the root `.config/mise/tasks`, the rule `NN-`, and the
-commands `MISE_ENV=dev mise run setup` (repo) and
-`mise run updateall:configs` (Mac). This fallback is temporary: the plan
-`2026-11-28-task-keys-catalog` declares the keys in the tools and removes it.
+The engine has no fixed value for a key. A side where no tool declares
+`ports` has no port, and a side where no tool declares `dispatches` or
+`part_pattern` has no group to examine.
 
 ### The catalog keys
 
@@ -336,8 +337,8 @@ the header, a seed and a merge target stay.
 ## The `[tasks]` table
 
 A `[tasks."<path>"]` table is the entry of one task file of the tool. The key is
-the path below the task root in the target (`tasks_root`, else
-`.config/mise/tasks/`; see [The task keys](#the-task-keys)), for example
+the path below the task root in the target (`tasks_root`; see
+[The task keys](#the-task-keys)), for example
 `code/lint/70-ruff.py`. The header comments `# MISE` and `# USAGE` stay in
 the task file, a Python task of the repo side or of the Mac side.
 
@@ -360,11 +361,11 @@ The rules of the task files:
 - An orchestrator runs the leaf tasks of its group with `own_tasks`, which
   returns the names sorted. The groups are the `dispatches` of the task
   entries, and the name rule of a part is `part_pattern` (see
-  [The task keys](#the-task-keys)). While no tool declares them, the groups
-  are `code:format`, `code:lint`, `code:sec`, `setup:deps`, `setup:secrets`,
-  `test`, `test:e2e` and `test:golden`, and the rule is `NN-`. Thus a leaf
-  task of a group has a number prefix for its run order: 10, 20, 30 and so
-  on, for example `code/lint/70-ruff.py`. `own_tasks` skips a task of the
+  [The task keys](#the-task-keys)). The `mise` tool declares the groups
+  `code/format`, `code/lint`, `code/sec`, `setup/deps`, `setup/secrets`,
+  `test`, `test/e2e` and `test/golden`, and the rule `^[0-9][0-9]-.`. Thus a
+  leaf task of a group has a number prefix for its run order: 10, 20, 30 and
+  so on, for example `code/lint/70-ruff.py`. `own_tasks` skips a task of the
   repository without a prefix, and `bootstrap check` warns about an
   executable file of a group folder whose file name and task name do not
   match the rule, and whose name does not start with `_`. As mise does,

@@ -502,9 +502,9 @@ shows at once.
    structure of `[overrides]`, the members and the folder of each
    `[projects.<name>]`. A task without a part name in the folder of a group
    is a warning. When `BOOTSTRAP_CLONE` is a clone, the groups and the part
-   rule are the `dispatches` and the `part_pattern` of the catalog; else, or
-   while no tool declares them, the fixed groups and the `NN-` rule (see
-   [tools.md](tools.md#the-task-keys)).
+   rule are the `dispatches` and the `part_pattern` of the catalog (see
+   [tools.md](tools.md#the-task-keys)). This warning needs the catalog: with
+   no clone, `check` skips it.
 2. With a clone, the rules of the clone: the selection, the values of the tools
    (with the derive scripts), the questions without an answer, the check
    script of each selected tool, and the `projects` list of each tool: its
@@ -513,7 +513,9 @@ shows at once.
    [cli.md](cli.md#the-json-contract) ("The stages of `check`").
 
 The command takes a clone as each command does, so it examines both parts. The
-front-end skips part 2, with a line, when it has no clone.
+front-end skips part 2 when it has no clone, with the line `no clone of
+bootstrap - the check scripts of the tools and the NN- check of the task
+groups were skipped`.
 
 ### The gate `code:lint:60-bootstrap`
 

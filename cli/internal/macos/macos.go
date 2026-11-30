@@ -253,7 +253,7 @@ func (s *state) run(args []string) fail.Code {
 	}
 	clone := s.getenv("BOOTSTRAP_CLONE")
 	if clone == "" || !isDir(clone+"/"+source.CLIDir) || !isDir(clone+"/macos/tools") {
-		s.log("BOOTSTRAP_CLONE is not a clone of bootstrap - run mise run updateall:configs")
+		s.log("BOOTSTRAP_CLONE is not a clone of bootstrap - set it to a clone of bootstrap")
 		return fail.Usage
 	}
 	cfg := ValuesDir(s.getenv)
@@ -428,14 +428,14 @@ func (s *state) run(args []string) fail.Code {
 	return fail.OK
 }
 
-// restartLine gives the line after a sync that needs a new terminal: the
-// hint next of the Mac catalog <idx>, else the command of today (D7).
+// restartLine gives the line after a sync that needs a new terminal, with
+// the hint next of the Mac catalog <idx>; with no hint, it names no
+// command (D7).
 func restartLine(idx *source.Index) string {
-	next := "mise run updateall:configs"
 	if h, ok := idx.Hint("next"); ok {
-		next = h
+		return "open a new terminal, then run: " + h
 	}
-	return "open a new terminal, then run: " + next
+	return "open a new terminal"
 }
 
 // firstSetup is the first setup of a Mac, which mac migrate runs when no

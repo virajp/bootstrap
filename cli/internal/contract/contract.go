@@ -1,6 +1,5 @@
 // Package contract is the JSON contract of the command line: the envelope
-// that each command prints on stdout with --json, its version, and the names
-// of the task ports.
+// that each command prints on stdout with --json, and its version.
 //
 // Contract: docs/design/cli.md.
 package contract
@@ -19,27 +18,6 @@ const Version = 1
 
 // Supported lists the versions of the contract that this engine prints.
 var Supported = []int{Version}
-
-// Ports are the names of the task ports when no tool of the catalog
-// declares ports: the fallback of contract and describe, which give the
-// declared ports of the catalog first. <branch> and <id> stand for one
-// segment without a colon.
-var Ports = []string{
-	"code:format",
-	"code:lint",
-	"code:sec",
-	"code:precommit",
-	"git:merge:<branch>",
-	"git:worktree:create",
-	"git:worktree:setup",
-	"git:worktree:delete",
-	"code:lsp:check",
-	"setup",
-	"test",
-	"test:e2e",
-	"test:golden",
-	"p:<id>:deploy",
-}
 
 // Item is an error or a warning of the envelope. Code is the exit code of an
 // error, and 0 for a warning. Path is the file, when one is known.

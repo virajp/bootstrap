@@ -28,6 +28,7 @@ func TestEntries(t *testing.T) {
 		"macos/categories.toml": "[category.core]\ntitle = \"Core\"\n",
 		"macos/tools/a/tools.toml": `summary = "A"
 category = "core"
+tasks_root = ".config/mise/tasks"
 [files."x.txt"]
 source = "x.txt"
 [files.".config/y.json"]

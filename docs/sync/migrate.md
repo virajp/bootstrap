@@ -63,6 +63,7 @@ into `.config/bootstrap/`.
 | An `[[IgnoredVulns]]` entry or a `[[PackageOverrides]]` entry of `.config/osv-scanner.toml` for an image of `.tools/docker-compose.yaml` | M59, after the sync.                                                                                                                                       |
 | `[tools.claude]`, or stackgen copies in `.claude/skills/` or `.claude/hooks/npm-normalize.sh`                                            | M62, before the next sync.                                                                                                                                 |
 | A CI job or a hook that passes a gate although its tool did not install, or a `code:sec --staged` hook that scans nothing                | M63, after the sync.                                                                                                                                       |
+| A task in a task group folder without `NN-` and without `_`, which a `#MISE depends` line runs                                           | M64, after the release.                                                                                                                                    |
 
 **WARNING:** Do not delete a file before you move its repository-owned
 content. The sync never restores repository content.
@@ -1168,8 +1169,8 @@ and exits 0.
 - `code:format`, `code:lint`, `code:sec`, `setup:deps`, `setup:secrets` and the
   test tasks now run only an executable file named `NN-<name>`. A task of the
   repository in one of these folders without the prefix does not run any more.
-  `bootstrap check` warns about it. A task that a `#MISE depends` of another
-  file of the same folder names gets no warning.
+  `bootstrap check` warns about it. For a helper task that another task runs
+  with a `#MISE depends` line, see M64.
 
 Do these steps in each repository:
 
@@ -1181,8 +1182,10 @@ Do these steps in each repository:
    If a part `50-local` exists, join the two tasks in it, then run
    `bootstrap migrate --dry-run` again.
 3. Run `bootstrap migrate --yes`, the same run as M41.
-4. Run `bootstrap check`. For each warning `has no NN- name`, rename the file
-   to `NN-<name>`, for example `code/lint/mylint` to `code/lint/50-mylint`.
+4. Run `bootstrap check`. For each warning `<file> has no name that matches
+   ^[0-9][0-9]-. (part_pattern of mise), so its dispatcher does not run it`,
+   rename the file to `NN-<name>`, for example `code/lint/mylint` to
+   `code/lint/50-mylint`. For a helper task, see M64.
 5. Commit the moved and renamed files.
 
 ## M43: The git tasks have `git:*` names
@@ -1941,3 +1944,30 @@ a repository can then fail where it passed before:
 4. If `tools.claude.plugins.installed` in `.config/bootstrap/tools.toml` is an
    empty list, but `claude plugin list --json` shows project plugins that
    `setup:ai` installed, add them to the record by hand.
+
+## M64: A helper task in a group folder
+
+Before, `bootstrap check` gave no warning for a file in a task group folder
+(for example `code/lint/` or `test/`) when a `#MISE depends` line of another
+file of the same folder named its task. Now the engine has no such exception:
+the `mise` tool declares the groups (`dispatches`) and the rule of a part
+(`part_pattern`), and `bootstrap check` warns about each executable file of a
+group folder whose name does not match the rule and does not start with `_`:
+
+`<file> has no name that matches ^[0-9][0-9]-. (part_pattern of mise), so its
+dispatcher does not run it`
+
+`bootstrap migrate` of an old `test` task (M42) does not rename such a helper,
+so a helper next to the moved `test/50-local` also gets the warning.
+
+Do these steps in each repository:
+
+1. Run `bootstrap check`, and find each warning of this kind.
+2. For a helper that only a `#MISE depends` line runs, rename the file with a
+   leading `_`, for example `test/go.py` to `test/_go.py`. Then change the
+   task name in each `#MISE depends` line that names it, for example
+   `test:go` to `test:_go`.
+3. For a file that the dispatcher must run, rename it to `NN-<name>`, for
+   example `test/go.py` to `test/10-go.py`, and remove its task from the
+   `#MISE depends` line, so it does not run two times.
+4. Run `bootstrap check` again. Commit the renamed files.

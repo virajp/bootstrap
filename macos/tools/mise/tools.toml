@@ -14,6 +14,12 @@ category = "system"
 depends = [ "cli", "python", "uv" ]
 description = "mise: its user-level config, its activation in bash, zsh and fish, ~/.zprofile, the entry tasks of the Mac sync and the Claude skill mac-setup of the backup clone"
 summary = "mise, its config, the sync tasks and mac-setup"
+# The folder of the task files below the home folder.
+tasks_root = ".config/mise/tasks"
+
+# The commands of the messages of the engine: next is the command after a sync.
+[hints]
+next = "mise run updateall:configs"
 
 # The lines of the skill mac-setup. Another tool adds one line with
 # [contributes.mise.skill.lines] <tool> = "<line>", and SKILL.md shows one

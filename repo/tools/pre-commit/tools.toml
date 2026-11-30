@@ -3,6 +3,8 @@ category = "core"
 default_envs = [ "dev" ]
 depends = [ "python" ]
 description = "The shared pre-commit config, its setup task and code:precommit. Each repository has it. It needs the python tool."
+# The task ports of the tasks of the tool.
+ports = [ "code:precommit" ]
 root_only = false
 summary = "The shared pre-commit config and its hooks"
 

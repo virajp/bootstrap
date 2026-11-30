@@ -44,6 +44,27 @@ func declaredIndexWith(t *testing.T, pattern, extra string) *source.Index {
 	return idx
 }
 
+// openCatalog gives the index of a repo catalog with the tools <tools>: each
+// a name and the text after the keys that a tool needs. Each tool has the
+// task source x.
+func openCatalog(t *testing.T, tools map[string]string) *source.Index {
+	t.Helper()
+	clone := t.TempDir()
+	files := map[string]string{"repo/categories.toml": "[category.core]\ntitle = \"Core\"\n"}
+	for name, rest := range tools {
+		files["repo/tools/"+name+"/tools.toml"] = "summary = \"A tool\"\ncategory = \"core\"\ndefault_envs = [ \"dev\" ]\ndepends = []\nroot_only = false\n" + rest
+		files["repo/tools/"+name+"/tasks/x"] = "#!/bin/bash\n"
+	}
+	for rel, text := range files {
+		rootFile(t, clone, rel, text, 0o644)
+	}
+	idx, err := source.Source{Root: clone, Side: source.Repo}.Open()
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	return idx
+}
+
 // rootFile writes the file <rel> below <root>.
 func rootFile(t *testing.T, root, rel, text string, mode os.FileMode) string {
 	t.Helper()
@@ -78,9 +99,6 @@ func TestUnnamedPartsDeclared(t *testing.T) {
 	}
 	if got, want := UnnamedWarning(idx, "f"), "f has no name that matches ^p[0-9]- (part_pattern of m), so its dispatcher does not run it"; got != want {
 		t.Errorf("warning %q, want %q", got, want)
-	}
-	if got, want := UnnamedWarning(nil, "f"), "f has no NN- name, so its dispatcher does not run it - rename it to NN-<name>"; got != want {
-		t.Errorf("fallback warning %q, want %q", got, want)
 	}
 }
 

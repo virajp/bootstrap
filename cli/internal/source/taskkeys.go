@@ -81,7 +81,7 @@ func (m *Manifest) taskKeys(side Side) []string {
 	if v, has := t.Lookup("tasks_root"); has {
 		r, isStr := v.(string)
 		if !isStr || !tasksRootOK(r) {
-			add("tasks_root must be a clean path relative to the target root, with no . or .. part, for example \"%s\"", TasksTarget)
+			add("tasks_root must be a clean path relative to the target root, with no . or .. part")
 		} else {
 			m.TasksRoot = r
 		}
@@ -139,7 +139,7 @@ func dispatchesOf(v any) ([]string, []string) {
 // of each port, of tasks_root, of part_pattern and of each hint, and the
 // task entries of each group of dispatches. A second owner of one of them is
 // an error that names both tools. When a tool declares tasks_root, each
-// [tasks] target moves below it.
+// [tasks] target moves below it; else each [tasks] entry is an error (D16).
 func (x *Index) taskKeyOwners() []*fail.Error {
 	shown := x.Source.ToolsShown()
 	var out []*fail.Error
@@ -188,17 +188,20 @@ func (x *Index) taskKeyOwners() []*fail.Error {
 			x.HintOwner[k], x.hints[k] = tool, v
 		}
 	}
-	if x.TasksRootOwner != "" && x.tasksRoot != TasksTarget {
-		for _, tool := range x.Names {
-			m := x.Manifests[tool]
-			if m == nil {
+	for _, tool := range x.Names {
+		m := x.Manifests[tool]
+		if m == nil {
+			continue
+		}
+		for i := range m.Files {
+			if !m.Files[i].Task {
 				continue
 			}
-			for i := range m.Files {
-				if m.Files[i].Task {
-					m.Files[i].Target = x.tasksRoot + strings.TrimPrefix(m.Files[i].Target, TasksTarget)
-				}
+			if x.TasksRootOwner == "" {
+				out = append(out, fail.New(fail.Usage, "%s: [tasks.\"%s\"] has no task root, because no tool declares tasks_root - the clone is older than the engine, or the mise tool lacks tasks_root", x.Source.ManifestShown(tool), m.Files[i].Target))
+				continue
 			}
+			m.Files[i].Target = x.tasksRoot + "/" + m.Files[i].Target
 		}
 	}
 	for _, tool := range x.Names {
@@ -257,13 +260,10 @@ func (x *Index) DispatchGroupsOf(tools []string) []string {
 }
 
 // TasksRoot gives the folder of the task files in a target: the tasks_root
-// that a tool of the side declares, else TasksTarget. It tells if a tool
-// declares it.
+// that a tool of the side declares, else "". It tells if a tool declares
+// it.
 func (x *Index) TasksRoot() (string, bool) {
-	if x.TasksRootOwner == "" {
-		return TasksTarget, false
-	}
-	return x.tasksRoot, true
+	return x.tasksRoot, x.TasksRootOwner != ""
 }
 
 // PartRule gives the compiled part_pattern and the tool that declares it, or

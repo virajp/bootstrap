@@ -105,10 +105,14 @@ files are for this repository only:
   `docs/design/cli.md` ("The JSON contract").
   No Go
   file of the engine names a tool: `TestEngineNamesNoTool` examines this rule.
+  The engine also names no other domain knowledge (task groups, ports, task
+  paths, env names, branch names, pack names, tool history): the tool config
+  owns it (see
+  `docs/memory/decisions/2026-11-28-engine-names-no-domain-knowledge.md`).
 - `docs/design/`: the contract of the sync, one place for each rule (see "Where
   the rules are"). `docs/plans/`: the vwf plan index.
-- `.config/mise/tasks/test/`: the task `test:go` (`go.py`) and the runner of
-  this repository that `test` runs (the part `50-local.py`). They are Python
+- `.config/mise/tasks/test/`: the parts of `test` of this repository: the
+  task `test:10-go` (`10-go.py`) and the runner (`50-local.py`). They are Python
   uv scripts (see "Task scripts"). They are not in `repo/tools/` or
   `macos/tools/`, so no consumer gets them.
 - `.github/workflows/release-engine.yml` and `cli/VERSION`: the release
@@ -227,8 +231,11 @@ consumer. mise uses that path as the task name, for example
 for the directory name. The `mise` tool ships each `_default.py`. A leaf task of
 a group that an orchestrator runs with `own_tasks` (`code:format`, `code:lint`,
 `code:sec`, `setup:deps`, `setup:secrets`, `test`, `test:e2e`, `test:golden`)
-has a number prefix for its run order, for example `code:lint:70-ruff`.
-`own_tasks` skips a file without the prefix. Each task file is a Python uv
+has a number prefix for its run order, for example `code:lint:70-ruff`. The
+groups come from `dispatches` on the task entries of the `mise` tool, and a
+leaf part matches its `part_pattern` (`^[0-9][0-9]-.`). `own_tasks` skips a
+file without the prefix, and a helper file of a group folder starts with
+`_`. Each task file is a Python uv
 script with the `.py` extension, and a template is `<name>.py.tmpl`. mise
 removes `.py` from the task name when no file without the extension has that
 name, so the part `70-ruff.py` is the task `code:lint:70-ruff`, and
@@ -615,13 +622,14 @@ the packages share the CPUs and do not overload them.
 
 The tasks:
 
-- `test` (the dispatcher of the `mise` tool) runs the part `test/50-local` of
-  this repository. It runs `test:go` first, then gotestsum in the two modules
-  at the same time. `mise run test --all` runs each test again
+- `test` (the dispatcher of the `mise` tool) runs the parts of this
+  repository in number order: `test:10-go`, then `test/50-local`, which runs
+  gotestsum in the two modules at the same time. `mise run test --all` runs each
+  test again
   (`go test -count=1`). Each run writes the JSON log of `go test -json` to
   `${XDG_STATE_HOME:-$HOME/.local/state}/bootstrap/test-runs/<UTC time>.json`
   and prints the slowest tests (`gotestsum tool slowest`).
-- `test:go` runs `go vet` and a `gofmt` check in the two modules. Some unit
+- `test:10-go` runs `go vet` and a `gofmt` check in the two modules. Some unit
   tests compare a case with a golden file in `testdata/`; see
   `docs/design/cli.md` ("The files of `cli/`"). `TestEngineNamesNoTool`
   fails when a string literal of the engine code names a tool, outside its

@@ -21,20 +21,16 @@ import (
 // Apply asks the questions with no answer, releases the terminal, and calls
 // core.Apply, so the output of the sync goes to the terminal.
 
-// nextRepo is the next command after a sync of the repo side that passes
-// (D12 b), when no tool of the catalog declares the hint next. The Mac side
-// has none.
-const nextRepo = "MISE_ENV=dev mise run setup"
-
-// next gives the next command after a sync of the repo side: the hint next
-// of the catalog, else nextRepo.
+// next gives the next command after a sync of the repo side that passes
+// (D12 b): the hint next of the catalog, else "", and then the review shows
+// no Next line (D7).
 func (m *Model) next() string {
 	if m.state != nil && m.state.Sel != nil && m.state.Sel.Idx != nil {
 		if h, ok := m.state.Sel.Idx.Hint("next"); ok {
 			return h
 		}
 	}
-	return nextRepo
+	return ""
 }
 
 // The review screen.
@@ -293,8 +289,8 @@ func (m *Model) afterApply(msg appliedMsg) {
 		m.applied = &applied{lines: out}
 		return
 	}
-	if !sd.Mac {
-		out = append(out, line{styled("Next: "+m.next(), stDim)}, line{})
+	if next := m.next(); !sd.Mac && next != "" {
+		out = append(out, line{styled("Next: "+next, stDim)}, line{})
 	}
 	out = append(out, line{styled("Done. Press any key to go back.", stSel)})
 	m.applied = &applied{lines: out}
@@ -387,8 +383,8 @@ func (m *Model) reviewBody() []line {
 	out = append(out, line{styled(" Files", stHead), styled("   same as "+core.CmdName(sd.Mac, "sync")+" --dry-run", stDim)})
 	out = append(out, m.fileLines()...)
 	out = append(out, line{})
-	if !sd.Mac {
-		out = append(out, line{styled(" Next: "+m.next(), stDim)}, line{})
+	if next := m.next(); !sd.Mac && next != "" {
+		out = append(out, line{styled(" Next: "+next, stDim)}, line{})
 	}
 	return append(out, line{text("   "), button("Apply", len(r.dirty) == 0), text("    "), button("Back", false)})
 }

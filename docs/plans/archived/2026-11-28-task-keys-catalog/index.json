@@ -15,8 +15,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "APPROVED",
-    "detail": "APPROVED 2026-11-29 by the user"
+    "state": "COMPLETE",
+    "detail": "COMPLETE 2026-11-30 — 182fa44 c75c2e1 dab5cb4 be3dca6"
   },
   "consent": {
     "merge": true,
@@ -89,11 +89,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-11-29T21:53:04.973Z",
+      "ended": "2026-11-29T21:54:13.593Z",
+      "commit": "182fa44",
+      "rounds": 1
     },
     {
       "id": "U2",
@@ -111,11 +111,11 @@
         "U1"
       ],
       "waits": "Its e2e tests run against the catalog of repo/ and macos/, which must declare the keys (U1) once the fixed lists are gone.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-11-29T21:55:58.153Z",
+      "ended": "2026-11-29T22:07:26.626Z",
+      "commit": "c75c2e1",
+      "rounds": 1
     },
     {
       "id": "U3",
@@ -130,14 +130,14 @@
         "U2"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-11-29T22:10:04.243Z",
+      "ended": "2026-11-29T22:11:17.290Z",
       "commit": "",
-      "rounds": 0,
+      "rounds": 1,
       "range": {
-        "from": "",
-        "to": ""
+        "from": "cde40b7",
+        "to": "c75c2e1"
       }
     },
     {
@@ -167,11 +167,11 @@
         "U3"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-11-29T22:12:00.274Z",
+      "ended": "2026-11-29T22:15:58.986Z",
+      "commit": "dab5cb4",
+      "rounds": 1
     },
     {
       "id": "U5",
@@ -187,43 +187,43 @@
         "U4"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-11-29T22:18:33.773Z",
+      "ended": "2026-11-29T22:23:16.246Z",
+      "commit": "be3dca6",
+      "rounds": 1
     }
   ],
   "waves": [
     {
       "id": "W1",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-11-29T21:53:04.939Z",
+      "ended": "2026-11-29T21:55:58.025Z"
     },
     {
       "id": "W2",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-11-29T21:55:58.120Z",
+      "ended": "2026-11-29T22:09:53.571Z"
     },
     {
       "id": "W3",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-11-29T22:10:04.208Z",
+      "ended": "2026-11-29T22:11:27.787Z"
     },
     {
       "id": "W4",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-11-29T22:12:00.242Z",
+      "ended": "2026-11-29T22:18:33.641Z"
     },
     {
       "id": "W5",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-11-29T22:18:33.739Z",
+      "ended": "2026-11-29T22:24:16.887Z"
     }
   ],
   "shared_files": [
@@ -420,36 +420,69 @@
       "ruling": "The user, by hand, as for each plan: no plan carries a release step (vwf change-plan gates-consent.md). No consumer needs a release of this folder: it adds no key, and an engine of the engine-folder release reads this catalog. The next release, at the latest the one before the catalog folder of plan 2, includes it. /vwf:execute records the level MINOR in .config/bootstrap/releases.toml at landing.",
       "rejected": "an after-landing release step",
       "units": []
+    },
+    {
+      "id": "D22",
+      "decision": "Q1: Keep K2 second run (check with BOOTSTRAP_CLONE unset and no clone key gives no NN- warning and the D10 scripts-stage line) cannot pass, because bootstrap check always opens a clone (cache or fetch, cli/internal/cli/cli.go:964); how should the run treat it?",
+      "ruling": "Accept K2 as passed: the first run passed by hand, and TestCheckUnnamedPart proves the D10 no-clone path; record a decision that the CLI always opens a clone, so the second run cannot be reached — the plan is held for landing with no engine change.",
+      "rejected": "Re-run K2 second half after the landing, the keep an open gap and the folder not archived; Change the engine so bootstrap check with no clone setting skips the clone, U2 re-dispatched and U3 re-run",
+      "units": [
+        "U2"
+      ]
     }
   ],
   "stages": {
     "renders": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "skipped: the plan has no covers (no blueprint slice, no acceptance criteria, no Screens contract)",
       "started": "",
-      "ended": ""
+      "ended": "2026-11-29T22:11:55.165Z"
     },
     "acceptance": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "skipped: the plan has no covers (no blueprint slice, no acceptance criteria, no Screens contract)",
       "started": "",
-      "ended": ""
+      "ended": "2026-11-29T22:11:55.265Z"
     },
     "ux": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "skipped: the plan has no covers (no blueprint slice, no acceptance criteria, no Screens contract)",
       "started": "",
-      "ended": ""
+      "ended": "2026-11-29T22:11:55.362Z"
     },
     "reconcile": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "skipped: no covers (no stamps) and no code unit (nothing to persist); no Reconcile commit",
       "started": "",
-      "ended": ""
+      "ended": "2026-11-29T22:11:55.493Z"
     }
   },
-  "gaps": [],
-  "overrides": [],
+  "gaps": [
+    {
+      "id": "G1",
+      "unit": "",
+      "stage": "",
+      "text": "Preflight wave gate line test \"$(cat cli/VERSION)\" != \"6.2.0\" is red: cli/VERSION is 6.2.0, the engine-folder release (D8) is not cut · settled: bootstrap 6.3.0 released and installed, shared worktree merged with main, preflight green on resume",
+      "state": "closed"
+    },
+    {
+      "id": "G2",
+      "unit": "U4",
+      "stage": "",
+      "text": "D13 and 04-docs.md name the new migrate.md item M63, but M63 (a gate fails when its declared tool is missing) landed on main first · citation corrected: the item is M64, the next free number",
+      "state": "closed"
+    }
+  ],
+  "overrides": [
+    {
+      "id": "O1",
+      "text": "shared worktree: all-2026-11-30-0009; hold landing"
+    },
+    {
+      "id": "O2",
+      "text": "shared worktree: all-2026-11-30-0009; land: yes; skip after-landing"
+    }
+  ],
   "run": {
     "worktree": ".worktrees/all-2026-11-30-0009",
     "log": "~/Library/Caches/vwf/bootstrap/2026-11-28-task-keys-catalog.jsonl"

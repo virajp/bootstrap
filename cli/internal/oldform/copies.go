@@ -41,13 +41,16 @@ type Drop struct {
 
 // Parts gives each task with `replaces` of the tools <tools> of the index
 // <idx>, in the order of <tools>, then of the targets. The task is the
-// target below the tasks root of the index (D21).
+// target below the tasks root of the index (D21), else below TasksDir (D13).
 func Parts(idx *source.Index, tools []string) []Part {
 	var out []Part
 	if idx == nil {
 		return nil
 	}
-	root, _ := idx.TasksRoot()
+	root, declared := idx.TasksRoot()
+	if !declared {
+		root = TasksDir
+	}
 	for _, tool := range tools {
 		m := idx.Manifests[tool]
 		if m == nil {

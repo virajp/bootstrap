@@ -69,10 +69,26 @@ func portsClone(t *testing.T, need, a, b string) string {
 	return clone
 }
 
+// catalogPorts are the 14 ports that the tools of repo/tools/ declare,
+// sorted by name (D14).
+const catalogPorts = `["code:format","code:lint","code:lsp:check","code:precommit","code:sec","git:merge:<branch>","git:worktree:create","git:worktree:delete","git:worktree:setup","p:<id>:deploy","setup","test","test:e2e","test:golden"]`
+
+// thisClone gives the root of this repository, a clone whose catalog is
+// repo/tools/.
+func thisClone(t *testing.T) string {
+	t.Helper()
+	root, err := filepath.Abs(filepath.Join("..", "..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
 func TestContractJSON(t *testing.T) {
 	setupEnv(t, "/nonexistent/bootstrap/config.toml")
-	// A clone whose tools declare no ports: the fallback list, no warning.
-	code, out, errText := runArgs("contract", "--json", "--clone", portsClone(t, "0.0.1", "", ""))
+	// The catalog of this repository: its declared ports, sorted, and no
+	// warning.
+	code, out, errText := runArgs("contract", "--json", "--clone", thisClone(t))
 	if code != fail.OK || errText != "" {
 		t.Fatalf("code %d, stderr %q", code, errText)
 	}
@@ -81,9 +97,15 @@ func TestContractJSON(t *testing.T) {
 		t.Errorf("envelope = %+v", e)
 	}
 	want := `{"versions":[1],"cli_version":"dev","commands":["contract","catalog","describe","lsp","migrate","sync","check","questions","add","remove","replace","detect","config get","config set","config unset","config show","mac questions"],` +
-		`"ports":["code:format","code:lint","code:sec","code:precommit","git:merge:<branch>","git:worktree:create","git:worktree:setup","git:worktree:delete","code:lsp:check","setup","test","test:e2e","test:golden","p:<id>:deploy"]}`
+		`"ports":` + catalogPorts + `}`
 	if string(e.Data) != want {
 		t.Errorf("data = %s, want %s", e.Data, want)
+	}
+	// A clone whose tools declare no ports: an empty list, no warning (D16).
+	code, out, errText = runArgs("contract", "--json", "--clone", portsClone(t, "0.0.1", "", ""))
+	e = readEnvelope(t, out)
+	if code != fail.OK || errText != "" || len(e.Warnings) != 0 || !strings.HasSuffix(string(e.Data), `"ports":[]}`) {
+		t.Errorf("no ports: code %d, envelope %+v, data %s, stderr %q", code, e, e.Data, errText)
 	}
 }
 
@@ -118,12 +140,12 @@ func TestContractDeclaredPorts(t *testing.T) {
 }
 
 // TestContractNoCatalog: a clone that does not open is no error of contract
-// (D4): exit 0, the fallback ports and one warning, in the envelope with
+// (D4): exit 0, an empty list of ports and one warning, in the envelope with
 // --json, else one line on stderr. A config file that does not parse stops
 // it with code 2.
 func TestContractNoCatalog(t *testing.T) {
 	setupEnv(t, "/nonexistent/bootstrap/config.toml")
-	fallback := `"ports":["code:format","code:lint","code:sec","code:precommit","git:merge:<branch>","git:worktree:create","git:worktree:setup","git:worktree:delete","code:lsp:check","setup","test","test:e2e","test:golden","p:<id>:deploy"]}`
+	empty := `"ports":[]}`
 	newer := portsClone(t, "9.0.0", `[ "test" ]`, "")
 	bad := portsClone(t, "0.0.1", `[ "test" ]`, `[ "test" ]`)
 	cases := []struct {
@@ -137,14 +159,14 @@ func TestContractNoCatalog(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run("1.0.0", []string{"contract", "--json", "--clone", c.clone}, strings.NewReader(""), &stdout, &stderr)
 		e := readEnvelope(t, stdout.String())
-		if code != fail.OK || stderr.String() != "" || !strings.HasSuffix(string(e.Data), fallback) || len(e.Errors) != 0 ||
-			len(e.Warnings) != 1 || !strings.HasPrefix(e.Warnings[0].Message, "the clone of bootstrap did not open, so the ports are the fixed list: ") ||
+		if code != fail.OK || stderr.String() != "" || !strings.HasSuffix(string(e.Data), empty) || len(e.Errors) != 0 ||
+			len(e.Warnings) != 1 || !strings.HasPrefix(e.Warnings[0].Message, "the clone of bootstrap did not open, so the list of ports is empty: ") ||
 			!strings.Contains(e.Warnings[0].Message, c.message) {
 			t.Errorf("%s: code %d, envelope %+v, data %s, stderr %q", c.name, code, e, e.Data, stderr.String())
 		}
 		stdout.Reset()
 		code = Run("1.0.0", []string{"contract", "--clone", c.clone}, strings.NewReader(""), &stdout, &stderr)
-		if code != fail.OK || !strings.HasSuffix(stdout.String(), "test:golden, p:<id>:deploy\n") ||
+		if code != fail.OK || !strings.HasSuffix(strings.TrimRight(stdout.String(), " \n"), "\nports") ||
 			strings.Count(stderr.String(), "\n") != 1 || !strings.Contains(stderr.String(), c.message) {
 			t.Errorf("%s: text: code %d, stdout %q, stderr %q", c.name, code, stdout.String(), stderr.String())
 		}
@@ -156,7 +178,7 @@ func TestContractNoCatalog(t *testing.T) {
 }
 
 // TestContractLockWait checks that contract stops its wait for a lock that
-// another sync holds: the fallback ports and the one warning (D22).
+// another sync holds: an empty list of ports and the one warning (D22).
 func TestContractLockWait(t *testing.T) {
 	setupEnv(t, "/nonexistent/bootstrap/config.toml")
 	cache := t.TempDir()
@@ -170,8 +192,8 @@ func TestContractLockWait(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run("1.0.0", []string{"contract", "--json", "--cache-dir", cache}, strings.NewReader(""), &stdout, &stderr)
 	e := readEnvelope(t, stdout.String())
-	if code != fail.OK || stderr.String() != "" || !strings.Contains(string(e.Data), `"p:<id>:deploy"]`) || len(e.Warnings) != 1 ||
-		e.Warnings[0].Message != "the clone of bootstrap did not open, so the ports are the fixed list: another sync holds the clone" {
+	if code != fail.OK || stderr.String() != "" || !strings.HasSuffix(string(e.Data), `"ports":[]}`) || len(e.Warnings) != 1 ||
+		e.Warnings[0].Message != "the clone of bootstrap did not open, so the list of ports is empty: another sync holds the clone" {
 		t.Errorf("code %d, envelope %+v, stderr %q", code, e, stderr.String())
 	}
 }

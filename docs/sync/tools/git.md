@@ -109,7 +109,10 @@ environment, so a CI job still gets the merge tasks and the hooks.
 The name of a merge task is its destination. The derive script gives
 `has_main` and `has_develop`, and the `when` of each merge task selects the
 task of each core branch. The sync removes the merge task of a branch that is
-not a core branch. The `mise` tool ships `git:worktree:setup` and
+not a core branch. The `ports` of the tool are `git:merge:<branch>`,
+`git:worktree:create` and `git:worktree:delete` (see
+[`docs/design/tools.md`](../../design/tools.md#the-task-keys)). The `mise`
+tool ships `git:worktree:setup` and
 `git:worktree:list`.
 
 The merge tasks read `[branches.<destination>]` of the

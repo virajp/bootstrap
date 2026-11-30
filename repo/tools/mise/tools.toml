@@ -5,8 +5,29 @@ category = "core"
 default_envs = [ "dev", "ci" ]
 depends = []
 description = "The shared mise config, the task library, the setup and code orchestrators, and the entry of the sync: setup:configs and the gate code:lint:60-bootstrap. Each repository has it."
+# The name rule of a part of a group, the rule of own_tasks of helpers.py.
+part_pattern = "^[0-9][0-9]-."
+# The task ports of the tasks of the tool, and p:<id>:deploy, which no tool ships.
+ports = [
+  "code:format",
+  "code:lint",
+  "code:lsp:check",
+  "code:sec",
+  "git:worktree:setup",
+  "p:<id>:deploy",
+  "setup",
+  "test",
+  "test:e2e",
+  "test:golden",
+]
 root_only = false
 summary = "The mise config, the tasks and the sync entry"
+# The folder of the task files in a consumer.
+tasks_root = ".config/mise/tasks"
+
+# The commands of the messages of the engine: next is the command after a sync.
+[hints]
+next = "MISE_ENV=dev mise run setup"
 
 # The global file lists of the code:format and code:lint gates. The sync
 # renders them to .config/bootstrap/config-files.toml, which gate_files of
@@ -111,10 +132,12 @@ source = "worktrees_page.py"
 source = "code.py"
 
 [tasks."code/format/_default.py"]
+dispatches = [ "code/format" ]
 mode = "template"
 source = "code-format.py.tmpl"
 
 [tasks."code/lint/_default.py"]
+dispatches = [ "code/lint" ]
 mode = "template"
 source = "code-lint.py.tmpl"
 
@@ -125,16 +148,19 @@ source = "code-lint-bootstrap.py"
 source = "code-lsp-check.py"
 
 [tasks."code/sec/_default.py"]
+dispatches = [ "code/sec" ]
 source = "code-sec.py"
 
 [tasks."git/worktree/list.py"]
 source = "code-worktrees.py"
 
 [tasks."git/worktree/setup.py"]
+dispatches = [ "setup/deps", "setup/secrets" ]
 mode = "template"
 source = "setup-worktree.py.tmpl"
 
 [tasks."setup/_default.py"]
+dispatches = [ "setup/deps", "setup/secrets" ]
 mode = "template"
 source = "setup.py.tmpl"
 
@@ -146,10 +172,13 @@ source = "setup-configs.py.tmpl"
 source = "setup-mise.py"
 
 [tasks."test/_default.py"]
+dispatches = [ "test" ]
 source = "test.py"
 
 [tasks."test/e2e/_default.py"]
+dispatches = [ "test/e2e" ]
 source = "test-e2e.py"
 
 [tasks."test/golden/_default.py"]
+dispatches = [ "test/golden" ]
 source = "test-golden.py"

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -45,6 +46,13 @@ func TestRun(t *testing.T) {
 		{"mac add json", []string{"mac", "add", "tool", "x", "--json"}, fail.Usage, `{"contract":1,"command":"mac add","ok":false,"code":2,"data":null,"errors":[{"code":2,"message":"mac add has no flag --json"}],"warnings":[]}` + "\n", "[ERROR] mac add has no flag --json\n"},
 		{"mac contract", []string{"mac", "contract"}, fail.Usage, "", "[ERROR] mac contract is not a command\n"},
 	}
+	// contract opens the clone: this repository, whose catalog declares the
+	// ports, so the cases need no cached clone.
+	root, err := filepath.Abs(filepath.Join("..", "..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("BOOTSTRAP_CLONE", root)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Setenv("NO_COLOR", "1")

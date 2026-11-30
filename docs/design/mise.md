@@ -618,6 +618,16 @@ executable file named `NN-<name>` or `NN-<name>.py`, for example
 | `test:e2e`           | `test:e2e:*` (with each argument, unchanged)                     | None                                                                                                                               |
 | `test:golden`        | `test:golden:*` (with each argument, unchanged)                  | None                                                                                                                               |
 
+The engine names no group. The task entry of each orchestrator in
+`repo/tools/mise/tools.toml` declares its groups with `dispatches`, for
+example `dispatches = ["code/lint"]` on `code/lint/_default.py`, and
+`dispatches = ["setup/deps", "setup/secrets"]` on `setup/_default.py` and
+`git/worktree/setup.py`. The `mise` tool also declares `tasks_root =
+".config/mise/tasks"` and the rule of a part, `part_pattern =
+"^[0-9][0-9]-."`, the rule of `own_tasks`. `bootstrap check` warns about a
+file of a group folder that does not match the rule and whose name does not
+start with `_`. See [tools.md](tools.md#the-task-keys).
+
 `has_own_task` finds an optional task, for example `setup:ai` or
 `setup:external:update`.
 
@@ -729,6 +739,13 @@ dispatcher prints one line and exits 0. To test a member, run
 | `python`      | `setup:deps:50-python`, `code:lint:70-ruff`, `code:lint:50-pyrefly`, `code:lint:90-uv`                                                                                                                           |
 | `swift`       | `setup:deps:60-swift`, `code:format:50-swift-format`, `code:lint:80-swiftlint`, `test:golden:40-swift`                                                                                                           |
 | `vscode`      | `setup:vscode`                                                                                                                                                                                                   |
+
+The `ports` of a tool name the task ports of its tasks (see
+[tools.md](tools.md#the-task-keys)). `mise` declares `code:format`,
+`code:lint`, `code:lsp:check`, `code:sec`, `git:worktree:setup`, `setup`,
+`test`, `test:e2e`, `test:golden` and `p:<id>:deploy`, which no tool ships.
+`git` declares `git:merge:<branch>`, `git:worktree:create` and
+`git:worktree:delete`, and `pre-commit` declares `code:precommit`.
 
 ### `code:lsp:check`
 

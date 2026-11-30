@@ -90,13 +90,20 @@ func TestCatalogText(t *testing.T) {
 }
 
 // describeRepo is the fixture of valuesRepo with the folder member web, the
-// sibling member api whose folder is not there, and the task git:merge:main.
+// sibling member api whose folder is not there, the task git:merge:main, and
+// the 14 ports of catalogPorts, which the tool b of the clone declares.
 func describeRepo(t *testing.T) func(args ...string) (fail.Code, string, string) {
 	t.Helper()
 	if _, err := exec.LookPath("mise"); err != nil {
 		t.Skip("mise is not available")
 	}
-	dir, run := valuesRepo(t)
+	dir, clone, run := valuesRepoClone(t)
+	p := filepath.Join(clone, "repo", "tools", "b", "tools.toml")
+	b, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, p, "ports = "+strings.ReplaceAll(catalogPorts, ",", ", ")+"\n"+string(b), 0o644)
 	root := filepath.Dir(filepath.Dir(dir))
 	writeFile(t, filepath.Join(dir, "repo.toml"), "format = 3\nrepo_name = \"x\"\ncore_branches = [ \"main\" ]\n\n"+
 		"[members.web]\ntype = \"folder\"\nfolder = \"web\"\n\n[members.api]\ntype = \"sibling\"\nfolder = \"../api\"\nurl = \"u\"\n", 0o644)
@@ -145,8 +152,10 @@ func TestDescribeJSON(t *testing.T) {
 		t.Errorf("members %+v", d.Members)
 	}
 	ports := map[string]bool{}
+	var names []string
 	for _, p := range d.Ports {
 		ports[p.Name] = p.Present
+		names = append(names, `"`+p.Name+`"`)
 		switch p.Name {
 		case "git:merge:<branch>":
 			if p.Tasks == nil || strings.Join(*p.Tasks, ",") != "git:merge:main" {
@@ -162,7 +171,7 @@ func TestDescribeJSON(t *testing.T) {
 			}
 		}
 	}
-	if len(d.Ports) != 14 || !ports["git:merge:<branch>"] || ports["code:lint"] || ports["p:<id>:deploy"] {
+	if "["+strings.Join(names, ",")+"]" != catalogPorts || !ports["git:merge:<branch>"] || ports["code:lint"] || ports["p:<id>:deploy"] {
 		t.Errorf("ports %s", e.Data)
 	}
 }
