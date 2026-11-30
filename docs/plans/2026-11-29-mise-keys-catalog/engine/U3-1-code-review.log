@@ -1,0 +1,48 @@
+I found six findings in 45a954f..9e49974 (mise-keys-catalog, waves 1 and 2). I reproduced finding 1 by building the engine at 9e49974 and running `bootstrap check` in a scratch consumer against a catalog clone at 45a954f. It failed with `[ERROR] environment 'dev' in .config/bootstrap/repo.toml is not one of ` (rc=2). The same consumer passes the envs stage with BOOTSTRAP_CLONE set to the 9e49974 tree. Finding 2 comes from reading the code; I did not run it. The checkout is back on `main`.
+
+```json
+[
+  {
+    "file": "cli/internal/repo/rules.go",
+    "line": 186,
+    "summary": "The new engine fails on every consumer whose catalog clone does not have the keys yet. It prints `environment 'dev' in .config/bootstrap/repo.toml is not one of ` with an empty list. The fallbacks are gone (misegen.Names/Main return nil/\"\", selection/repo.go:72, source/check.go:131), but cli/VERSION only sets a minimum engine version, so a new engine still runs against an older cache clone. Fix: when the open index declares no env_names, say so in the message (for example 'no tool of repo/tools declares env_names - update the clone') rather than printing an empty list. Also make sure the release forces a fresh clone, or rethink the PATCH level.",
+    "failure_scenario": "Install the engine built at 9e49974 and keep a cache clone at 45a954f, which is GitHub main today. Run `bootstrap check` in a consumer with environments = [\"dev\"] (also code:lint:60-bootstrap, which never fetches): rc=2 with an empty 'not one of' list. I reproduced this locally. A sync without a fresh fetch fails in the same way.",
+    "severity": "important"
+  },
+  {
+    "file": "cli/internal/repo/repo.go",
+    "line": 756,
+    "summary": "With no usable index, check still runs the override env-name rule. The rule now sees an empty list of names, so every `[overrides.mise_env.<env>]` table is reported as 'not one of'. check passes `Index: s.envIdx` (nil when BOOTSTRAP_CLONE is unset, is not a clone, or the index fails without paired env keys) to the Generator. envData then sets BOOTSTRAP_MISE_ENV_NAMES=\"\", and the template's `has $names $e` fails for every env (misegen/generate.go:78, :211). D9 says that path runs no name rule. Fix: in Overrides, skip the envname problem when g.Index is nil, as readEnvs and envRules now do.",
+    "failure_scenario": "Use repo.toml environments = [\"dev\"] and tools.toml [overrides.mise_env.dev.tools] node = \"22\". Run `bootstrap check` with no clone (offline first run or bad BOOTSTRAP_CLONE), or with a catalog whose index fails before the mise tool loads. The overrides stage fails with \"overrides.mise_env.dev in .config/bootstrap/tools.toml: 'dev' is not one of \". The old engine passed.",
+    "severity": "important"
+  },
+  {
+    "file": "cli/internal/selection/repo.go",
+    "line": 76,
+    "summary": "When the catalog declares no env_names, every name check prints an empty list ('is not one of ' followed by nothing), which tells the user nothing. The same thing happens in readEnvs (repo/rules.go:189), envRules (rules.go:258), NewEnvs (misegen/misegen.go:248) and the Overrides envname message (misegen/generate.go:211). Fix: when the list is empty, print a text that names the missing catalog key, for example \"no tool declares env_names, so the repo side has no environments\".",
+    "failure_scenario": "Use a catalog without env_names and a tool with default_envs = [\"dev\"]. The sync stops with \"default_envs of repo/tools/x/tools.toml: 'dev' is not one of \" and gives no hint about the cause.",
+    "severity": "nit"
+  },
+  {
+    "file": "cli/internal/schema/schema.go",
+    "line": 75,
+    "summary": "`bootstrap config get repo.environments` now returns null when the key is missing, but the sync still uses [main_env] (dev) for that case, so the two readers disagree. The schema Default was removed, and config get opens no catalog. docs/design/bootstrap-config.md:346-347 still says the default stays [\"dev\"]. Fix: give config get the main_env of the catalog when it can open one, as D8 says for an open index. Otherwise document null and update bootstrap-config.md in U4.",
+    "failure_scenario": "Use a repo.toml with no environments line and the new catalog (main_env = \"dev\"). config get returns {\"value\":null,\"source\":\"default\"} (verified), while `bootstrap sync` warns 'using dev only' and writes mise.dev.toml.",
+    "severity": "nit"
+  },
+  {
+    "file": "repo/tools/mise/tools.toml",
+    "line": 746,
+    "summary": "This range adds env_names, main_env and [runner] to repo/tools/mise/tools.toml, and [runner] to macos/tools/mise/tools.toml, but changes neither tool doc. Project CLAUDE.md \"Change a shared file\" step 2: \"If the change adds, removes or changes a file, a mise tool, a task, a hook, a seed or a value of the tool, change `docs/sync/tools/<tool>.md` too\" and \"A change to a tool in `macos/tools/` changes its section in `docs/setup/tools.md` too.\" Fix: update docs/sync/tools/mise.md and docs/setup/tools.md (planned for U4) before this branch lands on main.",
+    "failure_scenario": "Breaks the CLAUDE.md rule quoted above (/Users/virajpatel/Projects/github.com/virajp/bootstrap/CLAUDE.md, 'Change a shared file' step 2). grep finds no env_names/runner/own_folder in docs/sync/tools/mise.md or docs/setup/tools.md at 9e49974.",
+    "severity": "nit"
+  },
+  {
+    "file": "cli/internal/macos/macos.go",
+    "line": 451,
+    "summary": "The comment on firstSetup is out of date. It says the function 'runs mise bootstrap --yes' and skips it only without <bootstrap>. It now runs bootstrap of [runner], and silently skips the step, the after(\"init\") scripts and the 'open a new terminal' warning when no tool declares bootstrap. Fix: reword the comment to match the D7 behavior.",
+    "failure_scenario": "Someone reading the comment expects the init stage to always run the bootstrap step and the after scripts unless --no-bootstrap is given. With a catalog that has no [runner] bootstrap, firstSetup returns fail.OK after the manifest write and does neither.",
+    "severity": "nit"
+  }
+]
+```

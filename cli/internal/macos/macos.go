@@ -450,11 +450,13 @@ func restartLine(idx *source.Index) string {
 // firstSetup is the first setup of a Mac, which mac migrate runs when no
 // sync finished on the Mac (no manifest). It writes the files of the init
 // stage (the shells and their depends: Homebrew, mise, uv, python), writes
-// their manifest rows, and runs mise bootstrap --yes, which installs them
-// and sets the login shell. Then it stops with fail.Terminal: the rest needs
-// a new terminal, then bootstrap mac sync. Without <bootstrap>, it runs no
-// mise bootstrap and gives fail.OK. It sets no bootstrap_commit: only a sync
-// of each tool does.
+// their manifest rows, and runs the bootstrap command of [runner], which
+// installs them and sets the login shell. Then it runs the after scripts of
+// the init stage and stops with fail.Terminal: the rest needs a new
+// terminal, then bootstrap mac sync. Without <bootstrap>, or when no tool
+// declares bootstrap of [runner] (D7), it runs no bootstrap step, no after
+// script and warns of no new terminal, and gives fail.OK. It sets no
+// bootstrap_commit: only a sync of each tool does.
 func (s *state) firstSetup(dryRun, bootstrap bool, manifestFile string) fail.Code {
 	s.e.DryRun = dryRun
 	worst := s.render("init")

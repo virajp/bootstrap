@@ -207,6 +207,11 @@ func (g *Generator) Overrides(tools, envs []string, local bool) error {
 			if strings.ReplaceAll(envw, " ", "") == "" {
 				continue
 			}
+			// With no catalog index, there is no name rule (D9), as in
+			// readEnvs and envRules.
+			if problem == "envname" && g.Index == nil {
+				continue
+			}
 			if problem == "envname" {
 				msg = fmt.Sprintf("%s in %s: '%s' is not one of %s", path, show, arg, strings.Join(Names(g.Index), ", "))
 			} else {

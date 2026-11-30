@@ -222,3 +222,17 @@ func TestCheckUndeclaredEnvs(t *testing.T) {
 		}
 	}
 }
+
+// TestCheckNoIndexMiseEnvOverride: with no catalog, the overrides stage runs
+// no name rule on [overrides.mise_env.<env>] (D9): an env of environments
+// gives no "is not one of" error with an empty list.
+func TestCheckNoIndexMiseEnvOverride(t *testing.T) {
+	checkRepo(t, repoHead+"environments = [\"prod\"]\n", "format = 3\n[overrides.mise_env.prod.settings]\nexperimental = true\n")
+	var out, errs bytes.Buffer
+	stages, _, _ := Check(&out, &errs)
+	for _, f := range stageOf(t, stages, "overrides").Findings {
+		if strings.Contains(f.Message, "is not one of") {
+			t.Errorf("overrides: %q", f.Message)
+		}
+	}
+}

@@ -1,0 +1,53 @@
+# Security review: branch all-2026-12-01-0119 vs main
+
+Scope: `git diff main...HEAD` in the worktree
+`/Users/virajpatel/Projects/github.com/virajp/bootstrap/.worktrees/all-2026-12-01-0119`
+(commits da653ca, 5b5b552, 7e398ae, 9e49974; 46 files, +536/-218). Note: the
+skill's preloaded git context read the main checkout (clean, on main) and
+showed an empty diff, so the delta was collected from the worktree directly.
+
+Non-test code reviewed: `cli/internal/cli/lsp.go`, `core/plan.go`,
+`core/state.go`, `core/tasks.go`, `macos/macos.go`, `macos/sys.go`,
+`misegen/generate.go`, `misegen/misegen.go`, `repo/repo.go`, `repo/rules.go`,
+`repo/sys.go`, `schema/schema.go`, `scripts/scripts.go`,
+`selection/repo.go`, `source/check.go`, `source/source.go`,
+`values/values.go`, and the `[runner]` / `env_names` / `main_env` additions in
+`repo/tools/mise/tools.toml`, `macos/tools/mise/tools.toml` and
+`macos/fixtures/repo/tools/mise/tools.toml`.
+
+## Summary of the change
+
+The engine drops its hard-coded fallbacks (`mise x --`, `dev`/`ci`,
+`zz-repo`/`zz-macos`, `~/.local/bin/mise`, `mise bootstrap --yes`,
+`mise tasks ls ...`) and reads them only from the `[runner]`, `env_names` and
+`main_env` keys that the mise tools of the clone now declare. Without a
+declared key, the engine skips the matching step (no exec prefix, no mise
+path check, no bootstrap step, no task list, no env name rule).
+
+## Analysis
+
+- Command execution (`[runner] exec`, `bootstrap`, `tasks`; `scripts.Runner`
+  running `bash <script>` directly when no prefix is declared;
+  `repo.hasCommand` using `exec.LookPath`): every argv comes from the
+  `tools.toml` files of the bootstrap clone, the same trusted source that
+  already supplied the scripts and the `[runner]` overrides before this
+  change. All calls use `exec.Command` with argv slices, no shell
+  interpolation. No new attacker-controlled input reaches a command.
+- `lsp.go`: the server command is now `run... + srv.Command + srv.Args` with
+  an empty prefix allowed; values still come from the clone catalog, and the
+  `main == ""` guard prevents an index panic. No injection surface.
+- `macos/sys.go` `bootstrap()`: dereferences `s.idx` without a nil check, but
+  the caller only reaches it after `s.idx.RunnerBootstrap()` returned
+  declared; a robustness concern at most, not a security issue.
+- `checkMise` now returns OK when no `path` is declared: removal of a local
+  sanity check driven by trusted clone config, not an authorization boundary.
+- `values.go` / `rules.go` / `check.go`: message and validation changes on
+  local values files; relaxed env-name checks when no index is open affect
+  only which mise env files are generated, with no security impact.
+- No new secrets, crypto, deserialization, network, path traversal or
+  authorization logic.
+
+## Findings
+
+No HIGH or MEDIUM confidence (>= 8/10) security vulnerabilities were found in
+this branch delta.
