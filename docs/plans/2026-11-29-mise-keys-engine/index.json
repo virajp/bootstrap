@@ -16,7 +16,7 @@
   "execution": "teams",
   "status": {
     "state": "RUNNING",
-    "detail": "RUNNING in .worktrees/all-2026-11-30-0009 — W1, W2 green; U3 green; wave 3 review waiting on Q4, Q5, Q6"
+    "detail": "RUNNING — green, held to land at the end of the all run on all-2026-11-30-0009"
   },
   "consent": {
     "merge": true,
@@ -167,7 +167,7 @@
       "status": "green",
       "started": "2026-11-30T17:03:24.895Z",
       "ended": "2026-11-30T17:08:12.500Z",
-      "commit": "",
+      "commit": "e61cd93",
       "rounds": 2
     },
     {
@@ -184,11 +184,11 @@
         "U4"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-11-30T17:12:03.658Z",
+      "ended": "2026-11-30T17:16:49.903Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     }
   ],
   "waves": [
@@ -212,15 +212,15 @@
     },
     {
       "id": "W4",
-      "status": "running",
+      "status": "green",
       "started": "2026-11-30T17:03:24.860Z",
-      "ended": ""
+      "ended": "2026-11-30T17:12:03.513Z"
     },
     {
       "id": "W5",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-11-30T17:12:03.621Z",
+      "ended": "2026-11-30T17:17:01.357Z"
     }
   ],
   "shared_files": [
