@@ -3,6 +3,7 @@ package source
 import (
 	"fmt"
 	"os"
+	"path"
 	"regexp"
 	"strings"
 	"unicode"
@@ -687,7 +688,7 @@ func (m *Manifest) runnerKeys(side Side) []string {
 			}
 		case "path":
 			s, isStr := val.(string)
-			if !isStr || !strings.HasPrefix(s, "~/") || strings.HasSuffix(s, "/") {
+			if !isStr || !runnerPathOK(s) {
 				add("[runner] path must be a string that starts with ~/ and names a file below it")
 				continue
 			}
@@ -717,4 +718,17 @@ func (m *Manifest) runnerKeys(side Side) []string {
 		}
 	}
 	return bad
+}
+
+// runnerPathOK tells whether <s> starts with ~/ and names a file below it:
+// no trailing slash, and the clean part after ~/ is not ., does not start
+// with .. and has no base name . or ...
+func runnerPathOK(s string) bool {
+	rest, ok := strings.CutPrefix(s, "~/")
+	if !ok || strings.HasSuffix(s, "/") {
+		return false
+	}
+	c := path.Clean(rest)
+	base := path.Base(rest)
+	return c != "." && c != ".." && !strings.HasPrefix(c, "../") && base != "." && base != ".."
 }

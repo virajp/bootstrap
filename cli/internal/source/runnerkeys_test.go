@@ -213,6 +213,12 @@ func TestRunnerKeysMacosBad(t *testing.T) {
 		{"path without ~/", "[runner]\npath = \"/usr/bin/r\"\ninstall_hint = \"h\"\n", []string{at + "[runner] path must be a string that starts with ~/ and names a file below it"}},
 		{"path only ~/", "[runner]\npath = \"~/\"\ninstall_hint = \"h\"\n", []string{at + "[runner] path must be a string that starts with ~/ and names a file below it"}},
 		{"path trailing slash", "[runner]\npath = \"~/.local/bin/\"\ninstall_hint = \"h\"\n", []string{at + "[runner] path must be a string that starts with ~/ and names a file below it"}},
+		{"path ~/.", "[runner]\npath = \"~/.\"\ninstall_hint = \"h\"\n", []string{at + "[runner] path must be a string that starts with ~/ and names a file below it"}},
+		{"path ~/..", "[runner]\npath = \"~/..\"\ninstall_hint = \"h\"\n", []string{at + "[runner] path must be a string that starts with ~/ and names a file below it"}},
+		{"path ~/a/..", "[runner]\npath = \"~/a/..\"\ninstall_hint = \"h\"\n", []string{at + "[runner] path must be a string that starts with ~/ and names a file below it"}},
+		{"path ~/a/.", "[runner]\npath = \"~/a/.\"\ninstall_hint = \"h\"\n", []string{at + "[runner] path must be a string that starts with ~/ and names a file below it"}},
+		{"path ~/../x", "[runner]\npath = \"~/../x\"\ninstall_hint = \"h\"\n", []string{at + "[runner] path must be a string that starts with ~/ and names a file below it"}},
+		{"path ~/a/../../x", "[runner]\npath = \"~/a/../../x\"\ninstall_hint = \"h\"\n", []string{at + "[runner] path must be a string that starts with ~/ and names a file below it"}},
 		{"path alone", "[runner]\npath = \"~/r\"\n", []string{at + "[runner] has path but no install_hint - declare both"}},
 		{"install_hint alone", "[runner]\ninstall_hint = \"h\"\n", []string{at + "[runner] has install_hint but no path - declare both"}},
 		{"install_hint empty", "[runner]\npath = \"~/r\"\ninstall_hint = \"\"\n", []string{at + "[runner] install_hint must be a string that is not empty"}},
@@ -350,6 +356,30 @@ func TestRunnerKeysOwnFolderTwoOwners(t *testing.T) {
 			"n/tools.toml": tool(""),
 		})
 		want := []string{"[runner] own_folder is declared in " + string(side) + "/tools/a and in " + string(side) + "/tools/b - keep one"}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: messages:\n%s\nwant\n%s", side, strings.Join(got, "\n"), strings.Join(want, "\n"))
+		}
+	}
+}
+
+// TestRunnerKeysLateFolderOtherOwners: a second owner of another key than
+// own_folder hides no late-folder error; both show, the owners first.
+func TestRunnerKeysLateFolderOtherOwners(t *testing.T) {
+	for _, side := range []Side{Repo, Macos} {
+		tool := lspTool
+		if side == Macos {
+			tool = macTool
+		}
+		_, got := openSide(t, side, map[string]string{
+			"a/tools.toml": tool("[runner]\nexec = [ \"a\" ]\nown_folder = \"m-own\"\n"),
+			"b/tools.toml": tool("[runner]\nexec = [ \"b\" ]\n"),
+			"n/tools.toml": tool(""),
+		})
+		sd := string(side)
+		want := []string{
+			"[runner] exec is declared in " + sd + "/tools/a and in " + sd + "/tools/b - keep one",
+			"tool folder " + sd + "/tools/n sorts after m-own or is named m-own - rename it, because conf.d/m-own/ must load last",
+		}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: messages:\n%s\nwant\n%s", side, strings.Join(got, "\n"), strings.Join(want, "\n"))
 		}

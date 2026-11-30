@@ -1,0 +1,41 @@
+I reviewed `6f2c38c..c364a0f` (commits 0c90450 and c364a0f) and found 5 problems: 2 important and 3 nits. Neither commit is on main yet; both are only on the branch `all-2026-11-30-0009`. Most of the change fixes the earlier U3-1 review findings. Two of those fixes are only partial, and one fix adds a new bug.
+
+```json
+[
+  {
+    "file": "cli/internal/repo/repo.go",
+    "line": 706,
+    "summary": "`bootstrap check` can now give two errors that contradict each other when the catalog declares env_names but its main_env is not valid. check now keeps an index that opened with problems (`envIdx = x` even when err != nil), and `misegen.Names` and `misegen.Main` read that index separately. So the names come from the catalog while the main env falls back to dev. Fix: use the declared names and main env only when both `EnvNamesOwner` and `MainEnvOwner` are set (the same pairing `checkMain` uses in openRepo), else use both fallbacks. Also check that this matches plan D9, which says the stages use the fallback 'when the index cannot open'.",
+    "failure_scenario": "The catalog tool has `env_names = [\"base\",\"ship\"]` and `main_env = \"Base\"` (a typo), so manifest.go keeps EnvNames but not MainEnv. The consumer has `environments = [\"base\"]`. The envs stage reports 'environments ... must include dev'. If the user adds dev, it reports \"environment 'dev' ... is not one of base, ship\". No value passes. Before this change, err != nil gave the dev/ci fallback, which is consistent.",
+    "severity": "important"
+  },
+  {
+    "file": "cli/internal/macos/sys.go",
+    "line": 74,
+    "summary": "A `[runner] bootstrap` command given as a relative path (for example `bin/mise` or `./mise`) is checked in one folder and run from another. `command()` resolves the path against the engine's current folder with `os.Stat`. `bootstrap()` then sets `cmd.Dir = HOME`, and Go's exec evaluates a relative Path against Dir. Nothing in runnerKeys refuses a relative path. Fix: accept only an absolute path or one that starts with `~/` (refuse other values that contain a `/` in runnerKeys), or resolve the path against HOME before the stat. The same mismatch already exists when lookPath returns `./name` for an empty PATH entry.",
+    "failure_scenario": "The catalog sets `bootstrap = [\"bin/rt\", \"boot\"]` and the user runs the Mac sync from `~/Projects`. The stat of `~/Projects/bin/rt` fails, so the sync prints exit code 127 even though `~/bin/rt` exists. Or the stat passes in the current folder and exec then runs `$HOME/bin/rt`, which is a different file or missing (rc 1 from a PathError).",
+    "severity": "important"
+  },
+  {
+    "file": "cli/internal/source/check.go",
+    "line": 121,
+    "summary": "A tool folder that sorts too late is no longer reported whenever the catalog has any [runner] or env-key owner problem, even one that has nothing to do with own_folder. The comment says only a second owner of own_folder makes <own> uncertain, but the guard is `len(owners) > 0`, and `owners` holds every runnerOwners problem. The same applies to openMacos at line 376. Fix: return the owners problems instead of the late-folder error only when own_folder itself has two owners. Otherwise return both, or keep the late-folder error.",
+    "failure_scenario": "repo/tools/zzz-late exists (it sorts after zz-repo), and two tools both declare `[runner] exec`. Open returns only '[runner] exec is declared in ... - keep one'. The user fixes that, runs again, and only then sees the late-folder error, which was certain from the start.",
+    "severity": "nit"
+  },
+  {
+    "file": "cli/internal/source/manifest.go",
+    "line": 690,
+    "summary": "The `[runner] path` rule still accepts paths that do not name a file below ~/, so the Mac mise check can still fail every time. The new trailing-slash test still lets `~/.`, `~/..` and `~/a/..` through. Their base names are `.` or `..`, which lookPath only ever matches as folders. Fix: clean the path (path.Clean) and refuse it when the result is `~`, is outside `~/`, or has a base name of `.` or `..`.",
+    "failure_scenario": "The catalog has `path = \"~/.local/bin/..\"` and an install_hint. checkMise searches PATH for `..`, finds only folders, and every Mac sync fails with 'must be installed ... (found: no .. on PATH)'. This is the same failure as the trailing-slash case this commit meant to fix.",
+    "severity": "nit"
+  },
+  {
+    "file": "cli/internal/core/state.go",
+    "line": 115,
+    "summary": "The earlier review found that `ReadRaw` always gives the example text `env = [\"dev\"]`. This commit only adds a comment and does not fix it, so the same values error still shows different example texts depending on the command. sync, `SelectionOf` and `Derive` pass the catalog main_env. ReadRaw, which the config and selection verbs use through `core.Open`, passes \"\". That conflicts with plan D8, which says the usage example names main_env. Fix: pass main_env from the clone index when `sd.Clone` is set, as `initEnv` now does, or record the exception in the plan instead of only in a code comment.",
+    "failure_scenario": "The catalog declares `main_env = \"base\"` and the consumer writes `env = \"base\"` (a string, not a list). `bootstrap config`/`add` say 'for example env = [\"dev\"]', while `bootstrap sync` says 'for example env = [\"base\"]'. Following the first hint gives an env that the catalog rejects.",
+    "severity": "nit"
+  }
+]
+```
