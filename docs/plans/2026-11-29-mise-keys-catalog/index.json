@@ -106,10 +106,10 @@
         "U1"
       ],
       "waits": "Its tests read the declared keys of repo/tools/mise/tools.toml and macos/tools/mise/tools.toml that U1 writes.",
-      "status": "running",
+      "status": "green",
       "started": "2026-11-30T20:11:21.707Z",
-      "ended": "",
-      "commit": "c57f07a",
+      "ended": "2026-11-30T20:54:28.064Z",
+      "commit": "bc88d1a",
       "rounds": 2
     },
     {
@@ -125,9 +125,9 @@
         "U2"
       ],
       "waits": "",
-      "status": "running",
+      "status": "green",
       "started": "2026-11-30T20:36:04.385Z",
-      "ended": "",
+      "ended": "2026-11-30T20:55:06.892Z",
       "commit": "",
       "rounds": 2,
       "range": {
@@ -202,9 +202,9 @@
     },
     {
       "id": "W3",
-      "status": "running",
+      "status": "green",
       "started": "2026-11-30T20:36:04.312Z",
-      "ended": ""
+      "ended": "2026-11-30T20:56:47.755Z"
     },
     {
       "id": "W4",
