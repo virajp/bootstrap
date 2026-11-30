@@ -50,6 +50,16 @@ updateall = "mise run updateall"
 cancelPrintJobs = "sudo cancel -a -x"
 listServices = "launchctl list | grep -v '^-' | sort -n | grep -v 'com.apple'"
 
+# The mise commands of the engine: exec is the prefix of each tool call, path
+# and install_hint the mise check of the Mac sync, bootstrap the step after a
+# sync. own_folder holds the own file from the [mise.*] tables of macos.toml.
+[runner]
+bootstrap = [ "mise", "bootstrap", "--yes" ]
+exec = [ "mise", "x", "--" ]
+install_hint = "curl https://mise.run | sh"
+own_folder = "zz-macos"
+path = "~/.local/bin/mise"
+
 # The files of the tool, below files/.
 [files.".config/bash/01b-mise.bash"]
 mode = "template"
