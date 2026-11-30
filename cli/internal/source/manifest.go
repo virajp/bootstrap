@@ -687,7 +687,7 @@ func (m *Manifest) runnerKeys(side Side) []string {
 			}
 		case "path":
 			s, isStr := val.(string)
-			if !isStr || !strings.HasPrefix(s, "~/") || len(s) == len("~/") {
+			if !isStr || !strings.HasPrefix(s, "~/") || strings.HasSuffix(s, "/") {
 				add("[runner] path must be a string that starts with ~/ and names a file below it")
 				continue
 			}

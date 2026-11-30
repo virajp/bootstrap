@@ -1,0 +1,60 @@
+```json
+[
+  {
+    "file": "cli/internal/macos/sys.go",
+    "line": 133,
+    "summary": "The Mac bootstrap step fails with exit code 127 when `[runner] bootstrap` gives its command as a path, for example `/opt/homebrew/bin/mise` or `~/.local/bin/mise`. `bootstrap()` passes `args[0]` to `lookPath`, which builds `dir + \"/\" + name` for each PATH folder, so a path never matches. `runnerKeys` accepts these values without error. Fix: when `args[0]` contains a `/`, stat it (after expanding `~/`) instead of searching PATH, or refuse such a value in `runnerKeys`.",
+    "failure_scenario": "The catalog declares `[runner] bootstrap = [\"/Users/me/.local/bin/mise\", \"bootstrap\", \"--yes\"]`. `lookPath` checks `<dir>//Users/me/...` in each PATH folder and finds nothing, so rc stays 127. The Mac sync prints '/Users/me/.local/bin/mise bootstrap failed with exit code 127' and returns fail.Other, even though the binary exists.",
+    "severity": "important"
+  },
+  {
+    "file": "cli/internal/source/check.go",
+    "line": 137,
+    "summary": "A catalog with a bad `main_env` or `env_names` value gets a misleading error, and the real one is hidden. An invalid value is not kept, so `openRepo` falls back to main `dev`. The default_envs loop then returns early with 'default_envs of <tool> has no dev' at the first tool whose default_envs leave out dev. That happens before `repoRules` adds the keyBad text of the tool that has the bad key. Fix: report the keyBad problems of env_names and main_env (or all `m.keyBad`) before the default_envs loop, or skip the main-env check when a tool has the keys but the index kept no value.",
+    "failure_scenario": "repo/tools/a has `default_envs = [\"base\"]`. repo/tools/mise has `env_names = [\"base\",\"ship\"]` and `main_env = \"Base\"` (a typo). `MainEnv()` is unset, so main is `dev`. Tool `a` fails with 'has no dev - each tool must be in dev' and Open returns, so the user never sees \"main_env 'Base' is not one of env_names\".",
+    "severity": "nit"
+  },
+  {
+    "file": "cli/internal/repo/repo.go",
+    "line": 272,
+    "summary": "`bootstrap check` can report wrong environment errors when the catalog has any unrelated problem. The env stages use the index only when `openIndex` returns `err == nil`, and fall back to dev/ci otherwise. `Open` returns a fully loaded index even when it has problems. Fix: keep the index when `EnvNamesOwner` and `MainEnvOwner` are set, even if `err != nil`, or check whether the planned fallback (D9) is really wanted here.",
+    "failure_scenario": "The catalog declares env_names [base, ship] and main_env base, and some other tool has a category error. A consumer has `environments = [\"base\"]`. The envs stage prints \"environment 'base' ... is not one of dev, ci\", and the env-rules and overrides stages also use dev/ci. These false errors appear next to the real catalog error from the scripts stage.",
+    "severity": "nit"
+  },
+  {
+    "file": "cli/internal/source/check.go",
+    "line": 120,
+    "summary": "When two tools both declare `[runner] own_folder`, the user sees a late-folder error instead of the duplicate error. `runnerOwners` keeps the first value it reads, and `lateFolder` returns at once without the `owners` problems. The late-folder message can then name a folder that the user did not mean as the own folder. Fix: return `owners` (at least the duplicate errors) together with the late-folder error, or check for duplicates first.",
+    "failure_scenario": "Tool `aa` declares `own_folder = \"mm\"` and tool `mise` declares `own_folder = \"zz-repo\"`. The index keeps `mm`, so Open fails with 'tool folder repo/tools/mise sorts after mm or is named mm'. The message '[runner] own_folder is declared in ... and in ... - keep one' never shows.",
+    "severity": "nit"
+  },
+  {
+    "file": "cli/internal/core/plan.go",
+    "line": 665,
+    "summary": "`init` can write `environments = [\"dev\"]` even though the catalog declares another main_env. `initEnv` opens the whole catalog index a second time and uses its main_env only when `Open()` returns no error, so any unrelated catalog problem gives `dev`. The next sync then refuses the file with 'environments ... must include <main>'. Fix: use the index the command already opened, and read `MainEnv()` from it even when Open returned problems.",
+    "failure_scenario": "The catalog declares main_env base and has one category warning that is an error. `bootstrap migrate` on a new repo writes `environments = [\"dev\"]`. After the catalog is fixed, `bootstrap sync` fails with \"environment 'dev' ... is not one of base, ship\".",
+    "severity": "nit"
+  },
+  {
+    "file": "cli/internal/source/manifest.go",
+    "line": 690,
+    "summary": "A `[runner] path` with a trailing slash passes validation but breaks the Mac mise check. For a value like `~/bin/`, `checkMise` takes an empty base name, so `lookPath(\"\")` matches nothing. The sync then always fails with 'must be installed ... (found: no  on PATH)'. Fix: refuse a path that ends in `/` (require a non-empty last segment), as the doc comment 'names a file below it' says.",
+    "failure_scenario": "The catalog has `path = \"~/.local/bin/\"` and `install_hint = \"...\"`. `name` is \"\" and `lookPath` stats `<dir>/`, which is a directory, so it is skipped. Every Mac sync exits 2 with 'must be installed with ... at ~/.local/bin/ ... (found: no  on PATH)'.",
+    "severity": "nit"
+  },
+  {
+    "file": "cli/internal/core/state.go",
+    "line": 113,
+    "summary": "One values problem gets two different example texts. `ReadRaw` calls `values.ReadRepo` with main \"\", so its messages always say `env = [\"dev\"]`. The sync, `SelectionOf` and `Derive` pass the catalog's main_env. Plan D8 says the usage example names main_env. Fix: pass the main_env of the index where one is available, or note that these readers have no catalog.",
+    "failure_scenario": "The catalog declares main_env base and the consumer writes `env = \"base\"` (a string, not a list). The config verbs that go through ReadRaw say 'for example env = [\"dev\"]', while `bootstrap sync` says 'for example env = [\"base\"]'.",
+    "severity": "nit"
+  },
+  {
+    "file": "cli/internal/scripts/scripts.go",
+    "line": 134,
+    "summary": "Some doc comments still describe the fixed values the change replaced. The `envCache.env` comment says it runs `mise x -- env -0` with no prefix parameter. The misegen package doc (misegen.go line 11) still says OwnConfig writes `conf.d/zz-macos/mise.toml`. Both now depend on `[runner]` exec and own_folder. Fix: update both comments to name the exec prefix and the own folder.",
+    "failure_scenario": "A reader who trusts the comments thinks the scripts always run through `mise x --` and the own config always goes to zz-macos. With `[runner] exec` or `own_folder` declared, neither is true.",
+    "severity": "nit"
+  }
+]
+```

@@ -212,6 +212,7 @@ func TestRunnerKeysMacosBad(t *testing.T) {
 		{"unknown key", "[runner]\nshell = \"x\"\n", []string{at + "[runner] shell is not a key of [runner] - the keys are exec, path, install_hint, bootstrap and own_folder"}},
 		{"path without ~/", "[runner]\npath = \"/usr/bin/r\"\ninstall_hint = \"h\"\n", []string{at + "[runner] path must be a string that starts with ~/ and names a file below it"}},
 		{"path only ~/", "[runner]\npath = \"~/\"\ninstall_hint = \"h\"\n", []string{at + "[runner] path must be a string that starts with ~/ and names a file below it"}},
+		{"path trailing slash", "[runner]\npath = \"~/.local/bin/\"\ninstall_hint = \"h\"\n", []string{at + "[runner] path must be a string that starts with ~/ and names a file below it"}},
 		{"path alone", "[runner]\npath = \"~/r\"\n", []string{at + "[runner] has path but no install_hint - declare both"}},
 		{"install_hint alone", "[runner]\ninstall_hint = \"h\"\n", []string{at + "[runner] has install_hint but no path - declare both"}},
 		{"install_hint empty", "[runner]\npath = \"~/r\"\ninstall_hint = \"\"\n", []string{at + "[runner] install_hint must be a string that is not empty"}},
@@ -312,5 +313,45 @@ func TestRunnerKeysLoadBeforeSort(t *testing.T) {
 	want := []string{"cannot read repo/tools/a/tools.toml"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("messages:\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// TestRunnerKeysBadMainEnvFirst: a main_env or env_names that is not valid
+// leaves no main env, so the problem of that key shows, not a default_envs
+// error against dev.
+func TestRunnerKeysBadMainEnvFirst(t *testing.T) {
+	_, got := openSide(t, Repo, map[string]string{
+		"a/tools.toml": envTool(`[ "base" ]`, "env_names = [ \"base\" ]\nmain_env = \"Base\"\n"),
+	})
+	want := []string{"repo/tools/a/tools.toml: main_env 'Base' is not one of env_names (base)"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("messages:\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	_, got = openSide(t, Repo, map[string]string{
+		"a/tools.toml": envTool(`[ "base" ]`, "env_names = [ \"Base\" ]\nmain_env = \"base\"\n"),
+	})
+	want = []string{"repo/tools/a/tools.toml: env_names: 'Base' is not an env name - a name is [a-z][a-z0-9-]*"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("messages:\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// TestRunnerKeysOwnFolderTwoOwners: with two owners of own_folder, the
+// owner error shows, not a late-folder error against one of them.
+func TestRunnerKeysOwnFolderTwoOwners(t *testing.T) {
+	for _, side := range []Side{Repo, Macos} {
+		tool := lspTool
+		if side == Macos {
+			tool = macTool
+		}
+		_, got := openSide(t, side, map[string]string{
+			"a/tools.toml": tool("[runner]\nown_folder = \"m-a\"\n"),
+			"b/tools.toml": tool("[runner]\nown_folder = \"zz-b\"\n"),
+			"n/tools.toml": tool(""),
+		})
+		want := []string{"[runner] own_folder is declared in " + string(side) + "/tools/a and in " + string(side) + "/tools/b - keep one"}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: messages:\n%s\nwant\n%s", side, strings.Join(got, "\n"), strings.Join(want, "\n"))
+		}
 	}
 }

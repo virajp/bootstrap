@@ -119,6 +119,11 @@ func (s Source) openRepo() (*Index, error) {
 		own = "zz-repo"
 	}
 	if late := firstFrom(folders, own); late != "" {
+		if len(owners) > 0 {
+			// A second owner of own_folder makes <own> uncertain: name the
+			// owners first.
+			return x, Problems(owners)
+		}
 		return x, lateFolder(shown, late, own)
 	}
 	cats, probs := s.ReadCategories()
@@ -133,9 +138,21 @@ func (s Source) openRepo() (*Index, error) {
 	if !ok {
 		names = EnvNames
 	}
+	// A tool that declares env_names or main_env with a value that is not
+	// valid leaves no main env: the check of default_envs then waits for
+	// the problems of that tool.
+	checkMain := x.MainEnvOwner != "" && x.EnvNamesOwner != ""
+	if !checkMain {
+		checkMain = true
+		for _, tool := range x.Names {
+			if raw := x.Manifests[tool].Raw; raw.Has("env_names") || raw.Has("main_env") {
+				checkMain = false
+			}
+		}
+	}
 	for _, tool := range x.Names {
 		m := x.Manifests[tool]
-		if !oneOf(main, m.DefaultEnvs) {
+		if checkMain && !oneOf(main, m.DefaultEnvs) {
 			probs = append(probs, fail.New(fail.Usage, "default_envs of %s/%s/tools.toml has no %s - each tool must be in %s, for example default_envs = [\"%s\"]", shown, tool, main, main, strings.Join(names, "\", \"")))
 			return x, Problems(probs)
 		}
@@ -357,6 +374,9 @@ func (s Source) openMacos() (*Index, error) {
 		own = "zz-macos"
 	}
 	if late := firstFrom(x.Names, own); late != "" {
+		if len(owners) > 0 {
+			return x, Problems(owners)
+		}
 		return x, lateFolder(shown, late, own)
 	}
 	cats, probs := s.ReadCategories()
