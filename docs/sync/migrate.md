@@ -64,6 +64,7 @@ into `.config/bootstrap/`.
 | `[tools.claude]`, or stackgen copies in `.claude/skills/` or `.claude/hooks/npm-normalize.sh`                                            | M62, before the next sync.                                                                                                                                 |
 | A CI job or a hook that passes a gate although its tool did not install, or a `code:sec --staged` hook that scans nothing                | M63, after the sync.                                                                                                                                       |
 | A task in a task group folder without `NN-` and without `_`, which a `#MISE depends` line runs                                           | M64, after the release.                                                                                                                                    |
+| The `rust` tool and a `Cargo.toml`                                                                                                       | M65, after the sync.                                                                                                                                       |
 
 **WARNING:** Do not delete a file before you move its repository-owned
 content. The sync never restores repository content.
@@ -1971,3 +1972,28 @@ Do these steps in each repository:
    example `test/go.py` to `test/10-go.py`, and remove its task from the
    `#MISE depends` line, so it does not run two times.
 4. Run `bootstrap check` again. Commit the renamed files.
+
+## M65: The `rust` tool upgrades the crates
+
+The `rust` tool has the new task `setup:deps:55-rust`, and the mise tool
+cargo-edit (`cargo:cargo-edit`, in dev and ci). The sync writes both only
+when it finds a `Cargo.toml`. `mise run setup` now fetches the crates of each
+workspace with `cargo fetch --locked`, and `mise run setup --upgrade` upgrades
+them with `cargo upgrade --incompatible`, also to a new major version. See
+[`tools/rust.md`](tools/rust.md) ("Tasks").
+
+A repository can fail where it passed before: a workspace root without a
+`Cargo.lock` stops `mise run setup`. cargo-edit has no prebuilt binary, so
+mise compiles it from source. In CI without a mise cache, this adds some
+minutes to each run.
+
+Do these steps in each repository that selects `rust` and has a `Cargo.toml`:
+
+1. Run `mise run setup:configs`, then `mise install`.
+2. If the repository has an own task that fetches or upgrades the crates, for
+   example `setup:deps:rust`, remove it. `setup:deps:55-rust` replaces it.
+3. Run `mise run setup`. If it stops because a workspace root has no
+   `Cargo.lock`, run `mise run setup --upgrade` one time, then commit each new
+   `Cargo.lock`.
+4. If CI runs `mise install` with no cache, add a cache of the mise install
+   folder, or accept the longer run.

@@ -589,6 +589,7 @@ This table has the mise tools of `repo/tools/` now.
 | `python`      | `pipx:pyrefly`                         | `latest`              | dev, ci | `python`, `uv`                           | `requires_found` (`pyproject.toml`). The server `pyrefly`                                                  |
 | `rust`        | `core:rust`                            | `latest`              | dev, ci |                                          | `profile = "default"`                                                                                      |
 | `rust`        | `zola`                                 | `latest`              | dev, ci |                                          |                                                                                                            |
+| `rust`        | `cargo:cargo-edit`                     | `latest`              | dev, ci | `core:rust`, `zola`                      | `requires_found` (`Cargo.toml`)                                                                            |
 | `rust`        | `aqua:rust-lang/rust-analyzer`         | `latest`              | dev     |                                          | In `[mise_env.dev.tools]`. The server `rust-analyzer`                                                      |
 | `swift`       | `swiftlint`                            | `latest`              | dev, ci |                                          | `mise_env` (`os` in `ci`)                                                                                  |
 
@@ -759,6 +760,7 @@ dispatcher prints one line and exits 0. To test a member, run
 | `kotlin`      | `setup:deps:30-kotlin`, `code:format:30-ktlint`, `code:lint:30-detekt`                                                                                                                                           |
 | `node`        | `setup:deps:40-node`                                                                                                                                                                                             |
 | `python`      | `setup:deps:50-python`, `code:lint:70-ruff`, `code:lint:50-pyrefly`, `code:lint:90-uv`                                                                                                                           |
+| `rust`        | `setup:deps:55-rust`                                                                                                                                                                                             |
 | `swift`       | `setup:deps:60-swift`, `code:format:50-swift-format`, `code:lint:80-swiftlint`, `test:golden:40-swift`                                                                                                           |
 | `vscode`      | `setup:vscode`                                                                                                                                                                                                   |
 
