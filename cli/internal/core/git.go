@@ -186,11 +186,32 @@ func BranchExists(root, b string) bool {
 	return false
 }
 
+// DirtyRepo gives each path of the work tree of <root> that has changes that
+// are not committed, without the changes of its submodules and the paths of
+// <skip>. A folder that is not in a work tree gives nothing.
+func DirtyRepo(root string, skip map[string]bool) []string {
+	top, ok := Toplevel(root)
+	if !ok {
+		return nil
+	}
+	if r, err := filepath.EvalSymlinks(top); err == nil {
+		top = r
+	}
+	var out []string
+	for p := range statusSet(top, "--ignore-submodules=all") {
+		if abs := filepath.Join(top, p); !skip[abs] {
+			out = append(out, abs)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
 // statusSet gives the paths with changes that are not committed in the work
-// tree <top>, relative to it.
-func statusSet(top string) map[string]bool {
+// tree <top>, relative to it. <extra> are more flags of git status.
+func statusSet(top string, extra ...string) map[string]bool {
 	set := map[string]bool{}
-	out, ok := Git("-C", top, "status", "--porcelain=v1", "-z", "--untracked-files=all")
+	out, ok := Git(append([]string{"-C", top, "status", "--porcelain=v1", "-z", "--untracked-files=all"}, extra...)...)
 	if !ok {
 		return set
 	}

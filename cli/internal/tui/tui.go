@@ -110,7 +110,11 @@ type Model struct {
 	// Apply until a key, or nil.
 	review  *review
 	applied *applied
-	tick    int // The ticks since the cursor moved: the scroll of its text.
+	// readOnly is read-only mode: a target had changes that are not
+	// committed at the start (startDirty), and the user continued.
+	readOnly   bool
+	startDirty []string
+	tick       int // The ticks since the cursor moved: the scroll of its text.
 }
 
 // tickInterval is the time of one step of the scroll of a long text.
@@ -222,6 +226,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.phase = ready
 		m.refreshTools()
 		m.refreshPacks()
+		m.checkStart(m.state.Side)
 		return m, m.tickCmd()
 	case tickMsg:
 		m.tick++
@@ -276,6 +281,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 // mainKey handles a key of the main screen.
 func (m *Model) mainKey(msg tea.KeyPressMsg) tea.Cmd {
+	if m.refused(msg) {
+		return nil
+	}
 	t := m.tabs[m.cur]
 	if m.cur == toolsTab {
 		if cmd, done := m.toolsKey(msg); done {
@@ -356,7 +364,7 @@ func (m *Model) quit() tea.Cmd {
 // each key, with the full view of the help component (D4).
 func (m *Model) helpModal() *modal {
 	var body []line
-	for _, l := range strings.Split(m.help.FullHelpView(m.keys.keysFor(m.cur).FullHelp()), "\n") {
+	for _, l := range strings.Split(m.help.FullHelpView(m.keys.keysFor(m.cur, m.readOnly).FullHelp()), "\n") {
 		body = append(body, line{{text: l, raw: true}})
 	}
 	return &modal{
@@ -460,9 +468,13 @@ func (m *Model) screen() []line {
 	out = append(out, line{styled(strings.Repeat("─", lw)+"┴"+strings.Repeat("─", rw), stDim)})
 	out = append(out, t.bottomLines(m.lay.w, m.lay.bottom)...)
 	out = append(out, line{styled(strings.Repeat("─", m.lay.w), stDim)})
-	keys := append(m.applyKey(), text("  "), seg{text: m.help.ShortHelpView(m.keys.keysFor(m.cur).ShortHelp()), raw: true})
+	keys := append(m.applyKey(), text("  "), seg{text: m.help.ShortHelpView(m.keys.keysFor(m.cur, m.readOnly).ShortHelp()), raw: true})
 	if m.cur == toolsTab && m.search {
-		keys = line{styled("type to search  ↑↓ move  space select  esc close search", stDim)}
+		hint := "type to search  ↑↓ move  space select  esc close search"
+		if m.readOnly {
+			hint = "type to search  ↑↓ move  esc close search"
+		}
+		keys = line{styled(hint, stDim)}
 	}
 	out = append(out, append(line{text(" ")}, keys...))
 	return out
@@ -472,6 +484,9 @@ func (m *Model) screen() []line {
 // bright green when the change list has a change, else dim, as r then does
 // nothing.
 func (m *Model) applyKey() line {
+	if m.readOnly {
+		return line{styled("read-only", stLock)}
+	}
 	h := m.keys.Review.Help()
 	st := stDim
 	if m.changes() > 0 {

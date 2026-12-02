@@ -40,11 +40,16 @@ func (k keyMap) FullHelp() [][]key.Binding {
 
 // keysFor gives the keys of the tab <tab>: on the Detected tab, space
 // accepts a proposal and a accepts all of them; e is a key of the Tools tab.
-func (k keyMap) keysFor(tab int) keyMap {
-	k.Edit.SetEnabled(tab == toolsTab)
+// Read-only mode <ro> has no key that changes the change list, and no r.
+func (k keyMap) keysFor(tab int, ro bool) keyMap {
+	k.Edit.SetEnabled(tab == toolsTab && !ro)
 	if tab == detectedTab {
 		k.Space.SetHelp("space", "accept")
-		k.AcceptAll.SetEnabled(true)
+		k.AcceptAll.SetEnabled(!ro)
+	}
+	if ro {
+		k.Space.SetEnabled(false)
+		k.Review.SetEnabled(false)
 	}
 	return k
 }

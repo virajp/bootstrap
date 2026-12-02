@@ -441,6 +441,16 @@ questions of the command line never ask under the TUI. Apply applies the
 clean-target rule: it names each dirty target, writes nothing, and keeps the
 change list.
 
+At the start, the TUI examines the work tree of the repository: on the repo
+side, the repository of the values; on the Mac, the backup clone. It does not
+examine the changes of a submodule or the values files. A change that is not
+committed opens the dialog "Not committed", which names each such file and
+asks "Continue in read-only mode? [y/N]". `y` opens the TUI in read-only mode,
+and each other key quits with code 0. Read-only mode shows the tabs, the
+search and the help, and refuses each key that changes the change list
+(`space`, `e`, `a`) and the review (`r`). The key line starts with
+`read-only`.
+
 - `tui` and `mac tui` take the flags of `migrate` and `mac migrate` except
   `--yes`, `--dry-run`, `--answer` and `--json`. They take no names.
   `mac tui` opens the fixed `macos.toml`.
