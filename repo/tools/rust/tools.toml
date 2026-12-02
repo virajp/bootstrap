@@ -1,8 +1,9 @@
-# Rust and the zola site generator.
+# Rust and the zola site generator. In a repository with a Cargo.toml, also
+# cargo-edit and setup:deps:55-rust.
 category = "languages"
 default_envs = [ "dev", "ci" ]
 depends = []
-description = "Rust and the zola site generator."
+description = "Rust and the zola site generator. In a repository with a Cargo.toml, also cargo-edit and setup:deps:55-rust."
 root_only = false
 summary = "Rust and the zola site generator"
 
@@ -28,6 +29,14 @@ version = "latest"
 envs = [ "dev", "ci" ]
 version = "latest"
 
+# cargo upgrade, for setup:deps:55-rust, only when requires_found finds a
+# Cargo.toml. Not in the mise registry, and no prebuilt binary: the cargo
+# backend compiles it with the Rust of mise.
+[mise.tools."cargo:cargo-edit"]
+envs = [ "dev", "ci" ]
+requires_found = [ "Cargo.toml" ]
+version = "latest"
+
 # The language server is for an editor, so it is in dev only. As a
 # [mise_env.dev] entry, it does not stop the rust tool in ci.
 [mise_env.dev.tools."aqua:rust-lang/rust-analyzer"]
@@ -38,3 +47,9 @@ version = "latest"
 command = "rust-analyzer"
 extensions = { ".rs" = "rust" }
 source = "aqua:rust-lang/rust-analyzer"
+
+# The task files of the tool, below tasks/. The key is the path below
+# .config/mise/tasks/.
+[tasks."setup/deps/55-rust.py"]
+requires_found = [ "Cargo.toml" ]
+source = "setup-deps-rust.py"
