@@ -27,7 +27,21 @@ in `[mise_env.dev.tools]`.
 `setup:configs` (`setup/configs/_default.py`) has
 `github:virajp/bootstrap` in its one `# MISE tools={...}` line, so it runs
 also before the first sync. With `BOOTSTRAP_BIN` set, it runs that file in place
-of the `bootstrap` of mise. Its order is:
+of the `bootstrap` of mise.
+
+Without `BOOTSTRAP_BIN`, the task upgrades the engine once, before the first
+sync and after the clean check of step 1. It prints the header
+`Upgrading the bootstrap engine ...` and runs
+`mise upgrade --yes --inactive github:virajp/bootstrap`, also with
+`--dry-run`, and one time for the root and its members. `--inactive` upgrades
+the engine also where no mise config requests it, for example before the first
+sync. The upgrade removes the old version, which can be on the PATH of the
+task, so the task finds the engine again with `mise which bootstrap`. A failed
+upgrade, for example offline, prints a warning, and the sync runs with the
+installed engine: the [version check](cli.md#the-version-check) still stops a
+sync that needs a newer one.
+
+Its order is:
 
 1. Without `--dry-run`, it stops with exit 1 when the root, or a selected
    member with `.config/bootstrap/`, has uncommitted or untracked files. It

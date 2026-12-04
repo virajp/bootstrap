@@ -82,7 +82,16 @@ mise run updateall:configs --verbose      # list each file
    with code 2.
 2. It stops a nested run with code 2.
 3. It does the cleanup of the old Mac cache. See below.
-4. It runs `bootstrap mac sync` with the flags, or `$BOOTSTRAP_BIN mac sync`.
+4. Without `BOOTSTRAP_BIN`, it upgrades the engine. It prints
+   `Upgrading the bootstrap engine ...` and runs
+   `mise upgrade --yes --inactive github:virajp/bootstrap`, also with
+   `--dry-run`. `--inactive` upgrades the engine also where no mise config
+   requests it. The upgrade removes the old version, so the task finds the
+   engine again with `mise which bootstrap`. A failed upgrade, for example
+   offline, prints a warning, and the sync runs with the installed engine:
+   the [version check](cli.md#the-version-check) still stops a sync that
+   needs a newer one. Without mise on PATH, it warns and skips the upgrade.
+5. It runs `bootstrap mac sync` with the flags, or `$BOOTSTRAP_BIN mac sync`.
    The exit code of the engine, exit 4 too, is the exit code of the task.
 
 The old Mac cache `${XDG_CACHE_HOME:-~/.cache}/macos-setup/` is gone. The task

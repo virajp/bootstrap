@@ -174,7 +174,9 @@ This file holds the instructions. Each rule of the sync has one place in
   shows each setting of the CLI and its source. See
   [The config file](../design/cli.md#the-config-file).
 - When `bootstrap` is older than the version that the clone needs, it stops.
-  Upgrade it with `mise use -g github:virajp/bootstrap`.
+  Upgrade it with `mise use -g github:virajp/bootstrap`. `setup:configs`
+  upgrades it before each sync, so this stop comes only from a direct
+  `bootstrap` command or from a failed upgrade.
 
 ## An empty repository
 
