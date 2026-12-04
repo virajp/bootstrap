@@ -540,6 +540,53 @@ func caseEntryVerbose(c *mcase) {
 	c.lacks("| Total ")
 }
 
+// entryFakeMise puts a fake mise first on PATH, without BOOTSTRAP_BIN: it
+// records `mise upgrade` in upgrade.log and exits with UPGRADE_FAIL, else 0,
+// and `mise which bootstrap` gives the engine of the test. It passes each
+// other call to the mise shim. It returns the path of the log.
+func (c *mcase) entryFakeMise() string {
+	bin := filepath.Join(c.dir, "fake", ".local", "bin")
+	log := filepath.Join(c.dir, "upgrade.log")
+	harness.WriteFile(c.t, filepath.Join(bin, "mise"), `#!/usr/bin/env bash
+if [[ ${1:-} == upgrade ]]; then
+  printf '%s\n' "$*" >> "$UPGRADE_LOG"
+  exit "${UPGRADE_FAIL:-0}"
+fi
+if [[ ${1:-} == which && ${2:-} == bootstrap ]]; then
+  printf '%s\n' "$ENGINE"
+  exit 0
+fi
+exec "$HARNESS_SHIM" "$@"
+`)
+	if err := os.Chmod(filepath.Join(bin, "mise"), 0o755); err != nil {
+		c.t.Fatal(err)
+	}
+	c.prependPath(bin)
+	c.setEnv("BOOTSTRAP_BIN", "ENGINE="+harness.Bin, "UPGRADE_LOG="+log,
+		"HARNESS_SHIM="+filepath.Join(harness.ShimDir, "mise"))
+	return log
+}
+
+func caseEntryUpgrade(c *mcase) {
+	c.entrySetup()
+	log := c.entryFakeMise()
+	c.entryReal()
+	c.exit(0)
+	c.check("one upgrade before the sync", catT(log) == "upgrade --yes --inactive github:virajp/bootstrap")
+	c.has("Upgrading the bootstrap engine ...")
+	c.has("done: 5/5 files in sync")
+}
+
+func caseEntryUpgradeFails(c *mcase) {
+	c.entrySetup()
+	c.entryFakeMise()
+	c.setEnv("UPGRADE_FAIL=1")
+	c.entryReal()
+	c.exit(0)
+	c.has("mise upgrade failed (exit 1): the sync runs with the installed engine")
+	c.has("done: 5/5 files in sync")
+}
+
 func caseEntryLockWait(c *mcase) {
 	c.entrySetup()
 	c.mkdir(c.lock)

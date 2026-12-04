@@ -1029,8 +1029,12 @@ mise installs into `~/Applications`. The place of `macos.toml` is fixed, at
   It is in this tool, because each Mac must have it.
 - **Entry of the Mac sync:** `updateall:configs` runs `bootstrap mac sync`,
   with the flags `--dry-run`, `--no-bootstrap` and `--verbose`, and exits
-  with its code. `BOOTSTRAP_BIN`, a local build, replaces the `bootstrap` of
-  mise. `updateall` upgrades the Mac. It does these steps, in this order:
+  with its code. Before the sync, it upgrades the engine with
+  `mise upgrade --yes --inactive github:virajp/bootstrap`, also with
+  `--dry-run`. A failed upgrade prints a warning, and the sync runs with the
+  installed engine. `BOOTSTRAP_BIN`, a local build, replaces the `bootstrap` of
+  mise and gets no upgrade. `updateall` upgrades the Mac. It does these steps,
+  in this order:
 
   1. `mise self-update`.
   2. `updateall:configs`. On exit 4 it stops with exit 4, and on another

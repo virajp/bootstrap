@@ -43,8 +43,19 @@ printf '%s\n' "sync${sub:+ $sub}${2:+ $2}${BOOTSTRAP_MEMBER:+ member=$BOOTSTRAP_
 // task file of the folder, with the PATH of LAND_PATH, which has no gh, glab
 // and pre-commit: so the landing makes no request and runs no hook. As mise
 // does, it sets MISE_ORIGINAL_CWD to the folder of the caller, not to
-// <folder>. It passes each other call to the mise shim of the harness.
+// <folder>. It records `mise upgrade` in UPGRADE_LOG and exits with
+// UPGRADE_FAIL, else 0, so no case upgrades the real engine; `mise which
+// bootstrap` gives the fake engine of its own folder. It passes each other
+// call to the mise shim of the harness.
 const fakeMise = `#!/usr/bin/env bash
+if [[ ${1:-} == upgrade ]]; then
+  printf '%s\n' "$*" >> "$UPGRADE_LOG"
+  exit "${UPGRADE_FAIL:-0}"
+fi
+if [[ ${1:-} == which && ${2:-} == bootstrap ]]; then
+  printf '%s\n' "$(dirname -- "$0")/bootstrap"
+  exit 0
+fi
 if [[ ${1:-} == run && ${2:-} == --cd && ${4:-} == git:merge:* ]]; then
   export MISE_ORIGINAL_CWD="$PWD"
   cd "$3" || exit 1
@@ -58,9 +69,10 @@ const defaultMembers = `{"sub":{"folder":"sub","type":"submodule"}}`
 
 // configsRun is one run of setup:configs with the fake engine.
 type configsRun struct {
-	code   int
-	log    string
-	synced string
+	code    int
+	log     string
+	synced  string
+	upgrade string // the mise upgrade calls, one for each line
 }
 
 // configsEnv holds the rendered task and the fake engine of the test.
@@ -113,11 +125,12 @@ func (e configsEnv) runAfter(t *testing.T, path bool, change, after func(root st
 	env = harness.SetEnv(env, "HARNESS_MISE="+filepath.Join(harness.ShimDir, "mise"), "LAND_PATH="+landPath(env))
 	env = harness.SetEnv(env, "FAKE_MEMBERS="+defaultMembers, "MISE_PROJECT_ROOT="+root,
 		"PATH="+e.binDir+":"+harness.GetEnv(env, "PATH"),
-		"SYNC_OUT="+out, "SYNC_ROOT="+root)
+		"SYNC_OUT="+out, "SYNC_ROOT="+root, "UPGRADE_LOG="+filepath.Join(dir, "upgrade.log"))
 	env = harness.SetEnv(env, kv...)
 	cmd := &harness.Cmd{Env: env, Args: pyTask(t, e.task)}
 	code, log := cmd.Run()
-	return configsRun{code: code, log: log, synced: strings.TrimRight(harness.ReadFile(out), "\n")}
+	return configsRun{code: code, log: log, synced: strings.TrimRight(harness.ReadFile(out), "\n"),
+		upgrade: strings.TrimRight(harness.ReadFile(filepath.Join(dir, "upgrade.log")), "\n")}
 }
 
 // landPath is the PATH of <env> without each folder that has gh, glab or
@@ -216,6 +229,36 @@ func TestSetupConfigs(t *testing.T) {
 		if !strings.Contains(r.log, "Syncing sub ...") {
 			harness.Fail(t, name+": no header for sub", r.log)
 		}
+	})
+
+	// Without BOOTSTRAP_BIN, the task upgrades the engine of mise once, before
+	// the first sync, also for the members.
+	t.Run("setup:configs upgrades the engine before the sync", func(t *testing.T) {
+		t.Parallel()
+		name := "setup:configs upgrades the engine before the sync"
+		r := e.run(t, true, nil, "usage_all=true")
+		r.check(t, name, 0, both)
+		harness.Check(t, name+": one upgrade", r.upgrade == "upgrade --yes --inactive github:virajp/bootstrap", r.upgrade)
+		checkLog(t, name, r.log, true, "Upgrading the bootstrap engine ...")
+	})
+
+	// A failed upgrade warns, and the sync runs with the installed engine.
+	t.Run("setup:configs, a failed upgrade", func(t *testing.T) {
+		t.Parallel()
+		name := "setup:configs, a failed upgrade"
+		r := e.run(t, true, nil, "UPGRADE_FAIL=1")
+		r.check(t, name, 0, "sync")
+		checkLog(t, name, r.log, true, "mise upgrade failed (exit 1): the sync runs with the installed engine")
+	})
+
+	// BOOTSTRAP_BIN, a local build, gets no upgrade.
+	t.Run("setup:configs with BOOTSTRAP_BIN upgrades nothing", func(t *testing.T) {
+		t.Parallel()
+		name := "setup:configs with BOOTSTRAP_BIN upgrades nothing"
+		r := e.run(t, false, nil)
+		r.check(t, name, 0, "sync")
+		harness.Check(t, name+": no upgrade", r.upgrade == "", r.upgrade)
+		checkLog(t, name, r.log, false, "Upgrading the bootstrap engine ...")
 	})
 
 	// A member of the old form, with no .config/bootstrap/, is skipped with a

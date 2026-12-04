@@ -213,6 +213,8 @@ func TestMac(t *testing.T) {
 		{"entry clone: a non-empty non-git folder", caseEntryCloneNotGit},
 		{"entry clone: an origin that cannot be cloned", caseEntryCloneFails},
 		{"entry flags: --verbose", caseEntryVerbose},
+		{"entry engine: the task upgrades the engine of mise first", caseEntryUpgrade},
+		{"entry engine: a failed upgrade warns, and the sync runs", caseEntryUpgradeFails},
 		{"entry lock: a run waits for a live holder, then takes over", caseEntryLockWait},
 		{"entry lock: a lock whose pid is dead", caseEntryLockDead},
 		{"entry engine: a VERSION that is not MAJOR.MINOR.PATCH", caseEntryBadVersion},

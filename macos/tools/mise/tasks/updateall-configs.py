@@ -138,6 +138,35 @@ def legacy_cleanup():
     pass
 
 
+def log_warn(msg):
+  """A warning line: a glyph when styled, else [WARN]."""
+  print(f"⚠ {msg}" if styled() else f"[WARN] {msg}", file=sys.stderr, flush=True)
+
+
+def upgrade_engine():
+  """Upgrades the bootstrap of mise to its latest release before the sync, and
+  returns the path of the engine. BOOTSTRAP_BIN, a local build, gets no
+  upgrade. A failed upgrade, for example offline, prints a warning, and the
+  sync runs with the installed engine: its version check still stops a sync
+  that needs a newer one."""
+  if env("BOOTSTRAP_BIN"):
+    return env("BOOTSTRAP_BIN")
+  mise = shutil.which("mise")
+  if not mise:
+    log_warn("mise is not on PATH: the sync runs with the installed engine")
+    return "bootstrap"
+  log("Upgrading the bootstrap engine ...")
+  rc = subprocess.run([mise, "upgrade", "--yes", "--inactive", "github:virajp/bootstrap"], check=False).returncode
+  if rc != 0:
+    log_warn(f"mise upgrade failed (exit {rc}): the sync runs with the installed engine")
+  # The upgrade removes the old version, which can be on the PATH of this task,
+  # so mise finds the binary again.
+  found = subprocess.run(
+    [mise, "which", "bootstrap"], check=False, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True
+  )
+  return found.stdout.strip() if found.returncode == 0 and found.stdout.strip() else "bootstrap"
+
+
 def main():
   args = parse_args(sys.argv[1:])
 
@@ -154,7 +183,7 @@ def main():
 
   # The exit code of bootstrap is the exit code of this task, exit 4 (open a
   # new terminal) too.
-  engine = env("BOOTSTRAP_BIN") or "bootstrap"
+  engine = upgrade_engine()
   try:
     rc = subprocess.run([engine, "mac", "sync", *args], check=False).returncode
   except OSError as e:

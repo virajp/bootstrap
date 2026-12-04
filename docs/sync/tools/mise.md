@@ -145,6 +145,11 @@ for `test`, `test:e2e` and `test:golden`, for example
 `bootstrap` 4.0.0 or newer: without an engine that answers, they stop with
 code 2. A member that is not on the machine is skipped with a warning.
 
+Before the first sync, `setup:configs` upgrades the engine with
+`mise upgrade --yes --inactive github:virajp/bootstrap`, also with
+`--dry-run`. With `BOOTSTRAP_BIN`, a local build, it upgrades nothing. A failed
+upgrade prints a warning, and the sync runs with the installed engine.
+
 `setup:configs` lands each sync as a change of its own. It stops with exit 1
 when the repository, or a selected member, has uncommitted or untracked files,
 before it changes a repository. In each repository, it fetches `origin`, and
