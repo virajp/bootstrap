@@ -6,7 +6,7 @@
 # dependencies = []
 # ///
 # MISE description="Release bootstrap (local) with its task p:cli:local"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 # USAGE flag "--dry-run" help="print what the release does, and change nothing"
 
 # The task of [release.bootstrap.local] in .config/bootstrap/repo.toml.

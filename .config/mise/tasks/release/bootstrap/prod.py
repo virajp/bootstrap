@@ -6,7 +6,7 @@
 # dependencies = []
 # ///
 # MISE description="Release bootstrap (prod): bump, land and tag it"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 # USAGE flag "--push" help="also push the tag, and watch its workflow"
 # USAGE flag "--dry-run" help="print what the release does, and change nothing"
 
