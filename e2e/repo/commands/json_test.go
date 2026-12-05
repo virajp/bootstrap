@@ -223,7 +223,7 @@ func TestLspPins(t *testing.T) {
 		Call: lspJSON, Message: `"command":"lsp","ok":true`,
 		Check: func(c *rc.Case) {
 			c.CheckThat("lsp --json: the pyrefly entry", lspJq(c,
-				`.data.servers.pyrefly == {"command":"mise","args":["x","--","pyrefly","lsp"],"extensionToLanguage":{".py":"python",".pyi":"python"}}`))
+				`.data.servers.pyrefly == {"command":"mise","args":["x","--","pyrefly","lsp"],"extensionToLanguage":{".py":"python",".pyi":"python"},"initializationOptions":{"pyrefly":{"configPath":".config/pyrefly.toml"}}}`))
 			c.CheckThat("lsp --json: the checks of pyrefly", lspJq(c,
 				`.data.checks.pyrefly == {"command":"pyrefly","source":"pipx:pyrefly"}`))
 		}})

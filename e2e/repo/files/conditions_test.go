@@ -21,7 +21,7 @@ func nodeSeedExists(c *rc.Case) { consumerFile(c, "pnpm-workspace.yaml", nodeOwn
 
 func checkSeedKept(c *rc.Case) {
 	c.CheckThat("a seed that exists: kept seed", c.LogHas("kept seed  "+c.Path("pnpm-workspace.yaml")))
-	c.CheckThat("a seed that exists: no skip seed", c.LogLacks("skip seed"))
+	c.CheckThat("a seed that exists: no skip seed", c.LogLacks("skip seed  "+c.Path("pnpm-workspace.yaml")))
 	checkExact(c, "a seed that exists: not changed", c.Path("pnpm-workspace.yaml"), nodeOwnSeed+"\n")
 }
 
@@ -51,6 +51,17 @@ func TestSeeds(t *testing.T) {
 		Check: func(c *rc.Case) {
 			c.CheckThat("the aube seed: written", notEmpty(c.Path("aube-workspace.yaml")))
 			c.CheckThat("the aube seed: no pnpm seed", !exists(c.Path("pnpm-workspace.yaml")))
+		}})
+	// The python tool: the seed .config/pyrefly.toml with a pyproject.toml,
+	// the gate passes it with -c, and VS Code gets its path in the shared
+	// settings.json of the vscode tool.
+	rc.Run(t, rc.Spec{Name: "the pyrefly seed, its requires_found present", Values: pythonValues + "\n[tools.vscode]",
+		Args: realRun, Change: func(c *rc.Case) { consumerFile(c, "pyproject.toml") },
+		Check: func(c *rc.Case) {
+			c.CheckThat("the pyrefly seed: written", rc.FileHas(c.Path(".config/pyrefly.toml"), `preset = "strict"`))
+			c.CheckThat("the pyrefly seed: the gate passes it", rc.FileHas(c.Path(gate), `"-c", ".config/pyrefly.toml"`))
+			c.CheckThat("the pyrefly seed: the VS Code key",
+				rc.FileHas(c.Path(".vscode/settings.json"), `"python.pyrefly.configPath": ".config/pyrefly.toml"`))
 		}})
 	rc.Run(t, rc.Spec{Name: "a seed, its requires_found absent", Values: fixtureValues,
 		Change: func(c *rc.Case) {

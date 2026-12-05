@@ -27,8 +27,11 @@ code = "command code --profile \"$REPO_NAME\" {{config_root | dirname | dirname 
 mode = "merge"
 source = ".vscode/extensions.json.merge.toml"
 
+# A shared file: a value that the user sets stays, and each selected tool can
+# add its keys in [[contributes_items.vscode.".vscode/settings.json".item]].
 [files.".vscode/settings.json"]
-source = ".vscode/settings.json"
+mode = "merge"
+source = ".vscode/settings.json.merge.toml"
 
 # The task files of the tool, below tasks/. The key is the path below
 # .config/mise/tasks/.

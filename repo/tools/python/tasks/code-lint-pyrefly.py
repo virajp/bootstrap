@@ -40,11 +40,13 @@ try:
     sys.exit(0)
 
   helpers.print_header("Type checking the Python files with pyrefly ...")
-  # pyrefly finds the config of each file. xargs gives the list to the tool,
-  # as each gate does.
+  # The config is the seed .config/pyrefly.toml of the python tool. xargs gives
+  # the list to the tool, as each gate does.
   with open(listing, "rb") as f:
     files = f.read().replace(b"\n", b"\0")
-  result = subprocess.run(["xargs", "-0", "mise", "x", "--", "pyrefly", "check"], input=files, check=False)
+  result = subprocess.run(
+    ["xargs", "-0", "mise", "x", "--", "pyrefly", "check", "-c", ".config/pyrefly.toml"], input=files, check=False
+  )
   sys.exit(result.returncode)
 finally:
   os.remove(listing)

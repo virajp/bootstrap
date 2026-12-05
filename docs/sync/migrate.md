@@ -65,6 +65,7 @@ into `.config/bootstrap/`.
 | A CI job or a hook that passes a gate although its tool did not install, or a `code:sec --staged` hook that scans nothing                | M63, after the sync.                                                                                                                                       |
 | A task in a task group folder without `NN-` and without `_`, which a `#MISE depends` line runs                                           | M64, after the release.                                                                                                                                    |
 | The `rust` tool and a `Cargo.toml`                                                                                                       | M65, after the sync.                                                                                                                                       |
+| The `vscode` tool, or the `python` tool and a `pyproject.toml`                                                                           | M66, after the sync.                                                                                                                                       |
 
 **WARNING:** Do not delete a file before you move its repository-owned
 content. The sync never restores repository content.
@@ -1997,3 +1998,41 @@ Do these steps in each repository that selects `rust` and has a `Cargo.toml`:
    `Cargo.lock`.
 4. If CI runs `mise install` with no cache, add a cache of the mise install
    folder, or accept the longer run.
+
+## M66: The pyrefly config, and a shared `settings.json`
+
+The `python` tool ships the seed `.config/pyrefly.toml` (preset `strict`),
+only with a `pyproject.toml`. The gate `code:lint:50-pyrefly` passes it with
+`-c`, VS Code reads it through `python.pyrefly.configPath`, and `bootstrap lsp`
+gives it to the language server in `initializationOptions`. Before, pyrefly
+found no config of `bootstrap`, and without a `[tool.pyrefly]` table it used
+its `basic` preset, which reports only a few error kinds. See
+[`tools/python.md`](tools/python.md) ("The pyrefly config").
+
+`.vscode/settings.json` of the `vscode` tool is now a shared file, not a
+synced file: the sync adds each missing key, and a value of the repository
+stays. See [`tools/vscode.md`](tools/vscode.md). The new spec does not have
+`eslint.codeActionsOnSave.options` (`{}`) and
+`eslint.codeActionsOnSave.rules` (`null`), which are the defaults of the
+eslint extension. The sync does not remove them from an existing file.
+
+The tool needs the engine with `initialization_options` in the `[lsp]` table:
+`setup:configs` installs it.
+
+A repository can fail where it passed before: the `strict` preset reports more
+errors than `basic`.
+
+1. Run `mise run setup:configs`.
+2. In `.vscode/settings.json`, remove the two old lines
+   `// Synced from bootstrap: repo/tools/vscode/files/.vscode/settings.json. …`
+   and `// The next sync writes it again, …` below the `{`. The new shared
+   header above the `{` replaces them.
+3. If the repository has a `[tool.pyrefly]` table in a `pyproject.toml`, or a
+   `pyrefly.toml`, move its settings into `.config/pyrefly.toml`, then remove
+   the old table or file. Write each path relative to `.config/`, for example
+   `../src`. The gate, VS Code and the language server read only
+   `.config/pyrefly.toml`.
+4. Run `mise run code:lint:50-pyrefly --all`. Fix each new error, or set the
+   rules of `.config/pyrefly.toml` for the repository, for example a weaker
+   `preset` or an `[errors]` table.
+5. Commit the changed files.

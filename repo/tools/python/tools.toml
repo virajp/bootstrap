@@ -68,12 +68,30 @@ UV_NO_MANAGED_PYTHON = true
 UV_PYTHON_DOWNLOADS = "never"
 
 # The language server of the tool, for bootstrap lsp and code:lsp:check:
-# pyrefly, from the pin above, so only with a pyproject.toml.
+# pyrefly, from the pin above, so only with a pyproject.toml. pyrefly lsp has
+# no config flag, so the editor gives the config in the initialize request.
+# The path is relative to the folder in which the editor starts the server.
 [lsp.pyrefly]
 args = [ "lsp" ]
 command = "pyrefly"
 extensions = { ".py" = "python", ".pyi" = "python" }
+initialization_options = { pyrefly = { configPath = ".config/pyrefly.toml" } }
 source = "pipx:pyrefly"
+
+# The files of the tool, below files/. The pyrefly config is a seed: the
+# repository tunes it. It comes with the pin and the gate, so only with a
+# pyproject.toml.
+[files.".config/pyrefly.toml"]
+mode = "seed"
+requires_found = [ "pyproject.toml" ]
+source = ".config/pyrefly.toml"
+
+# VS Code reads the same config. The key goes into the shared settings.json of
+# the vscode tool, and a value of the user stays.
+[[contributes_items.vscode.".vscode/settings.json".item]]
+kind = "key"
+path = [ "python.pyrefly.configPath" ]
+value = ".config/pyrefly.toml"
 
 # The task files of the tool, below tasks/. The key is the path below
 # .config/mise/tasks/.

@@ -1,7 +1,8 @@
 # The `vscode` tool
 
-The VS Code settings, and the shared `extensions.json` with the extensions of
-the selected tools. A member of the `base` pack that is not required:
+The shared VS Code settings, and the shared `extensions.json` with the
+extensions of the selected tools. A member of the `base` pack that is not
+required:
 `bootstrap migrate` writes its table in a new values file, and
 `bootstrap remove tool vscode` removes it.
 
@@ -22,12 +23,12 @@ and a `[tools.vscode]` table in a submodule stops the sync with code 2.
 
 ## What the tool ships
 
-| Path in the repository                     | Kind      | Use                                                               |
-| ------------------------------------------ | --------- | ----------------------------------------------------------------- |
-| `.vscode/settings.json`                    | Synced    | The shared editor settings. The sync replaces the file.           |
-| `.vscode/extensions.json`                  | Shared    | The extensions of this tool and of the selected tools. See below. |
-| `.config/mise/tasks/setup/vscode.py`       | Synced    | The task `setup:vscode`.                                          |
-| `.config/mise/conf.d/vscode/mise.dev.toml` | Generated | The mise config of this tool.                                     |
+| Path in the repository                     | Kind      | Use                                                                    |
+| ------------------------------------------ | --------- | ---------------------------------------------------------------------- |
+| `.vscode/settings.json`                    | Shared    | The editor settings of this tool and of the selected tools. See below. |
+| `.vscode/extensions.json`                  | Shared    | The extensions of this tool and of the selected tools. See below.      |
+| `.config/mise/tasks/setup/vscode.py`       | Synced    | The task `setup:vscode`.                                               |
+| `.config/mise/conf.d/vscode/mise.dev.toml` | Generated | The mise config of this tool.                                          |
 
 `.vscode/extensions.json` is a shared file. The sync renders the spec
 `files/.vscode/extensions.json.merge.toml`, then adds each missing extension
@@ -39,6 +40,19 @@ skip an extension of `bootstrap`, write an override in the values file:
 ```toml
 [tools.vscode.files.".vscode/extensions.json".recommendations]
 "usernamehw.errorlens" = { "$mode" = "remove" }
+```
+
+`.vscode/settings.json` is a shared file too. The sync renders the spec
+`files/.vscode/settings.json.merge.toml`, then adds each key that the file
+does not have, and the keys that each selected tool adds in
+`[[contributes_items.vscode.".vscode/settings.json".item]]`, for example
+`python.pyrefly.configPath` of the `python` tool. A value that the repository
+sets stays, also for a key of `bootstrap`. To remove or skip a key of
+`bootstrap`, write an override in the values file:
+
+```toml
+[tools.vscode.files.".vscode/settings.json"]
+"editor.tabSize" = { "$skip" = true }
 ```
 
 The merge rules are in [`docs/design/tools.md`](../../design/tools.md). The
@@ -73,7 +87,9 @@ None.
 ## Contributions
 
 None. Other tools contribute extensions to `.vscode/extensions.json` in
-`[contributes.vscode]`. Each tool file lists them.
+`[contributes.vscode]`, and keys to `.vscode/settings.json` in
+`[[contributes_items.vscode.".vscode/settings.json".item]]`. Each tool file
+lists them.
 
 ## Values
 
