@@ -1072,7 +1072,13 @@ mise installs into `~/Applications`. The place of `macos.toml` is fixed, at
   `upgrade:npm`, `upgrade:ai`, `cleanupDS`, `tailscale:daemon`) runs only
   when its task exists, else `updateall` prints one skip line. The
   `upgrade:*` tasks download and install the macOS updates and apply the
-  power profile. The aliases are `updateall`, `osx-upgrade`,
+  power profile. `upgrade:macos:download` first runs
+  `softwareupdate --install-rosetta`. When x86_64 code runs
+  (`arch -x86_64 /usr/bin/true`), this is an update of Rosetta 2, and a
+  failure gives a warning only, because `softwareupdate` exits 1 also when no
+  update is available. Else it is the install of Rosetta 2, and a failure
+  stops the task. Then the task downloads the macOS updates and runs
+  `mas upgrade`. The aliases are `updateall`, `osx-upgrade`,
   `cancelPrintJobs` and `listServices`.
 - **CLI:** `[mise.tools]` installs `github:virajp/bootstrap`, the CLI
   `bootstrap`. mise reads the release tags `bootstrap@X.Y.Z` as the

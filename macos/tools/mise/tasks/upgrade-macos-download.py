@@ -27,9 +27,22 @@ def run(*cmd):
     sys.exit(128 - rc if rc < 0 else rc)
 
 
+def rosetta_works():
+  """True when x86_64 code runs: Rosetta 2 is installed, or the Mac is Intel."""
+  return subprocess.run(["arch", "-x86_64", "/usr/bin/true"], check=False).returncode == 0
+
+
 def main():
   helpers.print_header("Installing Rosetta 2 ...")
-  run("softwareupdate", "--install-rosetta", "--agree-to-license")
+  rosetta = ("softwareupdate", "--install-rosetta", "--agree-to-license")
+  if rosetta_works():
+    # softwareupdate exits 1 also when no newer Rosetta 2 is available, and
+    # the installed Rosetta 2 works, so a failed update does not stop the task.
+    rc = subprocess.run(rosetta, check=False).returncode
+    if rc:
+      helpers.print_warn(f"Rosetta 2 update failed (exit {rc}): the task continues")
+  else:
+    run(*rosetta)
 
   helpers.print_header("Downloading macOS updates ...")
   run("softwareupdate", "--download", "--all")

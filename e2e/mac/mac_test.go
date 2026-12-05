@@ -225,6 +225,10 @@ func TestMac(t *testing.T) {
 		{"entry legacy: an existing manifest stays", caseEntryLegacyKeepManifest},
 		{"entry legacy: a live old lock keeps the old cache", caseEntryLegacyLive},
 		{"entry: no lock and no temp copy after each run", caseEntryLeftovers},
+
+		{"download: a current Rosetta 2 warns, and the downloads run", caseDownloadRosettaCurrent},
+		{"download: a missing Rosetta 2 is installed, then the downloads run", caseDownloadRosettaMissing},
+		{"download: a failed install of a missing Rosetta 2 stops the task", caseDownloadRosettaFails},
 	}
 	// The last line of the old task. The cleanup runs after the parallel
 	// cases.
