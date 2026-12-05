@@ -687,8 +687,9 @@ extensions. The last line counts the servers. With `--json`, `data` is
   prefix of `[runner]`: with `mise x --`, `command` is `mise`, `args` is
   `["x", "--", <command>, <args>…]`. Without `exec`, `command` and `args` are
   those of the server. `extensionToLanguage` is the
-  `extensions` table, and `startupTimeout` is `startup_timeout`, left out when
-  it is not set.
+  `extensions` table, `startupTimeout` is `startup_timeout`, and
+  `initializationOptions` is the `initialization_options` table. Each of the
+  two is left out when it is not set.
 - `checks` maps each server to `{"command", "source"}`: the command of its
   `[lsp]` table and its source. The task `code:lsp:check` reads it.
 

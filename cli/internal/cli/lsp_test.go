@@ -32,6 +32,7 @@ version = "latest"
 command = "pa"
 args = [ "lsp" ]
 extensions = { ".py" = "python", ".pyi" = "python" }
+initialization_options = { pa = { configPath = ".config/pa.toml" } }
 source = "pa"
 
 [lsp.da-lsp]
@@ -141,7 +142,7 @@ func TestLSPJSON(t *testing.T) {
 	writeFile(t, filepath.Join(root, "sub", "pyproject.toml"), "", 0o644)
 	code, out, _ = run("lsp", "--json")
 	servers, checks = lspJSON(t, readEnvelope(t, out).Data)
-	if code != fail.OK || string(servers["pa-lsp"]) != `{"command":"mise","args":["x","--","pa","lsp"],"extensionToLanguage":{".py":"python",".pyi":"python"}}` ||
+	if code != fail.OK || string(servers["pa-lsp"]) != `{"command":"mise","args":["x","--","pa","lsp"],"extensionToLanguage":{".py":"python",".pyi":"python"},"initializationOptions":{"pa":{"configPath":".config/pa.toml"}}}` ||
 		checks["pa-lsp"] != (lspCheck{"pa", "pa"}) || len(servers) != 3 {
 		t.Errorf("with pyproject.toml: code %d, servers %v, checks %v", code, servers, checks)
 	}

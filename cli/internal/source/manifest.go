@@ -65,6 +65,9 @@ type LSPServer struct {
 	Extensions map[string]string
 	// StartupTimeout is startup_timeout in milliseconds, or 0 when unset.
 	StartupTimeout int64
+	// InitOptions is initialization_options, the options that the editor
+	// sends in the initialize request, as plain JSON values; nil when unset.
+	InitOptions map[string]any
 	// Source is the mise tool of the same tool that provides the command, or
 	// "host".
 	Source string
@@ -408,7 +411,8 @@ func (m *Manifest) repoLines() error {
 // lspLines reads the [lsp.<server>] tables into m.LSP, and adds a "bad" line
 // for each wrong shape: a table needs command (one word), extensions (a
 // table of ".<ext>" = "<language id>", not empty) and source (a string), and
-// can have args (a list of strings) and startup_timeout (an integer above 0).
+// can have args (a list of strings), startup_timeout (an integer above 0) and
+// initialization_options (a table).
 func (m *Manifest) lspLines(add func(field, a, b, c string)) {
 	t := m.Raw
 	if !t.Has("lsp") {
@@ -430,9 +434,9 @@ func (m *Manifest) lspLines(add func(field, a, b, c string)) {
 		srv := LSPServer{Name: name, Args: []string{}, Extensions: map[string]string{}}
 		for _, k := range e.Keys() {
 			switch k {
-			case "command", "args", "extensions", "startup_timeout", "source":
+			case "command", "args", "extensions", "startup_timeout", "initialization_options", "source":
 			default:
-				bad(k + " is not a key of a server - the keys are command, args, extensions, startup_timeout and source")
+				bad(k + " is not a key of a server - the keys are command, args, extensions, startup_timeout, initialization_options and source")
 				good = false
 			}
 		}
@@ -485,6 +489,15 @@ func (m *Manifest) lspLines(add func(field, a, b, c string)) {
 			}
 			srv.StartupTimeout = n
 		}
+		if e.Has("initialization_options") {
+			opts, isMap := e.Get("initialization_options").(*Obj)
+			if !isMap {
+				bad("initialization_options must be a table")
+				good = false
+			} else {
+				srv.InitOptions = plainJSON(opts).(map[string]any)
+			}
+		}
 		src, isStr := e.Get("source").(string)
 		if !e.Has("source") || !isStr || src == "" {
 			bad("needs source, the mise tool of this tool that provides the command, or \"host\"")
@@ -495,6 +508,26 @@ func (m *Manifest) lspLines(add func(field, a, b, c string)) {
 			m.LSP = append(m.LSP, srv)
 		}
 	}
+}
+
+// plainJSON gives <v> with each *Obj as a map[string]any, so encoding/json
+// writes it; the other JSON values stay.
+func plainJSON(v any) any {
+	switch x := v.(type) {
+	case *Obj:
+		m := make(map[string]any, x.Len())
+		for _, k := range x.Keys() {
+			m[k] = plainJSON(x.Get(k))
+		}
+		return m
+	case []any:
+		l := make([]any, len(x))
+		for i, e := range x {
+			l[i] = plainJSON(e)
+		}
+		return l
+	}
+	return v
 }
 
 // PinsMise tells if the tool pins the mise tool <name>, in [mise.tools] or in

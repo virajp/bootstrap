@@ -32,6 +32,9 @@ type lspEntry struct {
 	Args                []string          `json:"args"`
 	ExtensionToLanguage map[string]string `json:"extensionToLanguage"`
 	StartupTimeout      int64             `json:"startupTimeout,omitempty"`
+	// InitializationOptions is initialization_options of the [lsp] table,
+	// left out when it is not set.
+	InitializationOptions map[string]any `json:"initializationOptions,omitempty"`
 }
 
 // lspCheck is the command of the [lsp] table of a server, and its source.
@@ -71,10 +74,11 @@ func lspOf(root string, sel *core.Selected) (lspData, error) {
 			}
 			full := append(append(append([]string(nil), run...), srv.Command), srv.Args...)
 			d.Servers[srv.Name] = lspEntry{
-				Command:             full[0],
-				Args:                full[1:],
-				ExtensionToLanguage: srv.Extensions,
-				StartupTimeout:      srv.StartupTimeout,
+				Command:               full[0],
+				Args:                  full[1:],
+				ExtensionToLanguage:   srv.Extensions,
+				StartupTimeout:        srv.StartupTimeout,
+				InitializationOptions: srv.InitOptions,
 			}
 			d.Checks[srv.Name] = lspCheck{Command: srv.Command, Source: srv.Source}
 			d.tools[srv.Name] = tool
