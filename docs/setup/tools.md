@@ -591,7 +591,11 @@ exports no secret to the shell: only the command of `fnox exec -P <profile>`
 gets it. `if_missing = "error"` stops a command when a secret is missing. The
 profile `brew` gives `GITHUB_API_TOKEN` and `HOMEBREW_GITHUB_API_TOKEN` to the
 command, from the Keychain item `GITHUB_API_TOKEN`. The second profile is
-`fnox`. It gives `AGE_KEY`.
+`fnox`. It gives `AGE_KEY`. The third profile is `pinact`. It gives
+`GITHUB_TOKEN` from the same Keychain item, a read-only token, to
+`setup:deps:70-pinact` of the repo `github` tool. That task reads this file
+directly; see [`docs/design/fnox.md`](../design/fnox.md) ("The exception of the
+user token").
 
 - **Packs:** `base` (required)
 - **Files:**

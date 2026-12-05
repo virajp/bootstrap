@@ -1,10 +1,16 @@
-# GitHub: the gh CLI, actionlint, and the issue and pull request templates.
+# GitHub: the gh CLI, actionlint, pinact, and the issue and pull request
+# templates.
 category = "forge"
 default_envs = [ "dev", "ci" ]
 depends = []
-description = "The gh CLI, actionlint for the GitHub Actions workflows, and the issue and pull request templates."
+description = "The gh CLI, actionlint for the GitHub Actions workflows, pinact for the commit SHA pins of the actions (code:lint:07-pinact and setup:deps:70-pinact), and the issue and pull request templates."
 root_only = false
-summary = "The gh CLI, actionlint and GitHub templates"
+summary = "gh, actionlint, pinact and GitHub templates"
+
+# The cooldown of setup:deps:70-pinact, in days: --upgrade skips a release of
+# an action that is newer than min_age days. 0 turns it off.
+[defaults]
+min_age = 7
 
 [[contributes.pre-commit.repos]]
 id = "actionlint"
@@ -17,6 +23,10 @@ id = "actionlint"
 language = "system"
 name = "Lint GitHub Actions workflows (actionlint)"
 pass_filenames = true
+
+# The gate line of the bootstrap section of CLAUDE.md.
+[contributes.claude.claude_md.gates]
+"code:lint:07-pinact" = "each GitHub Action of a workflow or an `action.yml` must be pinned to a commit SHA; `mise run setup --upgrade` pins and upgrades them."
 
 # The VS Code extensions of the tool, in .vscode/extensions.json.
 [contributes.vscode]
@@ -35,6 +45,12 @@ version = "latest"
 envs = [ "dev", "ci" ]
 version = "latest"
 
+# GitHub Actions pinner: code:lint:07-pinact checks the pins offline in dev
+# and ci, and setup:deps:70-pinact pins and upgrades them
+[mise.tools.pinact]
+envs = [ "dev", "ci" ]
+version = "latest"
+
 # The files of the tool, below files/.
 [files.".github/ISSUE_TEMPLATE/bug_report.yml"]
 source = ".github/ISSUE_TEMPLATE/bug_report.yml"
@@ -48,3 +64,11 @@ source = ".github/ISSUE_TEMPLATE/feature_request.yml"
 
 [files.".github/pull_request_template.md"]
 source = ".github/pull_request_template.md"
+
+# The task files of the tool, below tasks/. The key is the path below
+# .config/mise/tasks/.
+[tasks."code/lint/07-pinact.py"]
+source = "code-lint-pinact.py"
+
+[tasks."setup/deps/70-pinact.py"]
+source = "setup-deps-pinact.py"

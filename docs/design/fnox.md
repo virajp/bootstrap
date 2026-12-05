@@ -26,6 +26,33 @@ settings, so a repository never gets values from `default`.
   top-level `[secrets]` table, a `[profiles.default]` table, or no named
   profile. The message names M25 of `docs/sync/migrate.md`.
 
+## The exception of the user token
+
+The user stated the exception on 2026-12-06. One repo task,
+`setup:deps:70-pinact` of the `github` tool, reads a secret of the user-level
+fnox config, not of the repository.
+
+- The repository config cannot read a user-level secret: `.config/fnox.toml`
+  has `root = true`, the `fnox` tool sets `FNOX_CONFIG_DIR` to the
+  `.config/fnox/` folder of the repository, and its keychain provider uses the
+  service of the repository.
+- The task names the user-level file:
+  `fnox -c ~/.config/fnox/config.toml -P pinact exec -- mise x -- pinact …`.
+  With a path, `-c` loads that file. The `fnox` tool of `macos/tools/` ships
+  the file, with the profile `pinact`. It maps the Keychain item
+  `global/GITHUB_API_TOKEN` (service `fnox`) to `GITHUB_TOKEN`, with
+  `env = "exec"`, so only the pinact command gets it.
+- The token is read-only. The task does not use `gh auth token`, because that
+  token can write to GitHub.
+- The profile rule stays correct: `pinact` is a profile of the user-level
+  config, not of a repository.
+- The task does not need the `fnox` tool of the repository. Without fnox on
+  the `PATH`, or without the profile, it prints a warning, and the setup
+  continues.
+
+No other repo task reads the user-level config. A new exception needs a new
+decision of the user.
+
 ## The rule for run tasks
 
 Each task that runs the application uses fnox to supply the secrets, with a
