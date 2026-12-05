@@ -154,7 +154,9 @@ about a branch that has diverged. `--all` does the same for each branch of
 `origin`.
 
 `git:worktree:create` adds the worktree in `.worktrees/<branch>` of the main
-checkout, or in `worktrees/<branch>` when only `worktrees/` exists. It checks
+checkout, or in `worktrees/<branch>` when only `worktrees/` exists. For a
+submodule, the main checkout is the folder of `core.worktree`, not the git
+folder below `.git/modules/`. It checks
 out a local branch. A branch only on `origin` becomes a local branch that
 tracks it: the task first prints a warning, because it trusts and runs the mise
 config of that branch as is. Any other branch is new, from `--from`, from the
