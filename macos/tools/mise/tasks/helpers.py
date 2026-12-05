@@ -7,7 +7,7 @@
 # ///
 # MISE description="Helper functions for the Python mise tasks of the Mac"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # The library of the Mac tasks. It has the names of the shell Mac helpers, and
 # each print function writes the same bytes as the shell function of the same

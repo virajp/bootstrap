@@ -8,7 +8,7 @@
 # MISE description="Build the local images and pull the other images"
 # MISE hide=true
 # MISE depends=["setup:external:check"]
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 import os
 import sys

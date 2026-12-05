@@ -8,7 +8,7 @@
 # MISE description="Upgrade Tailscale (mise-poured formula, runs as a root brew service)"
 # MISE hide=true
 # MISE dir="~"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # The formula is mise's ([bootstrap.packages]); only the daemon goes through
 # `brew services`, because tailscaled needs root for the utun interface and mise

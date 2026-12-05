@@ -8,7 +8,7 @@
 # MISE description="Setup / Upgrade AI tools"
 # MISE hide=true
 # MISE dir="~"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 import json
 import os

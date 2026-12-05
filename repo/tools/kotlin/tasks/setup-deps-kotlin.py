@@ -7,7 +7,7 @@
 # ///
 # MISE description="Resolve the Gradle dependencies and check that the lockfiles cover them; --upgrade writes new lockfiles"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 # USAGE flag "--upgrade" help="refresh the dependencies, write new lockfiles and report the outdated ones"
 
 import hashlib

@@ -7,7 +7,7 @@
 # ///
 # MISE description="Check or format the Kotlin files with ktlint"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 # USAGE flag "--all" help="format every file of the repository, not only the uncommitted files"
 # USAGE flag "--debug" help="emit debug logs"
 # USAGE flag "--fix" help="apply fixes"

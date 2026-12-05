@@ -40,7 +40,7 @@ environments of a dependency are in
 
 | mise tool      | Version  | Environments | `requires_found` |
 | -------------- | -------- | ------------ | ---------------- |
-| `python`       | `3.14`   | dev, ci      |                  |
+| `python`       | `latest` | dev, ci      |                  |
 | `uv`           | `latest` | dev, ci      |                  |
 | `ruff`         | `latest` | dev, ci      | `pyproject.toml` |
 | `pipx:pyrefly` | `latest` | dev, ci      | `pyproject.toml` |
@@ -60,15 +60,17 @@ The tool also sets:
   only the Python of mise. The uv cache is on, so uv keeps one environment for
   each script path of a Python task.
 
-These places use the same Python version (3.14). Change them together:
+These places use the same Python version, the latest Python of mise
+(`latest`). Change them together:
 
 - The `python` tool: `[mise.tools.python]`.
 - The `gcloud` tool: `CLOUDSDK_PYTHON`.
 - Each Python library of `_scripts/`: `helpers.py`, `gate_files.py`,
   `checks.py`, `placeholder.py` and `worktrees_page.py` (the `mise` tool),
   `merge.py` (the `git` tool) and `xcode.py` (the `swift` tool), and each task
-  file of `repo/tools/`. Each has `requires-python = ">=3.14"` and
-  `python="3.14"` in its `# MISE tools={...}` line.
+  file of `repo/tools/`. Each has `python="latest"` in its
+  `# MISE tools={...}` line. Its `requires-python = ">=3.14"` is the lowest
+  Python that the task accepts, not a pin.
 
 `helpers.gate_files` runs `gate_files.py` with `sys.executable`, the
 Python of the task. Thus it has no version of its own.

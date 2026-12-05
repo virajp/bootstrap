@@ -7,7 +7,7 @@
 # ///
 # MISE description="Select the Doppler project and config of this repository"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 import os
 import subprocess

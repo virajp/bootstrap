@@ -7,7 +7,7 @@
 # ///
 # MISE description="Type check the Python files with pyrefly"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 # USAGE flag "--all" help="lint every file of the repository, not only the uncommitted files"
 # USAGE flag "--debug" help="accepted for the code:lint contract"
 # USAGE flag "--fix" help="accepted for the code:lint contract; pyrefly check only reports"

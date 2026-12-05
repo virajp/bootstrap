@@ -8,7 +8,7 @@
 # MISE description="Upgrade npm"
 # MISE hide=true
 # MISE dir="~"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 import os
 import shutil

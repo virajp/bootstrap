@@ -70,21 +70,21 @@ var (
 	pyErr  error
 )
 
-// python gives the command that runs python 3.14: python3.14 of PATH when
-// the harness gives it, else uv run --quiet --no-project --python 3.14.
+// python gives the command that runs the latest python of mise: python3 of
+// PATH when the harness gives it, else uv run --quiet --no-project python.
 func python(t testing.TB) []string {
 	t.Helper()
 	pyOnce.Do(func() {
-		if p, err := exec.LookPath("python3.14"); err == nil {
+		if p, err := exec.LookPath("python3"); err == nil {
 			pyArgv = []string{p}
 			return
 		}
 		uv, err := exec.LookPath("uv")
 		if err != nil {
-			pyErr = fmt.Errorf("no python3.14 and no uv on the PATH: %v", err)
+			pyErr = fmt.Errorf("no python3 and no uv on the PATH: %v", err)
 			return
 		}
-		pyArgv = []string{uv, "run", "--quiet", "--no-project", "--python", "3.14", "python"}
+		pyArgv = []string{uv, "run", "--quiet", "--no-project", "python"}
 	})
 	if pyErr != nil {
 		t.Fatal(pyErr)

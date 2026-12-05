@@ -8,7 +8,7 @@
 # MISE description="Apply the pmset/nvram power profile (prompts for sudo)"
 # MISE hide=true
 # MISE dir="~"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # Everything `defaults`-based lives in [bootstrap.macos.defaults]
 # (conf.d/macos-defaults.toml); mise bootstrap has no pmset/nvram support, so

@@ -7,7 +7,7 @@
 # ///
 # MISE description="Check or format the Dart files"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 # USAGE flag "--all" help="format every file of the repository, not only the uncommitted files"
 # USAGE flag "--debug" help="accepted for the code:format contract"
 # USAGE flag "--fix" help="apply fixes"

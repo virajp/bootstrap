@@ -7,7 +7,7 @@
 # ///
 # MISE description="Compare the views of the Xcode app against their golden images; --record records them again"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 # USAGE flag "--record" help="record every golden again, then compare against the new ones"
 
 import glob

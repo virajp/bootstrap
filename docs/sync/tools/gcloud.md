@@ -32,9 +32,9 @@ finds `.gcloudignore` and `cloudbuild.yaml` at the root. It does not find
 | --------- | -------- | ------------ |
 | `gcloud`  | `latest` | dev, ci      |
 
-The tool sets `CLOUDSDK_PYTHON` to the Python 3.14 of mise. gcloud needs this
-Python minor version. Without it, gcloud uses the system `python3` and fails.
-The `python` tool pins the same version.
+The tool sets `CLOUDSDK_PYTHON` to the latest Python of mise
+(`installs/python/latest`), the version of the `python` tool. Without it,
+gcloud uses the system `python3` and fails.
 
 ## Tasks
 

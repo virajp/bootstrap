@@ -7,7 +7,7 @@
 # ///
 # MISE description="Resolve the SwiftPM and Xcode package dependencies from Package.resolved; --upgrade resolves them again to the newest allowed versions"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 # USAGE flag "--upgrade" help="update Package.resolved to the newest versions that the manifests allow"
 
 import glob

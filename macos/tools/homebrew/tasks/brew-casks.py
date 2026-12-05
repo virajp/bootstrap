@@ -8,7 +8,7 @@
 # MISE description="Install/upgrade casks and VS Code extensions from the Brewfile"
 # MISE hide=true
 # MISE dir="~"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # Run by hand. Formulae and most casks are mise's: [mise.bootstrap.packages] in
 # tools.toml, generated into conf.d/<tool>/mise.toml. The Brewfile only holds

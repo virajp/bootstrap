@@ -7,7 +7,7 @@
 # ///
 # MISE description="Run Android lint on the Gradle modules of the given files"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 # USAGE flag "--all" help="lint every file of the repository, not only the uncommitted files"
 # USAGE flag "--debug" help="emit debug logs"
 # USAGE flag "--fix" help="run lintFix, which applies the safe fixes"

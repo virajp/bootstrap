@@ -8,7 +8,7 @@
 # MISE description="Start Claude Code (Remote Control), session named after the current folder"
 # MISE hide=true
 # MISE dir="{{cwd}}"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # USAGE arg "<name>" default="" help="Optional name to append to the session"
 # USAGE flag "-n --new" help="Start a new session instead of resuming"

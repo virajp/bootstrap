@@ -6,7 +6,7 @@
 # dependencies = []
 # ///
 # MISE description="Render the selected Mac tools of bootstrap into $HOME"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # USAGE flag "--dry-run" help="show the changes without writing them"
 # USAGE flag "--no-bootstrap" help="skip the mise bootstrap of a first setup"
