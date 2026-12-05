@@ -7,7 +7,7 @@
 # ///
 # MISE description="Update the local services: stop, pull, start (at most once a week)"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 # USAGE flag "-f --force" help="update even if the last update was less than a week ago"
 
 import os

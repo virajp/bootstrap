@@ -384,7 +384,7 @@ func (c *mcase) entrySetup() {
 }
 
 // entryRun runs the entry task directly, from the case folder. `mise x`
-// puts uv and Python 3.14 on PATH for the shebang of the task.
+// puts uv and the latest Python on PATH for the shebang of the task.
 func (c *mcase) entryRun(args ...string) {
 	c.execIn(c.dir, c.env, append(entryCmd(), args...)...)
 }
@@ -392,7 +392,7 @@ func (c *mcase) entryRun(args ...string) {
 // entryCmd is the command that runs the entry task directly, with uv on
 // PATH.
 func entryCmd() []string {
-	return []string{"mise", "x", "uv@latest", "python@3.14", "--", entryTask}
+	return []string{"mise", "x", "uv@latest", "python@latest", "--", entryTask}
 }
 func (c *mcase) entryReal() { c.entryRun("--no-bootstrap") }
 func (c *mcase) entryDry()  { c.entryRun("--dry-run", "--no-bootstrap") }
@@ -803,7 +803,7 @@ func (c *mcase) downloadRun(archRC, rosettaRC int) string {
 	}
 	c.prependPath(bin)
 	c.setEnv("ARCH_RC="+strconv.Itoa(archRC), "ROSETTA_RC="+strconv.Itoa(rosettaRC), "CALLS_LOG="+log)
-	c.execIn(c.dir, c.env, "mise", "x", "uv@latest", "python@3.14", "--",
+	c.execIn(c.dir, c.env, "mise", "x", "uv@latest", "python@latest", "--",
 		filepath.Join(tasks, "upgrade-macos-download.py"))
 	return log
 }

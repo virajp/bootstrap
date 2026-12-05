@@ -80,7 +80,7 @@ var (
 	gfErr          error
 )
 
-// gfTools gives python 3.14 and uv of mise, as the old task found them.
+// gfTools gives the latest python and uv of mise, as the old task found them.
 func gfTools(t *testing.T) (string, string) {
 	t.Helper()
 	gfOnce.Do(func() {
@@ -94,7 +94,7 @@ func gfTools(t *testing.T) (string, string) {
 			}
 			return strings.TrimSpace(string(out))
 		}
-		gfPython = which("python@3.14", "python3")
+		gfPython = which("python@latest", "python3")
 		gfUV = which("uv@latest", "uv")
 	})
 	if gfErr != nil {

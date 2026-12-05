@@ -7,7 +7,7 @@
 # ///
 # MISE description="Open VSCode"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # USAGE arg "<folder>" default="." help="Folder to open in VSCode"
 

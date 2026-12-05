@@ -8,7 +8,7 @@
 # MISE description="List processes for the current user, optionally filtered"
 # MISE hide=true
 # MISE dir="~"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # USAGE arg "[process]" default="" help="Filter processes by name or PID"
 

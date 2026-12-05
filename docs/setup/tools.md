@@ -60,7 +60,7 @@ tool adds its own drop-in, for example `01a-homebrew.zsh` of `homebrew` and
 
 Each task of a Mac tool is a Python uv script with a `.py` name, and mise
 removes `.py` from the task name. Each task has
-`# MISE tools={uv="latest", python="3.14"}`, and the Mac config of the tool
+`# MISE tools={uv="latest", python="latest"}`, and the Mac config of the tool
 `mise` sets `task.run_auto_install = false`, so `mise` depends on `python` and
 `uv`. A task that uses a function of the library `helpers.py` of the tool
 `mise` (the print functions of the Mac tasks, `task_exists` and
@@ -627,11 +627,9 @@ fzf, the command-line fuzzy finder.
 
 ### `gcloud`
 
-The Google Cloud CLI (gcloud) and its env. `CLOUDSDK_PYTHON` names the Python
-3.14 of the `python` tool. Without it, gcloud runs the system `python3` (3.9 on
-macOS) and fails. The path names the minor version 3.14, not `latest`, because
-`latest` moves to each newer Python, and the gcloud virtual environment in
-`~/.config/gcloud/virtenv` then runs without its packages.
+The Google Cloud CLI (gcloud) and its env. `CLOUDSDK_PYTHON` names the latest
+Python of the `python` tool (`installs/python/latest`). Without it, gcloud runs
+the system `python3` (3.9 on macOS) and fails.
 
 - **Packs:** none
 - **Depends:** `python`
@@ -1259,8 +1257,9 @@ pstree, the process tree, with the func:myps task and its myps alias.
 
 ### `python`
 
-Python through mise. uv is the tool `uv`. mise installs Python 3.14, the
-version of the Mac tasks, and does not compile it (`python.compile = false`).
+Python through mise. uv is the tool `uv`. mise installs the latest Python,
+the version of the Mac tasks, and does not compile it (`python.compile =
+false`).
 
 - **Packs:** `base` (required)
 - **Files:** none

@@ -9,4 +9,4 @@ summary = "Python, through mise"
 python.compile = false
 
 [mise.tools.python]
-version = "3.14"
+version = "latest"

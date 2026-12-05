@@ -136,16 +136,16 @@ func TestVorssaintBackup(t *testing.T) {
 	c.check(code == 0 && harness.ReadFile(values) == text, "no settings change nothing", "no settings changed macos.toml\n"+out)
 }
 
-// python gives the command that runs python 3.14: python3.14 of PATH, else
-// uv run --quiet --no-project --python 3.14 python.
+// python gives the command that runs the latest python of mise: python3 of
+// PATH, else uv run --quiet --no-project python.
 func python(t *testing.T) []string {
 	t.Helper()
-	if p, err := exec.LookPath("python3.14"); err == nil {
+	if p, err := exec.LookPath("python3"); err == nil {
 		return []string{p}
 	}
 	uv, err := exec.LookPath("uv")
 	if err != nil {
-		t.Fatal("the vorssaint backup case needs python3.14 or uv on PATH")
+		t.Fatal("the vorssaint backup case needs python3 or uv on PATH")
 	}
-	return []string{uv, "run", "--quiet", "--no-project", "--python", "3.14", "python"}
+	return []string{uv, "run", "--quiet", "--no-project", "python"}
 }

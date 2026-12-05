@@ -4,7 +4,7 @@
 # dependencies = []
 # ///
 # MISE description="Vet and format-check the Go modules of cli/ and of the root"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 # USAGE flag "--all" help="no effect: the test dispatcher passes its arguments to each part"
 
 # Runs `go vet` and a `gofmt` check in the two Go modules of this repository:

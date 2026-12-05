@@ -317,7 +317,7 @@ end-to-end tests are in `e2e/`, a Go module at the root of the repository. The
 end-to-end tests run `bootstrap`, built from the working tree's `cli/`, with
 the working tree's `repo/` and `macos/`, against scratch consumers and
 scratch homes, in parallel. They need no network when gomplate, jq, yq, uv and
-Python 3.14 are installed.
+the latest Python are installed.
 
 `mise run test` runs `go vet`, a `gofmt` check and all the tests, with
 gotestsum. `go test` runs a package again only when its code or one of the

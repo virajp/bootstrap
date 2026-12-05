@@ -7,7 +7,7 @@
 # ///
 # MISE description="Stop the local services and remove their volumes"
 # MISE depends=["setup:external:check"]
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 import os
 import sys

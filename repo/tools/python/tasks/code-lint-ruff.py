@@ -7,7 +7,7 @@
 # ///
 # MISE description="Lint the Python files with ruff"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 # USAGE flag "--all" help="lint every file of the repository, not only the uncommitted files"
 # USAGE flag "--debug" help="emit debug logs"
 # USAGE flag "--fix" help="apply fixes"

@@ -341,7 +341,7 @@ differs in these points:
   with `subprocess` directly.
 - Exception: a tool that a task must have in every repository and environment
   gets a place in the one `# MISE tools={...}` line of that task, for example
-  `# MISE tools={uv="latest", python="3.14", pre-commit="latest"}`, and the
+  `# MISE tools={uv="latest", python="latest", pre-commit="latest"}`, and the
   task calls it without `mise x --` and finds it with `shutil.which`.
   `mise x` finds only the tools of a config file, and a repository before
   its first sync, or a shell without `MISE_ENV=dev`, has no config that
@@ -382,7 +382,7 @@ differs in these points:
     `Synced from bootstrap` header, then the
     `# /// script` block with `requires-python = ">=3.14"` and
     `dependencies = []`, then the `# MISE` lines with
-    `# MISE tools={uv="latest", python="3.14"}` (plus the tool of the
+    `# MISE tools={uv="latest", python="latest"}` (plus the tool of the
     exception above), then the `# USAGE` lines. A
     library also has `# MISE hide=true` and a description, so `mise tasks`
     does not list it.
@@ -610,7 +610,7 @@ line `TIMING <step> <seconds>s`. The cases run in parallel (`t.Parallel`), and
 `go test` runs the packages in parallel. A case writes only below its own
 folder; `HARNESS_KEEP=1` keeps the folder of a failed case, and
 `HARNESS_KEEP=all` keeps each folder. The tests need no network when
-gomplate, jq, yq, uv and Python 3.14 are installed.
+gomplate, jq, yq, uv and the latest Python are installed.
 
 The test cache: `go test` runs a package again only when the package, a file
 that it opened, or an environment variable that it read changed. `Main` opens

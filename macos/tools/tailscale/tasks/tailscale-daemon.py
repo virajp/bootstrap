@@ -8,7 +8,7 @@
 # MISE description="Start tailscaled as a root brew service (prompts for sudo)"
 # MISE hide=true
 # MISE dir="~"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # Run by `updateall`. The formula itself is
 # mise's; only the daemon goes through `brew services`, because tailscaled needs

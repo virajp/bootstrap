@@ -7,7 +7,7 @@
 # ///
 # MISE description="Delete a generic password from the login keychain (exact service + account match)"
 # MISE raw=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 # USAGE flag "--service <service>" required=#true help="Keychain item service (exact match)"
 # USAGE flag "--account <account>" required=#true help="Keychain item account (exact match)"
 

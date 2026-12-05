@@ -6,7 +6,7 @@
 # dependencies = []
 # ///
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # USAGE arg "<folder>" help="Folder to backup" required
 

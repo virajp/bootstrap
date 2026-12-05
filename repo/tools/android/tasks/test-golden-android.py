@@ -7,7 +7,7 @@
 # ///
 # MISE description="Verify the Android screens against their golden images with Roborazzi or Paparazzi; --record records them again"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 # USAGE flag "--record" help="record every golden again instead of verifying against them"
 
 import os

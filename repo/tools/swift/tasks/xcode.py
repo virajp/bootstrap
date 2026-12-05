@@ -7,7 +7,7 @@
 # ///
 # MISE description="The Xcode and simulator lookup of the Xcode tasks"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # The Xcode and simulator lookup of the Xcode tasks. Import it after helpers,
 # with the import preamble of a task. Each function takes the name of the

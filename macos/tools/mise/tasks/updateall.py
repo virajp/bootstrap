@@ -9,7 +9,7 @@
 # MISE depends=["global:init"]
 # MISE hide=true
 # MISE dir="~"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # USAGE flag "-f --force" help="Run the weekly steps (macOS settings, power profile) even if they ran less than a week ago"
 
