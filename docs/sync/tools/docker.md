@@ -66,9 +66,9 @@ them. See [`docs/design/tools.md`](../../design/tools.md).
 
 ## Contributions
 
-| Tool     | Shared file    | Items                                                                 |
-| -------- | -------------- | --------------------------------------------------------------------- |
-| `dprint` | `dprint.jsonc` | The plugin `npm:@dprint/dockerfile@0.7.0` and the block `dockerfile`. |
+| Tool     | Shared file    | Items                                                                  |
+| -------- | -------------- | ---------------------------------------------------------------------- |
+| `dprint` | `dprint.jsonc` | The plugin `npm:@dprint/dockerfile@0.10.2` and the block `dockerfile`. |
 
 ## Values
 
