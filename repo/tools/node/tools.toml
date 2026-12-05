@@ -20,7 +20,7 @@ extensions = [ "christian-kohler.npm-intellisense", "meganrogge.template-string-
 # The dprint blocks and plugins of TypeScript, markup and Tailwind CSS, in
 # dprint.jsonc.
 [contributes.dprint]
-plugins = [ "npm:@dprint/typescript@0.96.1", "npm:dprint-plugin-markup@0.27.6", "npm:dprint-plugin-tailwindcss@0.1.0" ]
+plugins = [ "npm:@dprint/typescript@0.104.0", "npm:dprint-plugin-markup@0.28.0", "npm:dprint-plugin-tailwindcss@0.1.0" ]
 
 [contributes.dprint.blocks.typescript]
 "arrowFunction.useParentheses" = "force"

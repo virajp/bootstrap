@@ -8,7 +8,7 @@ summary = "Local services with Docker Compose"
 
 # The dprint block and plugin of Dockerfiles, in dprint.jsonc.
 [contributes.dprint]
-plugins = [ "npm:@dprint/dockerfile@0.7.0" ]
+plugins = [ "npm:@dprint/dockerfile@0.10.2" ]
 
 [contributes.dprint.blocks.dockerfile]
 # The files of the tool, below files/.

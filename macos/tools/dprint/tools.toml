@@ -13,12 +13,12 @@ summary = "dprint, the formatter, and its global config"
 [defaults]
 excludes = [ "**/*-lock.yaml", "**/*.svg", "brag-output/", "**/package-lock.json" ]
 plugins = [
-  "npm:@dprint/toml@0.10.0",
-  "npm:@dprint/json@0.26.0",
-  "npm:@dprint/markdown@0.29.0",
+  "npm:@dprint/toml@0.11.2",
+  "npm:@dprint/json@0.28.2",
+  "npm:@dprint/markdown@0.30.2",
   "npm:dprint-plugin-yaml@0.6.0",
-  "npm:@dprint/shuck@0.2.4",
-  "npm:@dprint/ruff@0.11.3",
+  "npm:@dprint/shuck@0.3.0",
+  "npm:@dprint/ruff@0.12.5",
 ]
 
 [defaults.settings]

@@ -15,7 +15,7 @@ extensions = [ "meta.pyrefly" ]
 # The dprint block and plugin of Python (ruff), in dprint.jsonc. dprint is the
 # one formatter of the Python files.
 [contributes.dprint]
-plugins = [ "npm:@dprint/ruff@0.11.3" ]
+plugins = [ "npm:@dprint/ruff@0.12.5" ]
 
 [contributes.dprint.blocks.ruff]
 indentWidth = 2
