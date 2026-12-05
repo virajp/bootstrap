@@ -15,8 +15,9 @@
 # that the tool does not set is an own key too, so a key of a new Vorssaint
 # version goes into the table. The task skips the keys of backup_skip of
 # [tools.vorssaint] (shell patterns, the state of one Mac), and each value
-# that mise cannot write: data, a date, a dictionary and a nested list. It
-# writes the table again on each run, so a skipped key leaves the table. Then
+# that mise cannot write: data, a date, a dictionary and a nested list. When
+# a value of the table changes, it writes the whole table again, so a skipped
+# key leaves the table. A change of the format only (dprint) stays. Then
 # the sync writes the table into ~/.config/mise/conf.d/zz-macos/mise.toml,
 # which mise reads after the folder of the tool.
 
@@ -174,13 +175,14 @@ def main():
   changed = sorted(k for k in own if k in shipped)
   gone = sorted(k for k in old if k not in own)
 
-  if new == text:
+  # Compare the values, not the text: a formatter (dprint) can write the
+  # table in another form.
+  if domain_table(tomllib.loads(new).get("mise", {})) == old:
     helpers.print_success(f"macos.toml has the {len(own)} own Vorssaint keys already.")
     return
 
   # Write through a link of macos.toml into the backup clone: the link stays.
   real = os.path.realpath(path)
-  tomllib.loads(new)
   fd, tmp = tempfile.mkstemp(dir=os.path.dirname(real), prefix=".macos.toml.")
   try:
     with os.fdopen(fd, "w") as f:
