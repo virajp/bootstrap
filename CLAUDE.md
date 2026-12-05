@@ -586,7 +586,8 @@ the module of the test (see "The test cache" below).
 - `e2e/mac`: `bootstrap mac sync` against the fixtures in `macos/fixtures/`,
   with the exit code, the output and the files of each case. The entry cases
   run the task `updateall:configs` of `macos/tools/mise/` against a local bare
-  origin. Each case has its own temporary `HOME`.
+  origin. The download cases run `upgrade:macos:download` with fake `arch`,
+  `softwareupdate` and `mas` commands. Each case has its own temporary `HOME`.
 - `e2e/macostools`: `bootstrap mac sync` with each tool of `macos/tools/` and a
   copy of `macos/examples/macos.toml`, in a temporary `HOME`. No `[files]`
   table gives `mode = "seed"` to a JSON, YAML or TOML target; the example

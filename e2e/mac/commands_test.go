@@ -777,3 +777,62 @@ func caseInitBackup(c *mcase) {
 	c.check("the key backup", hasLine(c.values, `backup = "`+clone+`"`))
 	c.check("~/.config/mise is a link into the clone", linkOf(c.home+"/.config/mise") == clone+"/dotfiles/.config/mise")
 }
+
+// ---- the task upgrade:macos:download ------------------------------------------
+
+// downloadRun runs the task upgrade:macos:download directly, with the Mac
+// library in $HOME/.config/mise/tasks/_scripts/ and fake arch, softwareupdate
+// and mas first on PATH. The fake arch exits ARCH_RC, and the fake
+// softwareupdate exits ROSETTA_RC for --install-rosetta, else 0. Each call of
+// softwareupdate and mas goes to calls.log. It returns the path of the log.
+func (c *mcase) downloadRun(archRC, rosettaRC int) string {
+	tasks := filepath.Join(harness.Root, "macos", "tools", "mise", "tasks")
+	if err := copyFile(filepath.Join(tasks, "helpers.py"),
+		filepath.Join(c.home, ".config", "mise", "tasks", "_scripts", "helpers.py")); err != nil {
+		c.t.Fatal(err)
+	}
+	bin := filepath.Join(c.dir, "fake", "bin")
+	log := filepath.Join(c.dir, "calls.log")
+	c.write(bin+"/arch", harness.Lines("#!/bin/sh", `exit "$ARCH_RC"`))
+	c.write(bin+"/softwareupdate", harness.Lines("#!/bin/sh",
+		`echo "softwareupdate $*" >> "$CALLS_LOG"`,
+		`if [ "$1" = --install-rosetta ]; then echo "Rosetta 2 update is not available"; exit "$ROSETTA_RC"; fi`))
+	c.write(bin+"/mas", harness.Lines("#!/bin/sh", `echo "mas $*" >> "$CALLS_LOG"`))
+	for _, f := range []string{"arch", "softwareupdate", "mas"} {
+		c.chmod(filepath.Join(bin, f), 0o755)
+	}
+	c.prependPath(bin)
+	c.setEnv("ARCH_RC="+strconv.Itoa(archRC), "ROSETTA_RC="+strconv.Itoa(rosettaRC), "CALLS_LOG="+log)
+	c.execIn(c.dir, c.env, "mise", "x", "uv@latest", "python@3.14", "--",
+		filepath.Join(tasks, "upgrade-macos-download.py"))
+	return log
+}
+
+// The calls of softwareupdate and mas, in order.
+const (
+	callRosetta  = "softwareupdate --install-rosetta --agree-to-license"
+	callDownload = "softwareupdate --download --all"
+	callMas      = "mas upgrade"
+)
+
+func caseDownloadRosettaCurrent(c *mcase) {
+	log := c.downloadRun(0, 1)
+	c.exit(0)
+	c.has("Rosetta 2 update failed (exit 1): the task continues")
+	c.check("the update of Rosetta, the downloads and mas upgrade run",
+		catT(log) == strings.Join([]string{callRosetta, callDownload, callMas}, "\n"))
+}
+
+func caseDownloadRosettaMissing(c *mcase) {
+	log := c.downloadRun(1, 0)
+	c.exit(0)
+	c.lacks("the task continues")
+	c.check("the install of Rosetta, the downloads and mas upgrade run",
+		catT(log) == strings.Join([]string{callRosetta, callDownload, callMas}, "\n"))
+}
+
+func caseDownloadRosettaFails(c *mcase) {
+	log := c.downloadRun(1, 1)
+	c.exit(1)
+	c.check("only the install of Rosetta runs", catT(log) == callRosetta)
+}
