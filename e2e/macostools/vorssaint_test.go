@@ -98,6 +98,16 @@ func TestVorssaintBackup(t *testing.T) {
 	code, out = run()
 	c.check(code == 0 && harness.ReadFile(values) == text, "a second run changes nothing", "a second run changed macos.toml\n"+out)
 
+	// A formatter (dprint) removes the blank line before the table and adds a
+	// comment: the values stay the same, so the task changes nothing.
+	formatted := strings.Replace(text, "\n\n# The own Vorssaint", "\n# The own Vorssaint", 1)
+	formatted = strings.Replace(formatted, `"featureAvailable.dockPreview" = true`, "\"featureAvailable.dockPreview\" = true # own", 1)
+	harness.WriteFile(t, values, formatted)
+	code, out = run()
+	c.check(formatted != text, "the format changes the text", "the format did not change the text")
+	c.check(code == 0 && harness.ReadFile(values) == formatted, "a format change changes nothing", "the task wrote a format change\n"+out)
+	text = formatted
+
 	// The sync writes the own table into conf.d/zz-macos/.
 	commitClone()
 	c.runReal()
