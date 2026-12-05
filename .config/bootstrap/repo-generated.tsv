@@ -150,4 +150,4 @@ python	.config/mise/tasks/code/lint/90-uv.py
 python	.config/mise/tasks/setup/deps/50-python.py
 vscode	.config/mise/conf.d/vscode/mise.dev.toml
 vscode	.config/mise/tasks/setup/vscode.py
-vscode	.vscode/settings.json
+vscode	.vscode/settings.json	{"kind":"key","path":["python.pyrefly.configPath"]}
