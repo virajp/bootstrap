@@ -521,13 +521,14 @@ the tool provides for an editor. `bootstrap lsp`, the `lsp` field of
 `describe` and the task `code:lsp:check` read them. See
 [cli.md](cli.md#lsp).
 
-| Key               | Meaning                                                                                                                        |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `command`         | Necessary. One binary, with no whitespace. The rest of the command line goes in `args`.                                        |
-| `args`            | A list of strings, the arguments of `command`. The default is `[]`.                                                            |
-| `extensions`      | Necessary. A table of `".<ext>" = "<language id>"` that is not empty.                                                          |
-| `startup_timeout` | An integer of milliseconds above 0. Left out of the output when it is not set.                                                 |
-| `source`          | Necessary. The mise tool of the same tool that provides `command`, in `[mise.tools]` or `[mise_env.<env>.tools]`, or `"host"`. |
+| Key                      | Meaning                                                                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `command`                | Necessary. One binary, with no whitespace. The rest of the command line goes in `args`.                                        |
+| `args`                   | A list of strings, the arguments of `command`. The default is `[]`.                                                            |
+| `extensions`             | Necessary. A table of `".<ext>" = "<language id>"` that is not empty.                                                          |
+| `startup_timeout`        | An integer of milliseconds above 0. Left out of the output when it is not set.                                                 |
+| `initialization_options` | A table: the options that the editor sends in the initialize request. Left out of the output when it is not set.               |
+| `source`                 | Necessary. The mise tool of the same tool that provides `command`, in `[mise.tools]` or `[mise_env.<env>.tools]`, or `"host"`. |
 
 A server follows its source pin: it is listed only when its tool is in the main
 environment (`main_env`)
@@ -536,8 +537,9 @@ host, for example `sourcekit-lsp` of Xcode. An `[lsp]` table has no
 `requires_found` of its own.
 
 `bootstrap check` and the sync stop with code 2 for a table with no `command`,
-a `command` with whitespace, no `extensions` or an empty one, a bad `args` or
-`startup_timeout`, no `source`, a `source` that is neither `"host"` nor a mise
+a `command` with whitespace, no `extensions` or an empty one, a bad `args`,
+`startup_timeout` or `initialization_options`, no `source`, a `source` that is
+neither `"host"` nor a mise
 tool that the same tool pins, any other key, and one server name in two tools.
 
 ```toml
