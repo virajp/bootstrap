@@ -4,13 +4,13 @@ Python and uv. dprint formats the Python files. In a repository with a
 `pyproject.toml`, also ruff (lint) and pyrefly (types), with their `code:lint`
 tasks.
 
-| Property     | Value   |
-| ------------ | ------- |
-| Root only    | No      |
-| Depends      | None    |
-| Parent       | None    |
-| Default envs | dev, ci |
-| Seeds        | None    |
+| Property     | Value                  |
+| ------------ | ---------------------- |
+| Root only    | No                     |
+| Depends      | None                   |
+| Parent       | None                   |
+| Default envs | dev, ci                |
+| Seeds        | `.config/pyrefly.toml` |
 
 ## When the tool is relevant
 
@@ -28,13 +28,14 @@ environments of a dependency are in
 
 ## What the tool ships
 
-| Path in the repository                       | Kind      | Use                                                                               |
-| -------------------------------------------- | --------- | --------------------------------------------------------------------------------- |
-| `.config/mise/tasks/setup/deps/50-python.py` | Synced    | The task `setup:deps:50-python`.                                                  |
-| `.config/mise/tasks/code/lint/50-pyrefly.py` | Synced    | The task `code:lint:50-pyrefly`. Only with a `pyproject.toml` (`requires_found`). |
-| `.config/mise/tasks/code/lint/70-ruff.py`    | Synced    | The task `code:lint:70-ruff`. Only with a `pyproject.toml` (`requires_found`).    |
-| `.config/mise/tasks/code/lint/90-uv.py`      | Synced    | The task `code:lint:90-uv`.                                                       |
-| `.config/mise/conf.d/python/mise.<env>.toml` | Generated | The mise config of this tool.                                                     |
+| Path in the repository                       | Kind      | Use                                                                                                 |
+| -------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------- |
+| `.config/mise/tasks/setup/deps/50-python.py` | Synced    | The task `setup:deps:50-python`.                                                                    |
+| `.config/mise/tasks/code/lint/50-pyrefly.py` | Synced    | The task `code:lint:50-pyrefly`. Only with a `pyproject.toml` (`requires_found`).                   |
+| `.config/pyrefly.toml`                       | Seed      | The pyrefly config of the gate and of the editors. Only with a `pyproject.toml` (`requires_found`). |
+| `.config/mise/tasks/code/lint/70-ruff.py`    | Synced    | The task `code:lint:70-ruff`. Only with a `pyproject.toml` (`requires_found`).                      |
+| `.config/mise/tasks/code/lint/90-uv.py`      | Synced    | The task `code:lint:90-uv`.                                                                         |
+| `.config/mise/conf.d/python/mise.<env>.toml` | Generated | The mise config of this tool.                                                                       |
 
 ## mise tools
 
@@ -80,14 +81,46 @@ The tool declares the language server `pyrefly` (`pyrefly lsp`, for `.py` and
 `pyproject.toml`. The language server is in
 [`docs/design/tools.md`](../../design/tools.md) ("The `[lsp]` table").
 `bootstrap lsp` lists it, and `code:lsp:check` of the `mise` tool tests that it
-resolves.
+resolves. `pyrefly lsp` has no config flag, so the server has
+`initialization_options = { pyrefly = { configPath = ".config/pyrefly.toml" }
+}`,
+and the editor sends it in the initialize request. pyrefly reads a relative
+`configPath` from the folder in which the server starts. Claude Code starts the
+server in the folder of the session, so a session in a subfolder gets the
+`basic` preset of pyrefly, not `.config/pyrefly.toml`. The gate is not
+affected.
+
+## The pyrefly config
+
+`.config/pyrefly.toml` is a seed: the sync writes it once, and then the
+repository owns it. The gate passes it with `-c`, VS Code reads it through
+`python.pyrefly.configPath` (see "Contributions"), and the language server
+through `configPath`. pyrefly reads each path of the file relative to the
+folder of the file, so each path starts with `../`:
+
+```toml
+preset = "strict"
+project-excludes = [ "mise/tasks/**" ]
+project-includes = [ "../**/*.py" ]
+search-path = [ ".." ]
+```
+
+`search-path = [".."]` lets pyrefly find the imports from the repository root.
+`project-excludes` leaves out the synced task files below
+`.config/mise/tasks/`, which import the libraries of `_scripts/` at run time.
+Without a config, pyrefly uses its `basic` preset, which reports only a few
+error kinds.
+
+The key of `.vscode/settings.json` has no condition, so a repository without a
+`pyproject.toml` gets it too, but no `.config/pyrefly.toml`. The pyrefly
+extension then uses its `basic` preset, with no error.
 
 ## Tasks
 
 | Task                   | Use                                                                                   |
 | ---------------------- | ------------------------------------------------------------------------------------- |
 | `setup:deps:50-python` | Install from `uv.lock`. `--upgrade` also upgrades. It skips without `pyproject.toml`. |
-| `code:lint:50-pyrefly` | Type check the `.py` and `.pyi` files with `pyrefly check`.                           |
+| `code:lint:50-pyrefly` | Type check the `.py` and `.pyi` files with `pyrefly check -c .config/pyrefly.toml`.   |
 | `code:lint:70-ruff`    | Lint the `.py` and `.pyi` files with `ruff check`. `--fix` applies the fixes.         |
 | `code:lint:90-uv`      | Fail when a `uv.lock` does not agree with the `pyproject.toml` next to it.            |
 
@@ -126,6 +159,7 @@ The sync runs the scripts of the tool from the clone, and never copies them.
 | Tool     | Shared file               | Items                                                                                                                                                                                                   |
 | -------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `vscode` | `.vscode/extensions.json` | `meta.pyrefly`.                                                                                                                                                                                         |
+| `vscode` | `.vscode/settings.json`   | The key `python.pyrefly.configPath` = `.config/pyrefly.toml` (`[[contributes_items.vscode.".vscode/settings.json".item]]`).                                                                             |
 | `dprint` | `dprint.jsonc`            | The block `ruff` (`indentWidth = 2`, `lineLength = 120`) and the plugin `@dprint/ruff`.                                                                                                                 |
 | `claude` | `CLAUDE.md`               | The gate lines of `code:lint:50-pyrefly`, `code:lint:70-ruff` and `code:lint:90-uv` (`[contributes.claude.claude_md.gates]`), and the dependency line `python` (`[contributes.claude.claude_md.deps]`). |
 
@@ -140,19 +174,20 @@ Only `env`. No questions. The keys of the values file are in
 
 ## Files the repository supplies
 
-| File             | Used by                                                                                                            |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `pyproject.toml` | `setup:deps:50-python`, and the sync for ruff and pyrefly. `[tool.ruff]` and `[tool.pyrefly]` configure the gates. |
-| `uv.lock`        | `setup:deps:50-python`. The install uses its versions.                                                             |
+| File             | Used by                                                                                                                                                        |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pyproject.toml` | `setup:deps:50-python`, and the sync for ruff and pyrefly. `[tool.ruff]` configures the ruff gate. pyrefly reads `.config/pyrefly.toml`, not `[tool.pyrefly]`. |
+| `uv.lock`        | `setup:deps:50-python`. The install uses its versions.                                                                                                         |
 
 ## Adapt to the repository
 
 1. If the repository needs a different Python version, tell the user.
 2. If the repository uses pip, Poetry or a `requirements.txt`, tell the user.
    The task uses uv.
-3. If the repository has its own ruff or pyrefly config, keep it. If it pins
-   ruff or pyrefly in its dev dependencies, tell the user. The gates use the
-   mise versions.
+3. If the repository has its own ruff config, keep it. If it has a
+   `[tool.pyrefly]` table or a `pyrefly.toml`, move its settings into
+   `.config/pyrefly.toml` (M66 of `migrate.md`). If it pins ruff or pyrefly in
+   its dev dependencies, tell the user. The gates use the mise versions.
 
 ## Migration
 

@@ -1,0 +1,8 @@
+# The pyrefly config of this repository. code:lint:50-pyrefly passes this file
+# with -c, and the editors read it through configPath. A path here is relative
+# to this file, so each path starts with ../ to get to the repository root.
+
+preset = "strict"
+project-excludes = [ "mise/tasks/**" ]
+project-includes = [ "../**/*.py" ]
+search-path = [ ".." ]
