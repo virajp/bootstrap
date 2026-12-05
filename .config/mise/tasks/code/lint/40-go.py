@@ -7,7 +7,7 @@
 # ///
 # MISE description="Lint the Go packages with golangci-lint"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 # USAGE flag "--all" help="lint every file of the repository, not only the uncommitted files"
 # USAGE flag "--debug" help="accepted for the code:lint contract"
 # USAGE flag "--fix" help="apply the fixes that golangci-lint can make"
