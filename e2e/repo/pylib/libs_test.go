@@ -88,6 +88,43 @@ func TestChecks(t *testing.T) {
 	}
 }
 
+// TestChecksSubmodule: get_main_worktree_path gives the checkout of a
+// submodule, not its git folder below .git/modules, which git worktree list
+// names first when the submodule sets core.worktree. It gives the same
+// checkout from a linked worktree of the submodule.
+func TestChecksSubmodule(t *testing.T) {
+	t.Parallel()
+	dir, root := newCase(t)
+	e := env(dir, root, "GIT_AUTHOR_NAME=test", "GIT_AUTHOR_EMAIL=test@example.com", "GIT_COMMITTER_NAME=test",
+		"GIT_COMMITTER_EMAIL=test@example.com", "GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=protocol.file.allow",
+		"GIT_CONFIG_VALUE_0=always")
+	lib := filepath.Join(dir, "lib")
+	super := filepath.Join(dir, "super")
+	for _, r := range []string{lib, super} {
+		git(t, e, dir, "init", "--quiet", "-b", "main", r)
+		harness.WriteFile(t, filepath.Join(r, "file"), "one\n")
+		git(t, e, r, "add", "file")
+		git(t, e, r, "commit", "--quiet", "-m", "one")
+	}
+	git(t, e, super, "submodule", "add", "--quiet", lib, "lib")
+	sub := filepath.Join(super, "lib")
+	if core := git(t, e, sub, "config", "core.worktree"); core == "" {
+		t.Fatal("the submodule has no core.worktree")
+	}
+	linked := filepath.Join(dir, "linked")
+	git(t, e, sub, "worktree", "add", "--quiet", "-b", "side", linked)
+	want, err := filepath.EvalSymlinks(sub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, where := range []struct{ name, dir string }{{"the submodule checkout", sub}, {"a linked worktree", linked}} {
+		p := probe{dir: where.dir, env: harness.SetEnv(e, "GIT_CEILING_DIRECTORIES="+dir)}
+		got := p.py(t, dir, "import checks  # noqa: E402\n\nprint(checks.get_main_worktree_path())\n")
+		harness.Check(t, "checks submodule, "+where.name+": the main worktree is the checkout",
+			got.code == 0 && got.out == want+"\n", "want "+want+"\n"+got.String())
+	}
+}
+
 // TestPlaceholder: placeholder.py finds both forms of the marker, names a
 // .py task without .py, and prints the notice of the shell version (D27).
 func TestPlaceholder(t *testing.T) {

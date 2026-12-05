@@ -306,7 +306,7 @@ differs in these points:
     See the gate rules below.
   - `checks.py`: git predicates. They return a bool only and print nothing.
     The one exception is `get_main_worktree_path`, which returns the path of
-    the main worktree.
+    the main worktree; for a submodule, the checkout of `core.worktree`.
   - `merge.py`: `merge_to_destination_branch`, which the
     `git:merge:<branch>` tasks use.
   - `release.py`: `main(project, kind)`, the steps of each
@@ -582,7 +582,9 @@ the module of the test (see "The test cache" below).
   copies the libraries of the working tree's `repo/` into a scratch
   `_scripts/`, runs a Python probe that imports a module, and compares the
   output bytes, the exit code and the return values with the fixed results
-  of the old shell libraries in `e2e/repo/pylib/testdata/shell.json`.
+  of the old shell libraries in `e2e/repo/pylib/testdata/shell.json`. The
+  submodule case of `get_main_worktree_path` has no shell result: it expects
+  the checkout of `core.worktree`.
 - `e2e/mac`: `bootstrap mac sync` against the fixtures in `macos/fixtures/`,
   with the exit code, the output and the files of each case. The entry cases
   run the task `updateall:configs` of `macos/tools/mise/` against a local bare
