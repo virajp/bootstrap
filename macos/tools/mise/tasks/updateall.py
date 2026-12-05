@@ -31,6 +31,16 @@ import helpers  # noqa: E402
 WEEKLY_STAMP = "/tmp/mise-updateall-weekly.stamp"
 ONE_WEEK_SECONDS = 7 * 24 * 60 * 60
 
+# The weekly step writes this marker after the first apply of the macOS
+# defaults on this Mac. It stays across restarts. Before it exists, the apps
+# have only their own defaults, so a backup of them would replace the values of
+# macos.toml.
+DEFAULTS_APPLIED = os.path.join(
+  os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"),
+  "mise-updateall",
+  "defaults-applied",
+)
+
 
 def exit_code(rc):
   """The exit code of the shell for a return code of subprocess: a process
@@ -75,6 +85,12 @@ def main():
   # manages its own formula ([bootstrap.packages]).
   helpers.print_header("Upgrading MISE ...")
   run("mise", "self-update", "--yes")
+
+  # Weekly: back up the own Vorssaint settings into macos.toml (the vorssaint
+  # tool). It runs before the render and the weekly defaults step, else that
+  # step writes the old values of macos.toml over a change made in the app.
+  if run_weekly and os.path.isfile(DEFAULTS_APPLIED):
+    run_task_if_exists("vorssaint:backup")
 
   # Render the Mac tools into $HOME. The sync installs nothing: the
   # `mise bootstrap` steps follow below. Exit 4: the rest needs a new terminal.
@@ -148,6 +164,8 @@ def main():
     # Apply macOS system settings
     helpers.print_header("Applying macOS system settings ...")
     run("mise", "bootstrap", "--only", "macos-defaults,defaults", "--yes")
+    os.makedirs(os.path.dirname(DEFAULTS_APPLIED), exist_ok=True)
+    pathlib.Path(DEFAULTS_APPLIED).touch()
 
     run("mise", "run", "upgrade:power")
 

@@ -599,7 +599,10 @@ the module of the test (see "The test cache" below).
   the npm hook and its `PreToolUse` item are in `$HOME`, `mac-setup/` and
   `git-identity/` are real files in the clone, and a foreign item of
   `~/.claude/skills/` stays a real item in `$HOME`; without `backup`, the two
-  skills of the clone are skipped; the hook cases run the synced hook.
+  skills of the clone are skipped; the hook cases run the synced hook. The
+  vorssaint backup case runs the synced task `vorssaint:backup` with a fake
+  `defaults`, and a sync then writes its table of `macos.toml` into
+  `conf.d/zz-macos/`.
 
 Each check of a case logs one line `CHECK <name>`, and each step of a case one
 line `TIMING <step> <seconds>s`. The cases run in parallel (`t.Parallel`), and

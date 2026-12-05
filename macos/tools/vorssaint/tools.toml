@@ -5,6 +5,44 @@ category = "productivity"
 description = "Menu bar toolkit with keep-awake, system monitor and volume mixer"
 summary = "Vorssaint, the menu bar toolkit"
 
+# backup_skip: the shell patterns of the keys that the task vorssaint:backup
+# does not write into macos.toml, because they hold the state of one Mac, not a
+# setting. A list in [tools.vorssaint] of macos.toml adds its items.
+[defaults]
+backup_skip = [
+  "*Migrated",
+  "*Pending",
+  "*Rechecked",
+  "*Window[XY]",
+  "NS*",
+  "appUpdatesLast*",
+  "appUpdatesNotifiedIDs",
+  "audioPriority*",
+  "brightnessDDCWriteOnlyPaths",
+  "brightnessUpdatePromptState",
+  "commandBarQueryHabit*",
+  "commandBarUsage",
+  "featuresOnboardingVersion",
+  "hasOnboarded",
+  "lastUpdateIntroVersion",
+  "micMuteActive",
+  "micMuteMutedDevices",
+  "micMuteSaved*",
+  "notchDefaultProfileInitialized",
+  "onboardingStep",
+  "panelCollapsedResetVersion",
+  "screenshotFileNumberNext",
+  "screenshotLoupeLastZoom",
+  "settingsWindow*",
+  "supportUpdateIntroVersion",
+  "updateHighlightsSeenVersion",
+  "vorssDimmedDisplaySavedBrightness",
+  "vorssDisabledSleep",
+  "whatsAppDownloadsAccessConfirmed",
+  "whatsNewKnownFeatures",
+  "whatsNewSeenVersion",
+]
+
 [mise.bootstrap.packages]
 "brew-cask:vorssaint" = "latest" # Menu bar toolkit with keep-awake, system monitor and volume mixer
 
@@ -198,3 +236,9 @@ windowLayoutShortcutTopRight = "none"
 windowLayoutShortcutsEnabled = true
 windowMaximizeEnabled = true
 windowMaximizeExcludedApps = [ "com.stablyai.orca", "dev.warp.Warp-Stable" ]
+
+# The task files of the tool, below tasks/. The key is the path below
+# .config/mise/tasks/.
+[tasks."vorssaint/backup.py"]
+mode = "template"
+source = "vorssaint-backup.py.tmpl"

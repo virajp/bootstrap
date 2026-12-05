@@ -1037,7 +1037,9 @@ mise installs into `~/Applications`. The place of `macos.toml` is fixed, at
   in this order:
 
   1. `mise self-update`.
-  2. `updateall:configs`. On exit 4 it stops with exit 4, and on another
+  2. Once a week, after the first weekly step 8 of this Mac:
+     `vorssaint:backup`. Then `updateall:configs`. On exit 4 it
+     stops with exit 4, and on another
      failure it stops with that code. After an exit 4, open a new terminal,
      then run `updateall` again.
   3. `mise install --include-task-tools`, `mise upgrade` and `mise prune`.
@@ -1057,7 +1059,16 @@ mise installs into `~/Applications`. The place of `macos.toml` is fixed, at
   after the upgrades of steps 1 to 7, because they ask for sudo and restart
   Finder, the Dock and Control Center. macOS clears `/tmp` at a restart, and
   each macOS update restarts the Mac, so the first `updateall` after an update
-  applies them again. A step of an opt-in tool (`upgrade:brew`,
+  applies them again. The weekly `vorssaint:backup` comes before the render,
+  because the weekly `macos-defaults` step writes the values of `macos.toml`
+  over the settings of the app: without the backup, that step removes a change
+  made in the app. A failure of the backup stops `updateall`. Step 8 writes
+  the marker `$XDG_STATE_HOME/mise-updateall/defaults-applied` (default
+  `~/.local/state/`) after its first apply of the macOS defaults. Without the
+  marker, the backup does not run: on a new Mac the apps have only their own
+  defaults, and a backup of them would replace the values of `macos.toml`. A
+  step of an
+  opt-in tool (`vorssaint:backup`, `upgrade:brew`,
   `upgrade:npm`, `upgrade:ai`, `cleanupDS`, `tailscale:daemon`) runs only
   when its task exists, else `updateall` prints one skip line. The
   `upgrade:*` tasks download and install the macOS updates and apply the
@@ -1476,8 +1487,46 @@ update checks, window sizes), the onboarding and migration markers, and the
 binary values (`radialMenuProfiles`, `shelfItems`) that mise cannot write.
 Restart the app after `mise bootstrap` applies the defaults.
 
+Your own settings go in the table
+`[mise.bootstrap.macos.defaults."com.vorssaint.utils"]` of `macos.toml`. The
+sync writes that table into `~/.config/mise/conf.d/zz-macos/mise.toml`. mise
+reads that file after the folder of this tool, so a key of the table replaces
+a default of the tool, and it can also add a key that the tool does not set.
+
+The task `vorssaint:backup` writes that table from the live settings of the
+app (`defaults export com.vorssaint.utils -`). It writes each key whose value
+differs from the default of the tool
+(`~/.config/mise/conf.d/vorssaint/mise.toml`), and each key that the tool does
+not set. Thus a key of a new Vorssaint version gets into the table without a
+change to bootstrap. The task skips:
+
+- A key that matches a shell pattern of `backup_skip`: the state of one Mac,
+  for example `hasOnboarded` or `*Window[XY]`.
+- A value that mise cannot write: data, a date, a dictionary and a nested
+  list. The task names each of these keys.
+
+The task writes the table again on each run, and it writes through the link
+of `macos.toml` into the backup clone. It prints each new, changed and removed
+key. When the app has no settings, the task changes nothing. After the first
+weekly apply of the macOS defaults on a Mac, the weekly steps of `updateall`
+run the task before the render and before
+`mise bootstrap --only macos-defaults`, so that step does not write the old
+values of `macos.toml` over a change made in the app. To back up the settings
+at another time:
+
+1. Change the settings in the app.
+2. Run `mise run vorssaint:backup`.
+3. Examine the diff of `macos.toml` in the backup clone. If a new key is the
+   state of one Mac, add its name to `backup_skip` of `[tools.vorssaint]` in
+   `macos.toml`, run `mise run updateall:configs`, then run the task again.
+4. Commit `macos.toml` in the backup clone.
+
 - **Packs:** `base` (required)
 - **Files:** none
+- **Tasks:**
+  - `~/.config/mise/tasks/vorssaint/backup.py` (template)
+- **Defaults:** `backup_skip`, the list of the shell patterns of the state
+  keys. A list in `[tools.vorssaint]` of `macos.toml` adds its items.
 - **Mise sections:** `[mise.bootstrap.packages]`, `[mise.bootstrap.macos]`
 - **Compare:** in the bootstrap repository,
   `mise run vorssaint:diff <backup.plist>` compares a Vorssaint backup
