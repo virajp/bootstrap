@@ -568,7 +568,9 @@ the module of the test (see "The test cache" below).
   `_scripts/merge.py`; the worktree cases run `git:worktree:create` with
   `--no-setup` and `git:worktree:delete`; the LSP cases run `code:lsp:check`,
   the setup:ai cases `setup:ai`, the setup case `setup`, the
-  precommit cases `code:precommit` with and without `--all`, the pull cases
+  precommit cases `code:precommit` with and without `--all`, the setup
+  precommit cases `setup:precommit` with a `core.hooksPath` of `.git/config`,
+  of an included file and of `GIT_CONFIG_*`, the pull cases
   `git:pull` with and without `--all`, the worktree base cases (a new branch
   has no upstream), and the case that lands a worktree from
   `--from origin/main` with `git:merge:main`; the

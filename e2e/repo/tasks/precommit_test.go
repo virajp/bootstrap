@@ -172,3 +172,120 @@ func TestPrecommit(t *testing.T) {
 			[]string{".config/mise/tasks/_scripts/helpers.py", ".config/pre-commit-config.yaml", "new.txt", "same.txt"})
 	})
 }
+
+// spRun runs the working tree's setup:precommit in <root>.
+func spRun(t *testing.T, root string, env []string) (int, string) {
+	t.Helper()
+	task := filepath.Join(harness.Root, "repo", "tools", "pre-commit", "tasks", "setup-precommit.py")
+	cmd := &harness.Cmd{Dir: root, Env: env, Args: pyTask(t, task)}
+	return cmd.Run()
+}
+
+// spAgent writes a hooks folder outside <root>, as a security agent has one:
+// its pre-commit hook prints a line, then runs the hook of .git/hooks. It
+// gives the folder and its config file, which sets core.hooksPath.
+func spAgent(t *testing.T, root string) (string, string) {
+	t.Helper()
+	folder := filepath.Join(filepath.Dir(root), "agent")
+	harness.WriteFile(t, filepath.Join(folder, "pre-commit"),
+		"#!/bin/sh\necho AGENT-HOOK-RAN\nexec \"$(git rev-parse --git-dir)/hooks/pre-commit\" \"$@\"\n")
+	if err := os.Chmod(filepath.Join(folder, "pre-commit"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	config := filepath.Join(folder, "config")
+	harness.WriteFile(t, config, "[core]\n\thooksPath = "+folder+"\n")
+	return folder, config
+}
+
+// spGit runs git in <root> with <env> and no -c override, so the
+// core.hooksPath of the case applies.
+func spGit(t *testing.T, root string, env []string, args ...string) (int, string) {
+	t.Helper()
+	all := append([]string{"git", "-c", "user.name=test", "-c", "user.email=test@example.com",
+		"-c", "commit.gpgsign=false"}, args...)
+	cmd := &harness.Cmd{Dir: root, Env: env, Args: all}
+	return cmd.Run()
+}
+
+// TestSetupPrecommit: the task setup:precommit with a core.hooksPath. It
+// removes a value of .git/config. It keeps a value of another file or of the
+// environment, prints a warning, and installs the hooks in .git/hooks, which
+// the hooks folder of the value runs.
+func TestSetupPrecommit(t *testing.T) {
+	hook := func(root string) bool {
+		_, err := os.Stat(filepath.Join(root, ".git", "hooks", "pre-commit"))
+		return err == nil
+	}
+	warn := "The pre-commit hooks go to .git/hooks, and run only if that folder runs them."
+
+	t.Run("a value of .git/config", func(t *testing.T) {
+		t.Parallel()
+		root, env := pcRepo(t)
+		folder, _ := spAgent(t, root)
+		harness.Git(t, root, "config", "core.hooksPath", folder)
+		got, log := spRun(t, root, env)
+		_, left := spGit(t, root, env, "config", "--get-all", "core.hooksPath")
+		switch {
+		case got != 0:
+			harness.Fail(t, fmt.Sprintf("setup:precommit, a value of .git/config: exit %d, expected 0", got), log)
+		case strings.Contains(log, warn):
+			harness.Fail(t, "setup:precommit, a value of .git/config: a warning, expected none", log)
+		case strings.TrimSpace(left) != "":
+			harness.Fail(t, "setup:precommit, a value of .git/config: core.hooksPath stays: "+left, log)
+		case !hook(root):
+			harness.Fail(t, "setup:precommit, a value of .git/config: no .git/hooks/pre-commit", log)
+		default:
+			harness.Pass(t, "setup:precommit, a value of .git/config: removed, hooks in .git/hooks")
+		}
+	})
+
+	t.Run("a value of an included file", func(t *testing.T) {
+		t.Parallel()
+		root, env := pcRepo(t)
+		folder, config := spAgent(t, root)
+		harness.Git(t, root, "config", "include.path", config)
+		before, err := os.ReadFile(config)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, log := spRun(t, root, env)
+		after, _ := os.ReadFile(config)
+		_, left := spGit(t, root, env, "config", "core.hooksPath")
+		harness.WriteFile(t, filepath.Join(root, "new.txt"), "x\n")
+		harness.Git(t, root, "add", "new.txt")
+		code, commit := spGit(t, root, env, "commit", "-m", "new")
+		switch {
+		case got != 0:
+			harness.Fail(t, fmt.Sprintf("setup:precommit, an included value: exit %d, expected 0", got), log)
+		case !strings.Contains(log, "core.hooksPath is "+folder+", from file:"+config+"."), !strings.Contains(log, warn):
+			harness.Fail(t, "setup:precommit, an included value: no warning with the folder and the file", log)
+		case string(after) != string(before), strings.TrimSpace(left) != folder:
+			harness.Fail(t, "setup:precommit, an included value: the value changed to '"+left+"'", log)
+		case !hook(root):
+			harness.Fail(t, "setup:precommit, an included value: no .git/hooks/pre-commit", log)
+		case code != 0, !strings.Contains(commit, "AGENT-HOOK-RAN"), !strings.Contains(commit, "got new.txt"):
+			harness.Fail(t, "setup:precommit, an included value: the commit did not run both hooks", commit)
+		default:
+			harness.Pass(t, "setup:precommit, an included value: kept, warned, and a commit runs both hooks")
+		}
+	})
+
+	t.Run("a value of GIT_CONFIG_*", func(t *testing.T) {
+		t.Parallel()
+		root, env := pcRepo(t)
+		folder, _ := spAgent(t, root)
+		env = harness.SetEnv(env, "GIT_CONFIG_COUNT=2", "GIT_CONFIG_KEY_0=core.hooksPath",
+			"GIT_CONFIG_VALUE_0="+folder, "GIT_CONFIG_KEY_1=user.name", "GIT_CONFIG_VALUE_1=env")
+		got, log := spRun(t, root, env)
+		switch {
+		case got != 0:
+			harness.Fail(t, fmt.Sprintf("setup:precommit, an env value: exit %d, expected 0", got), log)
+		case !strings.Contains(log, "core.hooksPath is "+folder+", from command line:"), !strings.Contains(log, warn):
+			harness.Fail(t, "setup:precommit, an env value: no warning with the folder", log)
+		case !hook(root):
+			harness.Fail(t, "setup:precommit, an env value: no .git/hooks/pre-commit", log)
+		default:
+			harness.Pass(t, "setup:precommit, an env value: warned, hooks in .git/hooks")
+		}
+	})
+}
