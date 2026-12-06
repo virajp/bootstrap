@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# The check script of the python tool. The sync runs it in the root of the
+# repository before it writes a file, and never copies it. The task scripts of
+# bootstrap need Python 3.11 or later (requires-python = ">=3.11", and
+# python="3" in their # MISE tools line), so it examines the Python pin of the
+# repository: [overrides.mise.tools.python] and each
+# [overrides.mise_env.<env>.tools.python] of .config/bootstrap/tools.toml. No
+# override, latest, 3 and a version number of 3.11 or later pass; prefix:<n>
+# and a table { version = "<n>" } compare as <n>. Each other value is
+# refused, because it cannot be compared. Each problem is a line on stdout,
+# and then the exit code is 2.
+
+set -euo pipefail
+
+# Read stdin, so the writer of the input never blocks.
+cat > /dev/null
+
+# jq of the PATH, else the jq of mise.
+jq_() {
+  if command -v jq > /dev/null 2>&1; then
+    jq "$@"
+  else
+    mise x jq@latest -- jq "$@"
+  fi
+}
+
+# The engine of the sync (BOOTSTRAP_BIN), else the bootstrap of mise.
+bin=(mise x -- bootstrap)
+[[ -z ${BOOTSTRAP_BIN:-} ]] || bin=("${BOOTSTRAP_BIN}")
+
+# The raw tools.toml, with [overrides]. Without an engine that answers, the
+# problem is the message, with code 2; a read failure stops the script with
+# code 1.
+rc=0
+if [[ -z ${BOOTSTRAP_BIN:-} ]] && ! mise x -- which bootstrap > /dev/null 2>&1; then
+  rc=2
+else
+  out=$("${bin[@]}" config show tools --format json) || rc=$?
+fi
+((rc != 1)) || exit 1
+if ((rc != 0)); then
+  printf '%s\n' "bootstrap config show tools failed - it needs bootstrap 4.0.0 or newer: mise use -g github:virajp/bootstrap"
+  exit 2
+fi
+
+# One line for each Python override: the place, s (a string to compare) or x
+# (a value that cannot be compared), the value as the message shows it, and
+# the string to compare.
+# shellcheck disable=SC2016 # $e is a jq variable.
+filter='
+  def pins:
+    ((try .overrides.mise.tools.python catch null)
+      | select(. != null) | {place: "[overrides.mise.tools.python]", v: .}),
+    ((try .overrides.mise_env catch null) // {}
+      | if type == "object" then to_entries[] else empty end
+      | .key as $e
+      | (try .value.tools.python catch null)
+      | select(. != null) | {place: "[overrides.mise_env.\($e).tools.python]", v: .});
+  pins
+  | if (.v | type) == "string" then [.place, "s", (.v | tojson), .v]
+    elif (.v | type) == "object" and (.v | keys) == ["version"] then
+      if (.v.version | type) == "string" then [.place, "s", "version \(.v.version | tojson)", .v.version]
+      else [.place, "x", "version \(.v.version | tojson)", ""] end
+    else [.place, "x", (.v | tojson), ""] end
+  | @tsv'
+pins=$(jq_ -r "${filter}" <<< "${out}")
+
+rule="pin a version number of 3.11 or later (M68 of docs/sync/migrate.md)"
+rc=0
+while IFS=$'\t' read -r place kind shown value; do
+  [[ -n ${place} ]] || continue
+  if [[ ${kind} == s ]]; then
+    [[ ${value} != latest ]] || continue
+    value=${value#prefix:}
+    [[ ${value} != 3 ]] || continue
+    if [[ ${value} =~ ^([0-9]+)\.([0-9]+)(\.[0-9]+)?$ ]]; then
+      major=$((10#${BASH_REMATCH[1]}))
+      minor=$((10#${BASH_REMATCH[2]}))
+      if ((major > 3 || (major == 3 && minor >= 11))); then
+        continue
+      fi
+      printf '%s\n' "${place} ${shown} is below 3.11, the lowest Python of the bootstrap tasks: pin 3.11 or later (M68 of docs/sync/migrate.md)"
+      rc=2
+      continue
+    fi
+  fi
+  printf '%s\n' "${place} ${shown} is not a version number: ${rule}"
+  rc=2
+done <<< "${pins}"
+exit "${rc}"

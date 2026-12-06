@@ -12,9 +12,10 @@ envs = [ "dev", "ci" ]
 version = "latest"
 
 [mise.env]
-# gcloud runs on the latest Python of the python tool. Without this, gcloud
-# uses the system python3 (3.9 on macOS) and fails. The updater of gcloud
-# targets the Python of PYTHON_VERSION in its
+# gcloud runs on the Python of the python tool: the pin of the repository,
+# else the latest. tools = true resolves the path after the tools load.
+# Without this, gcloud uses the system python3 (3.9 on macOS) and fails. The
+# updater of gcloud targets the Python of PYTHON_VERSION in its
 # lib/googlecloudsdk/core/updater/python_manager.py (3.14 for gcloud 594), but
 # gcloud 594 runs on 3.15, also with its virtual environment.
-CLOUDSDK_PYTHON = "{{ xdg_data_home }}/mise/installs/python/latest/bin/python"
+CLOUDSDK_PYTHON = { tools = true, value = "{{ tools.python.path }}/bin/python" }
