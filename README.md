@@ -334,5 +334,6 @@ runs a test: run `mise run test` by hand before you commit.
 ## Change a shared file
 
 1. Change the file in `repo/tools/<tool>/`, and push to `main`.
-2. In each repository, run `mise run setup:configs`. It commits the sync and
-   lands it on the default branch.
+2. In each repository, run `mise run setup:configs` on a core branch. It
+   commits the sync and lands it on that branch. On another branch, it syncs
+   in place and leaves the changes uncommitted.

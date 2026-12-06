@@ -43,31 +43,38 @@ sync that needs a newer one.
 
 Its order is:
 
+The sync always has the content of the current branch of each repository. It
+never switches to another branch to get its content.
+
 1. Without `--dry-run`, it stops with exit 1 when the root, or a selected
    member with `.config/bootstrap/`, has uncommitted or untracked files. It
-   examines each repository before it changes one.
-2. It prints the header `Syncing the shared files from bootstrap ...`. Then it
-   fetches `origin` and finds the default branch (`helpers.default_branch()`,
-   see [`default_branch`](bootstrap-config.md#default_branch)). It stops when
-   the default branch has diverged from `origin`.
-3. When the repository has the task `git:merge:<default branch>`, it stops if
-   the branch `ops/bootstrap-sync` exists, locally or on `origin`. Else it
-   creates `ops/bootstrap-sync` from the default branch, or from
-   `origin/<default branch>` when origin is ahead, and runs `bootstrap sync`
-   there, with `MISE_PROJECT_ROOT` set to the root. When the sync changed
-   files, it commits them as `ops: sync bootstrap <commit>` and runs
-   `mise run --cd <folder> git:merge:<default branch> ops/bootstrap-sync`:
+   examines each repository before it changes one. `--no-git` keeps this
+   check.
+2. It prints the header `Syncing the shared files from bootstrap ...`. When
+   the current branch is not a core branch (`helpers.core_branches()`, else
+   the default branch), or the HEAD is detached, or with `--no-git`, it syncs
+   in place: it prints `Syncing in place on <branch>: the changes stay
+   uncommitted` and runs `bootstrap sync` on the current branch, with no
+   fetch, no branch and no commit. Steps 3 and 4 then do not apply.
+3. On a core branch, it fetches `origin` and stops when the current branch
+   has diverged from `origin`. When the repository has the task
+   `git:merge:<current branch>`, it stops if the branch `ops/bootstrap-sync`
+   exists, locally or on `origin`. Else it creates `ops/bootstrap-sync` from
+   the current branch, or from `origin/<current branch>` when origin is
+   ahead, and runs `bootstrap sync` there, with `MISE_PROJECT_ROOT` set to
+   the root. When the sync changed files, it commits them as
+   `ops: sync bootstrap <commit>` and runs
+   `mise run --cd <folder> git:merge:<current branch> ops/bootstrap-sync`:
    a merge and a push, or a pull request under `landing = "pr"`. Then it goes
-   back to the branch where it started and deletes the local
-   `ops/bootstrap-sync`: under `pr`, origin keeps the branch for the request,
-   and else the default branch must have it. A sync with no change makes no
-   commit and deletes the branch.
-4. Without that task, for example at the first sync, it checks out the default
-   branch, runs `bootstrap sync` and commits the changes there, then goes back.
+   back to the current branch and deletes the local `ops/bootstrap-sync`:
+   under `pr`, origin keeps the branch for the request, and else the current
+   branch must have it. A sync with no change makes no commit and deletes the
+   branch.
+4. Without that task, for example at the first sync, it runs `bootstrap sync`
+   on the current branch, fast-forwarded to `origin`, and commits the changes
+   there.
 5. With `--dry-run`, it only runs `bootstrap sync --dry-run`: no branch and no
-   commit. With `--no-git`, it skips steps 1 to 4 and step 7, also in each
-   member: it runs `bootstrap sync` on the current branch, and the changes stay
-   uncommitted. The clean-target rule of the engine still applies.
+   commit.
 6. With a member flag, it reads the members with `helpers.members()`
    (`bootstrap config get repo.members`). For each selected member, it prints
    the header `Syncing <label> ...`. Then it does steps 2 to 5 in the folder of
@@ -78,8 +85,9 @@ Its order is:
 7. After the members, it looks for submodule members whose landing moved
    their checkout, so the root has a new pointer for them. It commits only
    those pointers as `ops: update the member pointers`, with the flow of steps
-   2 to 4 in the root, and lands them. A sibling member is outside the root,
-   so it has no pointer.
+   2 to 4 in the root, and lands them. A root that syncs in place keeps the
+   pointers uncommitted. A sibling member is outside the root, so it has no
+   pointer.
 
 A commit of the task runs the hooks of the repository. When a hook changes a
 file, for example a formatter, git makes no commit: the task adds the files
@@ -92,7 +100,7 @@ syncs: see [cli.md](cli.md#the-cache-and-the-clone).
 | Flag                | Effect                                                                                                                                             |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--dry-run`         | Shows the changes. Writes nothing, and makes no branch and no commit.                                                                              |
-| `--no-git`          | Does no git step, also in each member. The changes of the sync stay uncommitted on the current branch.                                             |
+| `--no-git`          | Syncs in place, also on a core branch and in each member: after the clean check, no fetch, no branch and no commit.                                |
 | `--verbose`         | Sets `BOOTSTRAP_VERBOSE=1`. The task does not pass the flag to the engine.                                                                         |
 | `--all`, `--<name>` | Also syncs each submodule and sibling member, or the named one. Only a repository with such a member that has a `[members.<name>]` table has them. |
 

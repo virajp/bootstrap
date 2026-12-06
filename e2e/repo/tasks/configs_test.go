@@ -15,14 +15,14 @@ import (
 // it does not run in the folder of MISE_PROJECT_ROOT, or when a member sync
 // has no BOOTSTRAP_HOME of the root. It answers `config get repo.members`
 // with the members of FAKE_MEMBERS, `config get repo.core_branches` with
-// main, the landing of main and its table with FAKE_LANDING, and each other
+// FAKE_CORE, else main, the landing of main and its table with FAKE_LANDING, and each other
 // key with null.
 // With SYNC_WRITE, a sync writes the file synced.txt.
 const fakeEngine = `#!/usr/bin/env bash
 if [[ ${1:-} == config && ${2:-} == get ]]; then
   case ${3:-} in
     repo.members) value=${FAKE_MEMBERS:-null} ;;
-    repo.core_branches) value='["main"]' ;;
+    repo.core_branches) value=${FAKE_CORE:-'["main"]'} ;;
     'repo.branches."main".landing') value=${FAKE_LANDING:-null} ;;
     'repo.branches."main"') value=null; [[ -z ${FAKE_LANDING:-} ]] || value="{\"landing\":$FAKE_LANDING}" ;;
     *) value=null ;;
@@ -335,15 +335,62 @@ func TestSetupConfigs(t *testing.T) {
 		t.Parallel()
 		name := "setup:configs, a direct commit"
 		var root string
-		r := e.runAfter(t, false, nil, func(r string) {
-			root = r
-			harness.Git(t, r, "switch", "--quiet", "-c", "feature")
-		}, "SYNC_WRITE=1")
+		r := e.runAfter(t, false, nil, func(r string) { root = r }, "SYNC_WRITE=1")
 		r.check(t, name, 0, "sync")
 		checkLog(t, name, r.log, true, "No task git:merge:main, so the change is committed directly on main")
 		harness.Check(t, name+": the commit is on main", gitOut(root, "log", "-1", "--format=%s", "main") == "ops: sync bootstrap", r.log)
-		harness.Check(t, name+": back on feature", gitOut(root, "branch", "--show-current") == "feature", r.log)
+		harness.Check(t, name+": still on main", gitOut(root, "branch", "--show-current") == "main", r.log)
 		harness.Check(t, name+": a clean tree", gitOut(root, "status", "--porcelain") == "", r.log)
+	})
+	// A branch that is not a core branch syncs in place: no fetch, no branch,
+	// no commit, and the content of that branch.
+	t.Run("setup:configs on a feature branch syncs in place", func(t *testing.T) {
+		t.Parallel()
+		name := "setup:configs, a feature branch"
+		var root, head string
+		r := e.runAfter(t, false, mergeTask, func(r string) {
+			root = r
+			harness.Git(t, r, "switch", "--quiet", "-c", "feature")
+			harness.WriteFile(t, filepath.Join(r, "feature.txt"), "x\n")
+			harness.Git(t, r, "add", "feature.txt")
+			harness.Git(t, r, "commit", "--quiet", "-m", "feature")
+			head = gitOut(r, "rev-parse", "HEAD")
+		}, "SYNC_WRITE=1")
+		r.check(t, name, 0, "sync")
+		checkLog(t, name, r.log, true, "Syncing in place on feature: the changes stay uncommitted")
+		checkLog(t, name, r.log, false, "ops/bootstrap-sync")
+		checkLog(t, name, r.log, false, "Fetching origin")
+		harness.Check(t, name+": still on feature", gitOut(root, "branch", "--show-current") == "feature", r.log)
+		harness.Check(t, name+": no commit", gitOut(root, "rev-parse", "HEAD") == head, r.log)
+		harness.Check(t, name+": the sync is uncommitted", gitOut(root, "status", "--porcelain") == "?? synced.txt", r.log)
+		harness.Check(t, name+": main has no sync", gitOut(root, "log", "-1", "--format=%s", "main") == "root", r.log)
+	})
+	t.Run("setup:configs on a feature branch, uncommitted files stop it", func(t *testing.T) {
+		t.Parallel()
+		name := "setup:configs, a dirty feature branch"
+		r := e.runAfter(t, false, mergeTask, func(r string) {
+			harness.Git(t, r, "switch", "--quiet", "-c", "feature")
+			harness.WriteFile(t, filepath.Join(r, "new.txt"), "x\n")
+		})
+		r.check(t, name, 1, "")
+		checkLog(t, name, r.log, true, "this repository has uncommitted or untracked files.")
+	})
+	// Another core branch lands on itself, not on the default branch.
+	t.Run("setup:configs on the core branch develop syncs from develop", func(t *testing.T) {
+		t.Parallel()
+		name := "setup:configs, the core branch develop"
+		var root string
+		r := e.runAfter(t, false, func(r string) {
+			harness.WriteFile(t, filepath.Join(r, ".config", "mise", "tasks", "git", "merge", "develop.py"), "# stub\n")
+		}, func(r string) {
+			root = r
+			harness.Git(t, r, "switch", "--quiet", "-c", "develop")
+		}, `FAKE_CORE=["develop","main"]`)
+		r.check(t, name, 0, "sync")
+		checkLog(t, name, r.log, true, "Syncing on ops/bootstrap-sync, from develop")
+		checkLog(t, name, r.log, true, "Nothing changed, so there is nothing to land")
+		harness.Check(t, name+": back on develop", gitOut(root, "branch", "--show-current") == "develop", r.log)
+		harness.Check(t, name+": no ops/bootstrap-sync stays", gitOut(root, "branch", "--list", "ops/bootstrap-sync") == "", r.log)
 	})
 	t.Run("setup:configs --dry-run makes no branch", func(t *testing.T) {
 		t.Parallel()
@@ -352,24 +399,33 @@ func TestSetupConfigs(t *testing.T) {
 		r.check(t, name, 0, "sync --dry-run")
 		checkLog(t, name, r.log, false, "ops/bootstrap-sync")
 	})
-	// --no-git syncs on the current branch of a dirty tree, and keeps the
-	// changes uncommitted: no branch, no commit, no landing.
+	// --no-git syncs in place, also on a core branch, and keeps the changes
+	// uncommitted: no fetch, no branch, no commit, no landing.
 	t.Run("setup:configs --no-git keeps the changes uncommitted", func(t *testing.T) {
 		t.Parallel()
 		name := "setup:configs --no-git"
 		var root, head string
 		r := e.runAfter(t, false, mergeTask, func(r string) {
 			root = r
-			harness.Git(t, r, "switch", "--quiet", "-c", "feature")
 			head = gitOut(r, "rev-parse", "HEAD")
-			harness.WriteFile(t, filepath.Join(r, "new.txt"), "x\n")
 		}, "SYNC_WRITE=1", "usage_no_git=true")
 		r.check(t, name, 0, "sync")
+		checkLog(t, name, r.log, true, "Syncing in place on main: the changes stay uncommitted")
 		checkLog(t, name, r.log, false, "ops/bootstrap-sync")
-		harness.Check(t, name+": still on feature", gitOut(root, "branch", "--show-current") == "feature", r.log)
+		checkLog(t, name, r.log, false, "Fetching origin")
+		harness.Check(t, name+": still on main", gitOut(root, "branch", "--show-current") == "main", r.log)
 		harness.Check(t, name+": no commit", gitOut(root, "rev-parse", "HEAD") == head, r.log)
-		harness.Check(t, name+": the sync is uncommitted", gitOut(root, "status", "--porcelain") == "?? new.txt\n?? synced.txt", r.log)
+		harness.Check(t, name+": the sync is uncommitted", gitOut(root, "status", "--porcelain") == "?? synced.txt", r.log)
 		harness.Check(t, name+": no ops/bootstrap-sync", gitOut(root, "branch", "--list", "ops/bootstrap-sync") == "", r.log)
+	})
+	t.Run("setup:configs --no-git, uncommitted files stop it", func(t *testing.T) {
+		t.Parallel()
+		name := "setup:configs --no-git, uncommitted files"
+		r := e.runAfter(t, false, mergeTask, func(r string) {
+			harness.WriteFile(t, filepath.Join(r, "new.txt"), "x\n")
+		}, "usage_no_git=true")
+		r.check(t, name, 1, "")
+		checkLog(t, name, r.log, true, "this repository has uncommitted or untracked files.")
 	})
 	t.Run("setup:configs --no-git --all skips the git steps of a member", func(t *testing.T) {
 		t.Parallel()
@@ -380,7 +436,9 @@ func TestSetupConfigs(t *testing.T) {
 			mergeTask(filepath.Join(r, "sub"))
 		}, func(r string) {
 			root = r
-			harness.WriteFile(t, filepath.Join(r, "sub", "new.txt"), "x\n")
+			// The merge task of sub is a clean part of its tree.
+			harness.Git(t, filepath.Join(r, "sub"), "add", "--all")
+			harness.Git(t, filepath.Join(r, "sub"), "commit", "--quiet", "-m", "merge task")
 			head = gitOut(filepath.Join(r, "sub"), "rev-parse", "HEAD")
 		}, "SYNC_WRITE=1", "usage_no_git=true", "usage_all=true")
 		r.check(t, name, 0, both)

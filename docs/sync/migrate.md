@@ -2101,3 +2101,23 @@ pass.
    `# MISE tools={...}` line to `python="3"` and `requires-python` to
    `">=3.11"`, so the task runs on the pin.
 3. Run `mise run setup:configs`.
+
+## M69: `setup:configs` syncs the current branch
+
+`setup:configs` now always syncs the content of the current branch. Before,
+it always made `ops/bootstrap-sync` from the default branch and landed it on
+the default branch, also when it ran on another branch.
+
+- On a core branch, it makes `ops/bootstrap-sync` from that branch and lands
+  it on that branch with `git:merge:<branch>`. On `develop`, the sync now
+  lands on `develop`, not on `main`.
+- On another branch or a detached HEAD, it syncs in place, with no fetch, no
+  branch and no commit.
+- `--no-git` syncs in place, also on a core branch. It now stops on
+  uncommitted or untracked files, as the other runs do.
+
+The repository needs no change of a file.
+
+1. Run `mise run setup:configs` on the core branch that must get the sync.
+2. If you run it on another branch, examine the uncommitted changes and
+   commit them on that branch.

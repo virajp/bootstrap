@@ -688,7 +688,9 @@ not have the tests. Run `mise run test` by hand before you commit.
 3. Commit on a local work branch. Land it on `main` with
    `mise run git:merge:main <branch>`, which merges and pushes.
 4. In this repository and in each consumer repository, run
-   `mise run setup:configs` on a clean tree. It syncs on the branch
-   `ops/bootstrap-sync`, commits `ops: sync bootstrap <commit>`, lands the
-   branch on the default branch with `git:merge:<branch>` and deletes it. The
+   `mise run setup:configs` on a clean tree, on a core branch. It syncs on the
+   branch `ops/bootstrap-sync` from the current branch, commits
+   `ops: sync bootstrap <commit>`, lands the branch on that core branch with
+   `git:merge:<branch>` and deletes it. On another branch, it syncs in place
+   and leaves the changes uncommitted. The
    sync also updates `bootstrap_commit`, which stays one merge behind `main`.
