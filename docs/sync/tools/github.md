@@ -134,4 +134,6 @@ and `.github/pull_request_template.md`.
 2. Remove `gh`, `actionlint` and `pinact` from the repository-owned mise
    files.
 3. Run `mise run setup --upgrade` to pin each action to a commit SHA. Until
-   then, `code:lint:07-pinact` fails on each action with a tag.
+   then, `code:lint:07-pinact` fails on each action with a tag. For a
+   repository that already selects `github`, see M67 of
+   [`migrate.md`](../migrate.md).

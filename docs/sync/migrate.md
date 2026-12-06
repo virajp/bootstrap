@@ -66,6 +66,7 @@ into `.config/bootstrap/`.
 | A task in a task group folder without `NN-` and without `_`, which a `#MISE depends` line runs                                           | M64, after the release.                                                                                                                                    |
 | The `rust` tool and a `Cargo.toml`                                                                                                       | M65, after the sync.                                                                                                                                       |
 | The `vscode` tool, or the `python` tool and a `pyproject.toml`                                                                           | M66, after the sync.                                                                                                                                       |
+| The `github` tool and a workflow or an `action.yml` that uses a tag                                                                      | M67, before the landing of the sync.                                                                                                                       |
 
 **WARNING:** Do not delete a file before you move its repository-owned
 content. The sync never restores repository content.
@@ -2036,3 +2037,36 @@ errors than `basic`.
    rules of `.config/pyrefly.toml` for the repository, for example a weaker
    `preset` or an `[errors]` table.
 5. Commit the changed files.
+
+## M67: The `github` tool pins the GitHub Actions
+
+The `github` tool ships `pinact`, the gate `code:lint:07-pinact` and the part
+`setup:deps:70-pinact`. The gate fails on each `uses:` of a workflow or of an
+`action.yml` that has a tag, for example `actions/checkout@v4`, and not a
+commit SHA. See [`tools/github.md`](tools/github.md).
+
+`setup:configs` lands its sync with `git:merge:<branch>`, which runs the hooks
+on every file. Thus the first sync of a repository with a tag stops at the
+landing: the task keeps the branch `ops/bootstrap-sync` checked out, with the
+sync commit, and merges and pushes nothing.
+
+The pins need the GitHub API, with the read-only token of the profile `pinact`
+of the user-level fnox config. The Mac sync writes that profile.
+
+1. On the Mac, run `mise run updateall:configs`. Make sure that
+   `~/.config/fnox/config.toml` has `[profiles.pinact.secrets.GITHUB_TOKEN]`.
+2. Run `mise run setup:configs`. If the landing stops with
+   `A hook failed without changing anything`, run
+   `mise run code:lint:07-pinact --all`. If only the pins fail, continue on
+   the branch `ops/bootstrap-sync`.
+3. Run `mise install`, then `mise run setup:deps:70-pinact --upgrade`. It pins
+   each action to a commit SHA, with the version in a comment. It skips a
+   release that is newer than `min_age` days (7).
+4. Read the diff of `.github/`. If an action moved to a new major version, read
+   its release notes, and change the workflow when it is necessary.
+5. Run `mise run code:lint:07-pinact --all`. It must pass.
+6. Commit the changed workflow files on `ops/bootstrap-sync`, for example
+   `ops: pin the GitHub Actions to commit SHAs`.
+7. Run `mise run git:merge:<branch> ops/bootstrap-sync`, with the default
+   branch of the repository as `<branch>`.
+8. Switch to the default branch, then run `git branch -d ops/bootstrap-sync`.
