@@ -1,0 +1,20 @@
+# Security review: branch delta 0c9cf01...HEAD (worktree all-2026-12-06-1830)
+
+No vulnerabilities found. Nothing reached the confidence threshold of 8, so the false-positive filter step had nothing to filter.
+
+## Scope reviewed
+
+- `repo/tools/python/scripts/check` (new bash script)
+  - **Input:** it reads the Python pins from the owner-committed `.config/bootstrap/tools.toml`, through `bootstrap config show tools --format json`. It throws stdin away.
+  - **Parsing:** one fixed jq filter turns the pins into TSV, with each value passed through `tojson`. The script reads the rows with `IFS=$'\t' read -r`.
+  - **Use of the values:** there is no `eval`, and no value is ever run as a command. Values only reach `[[ ... ]]` string tests and `printf '%s\n'`.
+  - **Arithmetic:** `$((10#${BASH_REMATCH[...]}))` only runs after the regex `^([0-9]+)\.([0-9]+)(\.[0-9]+)?$` has matched, so only digits reach it. Bash arithmetic injection is not possible.
+  - **Which commands run:** the engine comes from `BOOTSTRAP_BIN` or `mise x -- bootstrap`, and jq from PATH or `mise x jq@latest`. Both depend only on environment variables, which are trusted.
+- `.config/mise/tasks/test/60-python.py` (new local test runner)
+  - It runs only on the developer's machine, and each `subprocess.run` call takes a list, never `shell=True`.
+  - Its derived strings use integers taken from mise's own JSON output.
+  - `install_path` comes from mise and only goes into `PATH` and `UV_PYTHON` for the child test process.
+- `repo/tools/gcloud/tools.toml`: `CLOUDSDK_PYTHON` now resolves to `{{ tools.python.path }}/bin/python`. That is the Python mise installed for the version the owner pinned. Neither the old path nor the new one can be steered by an attacker, so the change makes nothing weaker.
+- `e2e/internal/harness/harness.go`: adding `UV_PYTHON` to the tracked variables only changes the test cache key.
+- About 105 task-header edits: they lower `requires-python` from `>=3.14` to `>=3.11` and change `python="latest"` to `python="3"`. This changes the runtime floor and has no security effect.
+- Left out under the exclusion rules: `e2e/repo/config/config_test.go` (test-only) and the plan index JSON (docs).
