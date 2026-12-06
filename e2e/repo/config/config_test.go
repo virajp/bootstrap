@@ -133,6 +133,48 @@ version = "21"`, Message: "the only keys of [overrides] are tools, mise and mise
 [tools.java]
 [overrides.mise_env.ci.tools.java]
 version = "21"`, Message: ".config/bootstrap/tools.toml: 'ci' is not in environments: dev"})
+	rc.Run(t, rc.Spec{Name: `[overrides.mise.tools.python] version "3.10", below 3.11`, Code: 2, Values: pythonValues + `
+[overrides.mise.tools.python]
+version = "3.10"`, Message: pythonBelow})
+	rc.Run(t, rc.Spec{Name: `[overrides.mise.tools.python] version "ref:abc", not a version number`, Code: 2, Values: pythonValues + `
+[overrides.mise.tools.python]
+version = "ref:abc"`, Message: `[overrides.mise.tools.python] version "ref:abc" is not a version number: pin a version number of 3.11 or later`})
+	rc.Run(t, rc.Spec{Name: `[overrides.mise_env.ci.tools.python] version "3.9", below 3.11`, Code: 2, Values: `environments = [ "dev", "ci" ]
+[tools.python]
+[overrides.mise_env.ci.tools.python]
+version = "3.9"`, Message: `[overrides.mise_env.ci.tools.python] version "3.9" is below 3.11, the lowest Python of the bootstrap tasks`})
+	rc.Run(t, rc.Spec{Name: "[overrides.mise.tools.python] version 3.10, a TOML number", Code: 2, Values: pythonValues + `
+[overrides.mise.tools.python]
+version = 3.10`})
+	rc.Run(t, rc.Spec{Name: `[overrides.mise.tools.python] version "3.11"`, Values: pythonValues + `
+[overrides.mise.tools.python]
+version = "3.11"`, Change: pythonConf, Message: `version = "3.11" # override: .config/bootstrap/tools.toml`})
+	rc.Run(t, rc.Spec{Name: `[overrides.mise.tools.python] version "3"`, Values: pythonValues + `
+[overrides.mise.tools.python]
+version = "3"`, Change: pythonConf, Message: `version = "3" # override: .config/bootstrap/tools.toml`})
+	rc.Run(t, rc.Spec{Name: `[overrides.mise.tools.python] version "prefix:3.12"`, Values: pythonValues + `
+[overrides.mise.tools.python]
+version = "prefix:3.12"`, Change: pythonConf, Message: `version = "prefix:3.12" # override: .config/bootstrap/tools.toml`})
+	rc.Run(t, rc.Spec{Name: "[tools.gcloud], CLOUDSDK_PYTHON follows the python tool", Args: realRun, Values: `environments = [ "dev" ]
+[tools.gcloud]
+[tools.python]`, Check: checkGcloudPython})
+}
+
+// pythonBelow is the message line of the check script of the python tool for
+// the pin "3.10".
+const pythonBelow = `[overrides.mise.tools.python] version "3.10" is below 3.11, the lowest Python of the bootstrap tasks: pin 3.11 or later`
+
+// checkGcloudPython: the written mise config of gcloud has the CLOUDSDK_PYTHON
+// table that resolves the Python of the python tool after the tools load. A
+// dry run prints no content for a new file, so this case syncs for real.
+func checkGcloudPython(c *rc.Case) {
+	file := c.Path(".config/mise/conf.d/gcloud/mise.dev.toml")
+	want := `.env.CLOUDSDK_PYTHON.tools == true and .env.CLOUDSDK_PYTHON.value == "{{ tools.python.path }}/bin/python"`
+	if c.TomlQ(want, file) {
+		c.Pass("gcloud: CLOUDSDK_PYTHON follows the python tool")
+	} else {
+		harness.Fail(c.T, "gcloud: the config lacks "+want, harness.ReadFile(file))
+	}
 }
 
 // The generated python config already exists in the consumer, so the dry run
@@ -546,6 +588,9 @@ func TestCheck(t *testing.T) {
 	fnox := `environments = [ "dev" ]
 [tools.fnox]`
 	check(t, rc.Spec{Name: "--check, a valid file", Values: devValues, Message: checkValid})
+	check(t, rc.Spec{Name: `--check, [overrides.mise.tools.python] version "3.10"`, Code: 2, Values: pythonValues + `
+[overrides.mise.tools.python]
+version = "3.10"`, Message: pythonBelow})
 	check(t, rc.Spec{Name: "--check, a tool that the clone does not have", Code: 3, Values: `environments = [ "dev" ]
 [tools.nope]`, Message: "nope"})
 	check(t, rc.Spec{Name: "--check, a clone that fails", Code: 5, Values: devValues, NoClone: true, BootstrapURL: noSuchRepo,

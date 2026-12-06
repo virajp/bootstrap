@@ -47,8 +47,9 @@ gone. `mac migrate` moves the answer `config_path` to the key `backup`. See
 
 The Mac tool `mise` ships the tasks into `~/.config/mise/tasks/`, and the mise
 tool `github:virajp/bootstrap`. Each task is a Python uv script with a `.py`
-name, and mise removes `.py` from the task name. The tasks need uv and the
-latest Python, so the Mac `mise` tool depends on `python` and `uv` (see
+name, and mise removes `.py` from the task name. The tasks need uv and a
+Python of 3.11 or later (`python="3"`; the Mac `python` tool gives the
+latest), so the Mac `mise` tool depends on `python` and `uv` (see
 [The first setup and exit 4](#the-first-setup-and-exit-4)). `updateall:configs`
 is standalone:
 it imports no library.

@@ -38,8 +38,9 @@ pipx.uvx = true
 python.compile = false
 python.uv_venv_auto = "create|source"
 
-# The latest Python of mise. CLOUDSDK_PYTHON of the gcloud tool and the
-# python="latest" of the # MISE tools line of each task use the same version:
+# The default is the latest Python of mise. A repository pins its own with
+# [overrides.mise.tools.python], and scripts/check refuses a pin below 3.11,
+# the floor of the task scripts. The task headers use python="3":
 # docs/sync/tools/python.md lists each place.
 [mise.tools.python]
 envs = [ "dev", "ci" ]

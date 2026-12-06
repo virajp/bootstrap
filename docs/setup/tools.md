@@ -60,7 +60,8 @@ tool adds its own drop-in, for example `01a-homebrew.zsh` of `homebrew` and
 
 Each task of a Mac tool is a Python uv script with a `.py` name, and mise
 removes `.py` from the task name. Each task has
-`# MISE tools={uv="latest", python="latest"}`, and the Mac config of the tool
+`# MISE tools={uv="latest", python="3"}` and `requires-python = ">=3.11"`,
+and the Mac config of the tool
 `mise` sets `task.run_auto_install = false`, so `mise` depends on `python` and
 `uv`. A task that uses a function of the library `helpers.py` of the tool
 `mise` (the print functions of the Mac tasks, `task_exists` and
@@ -1262,8 +1263,8 @@ pstree, the process tree, with the func:myps task and its myps alias.
 ### `python`
 
 Python through mise. uv is the tool `uv`. mise installs the latest Python,
-the version of the Mac tasks, and does not compile it (`python.compile =
-false`).
+which the Mac tasks use through `python="3"`, and does not compile it
+(`python.compile = false`).
 
 - **Packs:** `base` (required)
 - **Files:** none

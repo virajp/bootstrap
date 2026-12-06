@@ -317,13 +317,18 @@ end-to-end tests are in `e2e/`, a Go module at the root of the repository. The
 end-to-end tests run `bootstrap`, built from the working tree's `cli/`, with
 the working tree's `repo/` and `macos/`, against scratch consumers and
 scratch homes, in parallel. They need no network when gomplate, jq, yq, uv and
-the latest Python are installed.
+the latest Python are installed, except the runs on each Python minor: they
+ask `mise latest python` for the newest minor, and the first run installs each
+missing minor from 3.11.
 
 `mise run test` runs `go vet`, a `gofmt` check and all the tests, with
 gotestsum. `go test` runs a package again only when its code or one of the
 files that it reads changed, so a run after a small change takes seconds.
 `mise run test --all` runs each test again. Each run writes its JSON log to
-`~/.local/state/bootstrap/test-runs/` and prints the slowest tests. No hook
+`~/.local/state/bootstrap/test-runs/` and prints the slowest tests. Then
+`test:60-python` runs the end-to-end packages that run a Python task once for
+each Python minor from 3.11 to the newest, each with its own Go build cache;
+it writes no log and prints no slowest tests. No hook
 runs a test: run `mise run test` by hand before you commit.
 
 ## Change a shared file
