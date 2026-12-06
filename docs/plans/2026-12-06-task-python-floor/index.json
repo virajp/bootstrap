@@ -1,0 +1,435 @@
+{
+  "format": 1,
+  "type": "vwf-change-plan",
+  "title": "Task scripts follow the Python pin, with a 3.11 floor",
+  "requires": [],
+  "source": [],
+  "backlog": [],
+  "backlog_pieces": [],
+  "gaps_of": [],
+  "execution": "teams",
+  "status": {
+    "state": "APPROVED",
+    "detail": "APPROVED 2026-12-06 by the user"
+  },
+  "consent": {
+    "merge": true,
+    "end_all_run": false
+  },
+  "gates": {
+    "unit": [
+      "mise x -- mise run code:format --all"
+    ],
+    "wave": [
+      "mise x -- mise run code:lint --all"
+    ],
+    "plan": [
+      "mise x -- mise run code:precommit --all",
+      "mise run test",
+      "mise run code:sec"
+    ],
+    "keeps": [
+      {
+        "id": "K1",
+        "check": "After the self-sync of A1, the synced copies below .config/mise/tasks/ carry the new header",
+        "pass": "grep finds no python=\"latest\" and no requires-python = \">=3.14\" in .config/mise/tasks/, and finds python=\"3\" and requires-python = \">=3.11\" in each synced Python task file"
+      }
+    ]
+  },
+  "after_landing": [
+    {
+      "id": "A1",
+      "step": "mise run setup:configs",
+      "mode": "run",
+      "notes": "The self-sync of this repository, on a clean tree: it writes the synced copies of the changed tasks below .config/mise/tasks/ (this repository selects python but not gcloud, and U2 changes only a comment of the python tools.toml, so no conf.d file changes), commits 'ops: sync bootstrap <commit>' on ops/bootstrap-sync and lands it on main. K1 is checked after it."
+    }
+  ],
+  "release_levels": [
+    {
+      "id": "bootstrap",
+      "level": "NONE",
+      "reason": "No file of cli/ changes. The tasks, the python check script and the gcloud env reach a consumer from the clone at bootstrap_commit, so the engine needs no release."
+    }
+  ],
+  "dependencies": [],
+  "units": [
+    {
+      "id": "U1",
+      "title": "Task headers: python=\"3\" and requires-python >=3.11",
+      "wave": 1,
+      "file": "01-task-headers.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "repo/tools/*/tasks/*.py",
+        "repo/tools/*/tasks/*.py.tmpl",
+        "macos/tools/*/tasks/*",
+        ".config/mise/tasks/test/10-go.py",
+        ".config/mise/tasks/test/50-local.py",
+        ".config/mise/tasks/vorssaint/diff.py",
+        ".config/mise/tasks/p/cli/local.py"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U2",
+      "title": "The python check script and the gcloud Python",
+      "wave": 1,
+      "file": "02-python-check.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "repo/tools/python/scripts/check",
+        "repo/tools/python/tools.toml",
+        "repo/tools/gcloud/tools.toml",
+        "e2e/repo/config/config_test.go",
+        "e2e/repo/config/testdata/**"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U3",
+      "title": "The e2e task packages on each Python minor version",
+      "wave": 2,
+      "file": "03-minor-tests.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        ".config/mise/tasks/test/60-python.py",
+        "e2e/internal/harness/harness.go"
+      ],
+      "depends_on": [
+        "U1"
+      ],
+      "waits": "Its Verification runs the task scripts on Python 3.11, which uv refuses until U1 lowers requires-python to >=3.11",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U4",
+      "title": "Review: the headers, the check script, gcloud and the minor-version part",
+      "wave": 3,
+      "file": "04-review.md",
+      "kind": "review",
+      "model": "opus",
+      "owns": [],
+      "depends_on": [
+        "U1",
+        "U2",
+        "U3"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0,
+      "range": {
+        "from": "",
+        "to": ""
+      }
+    },
+    {
+      "id": "U5",
+      "title": "Docs",
+      "wave": 4,
+      "file": "05-docs.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "README.md",
+        "CLAUDE.md",
+        "docs/sync/tools/python.md",
+        "docs/sync/tools/gcloud.md",
+        "docs/sync/migrate.md",
+        "docs/setup/tools.md",
+        "docs/design/mac.md",
+        "docs/design/mise.md",
+        "docs/memory/decisions/2026-12-06-task-python-floor.md"
+      ],
+      "depends_on": [
+        "U1",
+        "U2",
+        "U3",
+        "U4"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U6",
+      "title": "Gates",
+      "wave": 5,
+      "file": "06-gates.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [],
+      "depends_on": [
+        "U5"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    }
+  ],
+  "waves": [
+    {
+      "id": "W1",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W2",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W3",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W4",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W5",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    }
+  ],
+  "shared_files": [
+    {
+      "id": "S1",
+      "file": "README.md, CLAUDE.md, docs/**",
+      "why": "every human-facing doc is the docs unit's; U1 to U3 report a falsified passage with DOCS FALSIFIED and never edit it",
+      "owner": "U5"
+    },
+    {
+      "id": "S2",
+      "file": ".config/mise/tasks/** (the synced copies with the Synced from bootstrap header)",
+      "why": "generated by the self-sync; a unit never edits a synced copy",
+      "owner": "orchestrator"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "decision": "Which python entry goes in the # MISE tools= line of each Python task and library file?",
+      "ruling": "python=\"3\". mise resolves the prefix to the newest installed Python 3: on a machine with only the pin installed, that is the pin, with no second Python install. The project tasks keep the pin through mise x --. With no Python 3 installed, mise resolves 3 against its remote list and installs the newest Python 3 (mise install --dry-run python@3 gave python@3.15.2 on 2026-12-06); with no Python installed and no network it fails, as latest does today. A newest installed Python below 3.11 cannot occur where the python tool is installed, because its pin is the latest or a pin that the check holds at 3.11 or later.",
+      "rejected": "python=\"latest\" (always installs a second Python next to a pin); python=\"\" (mise treats it as no entry); python={} (mise refuses the tools line); python=\">=3.12\" (mise refuses a range, and the task has no Python); a pin that the sync writes into each header (155 templates or an engine rule)",
+      "units": [
+        "U1",
+        "U5"
+      ]
+    },
+    {
+      "id": "D2",
+      "decision": "Which requires-python goes in the # /// script block of each Python task and library file?",
+      "ruling": "requires-python = \">=3.11\". 3.11 is the lowest Python that runs every task: six source files import tomllib (3.11) — helpers.py, gate_files.py, release.py, setup-deps-pinact.py, vorssaint-backup.py.tmpl and vorssaint/diff.py; with the three synced copies, nine files. The full mise run test --all passed with each script locked to ==3.11.* and to ==3.12.*; the syntax and the 220 standard-library uses check on 3.11.18. Bootstrap supports no repo that pins Python below 3.11.",
+      "rejected": ">=3.12 (needlessly high); keep >=3.14 (refuses a repo pin of 3.11 to 3.13)",
+      "units": [
+        "U1",
+        "U2",
+        "U5"
+      ]
+    },
+    {
+      "id": "D3",
+      "decision": "Reversal of D4 and D29 of docs/memory/decisions/2026-11-18-python-tasks.md (requires-python >=3.14 and a fixed Python in the tools line)",
+      "ruling": "Confirmed by the user (\"Yes, confirm\"). U5 writes docs/memory/decisions/2026-12-06-task-python-floor.md; the old record stays as history.",
+      "rejected": "keep D4 and D29",
+      "units": [
+        "U5"
+      ]
+    },
+    {
+      "id": "D4",
+      "decision": "Where does the rule 'a repo cannot pin Python below 3.11' live?",
+      "ruling": "A bash check script of the python tool, repo/tools/python/scripts/check, on the model of repo/tools/git/scripts/check. It reads the raw values with `bootstrap config show tools --format json` (BOOTSTRAP_BIN, else mise x -- bootstrap), so it honours BOOTSTRAP_VALUES, and examines [overrides.mise.tools.python] and each [overrides.mise_env.<env>.tools.python]. Each problem is one line on stdout, then exit 2. The sync and bootstrap check run it. A failure of the read follows the git check: exit code 1 of the engine exits 1; any other non-zero code prints one line (bootstrap config show tools failed - it needs bootstrap 4.0.0 or newer: mise use -g github:virajp/bootstrap) and exits 2.",
+      "rejected": "a rule in the Go engine (the engine names no tool: TestEngineNamesNoTool); a derive script (it outputs values and does not stop the sync)",
+      "units": [
+        "U2",
+        "U5"
+      ]
+    },
+    {
+      "id": "D5",
+      "decision": "Which Python override values does the check accept?",
+      "ruling": "No override, or latest: pass. 3: pass (the newest installed Python 3). A number X.Y or X.Y.Z: pass when (X, Y) >= (3, 11), else stop. prefix:<number>: compared as the number. A version table { version = \"<v>\" } is compared as <v>. Every other form — ref:..., path:..., sub-N:..., a table with path, prefix (other than a number), ref or any other key, a string that is not one of the forms above, and a value that is not a string (a TOML number such as version = 3.10, an array, a boolean) — the check cannot compare, and the user ruled: refuse it (\"Refuse it\"); the message asks for a version number of 3.11 or later.",
+      "rejected": "let a form that the check cannot compare pass",
+      "units": [
+        "U2",
+        "U5"
+      ]
+    },
+    {
+      "id": "D6",
+      "decision": "Which Python does gcloud run on?",
+      "ruling": "The pinned Python of the python tool: in repo/tools/gcloud/tools.toml, CLOUDSDK_PYTHON = { tools = true, value = \"{{ tools.python.path }}/bin/python\" } (keys in sorted order, because dprint.jsonc sets sortInlineTables). Tested on 2026-12-06: with python = \"3.11\" in the config, mise env and mise x -- give .../installs/python/3.11.18/bin/python. Without a pin it follows the latest of the python tool. Inside a task with python=\"3\" the value follows the task Python; a task that calls gcloud through mise x -- gets the pin.",
+      "rejected": "keep {{ xdg_data_home }}/mise/installs/python/latest/bin/python (wrong with a pin, and missing on a CI runner with only the pin)",
+      "units": [
+        "U2",
+        "U5"
+      ]
+    },
+    {
+      "id": "D7",
+      "decision": "How do the e2e tests cover each Python minor version?",
+      "ruling": "A new own test part, .config/mise/tasks/test/60-python.py (task test:60-python), runs the e2e packages that run Python task or library files once for each minor version from 3.11 to the newest minor. The newest minor is the major.minor of `mise latest python`; when that command fails or takes more than 30 s (no network), the part uses the newest installed minor and prints one print_warn line. The user ruled the patch: \"excluding patch which can be latest\" — the part reads the installed patches from `mise ls --installed --json python` (version and install_path of each entry) and uses the newest installed patch of each minor; only when no patch of that minor is installed, it runs `mise install python@3.N` and reads the list again (that run needs the network). Each run sets UV_PYTHON to <install_path>/bin/python3 and puts <install_path>/bin first on PATH, because some cases (e2e/repo/pylib/main_test.go, e2e/macostools/vorssaint_test.go) run python3 from PATH, not through uv. The user ruled the scope: the task packages only (\"Task packages only\"). The harness adds UV_PYTHON to trackedVars, so the Go test cache keeps one result for each minor (PATH is already tracked). The run on the latest Python by test/50-local stays.",
+      "rejected": "the full suite for each minor (about 190 s each, 15 minutes more per run); no cache key (the cache gives one minor's result to all)",
+      "units": [
+        "U3",
+        "U5"
+      ]
+    },
+    {
+      "id": "D8",
+      "decision": "Do the Mac task headers change too?",
+      "ruling": "Yes, so one rule covers every Python task. The Mac python tool stays on latest, so on the Mac python=\"3\" gives the same Python as today.",
+      "rejected": "leave the Mac tasks on python=\"latest\"",
+      "units": [
+        "U1",
+        "U5"
+      ]
+    },
+    {
+      "id": "D9",
+      "decision": "Does a consumer need a migrate.md item?",
+      "ruling": "Yes, M68: a repo whose [overrides.mise.tools.python] or [overrides.mise_env.<env>.tools.python] is below 3.11, or in a form the check refuses, raises it to a version number of 3.11 or later; optional: an own Python task of the repo changes python=\"latest\" to python=\"3\" and requires-python to \">=3.11\". Plus its row in the index table of migrate.md.",
+      "rejected": "no migrate item (a consumer with an old pin meets a stopped sync with no guide)",
+      "units": [
+        "U5"
+      ]
+    },
+    {
+      "id": "D10",
+      "decision": "What is out of scope?",
+      "ruling": "A Python pin in the consumer own zz-repo seed (backlog B33, P0); a Python pin in a consumer root mise.toml, .tool-versions or .python-version (the same reason: the check reads only [overrides.mise*], and the user ruled that a bootstrap tool is pinned through overrides; CLAUDE.md already forbids a Python pin in uv); the Mac python and gcloud tools; the e2e calls mise x python@latest in e2e/mac/commands_test.go and e2e/repo/tasks/gate_test.go; the shell scripts of repo/tools/*/scripts/ other than the new check.",
+      "rejected": "fold them in",
+      "units": []
+    },
+    {
+      "id": "D11",
+      "decision": "Is a review unit needed in this change plan?",
+      "ruling": "Yes, U4 in wave 3, covering U1 to U3: the plan ships executable code (106 source Python task and library files, a check script the sync runs, a test task and harness code).",
+      "rejected": "the wave review alone",
+      "units": [
+        "U4"
+      ]
+    },
+    {
+      "id": "D12",
+      "decision": "Execution mode",
+      "ruling": "teams: the default; no technical reason forces solo.",
+      "rejected": "solo",
+      "units": []
+    },
+    {
+      "id": "D13",
+      "decision": "Do the gate lines need -- before a task flag, for example mise run code:format -- --all?",
+      "ruling": "No. mise passes the arguments after the task name to the task, and the vwf template default lines use mise run code:format --all; code:precommit takes --all (its USAGE flag), so the plan gate runs it with --all to check every file of the finished tree.",
+      "rejected": "write -- before each flag",
+      "units": [
+        "U1",
+        "U2",
+        "U3",
+        "U5",
+        "U6"
+      ]
+    },
+    {
+      "id": "D14",
+      "decision": "Does test:60-python write a JSON log and print the slowest tests, as test/50-local does?",
+      "ruling": "No. It prints the gotestsum result of each minor and one error line per failed minor. The run log and the slowest list stay with test/50-local, the run of the whole suite.",
+      "rejected": "one log per minor (more files, a name clash to manage); one log in total",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D15",
+      "decision": "Before the python tool of a repo is installed, the newest mise Python 3 of a machine can be below 3.11, so python=\"3\" picks it and uv refuses the task. Must something handle it?",
+      "ruling": "Accepted as an edge case. On the Mac the Mac python tool installs the latest Python into the user config, and a fresh CI runner has no Python, so mise installs the newest Python 3. The case needs a machine with only an old mise Python and no bootstrap Mac sync; mise install python@latest fixes it.",
+      "rejected": "an extra guard in each task or in setup:configs",
+      "units": [
+        "U5"
+      ]
+    },
+    {
+      "id": "D16",
+      "decision": "Which entries of mise ls --installed --json python count for test:60-python, and what if the list of minors is empty?",
+      "ruling": "The user accepted (\"Accept all four\"): only plain X.Y.Z versions count; a prerelease, an rc or a free-threaded build (3.16.0a1, 3.14t) is skipped. When mise latest python fails and no installed minor is 3.11 or later, the part fails with exit 1 and one print_error line; it never passes with no run.",
+      "rejected": "count every entry; pass with nothing run",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D17",
+      "decision": "How does the e2e case of an override for one environment reach the check?",
+      "ruling": "The user accepted (\"Accept all four\"): the case [overrides.mise_env.ci.tools.python] version = \"3.9\" declares ci in environments of its values, so the sync reaches the check, and it asserts the message line of the check.",
+      "rejected": "keep pythonValues with dev only (the sync stops earlier, on an unknown environment, and the check is not tested)",
+      "units": [
+        "U2"
+      ]
+    }
+  ],
+  "stages": {
+    "renders": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "acceptance": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "ux": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "reconcile": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    }
+  },
+  "gaps": [],
+  "overrides": [],
+  "run": {}
+}
