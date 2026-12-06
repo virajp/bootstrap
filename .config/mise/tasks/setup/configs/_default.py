@@ -10,6 +10,7 @@
 
 # USAGE flag "--dry-run" help="show the changes without writing them; no branch and no commit"
 # USAGE flag "--verbose" help="list each file, also an unchanged one"
+# USAGE flag "--no-git" help="sync on the current branch and keep the changes uncommitted; no git step"
 
 import os
 import shutil
@@ -38,12 +39,16 @@ import helpers  # noqa: E402
 #
 # Without the task git:merge:<default branch>, for example at the first sync,
 # the task commits the sync directly on the default branch. With --dry-run, it
-# only shows the changes: no branch and no commit.
+# only shows the changes: no branch and no commit. With --no-git, it does no git
+# step, in the root and in each member: no clean check, no fetch, no branch and
+# no commit. The sync writes on the current branch, and the changes stay
+# uncommitted. The engine still refuses a target with uncommitted changes.
 
 SYNC_BRANCH = "ops/bootstrap-sync"
 
 # An empty list adds no argument.
 dry_run = ["--dry-run"] if os.environ.get("usage_dry_run") == "true" else []
+no_git = os.environ.get("usage_no_git") == "true"
 if os.environ.get("usage_verbose") == "true":
   os.environ["BOOTSTRAP_VERBOSE"] = "1"
 
@@ -249,7 +254,7 @@ def sync_repo(folder, env=None):
   """Syncs the repository of folder, and lands the sync. env adds variables
   to the environment of bootstrap. The first failure stops the task."""
   helpers.print_header("Syncing the shared files from bootstrap ...")
-  if dry_run:
+  if dry_run or no_git:
     rc = run_engine(folder, env)
     if rc != 0:
       sys.exit(rc)
@@ -272,7 +277,7 @@ def sync_repo(folder, env=None):
 
 
 root = os.environ["MISE_PROJECT_ROOT"]
-if not dry_run:
+if not dry_run and not no_git:
   require_clean(root, "this repository")
 engine = upgrade_engine()
 sync_repo(root)
