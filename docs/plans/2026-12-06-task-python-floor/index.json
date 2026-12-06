@@ -187,11 +187,11 @@
         "U5"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-06T14:07:27.289Z",
+      "ended": "2026-12-06T14:08:34.107Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     }
   ],
   "waves": [
@@ -221,9 +221,9 @@
     },
     {
       "id": "W5",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-06T14:07:27.250Z",
+      "ended": "2026-12-06T14:08:34.184Z"
     }
   ],
   "shared_files": [
