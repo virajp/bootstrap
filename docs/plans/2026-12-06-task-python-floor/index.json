@@ -10,7 +10,7 @@
   "execution": "teams",
   "status": {
     "state": "RUNNING",
-    "detail": "RUNNING since 2026-12-06T13:04:36Z in .worktrees/all-2026-12-06-1830"
+    "detail": "RUNNING — green, held to land at the end of the all run on all-2026-12-06-1830"
   },
   "consent": {
     "merge": true,
