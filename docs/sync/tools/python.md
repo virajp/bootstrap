@@ -61,17 +61,29 @@ The tool also sets:
   only the Python of mise. The uv cache is on, so uv keeps one environment for
   each script path of a Python task.
 
-These places use the same Python version, the latest Python of mise
-(`latest`). Change them together:
+The Python of the repository:
 
-- The `python` tool: `[mise.tools.python]`.
-- The `gcloud` tool: `CLOUDSDK_PYTHON`.
+- The default Python is the latest Python of mise (`latest`, in
+  `[mise.tools.python]`). A repository pins its own Python with
+  `[overrides.mise.tools.python]`, or for one environment with
+  `[overrides.mise_env.<env>.tools.python]`, in
+  `.config/bootstrap/tools.toml`.
+- The check script refuses a pin below 3.11, and a pin in a form that it
+  cannot compare, and stops the sync with code 2 (M68 of `migrate.md`). It
+  accepts no override, `latest`, `3`, a version number `X.Y` or `X.Y.Z` of
+  3.11 or later, `prefix:<number>` and a table `{ version = "<number>" }`,
+  both compared as the number. It refuses each other form: `ref:`, `path:`,
+  `sub-N:`, a table with another key, another string and a value that is not
+  a string.
 - Each Python library of `_scripts/`: `helpers.py`, `gate_files.py`,
   `checks.py`, `placeholder.py` and `worktrees_page.py` (the `mise` tool),
   `merge.py` (the `git` tool) and `xcode.py` (the `swift` tool), and each task
-  file of `repo/tools/`. Each has `python="latest"` in its
-  `# MISE tools={...}` line. Its `requires-python = ">=3.14"` is the lowest
-  Python that the task accepts, not a pin.
+  file of `repo/tools/`, has `python="3"` in its `# MISE tools={...}` line and
+  `requires-python = ">=3.11"`, the lowest Python that the tasks accept, not a
+  pin. `python="3"` uses the newest installed Python 3, so a repository with a
+  pin needs no second Python for the tasks.
+- The `gcloud` tool: `CLOUDSDK_PYTHON` is the Python of this tool, the pin of
+  the repository, else the latest.
 
 `helpers.gate_files` runs `gate_files.py` with `sys.executable`, the
 Python of the task. Thus it has no version of its own.
@@ -150,9 +162,10 @@ the lockfile does not agree with `pyproject.toml`.
 
 The sync runs the scripts of the tool from the clone, and never copies them.
 
-| Script           | Kind   | Use                                           |
-| ---------------- | ------ | --------------------------------------------- |
-| `scripts/detect` | detect | `match` with a `pyproject.toml`, else `none`. |
+| Script           | Kind   | Use                                                                                                                                                                                                                                                         |
+| ---------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/detect` | detect | `match` with a `pyproject.toml`, else `none`.                                                                                                                                                                                                               |
+| `scripts/check`  | check  | A Python pin of `[overrides.mise.tools.python]` or `[overrides.mise_env.<env>.tools.python]` below 3.11, or in a form that it cannot compare, stops the sync with code 2. So does an engine that cannot answer `bootstrap config show tools --format json`. |
 
 ## Contributions
 
@@ -181,7 +194,8 @@ Only `env`. No questions. The keys of the values file are in
 
 ## Adapt to the repository
 
-1. If the repository needs a different Python version, tell the user.
+1. If the repository needs a different Python version, tell the user. A pin
+   goes in `[overrides.mise.tools.python]` and must be 3.11 or later.
 2. If the repository uses pip, Poetry or a `requirements.txt`, tell the user.
    The task uses uv.
 3. If the repository has its own ruff config, keep it. If it has a

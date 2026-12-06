@@ -67,6 +67,7 @@ into `.config/bootstrap/`.
 | The `rust` tool and a `Cargo.toml`                                                                                                       | M65, after the sync.                                                                                                                                       |
 | The `vscode` tool, or the `python` tool and a `pyproject.toml`                                                                           | M66, after the sync.                                                                                                                                       |
 | The `github` tool and a workflow or an `action.yml` that uses a tag                                                                      | M67, before the landing of the sync.                                                                                                                       |
+| `[overrides.mise.tools.python]` or `[overrides.mise_env.<env>.tools.python]` below 3.11, or not a version number                         | M68, before the next sync.                                                                                                                                 |
 
 **WARNING:** Do not delete a file before you move its repository-owned
 content. The sync never restores repository content.
@@ -1474,11 +1475,11 @@ Do these steps in each repository, after the sync:
    ```python
    #!/usr/bin/env -S uv run --script
    # /// script
-   # requires-python = ">=3.14"
+   # requires-python = ">=3.11"
    # dependencies = []
    # ///
    # MISE description="Lint the proto files"
-   # MISE tools={uv="latest", python="3.14"}
+   # MISE tools={uv="latest", python="3"}
 
    # USAGE flag "--all" help="lint every file of the repository"
    # USAGE flag "--debug" help="emit debug logs"
@@ -2070,3 +2071,33 @@ of the user-level fnox config. The Mac sync writes that profile.
 7. Run `mise run git:merge:<branch> ops/bootstrap-sync`, with the default
    branch of the repository as `<branch>`.
 8. Switch to the default branch, then run `git branch -d ops/bootstrap-sync`.
+
+## M68: The task Python floor of 3.11
+
+Each Python task and library file of `bootstrap` now has
+`requires-python = ">=3.11"` and `python="3"` in its `# MISE tools={...}`
+line, not a floor of 3.14 and the latest Python. `python="3"` uses the newest
+installed Python 3, so a repository that pins its Python needs no second
+Python for the tasks. The `gcloud` tool sets `CLOUDSDK_PYTHON` to the Python
+of the `python` tool, the pin of the repository. See
+[`tools/python.md`](tools/python.md).
+
+The check script of the `python` tool stops the sync and `bootstrap check`
+with code 2 when `[overrides.mise.tools.python]` or an
+`[overrides.mise_env.<env>.tools.python]` of `.config/bootstrap/tools.toml` is
+below 3.11, or in a form that it cannot compare: `ref:`, `path:`, `sub-N:`, a
+table with a key other than `version`, another string, or a value that is not
+a string, for example `version = 3.10`. No override, `latest`, `3`, `X.Y` or
+`X.Y.Z` of 3.11 or later, `prefix:<number>` and `{ version = "<number>" }`
+pass.
+
+1. Run `mise x -- bootstrap check`. If it prints a line of the `python` check,
+   change the named override in `.config/bootstrap/tools.toml` to a version
+   number of 3.11 or later, for example `version = "3.12"`. If the code of the
+   repository needs a Python below 3.11, tell the user: `bootstrap` does not
+   support it.
+2. Optional: in each own Python task of the repository (a file without the
+   `Synced from bootstrap` header), change the Python of the
+   `# MISE tools={...}` line to `python="3"` and `requires-python` to
+   `">=3.11"`, so the task runs on the pin.
+3. Run `mise run setup:configs`.

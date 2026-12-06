@@ -112,7 +112,8 @@ files are for this repository only:
 - `docs/design/`: the contract of the sync, one place for each rule (see "Where
   the rules are"). `docs/plans/`: the vwf plan index.
 - `.config/mise/tasks/test/`: the parts of `test` of this repository: the
-  task `test:10-go` (`10-go.py`) and the runner (`50-local.py`). They are Python
+  task `test:10-go` (`10-go.py`), the runner (`50-local.py`) and the task
+  `test:60-python` (`60-python.py`). They are Python
   uv scripts (see "Task scripts"). They are not in `repo/tools/` or
   `macos/tools/`, so no consumer gets them.
 - `.github/workflows/release-engine.yml` and `cli/VERSION`: the release
@@ -341,7 +342,7 @@ differs in these points:
   with `subprocess` directly.
 - Exception: a tool that a task must have in every repository and environment
   gets a place in the one `# MISE tools={...}` line of that task, for example
-  `# MISE tools={uv="latest", python="latest", pre-commit="latest"}`, and the
+  `# MISE tools={uv="latest", python="3", pre-commit="latest"}`, and the
   task calls it without `mise x --` and finds it with `shutil.which`.
   `mise x` finds only the tools of a config file, and a repository before
   its first sync, or a shell without `MISE_ENV=dev`, has no config that
@@ -380,12 +381,15 @@ differs in these points:
     `gate_files.py`: line 1 is the shebang
     `#!/usr/bin/env -S uv run --script`, lines 2-3 are the
     `Synced from bootstrap` header, then the
-    `# /// script` block with `requires-python = ">=3.14"` and
+    `# /// script` block with `requires-python = ">=3.11"` and
     `dependencies = []`, then the `# MISE` lines with
-    `# MISE tools={uv="latest", python="latest"}` (plus the tool of the
+    `# MISE tools={uv="latest", python="3"}` (plus the tool of the
     exception above), then the `# USAGE` lines. A
     library also has `# MISE hide=true` and a description, so `mise tasks`
-    does not list it.
+    does not list it. 3.11 is the lowest Python of the tasks, and
+    `python="3"` uses the newest installed Python 3, so a repository that
+    pins its Python needs no second Python for the tasks (see
+    `docs/memory/decisions/2026-12-06-task-python-floor.md`).
   - Use the standard library only (`dependencies = []`). A third-party
     package needs a plan that names it and a `stackgen-reputation` check
     that passes.
@@ -612,7 +616,12 @@ line `TIMING <step> <seconds>s`. The cases run in parallel (`t.Parallel`), and
 `go test` runs the packages in parallel. A case writes only below its own
 folder; `HARNESS_KEEP=1` keeps the folder of a failed case, and
 `HARNESS_KEEP=all` keeps each folder. The tests need no network when
-gomplate, jq, yq, uv and the latest Python are installed.
+gomplate, jq, yq, uv and the latest Python are installed. `test:60-python`
+also needs an installed patch of each Python minor from 3.11 to the newest:
+its first run installs each missing minor with `mise install python@3.N`, and
+it asks `mise latest python` for the newest minor, which needs the network
+(without it, the part prints a warning and stops at the newest installed
+minor).
 
 The test cache: `go test` runs a package again only when the package, a file
 that it opened, or an environment variable that it read changed. `Main` opens
@@ -624,7 +633,10 @@ sorts them first. A change to an outside tool (gomplate, yq, mise) changes
 PATH only when its version folder changes; use `--all` after such a
 change. The slots: a case runs only while it holds one of the slots that
 all test packages share (one for each CPU, `HARNESS_SLOTS` to change), so
-the packages share the CPUs and do not overload them.
+the packages share the CPUs and do not overload them. `go test` keeps one
+result for each package, so `test:60-python` gives each Python minor its own
+Go build cache, `<go env GOCACHE>-py3.N`, and the harness reads `UV_PYTHON`,
+so the cache key has the Python of the run.
 
 The tasks:
 
@@ -634,7 +646,18 @@ The tasks:
   test again
   (`go test -count=1`). Each run writes the JSON log of `go test -json` to
   `${XDG_STATE_HOME:-$HOME/.local/state}/bootstrap/test-runs/<UTC time>.json`
-  and prints the slowest tests (`gotestsum tool slowest`).
+  and prints the slowest tests (`gotestsum tool slowest`). Then
+  `test:60-python` runs.
+- `test:60-python` runs the packages `e2e/repo/tasks`, `e2e/repo/commands`,
+  `e2e/repo/pylib`, `e2e/repo/migrate`, `e2e/mac` and `e2e/macostools` once
+  for each Python minor from 3.11 to the major.minor of `mise latest python`
+  (30 s timeout; on a failure, the newest installed minor and one warning),
+  each on the newest installed plain `X.Y.Z` patch of that minor. It installs
+  a missing minor with `mise install python@3.N` before any test runs. Each
+  run sets `UV_PYTHON`, puts the bin folder of that Python first on PATH and
+  sets `GOCACHE`. It writes no JSON log and prints no slowest tests; it prints
+  one error line for each failed minor and exits 1 when one fails. `--all`
+  runs each test again.
 - `test:10-go` runs `go vet` and a `gofmt` check in the two modules. Some unit
   tests compare a case with a golden file in `testdata/`; see
   `docs/design/cli.md` ("The files of `cli/`"). `TestEngineNamesNoTool`
