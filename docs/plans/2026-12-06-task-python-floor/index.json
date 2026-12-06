@@ -114,11 +114,11 @@
         "U1"
       ],
       "waits": "Its Verification runs the task scripts on Python 3.11, which uv refuses until U1 lowers requires-python to >=3.11",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-06T13:12:03.100Z",
       "ended": "",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U4",
@@ -203,8 +203,8 @@
     },
     {
       "id": "W2",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-06T13:12:03.059Z",
       "ended": ""
     },
     {
@@ -400,6 +400,15 @@
       "rejected": "keep pythonValues with dev only (the sync stops earlier, on an unknown environment, and the check is not tested)",
       "units": [
         "U2"
+      ]
+    },
+    {
+      "id": "D18",
+      "decision": "Q1: The Go test cache cannot keep one cached result per Python minor as D7 expects (go test keeps one input log per package, in the order the parallel cases open files), so each run of test:60-python reruns every minor. Should this be fixed, and how?",
+      "ruling": "Give each minor its own Go build cache: test:60-python sets GOCACHE to a separate folder per minor (for example <GOCACHE>-py3.N) for each run (recommended)",
+      "rejected": "Accept it: only the minor saved last stays cached, and D7's cache claim and the docs are reworded; Make the harness open files in the same order on every run (a deeper harness change outside the plan)",
+      "units": [
+        "U3"
       ]
     }
   ],

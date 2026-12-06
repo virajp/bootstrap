@@ -45,7 +45,7 @@ var (
 // test cache sees a change of one of them (os.Environ is not tracked).
 var trackedVars = []string{
 	"PATH", "HOME", "TMPDIR", "MISE_ENV", "BOOTSTRAP_BIN", "CLAUDE_PLUGINS_CLONE",
-	"MISE_DATA_DIR", "MISE_CACHE_DIR", "XDG_DATA_HOME", "XDG_CACHE_HOME", "HARNESS_KEEP",
+	"MISE_DATA_DIR", "MISE_CACHE_DIR", "XDG_DATA_HOME", "XDG_CACHE_HOME", "HARNESS_KEEP", "UV_PYTHON",
 }
 
 // The variables that a git hook exports. With them set, the git commands of
