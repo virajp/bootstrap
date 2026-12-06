@@ -114,10 +114,10 @@
         "U1"
       ],
       "waits": "Its Verification runs the task scripts on Python 3.11, which uv refuses until U1 lowers requires-python to >=3.11",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-06T13:12:03.100Z",
-      "ended": "",
-      "commit": "",
+      "ended": "2026-12-06T13:58:33.035Z",
+      "commit": "1f48f43",
       "rounds": 2
     },
     {
@@ -203,9 +203,9 @@
     },
     {
       "id": "W2",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-06T13:12:03.059Z",
-      "ended": ""
+      "ended": "2026-12-06T13:58:33.109Z"
     },
     {
       "id": "W3",
