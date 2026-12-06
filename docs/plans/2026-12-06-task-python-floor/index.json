@@ -431,5 +431,8 @@
   },
   "gaps": [],
   "overrides": [],
-  "run": {}
+  "run": {
+    "worktree": ".worktrees/all-2026-12-06-1830",
+    "log": "~/Library/Caches/vwf/bootstrap/2026-12-06-task-python-floor.jsonl"
+  }
 }
