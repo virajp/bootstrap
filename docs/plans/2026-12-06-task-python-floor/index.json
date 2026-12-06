@@ -169,10 +169,10 @@
         "U4"
       ],
       "waits": "",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-06T14:01:27.037Z",
-      "ended": "",
-      "commit": "",
+      "ended": "2026-12-06T14:07:06.092Z",
+      "commit": "7206d90",
       "rounds": 2
     },
     {
@@ -215,9 +215,9 @@
     },
     {
       "id": "W4",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-06T14:01:26.999Z",
-      "ended": ""
+      "ended": "2026-12-06T14:07:06.167Z"
     },
     {
       "id": "W5",
