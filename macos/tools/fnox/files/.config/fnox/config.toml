@@ -30,3 +30,11 @@ value = "GITHUB_API_TOKEN"
 env = "exec"
 provider = "global"
 value = "AGE_KEY"
+
+# setup:deps:70-pinact of the repo github tool reads this profile with
+# `fnox -c ~/.config/fnox/config.toml -P pinact exec`. The Keychain item is a
+# read-only token. See docs/design/fnox.md of bootstrap.
+[profiles.pinact.secrets.GITHUB_TOKEN]
+env = "exec"
+provider = "global"
+value = "GITHUB_API_TOKEN"
