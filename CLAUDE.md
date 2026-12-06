@@ -342,7 +342,7 @@ differs in these points:
   with `subprocess` directly.
 - Exception: a tool that a task must have in every repository and environment
   gets a place in the one `# MISE tools={...}` line of that task, for example
-  `# MISE tools={uv="latest", python="3", pre-commit="latest"}`, and the
+  `# MISE tools={uv="latest", pre-commit="latest"}`, and the
   task calls it without `mise x --` and finds it with `shutil.which`.
   `mise x` finds only the tools of a config file, and a repository before
   its first sync, or a shell without `MISE_ENV=dev`, has no config that
@@ -383,13 +383,15 @@ differs in these points:
     `Synced from bootstrap` header, then the
     `# /// script` block with `requires-python = ">=3.11"` and
     `dependencies = []`, then the `# MISE` lines with
-    `# MISE tools={uv="latest", python="3"}` (plus the tool of the
+    `# MISE tools={uv="latest"}` (plus the tool of the
     exception above), then the `# USAGE` lines. A
     library also has `# MISE hide=true` and a description, so `mise tasks`
-    does not list it. 3.11 is the lowest Python of the tasks, and
-    `python="3"` uses the newest installed Python 3, so a repository that
-    pins its Python needs no second Python for the tasks (see
-    `docs/memory/decisions/2026-12-06-task-python-floor.md`).
+    does not list it. 3.11 is the lowest Python of the tasks. The line names
+    no `python`, so each task runs on the Python of the mise config of the
+    repository, its pin, and the repository has one Python; `python` is a
+    required member of the `base` pack (see
+    `docs/memory/decisions/2026-12-06-task-python-from-config.md`). The Mac
+    tasks keep `python="3"`.
   - Use the standard library only (`dependencies = []`). A third-party
     package needs a plan that names it and a `stackgen-reputation` check
     that passes.

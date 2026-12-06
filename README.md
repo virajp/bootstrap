@@ -115,6 +115,7 @@ linter = { required = true }
 gitleaks = { required = true }
 grype = { required = true }
 osv-scanner = { required = true }
+python = { required = true }
 vscode = {}
 ```
 

@@ -1,11 +1,12 @@
 # The `base` pack
 
 The tools that each repository gets: mise with the entry of the sync, git,
-pre-commit, the formatter, the linters, the scanners and VS Code.
+pre-commit, the formatter, the linters, the scanners, Python with uv and VS
+Code.
 
-| Property | Value                                                                                         |
-| -------- | --------------------------------------------------------------------------------------------- |
-| Members  | `mise`, `git`, `pre-commit`, `dprint`, `linter`, `gitleaks`, `grype`, `osv-scanner`, `vscode` |
+| Property | Value                                                                                                   |
+| -------- | ------------------------------------------------------------------------------------------------------- |
+| Members  | `mise`, `git`, `pre-commit`, `dprint`, `linter`, `gitleaks`, `grype`, `osv-scanner`, `python`, `vscode` |
 
 ## When the pack is relevant
 
@@ -25,6 +26,7 @@ record of the pack: do not write `[packs.base]`.
 | `gitleaks`    | Yes      | [`tools/gitleaks.md`](../tools/gitleaks.md)       |
 | `grype`       | Yes      | [`tools/grype.md`](../tools/grype.md)             |
 | `osv-scanner` | Yes      | [`tools/osv-scanner.md`](../tools/osv-scanner.md) |
+| `python`      | Yes      | [`tools/python.md`](../tools/python.md)           |
 | `vscode`      | No       | [`tools/vscode.md`](../tools/vscode.md)           |
 
 `required = true` marks a tool that each repository must have. The sync

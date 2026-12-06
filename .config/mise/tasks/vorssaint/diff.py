@@ -4,7 +4,7 @@
 # dependencies = []
 # ///
 # MISE description="Compare a Vorssaint backup file with the defaults of the vorssaint tool"
-# MISE tools={uv="latest", python="3"}
+# MISE tools={uv="latest"}
 # USAGE arg "<file>" help="The Vorssaint backup file (Settings > Export), a plist"
 # USAGE flag "--all" help="Also show the keys that are only in the backup"
 

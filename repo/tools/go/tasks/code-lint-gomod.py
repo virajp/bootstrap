@@ -7,7 +7,7 @@
 # ///
 # MISE description="Fail when a go.mod or a go.sum is not tidy"
 # MISE hide=true
-# MISE tools={uv="latest", python="3"}
+# MISE tools={uv="latest"}
 # USAGE flag "--all" help="lint every file of the repository, not only the uncommitted files"
 # USAGE flag "--debug" help="accepted for the code:lint contract"
 # USAGE flag "--fix" help="run go mod tidy in each selected module"

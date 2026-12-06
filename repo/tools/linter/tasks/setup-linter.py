@@ -7,7 +7,7 @@
 # ///
 # MISE description="Write the linter config files, if they are missing"
 # MISE hide=true
-# MISE tools={uv="latest", python="3"}
+# MISE tools={uv="latest"}
 
 import os
 import sys

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The check script of the python tool. The sync runs it in the root of the
 # repository before it writes a file, and never copies it. The task scripts of
-# bootstrap need Python 3.11 or later (requires-python = ">=3.11", and
-# python="3" in their # MISE tools line), so it examines the Python pin of the
+# bootstrap need Python 3.11 or later (requires-python = ">=3.11"), and they
+# run on the Python of the repository, so it examines the Python pin of the
 # repository: [overrides.mise.tools.python] and each
 # [overrides.mise_env.<env>.tools.python] of .config/bootstrap/tools.toml. No
 # override, latest, 3 and a version number of 3.11 or later pass; prefix:<n>

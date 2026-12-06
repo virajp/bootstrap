@@ -125,6 +125,8 @@ func TestRemove(t *testing.T) {
 		Message: "mise is required by the base pack, so remove cannot remove it"})
 	rc.Run(t, rc.Spec{Name: "remove: a required scanner of the pack base", Code: 2, Values: devValues, Call: removeTool("gitleaks"),
 		Message: "gitleaks is required by the base pack, so remove cannot remove it"})
+	rc.Run(t, rc.Spec{Name: "remove: python is required, because each task runs on its Python", Code: 2, Values: devValues,
+		Call: removeTool("python"), Message: "python is required by the base pack, so remove cannot remove it"})
 	rc.Run(t, rc.Spec{Name: "remove: a member of the pack base that is not required", Values: devValues + "\n[tools.vscode]",
 		Call: removeTool("vscode"), Message: "Synced: ", Check: func(c *rc.Case) {
 			c.CheckThat("remove: the table of vscode is gone", notGrep(c.ToolsValues, "vscode"))

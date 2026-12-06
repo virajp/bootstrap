@@ -224,6 +224,8 @@ func TestMigrateNew(t *testing.T) {
 		c.CheckThat("init: the new repo.toml has core_branches", c.TomlQ(`(.core_branches | join(",")) == "main"`, rv))
 		c.CheckThat("init: the new values file has the members of base",
 			c.TomlQ(`.tools | (has("mise") and has("dprint") and has("vscode") and has("osv-scanner"))`, ""))
+		c.CheckThat("init: the new values file has python, a required member of base", c.TomlQ(`.tools | has("python")`, ""))
+		c.CheckThat("init: the sync wrote the mise config of python", isFile(c.Path(".config/mise/conf.d/python/mise.dev.toml")))
 		c.CheckThat("init: no table for _security_base", c.TomlQ(`.tools | has("_security_base") | not`, ""))
 		c.CheckThat("init: the sync wrote the mise config", isFile(c.Path(".config/mise.toml")))
 	}})

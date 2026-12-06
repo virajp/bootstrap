@@ -7,7 +7,7 @@
 # ///
 # MISE description="Install the Dart, Flutter, CocoaPods and Gradle dependencies, then report the outdated ones; --upgrade cleans and upgrades them"
 # MISE hide=true
-# MISE tools={uv="latest", python="3"}
+# MISE tools={uv="latest"}
 # USAGE flag "--upgrade" help="clean all caches and lockfiles, then upgrade the dependencies, major versions included"
 
 import os

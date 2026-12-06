@@ -2121,3 +2121,21 @@ The repository needs no change of a file.
 1. Run `mise run setup:configs` on the core branch that must get the sync.
 2. If you run it on another branch, examine the uncommitted changes and
    commit them on that branch.
+
+## M70: The tasks run on the Python of the repository
+
+Each Python task and library file of `bootstrap` now has no `python` in its
+`# MISE tools={...}` line, not `python="3"`. Thus each task runs on the Python
+of the mise config of the repository, the pin of
+`[overrides.mise.tools.python]`, else the latest. `python` is now a required
+member of the `base` pack. Each repository already had it through `pre-commit`,
+so the sync adds no new tool. `bootstrap remove tool python` now refuses it.
+
+1. Run `mise run setup:configs`.
+2. Optional: in each own Python task of the repository (a file without the
+   `Synced from bootstrap` header), remove `python="3"` from the
+   `# MISE tools={...}` line, so the task runs on the pin. This replaces step
+   2 of M68.
+3. If the repository uses a Python only for its tasks, and a task runs without
+   `MISE_ENV`, examine which Python it gets: on a Mac with the bootstrap Mac
+   sync, the global Python of mise.

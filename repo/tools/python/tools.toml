@@ -40,7 +40,8 @@ python.uv_venv_auto = "create|source"
 
 # The default is the latest Python of mise. A repository pins its own with
 # [overrides.mise.tools.python], and scripts/check refuses a pin below 3.11,
-# the floor of the task scripts. The task headers use python="3":
+# the floor of the task scripts. python is a required member of the base pack,
+# and no task header names python, so each task runs on this Python:
 # docs/sync/tools/python.md lists each place.
 [mise.tools.python]
 envs = [ "dev", "ci" ]

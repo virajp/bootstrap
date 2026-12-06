@@ -6,7 +6,7 @@
 # dependencies = []
 # ///
 # MISE description="Run the tests: each test part"
-# MISE tools={uv="latest", python="3"}
+# MISE tools={uv="latest"}
 
 # USAGE arg "[args]" var=#true help="the arguments and flags for each part, unchanged"
 

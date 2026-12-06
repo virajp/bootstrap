@@ -4,7 +4,7 @@
 # dependencies = []
 # ///
 # MISE description="Build the engine of cli/ and link it into mise as github:virajp/bootstrap@local"
-# MISE tools={uv="latest", python="3"}
+# MISE tools={uv="latest"}
 
 # The local release of the engine: [release.bootstrap.local] of
 # .config/bootstrap/repo.toml runs this task. It builds cli/ into

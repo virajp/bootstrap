@@ -7,7 +7,7 @@
 # ///
 # MISE description="Lint the Kotlin files with detekt"
 # MISE hide=true
-# MISE tools={uv="latest", python="3"}
+# MISE tools={uv="latest"}
 # USAGE flag "--all" help="lint every file of the repository, not only the uncommitted files"
 # USAGE flag "--debug" help="emit debug logs"
 # USAGE flag "--fix" help="accepted for the code:lint contract; ktlint decides the layout"

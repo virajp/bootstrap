@@ -7,7 +7,7 @@
 # ///
 # MISE description="Upgrade dprint plugins"
 # MISE hide=true
-# MISE tools={uv="latest", python="3", dprint="latest"}
+# MISE tools={uv="latest", dprint="latest"}
 
 import os
 import shutil

@@ -7,7 +7,7 @@
 # ///
 # MISE description="Start the local services"
 # MISE depends=["setup:external:check"]
-# MISE tools={uv="latest", python="3"}
+# MISE tools={uv="latest"}
 
 import os
 import sys
