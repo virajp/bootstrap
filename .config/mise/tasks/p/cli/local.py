@@ -1,10 +1,10 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.14"
+# requires-python = ">=3.11"
 # dependencies = []
 # ///
 # MISE description="Build the engine of cli/ and link it into mise as github:virajp/bootstrap@local"
-# MISE tools={uv="latest", python="latest"}
+# MISE tools={uv="latest", python="3"}
 
 # The local release of the engine: [release.bootstrap.local] of
 # .config/bootstrap/repo.toml runs this task. It builds cli/ into

@@ -9,8 +9,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "APPROVED",
-    "detail": "APPROVED 2026-12-06 by the user"
+    "state": "RUNNING",
+    "detail": "RUNNING since 2026-12-06T13:04:36Z in .worktrees/all-2026-12-06-1830"
   },
   "consent": {
     "merge": true,
@@ -71,11 +71,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-06T13:05:15.965Z",
       "ended": "",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U2",
@@ -93,11 +93,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-06T13:05:16.049Z",
       "ended": "",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U3",
@@ -197,8 +197,8 @@
   "waves": [
     {
       "id": "W1",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-06T13:05:15.923Z",
       "ended": ""
     },
     {
@@ -430,7 +430,12 @@
     }
   },
   "gaps": [],
-  "overrides": [],
+  "overrides": [
+    {
+      "id": "O1",
+      "text": "shared worktree: all-2026-12-06-1830; hold landing"
+    }
+  ],
   "run": {
     "worktree": ".worktrees/all-2026-12-06-1830",
     "log": "~/Library/Caches/vwf/bootstrap/2026-12-06-task-python-floor.jsonl"

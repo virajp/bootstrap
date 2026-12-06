@@ -1,10 +1,10 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.14"
+# requires-python = ">=3.11"
 # dependencies = []
 # ///
 # MISE description="Compare a Vorssaint backup file with the defaults of the vorssaint tool"
-# MISE tools={uv="latest", python="latest"}
+# MISE tools={uv="latest", python="3"}
 # USAGE arg "<file>" help="The Vorssaint backup file (Settings > Export), a plist"
 # USAGE flag "--all" help="Also show the keys that are only in the backup"
 
