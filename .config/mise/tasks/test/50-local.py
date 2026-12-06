@@ -4,7 +4,7 @@
 # dependencies = []
 # ///
 # MISE description="Run every test: the Go module of cli/ and the end-to-end tests of e2e/"
-# MISE tools={uv="latest", python="3", gotestsum="latest", gomplate="latest"}
+# MISE tools={uv="latest", gotestsum="latest", gomplate="latest"}
 # USAGE flag "--all" help="run each test again, also a test whose inputs did not change (go test -count=1)"
 
 # Runs `go test` with gotestsum in the two Go modules of this repository, at

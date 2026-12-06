@@ -4,7 +4,7 @@
 # dependencies = []
 # ///
 # MISE description="Run the e2e task packages on each Python minor version from 3.11"
-# MISE tools={uv="latest", python="3", gotestsum="latest", gomplate="latest"}
+# MISE tools={uv="latest", gotestsum="latest", gomplate="latest"}
 # USAGE flag "--all" help="run each test again, also a test whose inputs did not change (go test -count=1)"
 
 # Runs the e2e packages that run a Python task or library file once for each

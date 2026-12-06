@@ -7,7 +7,7 @@
 # ///
 # MISE description="Lint the Swift files with SwiftLint"
 # MISE hide=true
-# MISE tools={uv="latest", python="3"}
+# MISE tools={uv="latest"}
 # USAGE flag "--all" help="lint every file of the repository, not only the uncommitted files"
 # USAGE flag "--debug" help="accepted for the code:lint contract"
 # USAGE flag "--fix" help="accepted for the code:lint contract; swift-format decides the layout"

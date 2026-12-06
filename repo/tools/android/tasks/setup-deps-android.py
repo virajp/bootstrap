@@ -7,7 +7,7 @@
 # ///
 # MISE description="Install the Android SDK packages of the build: platform-tools, the platform, the emulator and its system image"
 # MISE hide=true
-# MISE tools={uv="latest", python="3"}
+# MISE tools={uv="latest"}
 # USAGE flag "--upgrade" help="accepted for the setup contract; the SDK packages have no lockfile, so an upgrade installs the same packages"
 
 import os

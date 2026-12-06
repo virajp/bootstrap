@@ -7,7 +7,7 @@
 # ///
 # MISE description="Lint the files with the linter"
 # MISE hide=true
-# MISE tools={uv="latest", python="3"}
+# MISE tools={uv="latest"}
 
 # USAGE flag "--all" help="lint every file of the repository"
 # USAGE flag "--debug" help="emit debug logs"

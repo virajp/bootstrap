@@ -160,6 +160,7 @@ linter = { required = true }
 gitleaks = { required = true }
 grype = { required = true }
 osv-scanner = { required = true }
+python = { required = true }
 vscode = {}
 ```
 
@@ -205,6 +206,7 @@ member tool. For example, `gitleaks`, `grype` and `osv-scanner` each have
 | `grype`          | The mise tool `grype`, `.config/grype.yaml` (a seed), `code:sec:20-grype`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `_security_base` | The `sec` hook, which runs `code:sec`. The `mise` tool ships `code:sec`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `osv-scanner`    | The mise tool `osv-scanner`, `.config/osv-scanner.toml` (a seed), `code:sec:30-osv-scanner`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `python`         | The mise tools `python` and `uv`, and the Python of each task: no task header names `python`, so each task runs on the Python of the repository. See [`tools/python.md`](../sync/tools/python.md)                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 Each hook is a contribution of the tool that owns its task. Thus a removed tool
 also removes its hook, and no hook calls a task that is missing.

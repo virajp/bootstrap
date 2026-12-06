@@ -7,7 +7,7 @@
 # ///
 # MISE description="Fail when a GitHub Action of a workflow or an action.yml is not pinned to a commit SHA"
 # MISE hide=true
-# MISE tools={uv="latest", python="3"}
+# MISE tools={uv="latest"}
 
 # USAGE flag "--all" help="check every workflow and action file of the repository"
 # USAGE flag "--debug" help="emit debug logs"

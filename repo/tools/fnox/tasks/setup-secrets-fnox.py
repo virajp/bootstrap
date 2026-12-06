@@ -7,7 +7,7 @@
 # ///
 # MISE description="Check that every secret of each fnox profile is configured"
 # MISE hide=true
-# MISE tools={uv="latest", python="3"}
+# MISE tools={uv="latest"}
 
 import os
 import re

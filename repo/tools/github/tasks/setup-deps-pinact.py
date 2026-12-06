@@ -7,7 +7,7 @@
 # ///
 # MISE description="With --upgrade, pin each GitHub Action to a commit SHA and upgrade it with pinact, with a read-only token from the user-level fnox profile pinact"
 # MISE hide=true
-# MISE tools={uv="latest", python="3"}
+# MISE tools={uv="latest"}
 # USAGE flag "--upgrade" help="pin the GitHub Actions and upgrade them to their latest versions that are older than min_age days"
 
 import os

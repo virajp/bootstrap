@@ -20,9 +20,11 @@ tasks.
 `bootstrap detect` runs the detect script of the tool. It gives `match` when
 the root has a `pyproject.toml` (see "Scripts").
 
-The `pre-commit` and `gcloud` tools have `python` in their `depends`. Thus each
-repository gets `python` through the `base` pack. A repository that uses
-Python only as a development tool does not need to list `python`. The
+`python` is a required member of the `base` pack, so each repository has it,
+and `bootstrap remove tool <tool…>` refuses it. The task files of bootstrap
+need it: no task header names `python`, so each task runs on the Python of the
+mise config of the repository. The `pre-commit` and `gcloud` tools also have
+`python` in their `depends`. The
 environments of a dependency are in
 [`docs/design/mise.md`](../../design/mise.md).
 
@@ -78,10 +80,16 @@ The Python of the repository:
 - Each Python library of `_scripts/`: `helpers.py`, `gate_files.py`,
   `checks.py`, `placeholder.py` and `worktrees_page.py` (the `mise` tool),
   `merge.py` (the `git` tool) and `xcode.py` (the `swift` tool), and each task
-  file of `repo/tools/`, has `python="3"` in its `# MISE tools={...}` line and
+  file of `repo/tools/`, has no `python` in its `# MISE tools={...}` line, and
   `requires-python = ">=3.11"`, the lowest Python that the tasks accept, not a
-  pin. `python="3"` uses the newest installed Python 3, so a repository with a
-  pin needs no second Python for the tasks.
+  pin. A tool of that line replaces the tool of the mise config for the task,
+  so a task without `python` there runs on the Python of the repository: the
+  pin, else the latest. The repository has one Python. With `MISE_ENV=dev` or
+  `ci`, the mise config has this Python. Without `MISE_ENV`, for example in a
+  git hook or before the first sync, a task runs on the global Python of mise:
+  on a Mac, the `python` tool of the Mac `base` pack. A machine without the Mac
+  sync then uses the Python that uv finds. The e2e case
+  `TestTaskHeadersNamePython` refuses a task header with `python`.
 - The `gcloud` tool: `CLOUDSDK_PYTHON` is the Python of this tool, the pin of
   the repository, else the latest.
 

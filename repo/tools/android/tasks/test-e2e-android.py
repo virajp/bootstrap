@@ -7,7 +7,7 @@
 # ///
 # MISE description="Run the instrumented Android tests on a Gradle managed device, or on the connected device"
 # MISE hide=true
-# MISE tools={uv="latest", python="3"}
+# MISE tools={uv="latest"}
 
 import os
 import subprocess
