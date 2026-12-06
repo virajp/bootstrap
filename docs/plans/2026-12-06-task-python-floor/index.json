@@ -93,10 +93,10 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-06T13:05:16.049Z",
-      "ended": "",
-      "commit": "",
+      "ended": "2026-12-06T13:11:42.442Z",
+      "commit": "93ed82a",
       "rounds": 1
     },
     {
@@ -197,9 +197,9 @@
   "waves": [
     {
       "id": "W1",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-06T13:05:15.923Z",
-      "ended": ""
+      "ended": "2026-12-06T13:11:42.517Z"
     },
     {
       "id": "W2",
