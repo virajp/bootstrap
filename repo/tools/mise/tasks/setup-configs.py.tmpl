@@ -10,6 +10,7 @@
 
 # USAGE flag "--dry-run" help="show the changes without writing them; no branch and no commit"
 # USAGE flag "--verbose" help="list each file, also an unchanged one"
+# USAGE flag "--no-git" help="sync on the current branch and keep the changes uncommitted; no git step"
 <%/* The member flags are only for the submodule and sibling members, each a
    separate repository: a folder of a monorepo is part of this tree. A git
    submodule with no [members.<name>] table gets no flag, as members() of
@@ -52,12 +53,16 @@ import helpers  # noqa: E402
 #
 # Without the task git:merge:<default branch>, for example at the first sync,
 # the task commits the sync directly on the default branch. With --dry-run, it
-# only shows the changes: no branch and no commit.
+# only shows the changes: no branch and no commit. With --no-git, it does no git
+# step, in the root and in each member: no clean check, no fetch, no branch and
+# no commit. The sync writes on the current branch, and the changes stay
+# uncommitted. The engine still refuses a target with uncommitted changes.
 
 SYNC_BRANCH = "ops/bootstrap-sync"
 
 # An empty list adds no argument.
 dry_run = ["--dry-run"] if os.environ.get("usage_dry_run") == "true" else []
+no_git = os.environ.get("usage_no_git") == "true"
 if os.environ.get("usage_verbose") == "true":
   os.environ["BOOTSTRAP_VERBOSE"] = "1"
 
@@ -259,7 +264,7 @@ def sync_repo(folder, env=None):
   """Syncs the repository of folder, and lands the sync. env adds variables
   to the environment of bootstrap. The first failure stops the task."""
   helpers.print_header("Syncing the shared files from bootstrap ...")
-  if dry_run:
+  if dry_run or no_git:
     rc = run_engine(folder, env)
     if rc != 0:
       sys.exit(rc)
@@ -307,7 +312,7 @@ for name, folder, label, _ in helpers.members() if want else []:
     continue
   selected.append((name, folder, label))
 
-if not dry_run:
+if not dry_run and not no_git:
   require_clean(root, "this repository")
   for name, folder, label in selected:
     if os.path.isdir(f"{root}/{folder}/.config/bootstrap"):
@@ -327,7 +332,7 @@ for name, folder, label in selected:
 # The landing of a submodule member moves its checkout, so the root has a new
 # pointer for it. The task commits and lands these pointers, and only them. A
 # sibling member is outside the root, so it has no pointer.
-if not dry_run:
+if not dry_run and not no_git:
   moved = [
     folder
     for _, folder, _ in selected
@@ -337,7 +342,7 @@ if not dry_run:
     helpers.print_header("Landing the new member pointers ...")
     land(root, None, "Committing the pointers", lambda back, branch: commit(root, "ops: update the member pointers", moved))
 <% else -%>
-if not dry_run:
+if not dry_run and not no_git:
   require_clean(root, "this repository")
 engine = upgrade_engine()
 sync_repo(root)

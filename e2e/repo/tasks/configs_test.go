@@ -352,6 +352,43 @@ func TestSetupConfigs(t *testing.T) {
 		r.check(t, name, 0, "sync --dry-run")
 		checkLog(t, name, r.log, false, "ops/bootstrap-sync")
 	})
+	// --no-git syncs on the current branch of a dirty tree, and keeps the
+	// changes uncommitted: no branch, no commit, no landing.
+	t.Run("setup:configs --no-git keeps the changes uncommitted", func(t *testing.T) {
+		t.Parallel()
+		name := "setup:configs --no-git"
+		var root, head string
+		r := e.runAfter(t, false, mergeTask, func(r string) {
+			root = r
+			harness.Git(t, r, "switch", "--quiet", "-c", "feature")
+			head = gitOut(r, "rev-parse", "HEAD")
+			harness.WriteFile(t, filepath.Join(r, "new.txt"), "x\n")
+		}, "SYNC_WRITE=1", "usage_no_git=true")
+		r.check(t, name, 0, "sync")
+		checkLog(t, name, r.log, false, "ops/bootstrap-sync")
+		harness.Check(t, name+": still on feature", gitOut(root, "branch", "--show-current") == "feature", r.log)
+		harness.Check(t, name+": no commit", gitOut(root, "rev-parse", "HEAD") == head, r.log)
+		harness.Check(t, name+": the sync is uncommitted", gitOut(root, "status", "--porcelain") == "?? new.txt\n?? synced.txt", r.log)
+		harness.Check(t, name+": no ops/bootstrap-sync", gitOut(root, "branch", "--list", "ops/bootstrap-sync") == "", r.log)
+	})
+	t.Run("setup:configs --no-git --all skips the git steps of a member", func(t *testing.T) {
+		t.Parallel()
+		name := "setup:configs --no-git --all"
+		var root, head string
+		r := e.runAfter(t, false, func(r string) {
+			mergeTask(r)
+			mergeTask(filepath.Join(r, "sub"))
+		}, func(r string) {
+			root = r
+			harness.WriteFile(t, filepath.Join(r, "sub", "new.txt"), "x\n")
+			head = gitOut(filepath.Join(r, "sub"), "rev-parse", "HEAD")
+		}, "SYNC_WRITE=1", "usage_no_git=true", "usage_all=true")
+		r.check(t, name, 0, both)
+		sub := filepath.Join(root, "sub")
+		harness.Check(t, name+": no commit in sub", gitOut(sub, "rev-parse", "HEAD") == head, r.log)
+		harness.Check(t, name+": the sync of sub is uncommitted", strings.Contains(gitOut(sub, "status", "--porcelain"), "?? synced.txt"), r.log)
+		checkLog(t, name, r.log, false, "Landing the new member pointers ...")
+	})
 
 	// The landing with the real merge task of the git tool: the root gets the
 	// task git:merge:main, merge.py and checks.py, and the fake sync writes

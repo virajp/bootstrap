@@ -65,7 +65,9 @@ Its order is:
 4. Without that task, for example at the first sync, it checks out the default
    branch, runs `bootstrap sync` and commits the changes there, then goes back.
 5. With `--dry-run`, it only runs `bootstrap sync --dry-run`: no branch and no
-   commit.
+   commit. With `--no-git`, it skips steps 1 to 4 and step 7, also in each
+   member: it runs `bootstrap sync` on the current branch, and the changes stay
+   uncommitted. The clean-target rule of the engine still applies.
 6. With a member flag, it reads the members with `helpers.members()`
    (`bootstrap config get repo.members`). For each selected member, it prints
    the header `Syncing <label> ...`. Then it does steps 2 to 5 in the folder of
@@ -90,6 +92,7 @@ syncs: see [cli.md](cli.md#the-cache-and-the-clone).
 | Flag                | Effect                                                                                                                                             |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--dry-run`         | Shows the changes. Writes nothing, and makes no branch and no commit.                                                                              |
+| `--no-git`          | Does no git step, also in each member. The changes of the sync stay uncommitted on the current branch.                                             |
 | `--verbose`         | Sets `BOOTSTRAP_VERBOSE=1`. The task does not pass the flag to the engine.                                                                         |
 | `--all`, `--<name>` | Also syncs each submodule and sibling member, or the named one. Only a repository with such a member that has a `[members.<name>]` table has them. |
 
