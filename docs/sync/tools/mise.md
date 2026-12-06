@@ -118,7 +118,7 @@ The tool also sets:
 | Task                     | Use                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `setup`                  | Install the tools, the dependencies and the hooks, and run `setup:vscode` when the repository has it. `--upgrade` also upgrades them, and runs `setup:ai --upgrade` when the repository has it. With members, `--all` and `--<member>` also set up those members.                                                                                                                                                                                                                                                         |
-| `setup:configs`          | Sync the shared files on the branch `ops/bootstrap-sync`, commit them and land them on the default branch. `--dry-run` shows the changes. `--no-git` syncs on the current branch and keeps the changes uncommitted. `--verbose` lists each file. With members, `--all` and `--<member>` also sync those members.                                                                                                                                                                                                          |
+| `setup:configs`          | Sync the shared files with the content of the current branch: on a core branch, on `ops/bootstrap-sync`, committed and landed on that core branch; on another branch, in place and uncommitted. `--dry-run` shows the changes. `--no-git` syncs in place, also on a core branch, and keeps the changes uncommitted. `--verbose` lists each file. With members, `--all` and `--<member>` also sync those members.                                                                                                          |
 | `setup:mise`             | Reshim, doctor and install. `--upgrade` also upgrades.                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `git:worktree:setup`     | Prepare a new git worktree. `git:worktree:create` and worktrunk run it. It copies the `[worktree].files` of `repo.toml` from the main worktree, runs the `worktree_install` of each member as `mise x --cd <folder> -- bash -c <command>`, and it does less than `setup`.                                                                                                                                                                                                                                                 |
 | `code`                   | Run `code:format`, `code:lint` and `code:sec`. `--debug` goes to each of them, and `--all` to `code:format` and `code:lint`.                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -150,28 +150,35 @@ Before the first sync, `setup:configs` upgrades the engine with
 `--dry-run`. With `BOOTSTRAP_BIN`, a local build, it upgrades nothing. A failed
 upgrade prints a warning, and the sync runs with the installed engine.
 
-`setup:configs` lands each sync as a change of its own. It stops with exit 1
-when the repository, or a selected member, has uncommitted or untracked files,
-before it changes a repository. In each repository, it fetches `origin`, and
-stops when the branch `ops/bootstrap-sync` exists, locally or on `origin`.
-Then it creates `ops/bootstrap-sync` from the default branch (`default_branch`
-of `repo.toml`, or `origin/<branch>` when origin is ahead), runs
-`bootstrap sync` on it and commits the changes as `ops: sync bootstrap
-<commit>`.
-It lands the branch with `git:merge:<default branch>`: a merge and a push, or a
-pull request under `landing = "pr"`, where the branch stays on `origin` for the
-request. Then it goes back to the branch where it started and deletes the local
-branch. A sync with no change makes no commit. Without the task
-`git:merge:<default branch>`, for example at the first sync, it commits the
-sync directly on the default branch. `--dry-run` only shows the changes: no
-branch and no commit. When a hook changes a file at the commit, the task adds
+`setup:configs` always syncs the content of the current branch. It stops with
+exit 1 when the repository, or a selected member, has uncommitted or untracked
+files, before it changes a repository. Then each repository syncs by its
+current branch:
+
+- On a branch that is not in `core_branches`, or on a detached HEAD, it syncs
+  in place: no fetch, no branch and no commit. The changes stay uncommitted
+  for the user or the AI.
+- On a core branch, it fetches `origin`, and stops when the branch
+  `ops/bootstrap-sync` exists, locally or on `origin`. Then it creates
+  `ops/bootstrap-sync` from the current branch (or `origin/<branch>` when
+  origin is ahead), runs `bootstrap sync` on it and commits the changes as
+  `ops: sync bootstrap <commit>`. It lands the branch on the current branch
+  with `git:merge:<current branch>`: a merge and a push, or a pull request
+  under `landing = "pr"`, where the branch stays on `origin` for the request.
+  Then it goes back to the current branch and deletes the local branch. A
+  sync with no change makes no commit. Without the task
+  `git:merge:<current branch>`, for example at the first sync, it commits the
+  sync directly on the current branch.
+
+`--dry-run` only shows the changes: no branch and no commit. When a hook changes
+a file at the commit, the task adds
 the files and commits one more time. With `--all`, it also commits and lands
 the new pointers of the submodule members in the root, as
 `ops: update the member pointers`.
 
-`--no-git` does no git step, in the root and in each selected member: no clean
-check, no fetch, no branch, no commit, no landing and no pointer commit. The
-sync writes on the current branch, and the changes stay uncommitted. The engine
+`--no-git` syncs in place, also on a core branch, in the root and in each
+selected member: after the clean check, no fetch, no branch, no commit, no
+landing and no pointer commit. The changes stay uncommitted. The engine
 still stops with code 2 when a file that it writes has uncommitted changes (the
 clean-target rule of [`docs/design/cli.md`](../../design/cli.md)).
 

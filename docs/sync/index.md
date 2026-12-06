@@ -31,10 +31,12 @@ A repository uses `bootstrap` in two ways, in this sequence:
    `bootstrap migrate` to write the values file and to do the first sync, and
    `bootstrap add tool <tool…>` to add the other tools.
 2. **Sync, each time after that, by `setup:configs`.** The `mise` tool ships
-   the task `setup:configs`. The task runs `bootstrap sync` on the branch
-   `ops/bootstrap-sync`, which copies the newest shared files of the selected
-   tools into the repository. Then it commits the changes and lands them on the
-   default branch.
+   the task `setup:configs`. The task runs `bootstrap sync`, which copies the
+   newest shared files of the selected tools into the repository, with the
+   content of the current branch. On a core branch, it syncs on the branch
+   `ops/bootstrap-sync`, commits the changes and lands them on that core
+   branch. On another branch, it syncs in place and leaves the changes
+   uncommitted.
 
 The adoption makes sure that the repository is ready for the sync. The sync
 then keeps the repository equal to `bootstrap`, without an agent.
