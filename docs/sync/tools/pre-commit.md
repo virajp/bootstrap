@@ -51,6 +51,16 @@ pre-commit does not find a config below `.config/`. `setup:precommit`
 installs the hooks with the path, so `git commit` needs no flag.
 `pre-commit run` needs `--config .config/pre-commit-config.yaml`.
 
+`pre-commit install` refuses while git reads a `core.hooksPath`.
+`setup:precommit` removes the value of `.git/config`. A value of another file
+stays: a global or system config, or a file that `.git/config` includes, for
+example the one of a security agent. Then the task prints a warning with the
+folder and the file, and hides the value from `pre-commit install` only, with
+one more `GIT_CONFIG_*` entry. pre-commit writes its hooks to `.git/hooks/`.
+The other file does not change, so its hooks still run. The pre-commit hooks
+run only if that hooks folder runs `.git/hooks/`. To find whether it does,
+add a hook to `.git/hooks/` and make a commit.
+
 ## mise tools
 
 | mise tool    | Version  | Environments | Note                 |
