@@ -102,6 +102,37 @@ func TestGitTag(t *testing.T) {
 			c.CheckThat("git:tag --push of a commit that origin does not have exits 1", gitTask(c, "git:tag", "v1.0.1", "--push") == 1)
 			c.CheckThat("git:tag: no tag after the refusal", plainGit(c.Consumer, "tag", "--list", "v1.0.1") == "")
 		}})
+	// --push checks only the branches of origin, after a prune, and a name
+	// that starts with - is refused. Each push case first makes a local
+	// commit, so no current branch of origin contains HEAD.
+	rc.Run(t, rc.Spec{Name: "git:tag: only origin, pruned, no leading dash", Values: releaseValues,
+		Call: synced(func(c *rc.Case) int { releaseRepo(c); return 0 }),
+		Check: func(c *rc.Case) {
+			origin := filepath.Join(c.Dir, "origin.git")
+			other := filepath.Join(c.Dir, "other.git")
+			git(c, c.Consumer, "commit", "--quiet", "--no-verify", "--allow-empty", "-m", "on another remote")
+			git(c, c.Dir, "init", "--quiet", "--bare", "-b", "main", other)
+			git(c, c.Consumer, "remote", "add", "other", other)
+			git(c, c.Consumer, "push", "--quiet", "--no-verify", "other", "HEAD:refs/heads/x")
+			git(c, c.Consumer, "fetch", "--quiet", "other")
+			c.CheckThat("another remote: exits 1", gitTask(c, "git:tag", "v9.9.9", "--push") == 1)
+			c.CheckThat("another remote: the refusal", c.LogHas("No branch of origin contains HEAD"))
+			c.CheckThat("another remote: no tag", plainGit(c.Consumer, "tag", "--list", "v9.9.9") == "")
+
+			git(c, c.Consumer, "commit", "--quiet", "--no-verify", "--allow-empty", "-m", "on a stale branch")
+			git(c, c.Consumer, "push", "--quiet", "--no-verify", "origin", "HEAD:refs/heads/stale")
+			git(c, c.Consumer, "fetch", "--quiet", "origin")
+			git(c, origin, "update-ref", "-d", "refs/heads/stale")
+			c.CheckThat("stale origin branch: exits 1", gitTask(c, "git:tag", "v9.9.8", "--push") == 1)
+			c.CheckThat("stale origin branch: the refusal", c.LogHas("No branch of origin contains HEAD"))
+			c.CheckThat("stale origin branch: no tag", plainGit(c.Consumer, "tag", "--list", "v9.9.8") == "")
+			c.CheckThat("stale origin branch: the prune removes the ref", plainGit(c.Consumer, "branch", "--remotes", "--list", "origin/stale") == "")
+
+			tags := plainGit(c.Consumer, "tag", "--list")
+			c.CheckThat("leading dash: exits 1", gitTask(c, "git:tag", "--", "-v1") == 1)
+			c.CheckThat("leading dash: the refusal", c.LogHas("The tag name -v1 starts with -. git reads it as an option."))
+			c.CheckThat("leading dash: no new tag", plainGit(c.Consumer, "tag", "--list") == tags)
+		}})
 }
 
 // A release of a tag kind: the level bumps the version file, one commit with

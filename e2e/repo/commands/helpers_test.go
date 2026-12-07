@@ -134,6 +134,14 @@ func prependPath(env []string, dirs ...string) []string {
 	return harness.SetEnv(env, "PATH="+strings.Join(append(dirs, harness.GetEnv(env, "PATH")), string(os.PathListSeparator)))
 }
 
+// gitTaskPath runs `mise run <args>` in the consumer as gitTask does, with <dir> first on PATH.
+func gitTaskPath(c *rc.Case, dir string, args ...string) int {
+	env := harness.SetEnv(harness.Env(), "MISE_ENV", "MISE_ORIGINAL_CWD", "MISE_TASK_NAME", "MISE_TASK_DIR",
+		"MISE_TASK_FILE", "MISE_CONFIG_ROOT", "FORCE_COLOR", "BOOTSTRAP_BIN="+harness.Bin, "MISE_PROJECT_ROOT="+c.Consumer)
+	env = prependPath(env, dir)
+	return run{dir: c.Consumer, env: env, trunc: true}.do(c, append([]string{"mise", "run"}, args...)...)
+}
+
 // catTool writes the tool <tool> of the clone with no file, the items
 // <depends> in its depends list, and <lines> after its top-level keys
 // (cat_tool).

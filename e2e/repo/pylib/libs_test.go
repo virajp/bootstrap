@@ -88,6 +88,26 @@ func TestChecks(t *testing.T) {
 	}
 }
 
+// TestChecksUntracked: has_uncommitted_changes does not count an untracked
+// file, as its docstring says (D8). The shell predicate counted it, so the
+// case has an inline answer, not a shell result.
+func TestChecksUntracked(t *testing.T) {
+	t.Parallel()
+	dir, root := newCase(t)
+	e := env(dir, root, "GIT_AUTHOR_NAME=test", "GIT_AUTHOR_EMAIL=test@example.com", "GIT_COMMITTER_NAME=test",
+		"GIT_COMMITTER_EMAIL=test@example.com")
+	work := filepath.Join(dir, "work")
+	git(t, e, dir, "init", "--quiet", "-b", "main", work)
+	harness.WriteFile(t, filepath.Join(work, "file"), "one\n")
+	git(t, e, work, "add", "file")
+	git(t, e, work, "commit", "--quiet", "-m", "one")
+	harness.WriteFile(t, filepath.Join(work, "new"), "new\n")
+	p := probe{dir: work, env: harness.SetEnv(e, "GIT_CEILING_DIRECTORIES="+dir)}
+	got := p.py(t, dir, "import checks  # noqa: E402\n\nprint('1' if checks.has_uncommitted_changes() else '0')\n")
+	harness.Check(t, "checks, an untracked file only: no uncommitted change",
+		got.code == 0 && got.out == "0\n", "want 0\n"+got.String())
+}
+
 // TestChecksSubmodule: get_main_worktree_path gives the checkout of a
 // submodule, not its git folder below .git/modules, which git worktree list
 // names first when the submodule sets core.worktree. It gives the same

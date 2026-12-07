@@ -94,15 +94,16 @@ def glob_to_regex(glob):
       out.append("[^/]")
       i += 1
     elif c == "[":
-      end = glob.find("]", i + 2 if glob.startswith("[!", i) or glob.startswith("[^", i) else i + 1)
+      start = i + 2 if glob.startswith("[!", i) or glob.startswith("[^", i) else i + 1
+      # A ] right after [, [! or [^ is a literal ] of the class.
+      end = glob.find("]", start + 1 if glob.startswith("]", start) else start)
       if end < 0:
         out.append(re.escape(c))
         i += 1
         continue
-      body = glob[i + 1 : end]
-      if body[:1] in ("!", "^"):
-        body = "^" + body[1:]
-      out.append("[" + body.replace("\\", "\\\\") + "]")
+      negate = "^" if start > i + 1 else ""
+      body = glob[start:end].replace("\\", "\\\\").replace("]", "\\]")
+      out.append("[" + negate + body + "]")
       i = end + 1
     else:
       out.append(re.escape(c))
@@ -125,7 +126,10 @@ def compile_pattern(pattern):
   # matches the path itself, or each path below a folder of that name.
   tail = "/.*" if folder else "(?:/.*)?"
   head = "" if anchored else "(?:.*/)?"
-  return re.compile(head + glob_to_regex(body) + tail + r"\Z", re.DOTALL)
+  try:
+    return re.compile(head + glob_to_regex(body) + tail + r"\Z", re.DOTALL)
+  except re.error as e:
+    raise Malformed(f'pattern "{pattern}": invalid pattern: {e}') from None
 
 
 def compile_list(patterns, where):

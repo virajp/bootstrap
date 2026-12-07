@@ -68,6 +68,7 @@ into `.config/bootstrap/`.
 | The `vscode` tool, or the `python` tool and a `pyproject.toml`                                                                           | M66, after the sync.                                                                                                                                       |
 | The `github` tool and a workflow or an `action.yml` that uses a tag                                                                      | M67, before the landing of the sync.                                                                                                                       |
 | `[overrides.mise.tools.python]` or `[overrides.mise_env.<env>.tools.python]` below 3.11, or not a version number                         | M68, before the next sync.                                                                                                                                 |
+| A script, a skill or an agent that runs `git:worktree:create` for a branch that exists only on `origin`                                  | M71, after the sync.                                                                                                                                       |
 
 **WARNING:** Do not delete a file before you move its repository-owned
 content. The sync never restores repository content.
@@ -2139,3 +2140,24 @@ so the sync adds no new tool. `bootstrap remove tool python` now refuses it.
 3. If the repository uses a Python only for its tasks, and a task runs without
    `MISE_ENV`, examine which Python it gets: on a Mac with the bootstrap Mac
    sync, the global Python of mise.
+
+## M71: `git:worktree:create` asks before it trusts a branch from `origin`
+
+- `git:worktree:create` no longer runs `mise trust` and `git:worktree:setup`
+  with no consent for a branch that exists only on `origin`, because another
+  person can push that branch. It runs them with the new flag `--trust`, or
+  after a yes to its question on a terminal. Without consent, it creates the
+  worktree, runs neither step, prints the commands
+  `mise -C <worktree> trust` and `mise run --cd <worktree> git:worktree:setup`,
+  and exits 0. mise already trusts the config paths that the main checkout
+  trusts, so the consent guards `git:worktree:setup` and the trust of a config
+  file that only that branch has. A new branch and a local branch do not
+  change.
+- `code:sec:10-gitleaks` now redacts each secret in full (`--redact`), not
+  half of it (`--redact=50`). Nothing to do.
+
+1. Run `mise run setup:configs`.
+2. Find each script, skill or agent instruction of the repository that runs
+   `git:worktree:create` for a branch from `origin` with no terminal. Add
+   `--trust` when the branch comes from a person that you trust. Else, after
+   the task, review the branch, then run the two printed commands.
