@@ -46,15 +46,16 @@ func TestGateTool(t *testing.T) {
 	}
 }
 
-// TestGitleaksStaged: code:sec:10-gitleaks --staged finds a staged secret.
-// gitleaks takes the redact percent only as --redact=50: with "--redact" "50",
-// it scans the path 50 and finds nothing.
+// TestGitleaksStaged: code:sec:10-gitleaks --staged finds a staged secret,
+// and its log shows no part of the secret. gitleaks takes the redact flag
+// only as one argument: with "--redact" "50", it scans the path 50 and finds
+// nothing.
 func TestGitleaksStaged(t *testing.T) {
 	if _, err := exec.LookPath("gitleaks"); err != nil {
 		t.Skip("gitleaks is not on PATH")
 	}
 	task := filepath.Join(harness.Root, "repo", "tools", "gitleaks", "tasks", "code-sec-gitleaks.py")
-	scan := func(t *testing.T, content string) (int, string) {
+	scan := func(t *testing.T, content string, extra ...string) (int, string) {
 		dir := harness.Dir(t)
 		root := filepath.Join(dir, "repo")
 		harness.Git(t, dir, "init", "--quiet", "--", root)
@@ -62,7 +63,7 @@ func TestGitleaksStaged(t *testing.T) {
 		harness.WriteFile(t, filepath.Join(root, ".config", "gitleaks.toml"), "[extend]\nuseDefault = true\n")
 		harness.WriteFile(t, filepath.Join(root, "app.txt"), content)
 		harness.Git(t, root, "add", "app.txt")
-		env := harness.SetEnv(harness.Env(), "MISE_PROJECT_ROOT="+root, "usage_staged=true")
+		env := harness.SetEnv(harness.Env(), append([]string{"MISE_PROJECT_ROOT=" + root, "usage_staged=true"}, extra...)...)
 		cmd := &harness.Cmd{Dir: root, Env: env, Args: []string{task}}
 		return cmd.Run()
 	}
@@ -71,11 +72,17 @@ func TestGitleaksStaged(t *testing.T) {
 		// The token is built here, so the scan of this repository finds no
 		// token in this file.
 		key := "AK" + "IA" + "QWERTYUIOPASDFG7"
-		got, log := scan(t, "aws_key = \""+key+"\"\n")
+		// --debug passes --verbose, so gitleaks prints the finding.
+		got, log := scan(t, "aws_key = \""+key+"\"\n", "usage_debug=true")
 		if got != 0 && strings.Contains(log, "leaks found: 1") {
 			harness.Pass(t, "gitleaks --staged: a staged secret fails the scan")
 		} else {
 			harness.Fail(t, fmt.Sprintf("gitleaks --staged: a staged secret: exit %d, or no leak", got), log)
+		}
+		if !strings.Contains(log, key) && !strings.Contains(log, key[:len(key)/2]) {
+			harness.Pass(t, "gitleaks --staged: the log shows no part of the secret")
+		} else {
+			harness.Fail(t, "gitleaks --staged: the log shows the secret or its first half", log)
 		}
 	})
 	t.Run("no secret", func(t *testing.T) {
