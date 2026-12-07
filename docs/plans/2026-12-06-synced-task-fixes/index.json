@@ -603,5 +603,8 @@
   },
   "gaps": [],
   "overrides": [],
-  "run": {}
+  "run": {
+    "worktree": ".worktrees/synced-task-fixes",
+    "log": "~/Library/Caches/vwf/bootstrap/2026-12-06-synced-task-fixes.jsonl"
+  }
 }
