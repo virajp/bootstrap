@@ -371,6 +371,11 @@ func TestGateFiles(t *testing.T) {
 		g.header(`#FILES include=*.txt`)
 		g.run("--all")
 		g.check("a #FILES value without quotes", 2, nil, "the #FILES value of include has no double quotes")
+		// A pattern that does not compile to a regex: exit 2 and a message,
+		// not a traceback.
+		g.header(`#FILES include="[z-a]"`)
+		g.run("--all")
+		g.check("a pattern that does not compile", 2, nil, `pattern "[z-a]": invalid pattern`)
 	})
 
 	// The shebang key: a file that only the shebang selects needs a shell of
@@ -398,15 +403,26 @@ func TestGateFiles(t *testing.T) {
 		g := newGF(t)
 		g.header(`#FILES exclude="node_modules *.log gen/*.txt docs/**/*.md"`)
 		for _, f := range []string{"node_modules/a.js", "web/node_modules/pkg/b.js", "node_modules.txt", "a.log",
-			"x/y/b.log", "gen/a.txt", "x/gen/a.txt", "docs/a.md", "docs/x/y/b.md", "top.md"} {
+			"x/y/b.log", "gen/a.txt", "x/gen/a.txt", "docs/a.md", "docs/x/y/b.md", "top.md", "a", "]", "b"} {
 			g.file(f)
 		}
 		g.commit()
 		g.run("--all")
-		g.check("the patterns", 0, []string{"node_modules.txt", "top.md", "x/gen/a.txt"},
+		g.check("the patterns", 0, []string{"]", "a", "b", "node_modules.txt", "top.md", "x/gen/a.txt"},
 			`drop web/node_modules/pkg/b.js: gate exclude "node_modules"`, `drop x/y/b.log: gate exclude "*.log"`,
 			`drop gen/a.txt: gate exclude "gen/*.txt"`, `drop docs/x/y/b.md: gate exclude "docs/**/*.md"`,
 			`drop docs/a.md: gate exclude "docs/**/*.md"`)
+
+		// A ] right after [ or [! is a literal ] of the class.
+		g.header(`#FILES include="[]a]"`)
+		g.run("--all")
+		g.check("a class that opens with ]", 0, []string{"]", "a"}, `drop b: gate include`)
+		g.header(`#FILES include="[!]a]"`)
+		g.run("--all")
+		// A one-character pattern also matches each path below a folder of
+		// one character (x/, y/).
+		g.check("a negated class that opens with ]", 0, []string{"b", "docs/x/y/b.md", "x/gen/a.txt", "x/y/b.log"},
+			`drop ]: gate include`, `drop a: gate include`)
 	})
 }
 
