@@ -7,7 +7,7 @@
 # ///
 # MISE description="Install the Python dependencies; --upgrade also upgrades them"
 # MISE hide=true
-# MISE tools={uv="latest", python="3"}
+# MISE tools={uv="latest"}
 # USAGE flag "--upgrade" help="also upgrade the dependencies to their latest versions"
 
 import os
