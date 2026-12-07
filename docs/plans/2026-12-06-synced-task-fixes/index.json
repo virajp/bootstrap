@@ -112,7 +112,7 @@
       "status": "green",
       "started": "2026-12-07T05:05:16.210Z",
       "ended": "2026-12-07T05:25:59.971Z",
-      "commit": "55cb696",
+      "commit": "10e37d4",
       "rounds": 2
     },
     {
@@ -233,14 +233,14 @@
         "U8"
       ],
       "waits": "",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-07T05:22:56.715Z",
-      "ended": "",
+      "ended": "2026-12-07T05:27:36.531Z",
       "commit": "",
-      "rounds": 1,
+      "rounds": 2,
       "range": {
         "from": "e3f773da0d8e54493af805e57087c71232c10552",
-        "to": "d2b5b40fb9e073dd535a9bdf74a4adcb710bba15"
+        "to": "10e37d405610fb91ad3714421a04fe0fa578a0ba"
       }
     },
     {
@@ -313,9 +313,9 @@
     },
     {
       "id": "W3",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-07T05:22:56.680Z",
-      "ended": ""
+      "ended": "2026-12-07T05:28:17.242Z"
     },
     {
       "id": "W4",
@@ -586,22 +586,22 @@
   ],
   "stages": {
     "renders": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers: a change plan has no acceptance criteria and no Screens contract",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-07T05:28:17.510Z"
     },
     "acceptance": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers: a change plan has no acceptance criteria and no Screens contract",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-07T05:28:17.310Z"
     },
     "ux": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers: a change plan has no acceptance criteria and no Screens contract",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-07T05:28:17.409Z"
     },
     "reconcile": {
       "state": "pending",
