@@ -95,16 +95,16 @@ environment, so a CI job still gets the merge tasks and the hooks.
 
 ## Tasks
 
-| Task                                                                     | Use                                                                                                                                            |
-| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `code:git-config`                                                        | Find forbidden keys in the local git config. `--fix` removes them.                                                                             |
-| `git:pull [--all]`                                                       | Bring the core branches and the default branch up to date from `origin`, here and in each member. `--all`: each branch of `origin`. See below. |
-| `git:merge:develop [<branch>]`                                           | Land a branch on `develop`. The default is the current branch. Only when `core_branches` has `develop`.                                        |
-| `git:merge:main [<branch>]`                                              | Land a branch on `main`. The default is `develop` when it is a core branch, else the current branch. Only when `core_branches` has `main`.     |
-| `git:tag <name> [--message <text>] [--push]`                             | Tag `HEAD` with a signed tag. `--push` pushes only the tag. See below.                                                                         |
-| `release:<project>:<kind> [--push] [--dry-run]`                          | Release the project as its `[release.<project>.<kind>]` table says. See below.                                                                 |
-| `git:worktree:create <branch> [--from <base> \| --current] [--no-setup]` | Add a worktree for the branch, then run `mise trust` and `git:worktree:setup` in it. See below.                                                |
-| `git:worktree:delete <branch>`                                           | Remove the worktree of the branch, and the branch when a core branch has each of its commits. See below.                                       |
+| Task                                                                               | Use                                                                                                                                               |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `code:git-config`                                                                  | Find forbidden keys in the local git config. `--fix` removes them.                                                                                |
+| `git:pull [--all]`                                                                 | Bring the core branches and the default branch up to date from `origin`, here and in each member. `--all`: each branch of `origin`. See below.    |
+| `git:merge:develop [<branch>]`                                                     | Land a branch on `develop`. The default is the current branch. Only when `core_branches` has `develop`.                                           |
+| `git:merge:main [<branch>]`                                                        | Land a branch on `main`. The default is `develop` when it is a core branch, else the current branch. Only when `core_branches` has `main`.        |
+| `git:tag <name> [--message <text>] [--push]`                                       | Tag `HEAD` with a signed tag. `--push` pushes only the tag. See below.                                                                            |
+| `release:<project>:<kind> [--push] [--dry-run]`                                    | Release the project as its `[release.<project>.<kind>]` table says. See below.                                                                    |
+| `git:worktree:create <branch> [--from <base> \| --current] [--no-setup] [--trust]` | Add a worktree for the branch, then run `mise trust` and `git:worktree:setup` in it. For a branch only on `origin`, only with consent. See below. |
+| `git:worktree:delete <branch>`                                                     | Remove the worktree of the branch, and the branch when a core branch has each of its commits. See below.                                          |
 
 The name of a merge task is its destination. The derive script gives
 `has_main` and `has_develop`, and the `when` of each merge task selects the
@@ -146,31 +146,51 @@ task of the root repository and runs it in the root folder. Without the stop,
 that task lands a branch of the root. Run `mise run setup:configs` in the
 submodule to get its own merge tasks.
 
-`git:pull` fetches `origin` in the repository and in each submodule and
-sibling member on the machine. For each core branch and the default branch, it
-creates a missing local branch from `origin`, and fast-forwards a local branch
-that `origin` is ahead of. It keeps a branch that has local commits, and warns
-about a branch that has diverged. `--all` does the same for each branch of
-`origin`.
+`git:pull` fetches `origin` in the repository and in each submodule and sibling
+member on the machine. For each core branch and the default branch, it creates a
+missing local branch from `origin`, and fast-forwards a local branch that
+`origin` is ahead of. It keeps a branch that has local commits, and warns about
+a branch that has diverged. `--all` does the same for each branch of `origin`. A
+branch name that `git check-ref-format --branch` refuses, for example a name
+that starts with `-`, gets a warning and is skipped; the skip does not change
+the exit code. Under each `FAILED` line of a fetch, a branch create or a
+fast-forward with `git update-ref`, the task prints the message of git, indented
+by two spaces. A branch that a worktree has checked out fast-forwards with `git
+merge --ff-only`, and the message of git comes before its `FAILED` line, with no
+indent. When the fetch refuses to move a local tag (`would clobber existing
+tag`), a tag on `origin` differs from the local tag of the same name. The task
+then also prints two fixes for each rejected tag, with the tag name quoted for
+the shell: `git fetch origin --force tag <name>` takes the tag of `origin`, and
+`git tag -d <name>` deletes the local tag. Examine both tags first.
 
 `git:worktree:create` adds the worktree in `.worktrees/<branch>` of the main
 checkout, or in `worktrees/<branch>` when only `worktrees/` exists. For a
 submodule, the main checkout is the folder of `core.worktree`, not the git
-folder below `.git/modules/`. It checks
-out a local branch. A branch only on `origin` becomes a local branch that
-tracks it: the task first prints a warning, because it trusts and runs the mise
-config of that branch as is. Any other branch is new, from `--from`, from the
-current branch with `--current`, else from the default branch
-(`default_branch` of `repo.toml`, local or on `origin`). A new branch gets
-`--no-track`, so it does not track its base: `git:merge:<b>` reads the
-upstream of the branch to find unpushed commits, and a branch that tracks
-`origin/<b>` shows each new commit as unpushed. `--no-setup` skips
-`git:worktree:setup`; `mise trust`
-always runs. The task stops with code 2 for a core branch, for `--from` and
-`--current` together, and for either flag with a branch that exists. It stops
-with code 1 when the path exists or git
-refuses the add. When the trust or the setup fails, the worktree stays, and
-the task prints the commands that set it up again or delete it.
+folder below `.git/modules/`. It checks out a local branch. A branch only on
+`origin` becomes a local branch that tracks it. Another person can push that
+branch, so the task runs `mise trust` and `git:worktree:setup` in it only with
+consent: `--trust`, else a yes (`y` or `yes`) to the question `[y/N]` when stdin
+and stdout are a terminal. The task has `# MISE interactive=true`, so mise gives
+it the terminal, with or without the `raw` setting. With no terminal, or after
+another answer, the task creates the worktree, runs neither step, prints the
+commands `mise -C <worktree> trust` and `mise run --cd <worktree>
+git:worktree:setup` (the path quoted for the shell), and exits 0. Review the
+branch before you run a mise command in the worktree, then run the two commands.
+mise already trusts the config paths that the main checkout trusts, so the skip
+leaves untrusted only a config file that exists on that branch alone. Any other
+branch is new, from `--from`, from the current branch with `--current`, else
+from the default branch (`default_branch` of `repo.toml`, local or on `origin`).
+A new branch gets `--no-track`, so it does not track its base: `git:merge:<b>`
+reads the upstream of the branch to find unpushed commits, and a branch that
+tracks `origin/<b>` shows each new commit as unpushed. `--no-setup` skips
+`git:worktree:setup`; `mise trust` still runs, except for a branch only on
+`origin` with no consent. With `--no-setup`, the question and the printed
+commands are only about `mise trust`. A new branch and a local branch get `mise
+trust` and `git:worktree:setup` with no question. The task stops with code 2 for
+a core branch, for `--from` and `--current` together, and for either flag with a
+branch that exists. It stops with code 1 when the path exists or git refuses the
+add. When the trust or the setup fails, the worktree stays, and the task prints
+the commands that set it up again or delete it.
 
 `git:worktree:delete` finds the worktree of the branch at any path, and runs
 `git worktree remove`: git refuses a worktree with changes. It deletes the
@@ -179,18 +199,18 @@ each of its commits. Else the branch stays, and the task prints the `-D`
 command and exits 1. It stops with code 2 for a core branch and inside the
 worktree that it removes, and with code 1 when no worktree has the branch.
 
-`git:tag` stops, and changes nothing, when the tree is not clean, when the
-tag exists here or on `origin`, and with `--push` when no branch of `origin`
-has `HEAD`. A `release:<project>:<kind>` task of a `task` kind runs its
+`git:tag` stops, and changes nothing, when the name starts with `-`, when the
+tree is not clean, when the tag exists here or on `origin`, and with `--push`
+when no branch of `origin` has `HEAD`. The `--push` check fetches `origin` with
+`--prune` first, and examines only the branches of `origin`, not the branches of
+another remote. A `release:<project>:<kind>` task of a `task` kind runs its
 `preflight` tasks, then its `task` with its `args`. A task of a `tag` kind reads
-the level of
-`releases.<project>` of `.config/bootstrap/releases.toml`, bumps the version,
-makes one commit `ops: release <tag>` with the version file and the cleared
-level, lands it as `landing` of its branch says, and calls `git:tag`. Its
-work branch `release/<tag>` gets `--no-track`, as a new worktree branch does. A
-kind
-with `from` promotes the last version of the other kind. A release commit
-without its tag gets the tag on the next run. The full rules are in
+the level of `releases.<project>` of `.config/bootstrap/releases.toml`, bumps
+the version, makes one commit `ops: release <tag>` with the version file and the
+cleared level, lands it as `landing` of its branch says, and calls `git:tag`.
+Its work branch `release/<tag>` gets `--no-track`, as a new worktree branch
+does. A kind with `from` promotes the last version of the other kind. A release
+commit without its tag gets the tag on the next run. The full rules are in
 [`docs/design/repo.md`](../../design/repo.md#the-release-tasks).
 
 ## Scripts

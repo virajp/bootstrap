@@ -363,6 +363,22 @@ The set is `core_branches` and the default branch of the repository, or
 it is each branch of origin. A failure of a fetch or a fast-forward gives exit
 1 after the task has done each other repository.
 
+Before it creates a local branch, the task runs `git check-ref-format --branch
+<branch>`. A name that git refuses, for example a name that starts with `-`,
+gets the warning `<branch>: skipped, not a valid branch name`, and the run goes
+on with the next branch; the skip does not change the exit code. The create is
+`git branch --quiet --track -- <branch> origin/<branch>`. The fetch has no
+`--quiet`. The task captures the stderr of the fetch, of the create and of `git
+update-ref`: under the `FAILED` line of such a call, it prints that stderr, each
+line indented by two spaces. The `git merge --ff-only` of a branch that a
+worktree has checked out is not captured: the message of git comes before its
+`FAILED` line, with no indent. When the stderr of the fetch contains `would
+clobber existing tag`, the task also prints, once, that a tag on origin differs
+from the local tag of the same name, and then, for each rejected tag in the
+order of the git lines, the fixes `git fetch origin --force tag <name>` and `git
+tag -d <name>`. `<name>` is the text after the last `->` of the git line, quoted
+with `shlex.quote`, or `<name>` when the task cannot read it.
+
 ### The worktree tasks
 
 The `git` tool ships `git:worktree:create` and `git:worktree:delete`, and the
@@ -370,21 +386,36 @@ The `git` tool ships `git:worktree:create` and `git:worktree:delete`, and the
 git, not worktrunk. `create` and `delete` read `core_branches` with
 `helpers.bootstrap_get`, as the merge tasks do.
 
-- `git:worktree:create <branch> [--from <base> | --current] [--no-setup]`
-  adds the worktree
-  in `.worktrees/<branch>` of the main checkout. It uses `worktrees/` only when
-  `.worktrees/` is absent and `worktrees/` exists. A local branch is checked
-  out. A branch only on `origin` becomes a local branch that tracks it, and the
-  task prints a warning first: it trusts and runs the mise config of that
-  branch as is. Any other branch is new, cut from `--from`, from the current
+- `git:worktree:create <branch> [--from <base> | --current] [--no-setup]
+  [--trust]` adds the worktree in `.worktrees/<branch>` of the main checkout. It
+  uses `worktrees/` only when `.worktrees/` is absent and `worktrees/` exists. A
+  local branch is checked out. A branch only on `origin` becomes a local branch
+  that tracks it. Any other branch is new, cut from `--from`, from the current
   branch with `--current`, else from the default branch
   (`helpers.default_branch()`, see
-  [`default_branch`](bootstrap-config.md#default_branch)): the local branch
-  when it exists, else `origin/<branch>`. Each new branch gets `--no-track`,
-  so it does not track its base: `git:merge:<b>` reads the upstream of the
-  branch to find unpushed commits, and a branch that tracks `origin/<b>` shows
-  each new commit as unpushed. Then it runs `mise trust` and
-  `git:worktree:setup` in the new worktree. `--no-setup` skips only the setup.
+  [`default_branch`](bootstrap-config.md#default_branch)): the local branch when
+  it exists, else `origin/<branch>`. Each new branch gets `--no-track`, so it
+  does not track its base: `git:merge:<b>` reads the upstream of the branch to
+  find unpushed commits, and a branch that tracks `origin/<b>` shows each new
+  commit as unpushed. Then it runs `mise trust` and `git:worktree:setup` in the
+  new worktree. `--no-setup` skips only the setup.
+- For a branch only on `origin`, another person can push the mise config and the
+  setup task, so the trust and the setup run only with consent. With `--trust`,
+  the task warns that the config comes from `origin/<branch>`, and goes on with
+  no question. Without `--trust`, when stdin and stdout are both a terminal, it
+  prints the same warning and asks `Trust the mise config of origin/<branch> and
+  run git:worktree:setup? [y/N]`; `y` or `yes` (any case) is consent, and each
+  other answer, an empty answer or EOF is a no. The task has `# MISE
+  interactive=true`, so mise gives it the terminal with or without the `raw`
+  setting. With no terminal, or after a no, the task creates the worktree, runs
+  neither step, prints the skip lines with the commands `mise -C <worktree>
+  trust` and `mise run --cd <worktree> git:worktree:setup` (the path quoted with
+  `shlex.quote`), and exits 0. The skip lines tell the person to review the
+  branch before a mise command in the worktree: mise already trusts the config
+  paths that the main checkout trusts, so the skip leaves untrusted only a
+  config file that exists on that branch alone. With `--no-setup`, the question
+  asks only about the trust, and the skip lines print only the trust command. A
+  new branch and a local branch get the trust and the setup with no question.
 - `create` stops with code 2 for a core branch, for `--from` and `--current`
   together, and for `--from` or `--current` with a branch that exists. It stops
   with code 1 when the path exists, or when git refuses
@@ -413,10 +444,13 @@ release of a member with `mise --cd <member> run release:<project>:<kind>`.
 
 `git:tag <name> [--message <text>] [--push]` tags `HEAD` with an annotated,
 signed tag (`git tag --sign`). The default message is the name. It stops with
-code 1, and changes nothing, when the tree has uncommitted or untracked files,
-when the tag exists here or on `origin`, and with `--push` when no branch of
-`origin` contains `HEAD`. With `--push`, it pushes only the tag. It does not
-examine the branch.
+code 1, and changes nothing, when the name starts with `-` (git reads it as an
+option), when the tree has uncommitted or untracked files, when the tag exists
+here or on `origin`, and with `--push` when no branch of `origin` contains
+`HEAD`. That check runs `git fetch --quiet --prune origin`, then `git
+for-each-ref --contains HEAD` on `refs/remotes/origin/`, so a branch of another
+remote and a stale branch of `origin` do not count. With `--push`, it pushes
+only the tag. It does not examine the branch.
 
 A task of a `task` kind runs the tasks of `preflight`, then
 `mise run <task> <args…>`. It reads no level, and makes no commit and no tag.

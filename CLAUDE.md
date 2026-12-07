@@ -564,25 +564,35 @@ the module of the test (see "The test cache" below).
   one line.
 - `e2e/repo/commands` and `e2e/repo/tasks`: the rendered tasks. The entry cases
   run `setup:configs` with a fake engine (also its branch, commit and landing
-  with the real merge task) and with the real engine, and the
-  clone, lock and version cases; the landing cases run `git:merge:main` with the
-  real merge library, and the other merge cases run it with a stub
-  `_scripts/merge.py`; the worktree cases run `git:worktree:create` with
-  `--no-setup` and `git:worktree:delete`; the LSP cases run `code:lsp:check`,
-  the setup:ai cases `setup:ai`, the setup case `setup`, the
-  precommit cases `code:precommit` with and without `--all`, the setup
-  precommit cases `setup:precommit` with a `core.hooksPath` of `.git/config`,
-  of an included file and of `GIT_CONFIG_*`, the pull cases
-  `git:pull` with and without `--all`, the worktree base cases (a new branch
-  has no upstream), and the case that lands a worktree from
-  `--from origin/main` with `git:merge:main`; the
-  gate_files
-  cases run the working tree's `gate_files.py` in a scratch repository with
-  `--debug`; the `run_gate` cases run `code:lint:60-bootstrap`; the gate_tool
-  cases run
-  `helpers.gate_tool` with a found, an undeclared and a declared but missing
-  tool; the gitleaks cases run `code:sec:10-gitleaks --staged` with and without
-  a staged secret; the orchestrator
+  with the real merge task) and with the real engine, and the clone, lock and
+  version cases; the landing cases run `git:merge:main` with the real merge
+  library, and the other merge cases run it with a stub `_scripts/merge.py`; the
+  worktree cases run `git:worktree:create` with `--no-setup` and
+  `git:worktree:delete`; the from-origin cases run `git:worktree:create` for a
+  branch only on `origin` with a fake mise that logs each trust and setup call:
+  with `--trust`, with no terminal, with `--no-setup`, with a local branch (no
+  question), and with a yes and a no on a terminal of `script -q /dev/null`
+  (skipped with one line when `script` is not on PATH); the git-config cases run
+  `code:git-config` with an old git that refuses `git config unset`, with a key
+  with two values, and without `--fix`; the list cases run `git:worktree:list`
+  and examine the shell quoting of each command and fix of the JSON Lines and,
+  with a fake git, the one `for-each-ref` call of the branch facts and the 30 s
+  timeout of a git call; the LSP cases run `code:lsp:check`, the setup:ai cases
+  `setup:ai`, the setup case `setup`, the precommit cases `code:precommit` with
+  and without `--all`, the setup precommit cases `setup:precommit` with a
+  `core.hooksPath` of `.git/config`, of an included file and of `GIT_CONFIG_*`,
+  the pull cases `git:pull` with and without `--all`, the pull failure cases
+  `git:pull --all` with a branch of `origin` that starts with `-` (skipped) and
+  `git:pull` with a tag of `origin` that differs from the local tag (the git
+  message and the two fixes), the worktree base cases (a new branch has no
+  upstream), and the case that lands a worktree from `--from origin/main` with
+  `git:merge:main`; the gate_files cases run the working tree's `gate_files.py`
+  in a scratch repository with `--debug`, also with a `]` right after `[` or
+  `[!` and with a pattern that does not compile (exit 2); the `run_gate` cases
+  run `code:lint:60-bootstrap`; the gate_tool cases run `helpers.gate_tool` with
+  a found, an undeclared and a declared but missing tool; the gitleaks cases run
+  `code:sec:10-gitleaks --staged` with and without a staged secret, and with
+  `usage_debug` the log of a found secret shows no part of it; the orchestrator
   case runs `code:lint` with `--all` and files, and expects exit 2; the Python
   part cases run `own_tasks`, `has_own_task` and the `--all` search with `.py`
   parts.
@@ -590,9 +600,10 @@ the module of the test (see "The test cache" below).
   copies the libraries of the working tree's `repo/` into a scratch
   `_scripts/`, runs a Python probe that imports a module, and compares the
   output bytes, the exit code and the return values with the fixed results
-  of the old shell libraries in `e2e/repo/pylib/testdata/shell.json`. The
-  submodule case of `get_main_worktree_path` has no shell result: it expects
-  the checkout of `core.worktree`.
+  of the old shell libraries in `e2e/repo/pylib/testdata/shell.json`. Two
+  cases have no shell result: the submodule case of `get_main_worktree_path`
+  expects the checkout of `core.worktree`, and `TestChecksUntracked` expects
+  that `has_uncommitted_changes` does not count an untracked file.
 - `e2e/mac`: `bootstrap mac sync` against the fixtures in `macos/fixtures/`,
   with the exit code, the output and the files of each case. The entry cases
   run the task `updateall:configs` of `macos/tools/mise/` against a local bare

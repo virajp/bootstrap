@@ -273,11 +273,11 @@
         "U9"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-07T05:28:43.589Z",
+      "ended": "2026-12-07T07:26:36.783Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 3
     },
     {
       "id": "U11",
@@ -319,8 +319,8 @@
     },
     {
       "id": "W4",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-07T05:28:43.556Z",
       "ended": ""
     },
     {
@@ -582,6 +582,15 @@
       "units": [
         "U4"
       ]
+    },
+    {
+      "id": "D26",
+      "decision": "Q2: D16 and the Edits of U10 name the new migrate item M70, but M70 already exists in docs/sync/migrate.md. Is the item of this plan M71?",
+      "ruling": "Keep M71: the item of this plan is M71; the verification line and the commit text read M71 in place of M70.",
+      "rejected": "Renumber the existing M70 to M71 and use M70 for this plan",
+      "units": [
+        "U10"
+      ]
     }
   ],
   "stages": {
@@ -604,10 +613,10 @@
       "ended": "2026-12-07T05:28:17.409Z"
     },
     "reconcile": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers and no code unit: no stamps and nothing to persist; no Reconcile commit",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-07T05:28:43.366Z"
     }
   },
   "gaps": [

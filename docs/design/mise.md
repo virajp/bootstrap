@@ -729,8 +729,13 @@ A pattern has the gitignore glob form, without negation: a pattern without `/`
 (except a trailing `/`) matches a file or a folder with that name at any depth,
 and each path below such a folder; a pattern with a leading or an inner `/`
 matches from the root (a leading `/` is removed); a trailing `/` matches a
-folder and every path below it; `**` matches any number of folders. A pattern
-that starts with `!` stops the helper with exit 2.
+folder and every path below it; `**` matches any number of folders. A class
+`[...]`, `[!...]` or `[^...]` matches one character, as in gitignore: a `]`
+right after `[`, `[!` or `[^` is a literal `]` of the class, and a `[` with no
+closing `]` is a literal `[`. A pattern that starts with `!` stops the helper
+with exit 2. A pattern that does not compile to a regular expression also stops
+it with exit 2, with the line
+`gate_files: <where>: pattern "<p>": invalid pattern: <message>`.
 
 The test dispatchers `test`, `test:e2e` and `test:golden` declare no flag. Each
 part gets the arguments of the dispatcher unchanged, with their quoting, so a
