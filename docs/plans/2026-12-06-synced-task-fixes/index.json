@@ -111,9 +111,9 @@
       "waits": "U1 adds gitTaskPath to e2e/repo/commands/helpers_test.go, which the U3 test can use",
       "status": "green",
       "started": "2026-12-07T05:05:16.210Z",
-      "ended": "2026-12-07T05:09:07.329Z",
+      "ended": "2026-12-07T05:25:59.971Z",
       "commit": "55cb696",
-      "rounds": 1
+      "rounds": 2
     },
     {
       "id": "U4",
@@ -233,14 +233,14 @@
         "U8"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-07T05:22:56.715Z",
       "ended": "",
       "commit": "",
-      "rounds": 0,
+      "rounds": 1,
       "range": {
-        "from": "",
-        "to": ""
+        "from": "e3f773da0d8e54493af805e57087c71232c10552",
+        "to": "d2b5b40fb9e073dd535a9bdf74a4adcb710bba15"
       }
     },
     {
@@ -313,8 +313,8 @@
     },
     {
       "id": "W3",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-07T05:22:56.680Z",
       "ended": ""
     },
     {

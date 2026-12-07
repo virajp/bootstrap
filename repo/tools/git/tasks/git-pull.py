@@ -25,6 +25,7 @@
 # `git update-ref`.
 
 import os
+import shlex
 import subprocess
 import sys
 
@@ -62,7 +63,7 @@ def print_tag_clash(stderr):
     if "would clobber existing tag" not in line or "->" not in line:
       continue
     name = line.rsplit("->", 1)[1].split("(", 1)[0].strip()
-    names.append(name or "<name>")
+    names.append(shlex.quote(name) if name else "<name>")
   if not names:
     names.append("<name>")
   helpers.print_error("A tag on origin differs from the local tag of the same name.")
