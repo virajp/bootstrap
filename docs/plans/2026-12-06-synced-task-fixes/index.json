@@ -88,11 +88,11 @@
         "U1"
       ],
       "waits": "U1 adds gitTaskPath to e2e/repo/commands/helpers_test.go, which the U2 test can use",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-07T05:05:16.137Z",
+      "ended": "2026-12-07T05:09:07.217Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U3",
@@ -109,11 +109,11 @@
         "U1"
       ],
       "waits": "U1 adds gitTaskPath to e2e/repo/commands/helpers_test.go, which the U3 test can use",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-07T05:05:16.210Z",
+      "ended": "2026-12-07T05:09:07.329Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U4",
@@ -130,11 +130,11 @@
         "U1"
       ],
       "waits": "U1 adds gitTaskPath to e2e/repo/commands/helpers_test.go, which the U4 test needs for its fake mise",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-07T05:05:16.283Z",
+      "ended": "2026-12-07T05:09:07.438Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U5",
@@ -208,11 +208,11 @@
         "U1"
       ],
       "waits": "U1 adds gitTaskPath to e2e/repo/commands/helpers_test.go, which the U8 test needs for its fake git",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-07T05:05:16.356Z",
+      "ended": "2026-12-07T05:09:07.547Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U9",
@@ -307,8 +307,8 @@
     },
     {
       "id": "W2",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-07T05:05:16.100Z",
       "ended": ""
     },
     {
@@ -573,6 +573,15 @@
         "U4",
         "U8"
       ]
+    },
+    {
+      "id": "D25",
+      "decision": "Q1: D13 names printf y | script -q /dev/null for the terminal cases of U4; on macOS script sends ^D when its stdin ends, and the piped answer is lost. Amend D13 to accept the os.Pipe feed that U4 wrote?",
+      "ruling": "Amend D13: the terminal cases write the answer into an os.Pipe after the log shows [y/N], still under script -q /dev/null.",
+      "rejected": "Keep D13 literal",
+      "units": [
+        "U4"
+      ]
     }
   ],
   "stages": {
@@ -607,6 +616,13 @@
       "unit": "U10",
       "stage": "",
       "text": "R1 rule-5: CLAUDE.md:589 (the e2e/repo/pylib passage) is falsified by TestChecksUntracked of U6, which has an inline expected value · handed to U10 as a DOCS FALSIFIED line; CLAUDE.md is already in the owns of U10",
+      "state": "closed"
+    },
+    {
+      "id": "G2",
+      "unit": "U10",
+      "stage": "",
+      "text": "R2 rule-5: docs/sync/vwf.md:95 (then trust and set it up) is falsified by U4 for a branch only on origin with no consent · handed to U10 as a DOCS FALSIFIED line; D19 already puts the passage in the owns of U10",
       "state": "closed"
     }
   ],

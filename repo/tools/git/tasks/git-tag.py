@@ -41,6 +41,9 @@ def main():
   push = os.environ.get("usage_push") == "true"
 
   helpers.print_header(f"Tagging {name} ...")
+  if name.startswith("-"):
+    helpers.print_error(f"The tag name {name} starts with -. git reads it as an option.")
+    return 1
   if git("check-ref-format", f"refs/tags/{name}")[0] != 0:
     helpers.print_error(f"'{name}' is not a valid tag name.")
     return 1
@@ -63,10 +66,10 @@ def main():
     if not has_origin:
       helpers.print_error("--push needs an origin remote.")
       return 1
-    if git("fetch", "--quiet", "origin")[0] != 0:
+    if git("fetch", "--quiet", "--prune", "origin")[0] != 0:
       helpers.print_error("Cannot fetch origin.")
       return 1
-    if not git("branch", "--remotes", "--contains", "HEAD")[1]:
+    if not git("for-each-ref", "--contains", "HEAD", "--count=1", "--format=%(refname)", "refs/remotes/origin/")[1]:
       helpers.print_error("No branch of origin contains HEAD. Push or land the commit first.")
       return 1
 
