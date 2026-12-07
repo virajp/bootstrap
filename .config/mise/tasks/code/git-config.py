@@ -40,10 +40,14 @@ if LOCAL_CONFIG:
   if FIXIT == "true":
     helpers.print_warn()
     helpers.print_info("Fixing")
+    removed = set()
     for line in LOCAL_CONFIG:
       key = line.split("=", 1)[0]
+      if key in removed:
+        continue
+      removed.add(key)
       helpers.print_wait(f"- removing {key} ... ")
-      unset = subprocess.run(["git", "config", "unset", "--local", key], check=False)
+      unset = subprocess.run(["git", "config", "--local", "--unset-all", key], check=False)
       if unset.returncode != 0:
         sys.exit(unset.returncode)
       helpers.print_success()

@@ -67,7 +67,7 @@ def main():
   # machine.
   if os.environ.get("usage_staged", "false") == "true":
     result = helpers.tool(
-      "gitleaks", "git", "--staged", "--config", f"{root}/.config/gitleaks.toml", "--redact=50", *flags
+      "gitleaks", "git", "--staged", "--config", f"{root}/.config/gitleaks.toml", "--redact", *flags
     )
     return result.returncode
 
@@ -88,7 +88,7 @@ def main():
       return found.returncode
     gitleaks = found.stdout.rstrip("\n")
     result = subprocess.run(
-      [gitleaks, "dir", ".", "--config", f"{root}/.config/gitleaks.toml", "--redact=50", *flags],
+      [gitleaks, "dir", ".", "--config", f"{root}/.config/gitleaks.toml", "--redact", *flags],
       cwd=scan_dir,
       check=False,
     )

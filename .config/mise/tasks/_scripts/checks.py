@@ -40,7 +40,10 @@ def has_uncommitted_changes():
   uncommitted change of this repo.
   """
   result = subprocess.run(
-    ["git", "status", "--porcelain", "--ignore-submodules=dirty"], check=False, stdout=subprocess.PIPE, text=True
+    ["git", "status", "--porcelain", "--untracked-files=no", "--ignore-submodules=dirty"],
+    check=False,
+    stdout=subprocess.PIPE,
+    text=True,
   )
   return result.stdout.rstrip("\n") != ""
 
