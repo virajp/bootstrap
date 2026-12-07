@@ -7,7 +7,7 @@
 # ///
 # MISE description="Download the Go modules, then report the outdated ones, and with audit = \"govulncheck\" the vulnerable ones; --upgrade upgrades them"
 # MISE hide=true
-# MISE tools={uv="latest", python="3"}
+# MISE tools={uv="latest"}
 # USAGE flag "--upgrade" help="upgrade the dependencies to their latest minor and patch versions instead of downloading the versions of go.sum"
 
 import os

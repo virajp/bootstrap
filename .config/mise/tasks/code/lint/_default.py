@@ -7,7 +7,7 @@
 # ///
 # MISE description="Lint files"
 # MISE dir="{{ config_root }}"
-# MISE tools={uv="latest", python="3"}
+# MISE tools={uv="latest"}
 
 # USAGE flag "--all" help="lint every file of this repository, not only the uncommitted files"
 # USAGE flag "--debug" help="emit debug logs"
