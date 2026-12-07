@@ -1,0 +1,28 @@
+# Security review: synced-task-fixes against main (base e3f773d)
+
+No vulnerabilities found.
+
+None of the changes on `synced-task-fixes` (against base `e3f773d`) adds an exploitable flaw. Several of them close existing risks.
+
+**What I examined:**
+
+- **`repo/tools/git/tasks/git-pull.py`**
+  - The tag names in the printed fix commands (`git fetch origin --force tag …` and `git tag -d …`) come from the fetch's stderr, and each one goes through `shlex.quote`. A malicious tag name on origin, for example one with `$(…)` or `;`, cannot inject a command when the user copies the line.
+  - Branch names from origin are checked with `git check-ref-format --branch` and passed after `--`. All git calls use argument lists, so no shell is involved.
+  - The new stderr output only prints git's own error lines. It exposes no secrets.
+- **`repo/tools/mise/tasks/code-worktrees.py`**
+  - The attention commands now quote the repo path, the branch, the pinned range, and the clone URL and folder.
+  - The new tab-separated `for-each-ref` parsing is safe, because a ref name cannot contain a tab.
+  - The HTML page writer (`worktrees_page.py`, unchanged) escapes every field with `html_escape`, the command column included, so there is no XSS.
+- **`repo/tools/git/tasks/git-worktree-create.py`**
+  - The new consent gate is a security improvement. A branch that exists only on origin no longer gets `mise trust` or `git:worktree:setup` without `--trust` or an interactive yes.
+  - If stdin or stdout is not a terminal, the gate defaults to deny.
+  - The printed follow-up commands quote the worktree path.
+  - `git worktree add` itself runs no config that comes from the branch.
+- **`repo/tools/gitleaks/tasks/code-sec-gitleaks.py`**: the change from `--redact=50` to `--redact` (full redaction) reduces how much of a secret appears in the output.
+- **`repo/tools/git/tasks/git-tag.py`**: a tag name that starts with `-` is now rejected. The `--push` check now looks only at `refs/remotes/origin/` through `for-each-ref`, which uses argument lists.
+- **`repo/tools/git/tasks/code-git-config.py`**: it now runs `git config --local --unset-all <key>` as an argument list. The key comes from the local config, and there is no shell.
+- **`repo/tools/mise/tasks/checks.py`**: `--untracked-files=no` only changes the clean-tree check that `merge.py` uses. It has no security impact.
+- **`repo/tools/mise/tasks/gate_files.py`**: the fix to glob class parsing, and an invalid pattern now raises `Malformed`. The patterns come from repository config, which is trusted, and regex issues are out of scope.
+
+`keep_worktree` still prints `WORKTREE` and `BRANCH` unquoted. That code predates this branch, and the values come from the user's own argument, so it is not a finding.

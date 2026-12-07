@@ -1,0 +1,643 @@
+{
+  "format": 1,
+  "type": "vwf-change-plan",
+  "title": "Fix 11 review findings in the synced task files",
+  "requires": [],
+  "source": [],
+  "backlog": [],
+  "backlog_pieces": [],
+  "gaps_of": [],
+  "execution": "teams",
+  "status": {
+    "state": "COMPLETE",
+    "detail": "COMPLETE 2026-12-07 — e3211b9 051c5dd 1c9cdff 15dab72 a064e23 55cb696 8e89a5b dd409f1 10e37d4 e9a59a8"
+  },
+  "consent": {
+    "merge": true,
+    "end_all_run": false
+  },
+  "gates": {
+    "unit": [
+      "mise x -- mise run code:format --all"
+    ],
+    "wave": [
+      "mise x -- mise run code:lint --all"
+    ],
+    "plan": [
+      "mise x -- mise run code:precommit",
+      "mise run test --all",
+      "mise run code --all"
+    ],
+    "keeps": [
+      {
+        "id": "K1",
+        "check": "After the self-sync of A1, the synced copies below .config/mise/tasks/ carry the fixes",
+        "pass": "grep finds --unset-all in .config/mise/tasks/code/git-config.py, --prune in .config/mise/tasks/git/tag.py, \"--redact\", (and no --redact=50) in .config/mise/tasks/code/sec/10-gitleaks.py, --untracked-files=no in .config/mise/tasks/_scripts/checks.py, --trust in .config/mise/tasks/git/worktree/create.py, \"check-ref-format\", \"--branch\" in .config/mise/tasks/git/pull.py, shlex in .config/mise/tasks/git/worktree/list.py; and mise run git:worktree:list | head -1 prints a JSON line with no traceback"
+      }
+    ]
+  },
+  "after_landing": [
+    {
+      "id": "A1",
+      "step": "mise run setup:configs",
+      "mode": "run",
+      "notes": "The self-sync of this repository on main, on a clean tree: it writes the synced copies of the changed tasks below .config/mise/tasks/ (code/git-config.py, git/tag.py, git/pull.py, git/worktree/create.py, git/worktree/list.py, code/sec/10-gitleaks.py, _scripts/checks.py, _scripts/gate_files.py), commits 'ops: sync bootstrap <commit>' on ops/bootstrap-sync and lands it on main. K1 is checked after it."
+    }
+  ],
+  "release_levels": [
+    {
+      "id": "bootstrap",
+      "level": "NONE",
+      "reason": "No file of cli/ changes. The tasks and the libraries reach a consumer from the clone at its next sync, so the engine needs no release."
+    }
+  ],
+  "dependencies": [],
+  "units": [
+    {
+      "id": "U1",
+      "title": "code:git-config works on each git version, and the test helper for an extra PATH folder",
+      "wave": 1,
+      "file": "01-git-config.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "repo/tools/git/tasks/code-git-config.py",
+        "e2e/repo/commands/helpers_test.go",
+        "e2e/repo/commands/gitconfig_test.go"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "green",
+      "started": "2026-12-07T04:58:49.452Z",
+      "ended": "2026-12-07T05:00:37.605Z",
+      "commit": "e3211b9",
+      "rounds": 1
+    },
+    {
+      "id": "U2",
+      "title": "git:tag --push checks only origin, after a prune, and refuses a name with a leading dash",
+      "wave": 2,
+      "file": "02-git-tag.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "repo/tools/git/tasks/git-tag.py",
+        "e2e/repo/commands/release_test.go"
+      ],
+      "depends_on": [
+        "U1"
+      ],
+      "waits": "U1 adds gitTaskPath to e2e/repo/commands/helpers_test.go, which the U2 test can use",
+      "status": "green",
+      "started": "2026-12-07T05:05:16.137Z",
+      "ended": "2026-12-07T05:09:07.217Z",
+      "commit": "a064e23",
+      "rounds": 1
+    },
+    {
+      "id": "U3",
+      "title": "git:pull: -- before a branch name, a refused name is skipped, and the git message of a failure is shown",
+      "wave": 2,
+      "file": "03-git-pull.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "repo/tools/git/tasks/git-pull.py",
+        "e2e/repo/commands/pull_test.go"
+      ],
+      "depends_on": [
+        "U1"
+      ],
+      "waits": "U1 adds gitTaskPath to e2e/repo/commands/helpers_test.go, which the U3 test can use",
+      "status": "green",
+      "started": "2026-12-07T05:05:16.210Z",
+      "ended": "2026-12-07T05:25:59.971Z",
+      "commit": "10e37d4",
+      "rounds": 2
+    },
+    {
+      "id": "U4",
+      "title": "git:worktree:create asks before it trusts and sets up a branch from origin",
+      "wave": 2,
+      "file": "04-worktree-create.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "repo/tools/git/tasks/git-worktree-create.py",
+        "e2e/repo/commands/worktree_origin_test.go"
+      ],
+      "depends_on": [
+        "U1"
+      ],
+      "waits": "U1 adds gitTaskPath to e2e/repo/commands/helpers_test.go, which the U4 test needs for its fake mise",
+      "status": "green",
+      "started": "2026-12-07T05:05:16.283Z",
+      "ended": "2026-12-07T05:09:07.438Z",
+      "commit": "8e89a5b",
+      "rounds": 2
+    },
+    {
+      "id": "U5",
+      "title": "gitleaks redacts each secret in full",
+      "wave": 1,
+      "file": "05-gitleaks.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "repo/tools/gitleaks/tasks/code-sec-gitleaks.py",
+        "e2e/repo/tasks/failopen_test.go"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "green",
+      "started": "2026-12-07T04:58:49.521Z",
+      "ended": "2026-12-07T05:00:37.705Z",
+      "commit": "051c5dd",
+      "rounds": 1
+    },
+    {
+      "id": "U6",
+      "title": "has_uncommitted_changes ignores untracked files",
+      "wave": 1,
+      "file": "06-checks.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "repo/tools/mise/tasks/checks.py",
+        "e2e/repo/pylib/libs_test.go"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "green",
+      "started": "2026-12-07T04:58:49.598Z",
+      "ended": "2026-12-07T05:00:37.806Z",
+      "commit": "1c9cdff",
+      "rounds": 1
+    },
+    {
+      "id": "U7",
+      "title": "gate_files reads a leading ] in a class as a literal and turns each regex error into exit 2",
+      "wave": 1,
+      "file": "07-gate-files.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "repo/tools/mise/tasks/gate_files.py",
+        "e2e/repo/tasks/gate_test.go"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "green",
+      "started": "2026-12-07T04:58:49.669Z",
+      "ended": "2026-12-07T05:00:37.906Z",
+      "commit": "15dab72",
+      "rounds": 1
+    },
+    {
+      "id": "U8",
+      "title": "git:worktree:list quotes its commands, batches the branch data and times out each git call",
+      "wave": 2,
+      "file": "08-worktree-list.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "repo/tools/mise/tasks/code-worktrees.py",
+        "e2e/repo/commands/worktrees_list_test.go"
+      ],
+      "depends_on": [
+        "U1"
+      ],
+      "waits": "U1 adds gitTaskPath to e2e/repo/commands/helpers_test.go, which the U8 test needs for its fake git",
+      "status": "green",
+      "started": "2026-12-07T05:05:16.356Z",
+      "ended": "2026-12-07T05:09:07.547Z",
+      "commit": "dd409f1",
+      "rounds": 1
+    },
+    {
+      "id": "U9",
+      "title": "Review: the eleven task fixes and their tests",
+      "wave": 3,
+      "file": "09-review.md",
+      "kind": "review",
+      "model": "opus",
+      "owns": [],
+      "depends_on": [
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U6",
+        "U7",
+        "U8"
+      ],
+      "waits": "",
+      "status": "green",
+      "started": "2026-12-07T05:22:56.715Z",
+      "ended": "2026-12-07T05:27:36.531Z",
+      "commit": "",
+      "rounds": 2,
+      "range": {
+        "from": "e3f773da0d8e54493af805e57087c71232c10552",
+        "to": "10e37d405610fb91ad3714421a04fe0fa578a0ba"
+      }
+    },
+    {
+      "id": "U10",
+      "title": "Docs",
+      "wave": 4,
+      "file": "10-docs.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "CLAUDE.md",
+        "docs/sync/tools/git.md",
+        "docs/sync/tools/mise.md",
+        "docs/sync/tools/gitleaks.md",
+        "docs/sync/migrate.md",
+        "docs/sync/index.md",
+        "docs/sync/vwf.md",
+        "docs/design/repo.md",
+        "docs/design/mise.md"
+      ],
+      "depends_on": [
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U6",
+        "U7",
+        "U8",
+        "U9"
+      ],
+      "waits": "",
+      "status": "green",
+      "started": "2026-12-07T05:28:43.589Z",
+      "ended": "2026-12-07T07:26:36.783Z",
+      "commit": "e9a59a8",
+      "rounds": 3
+    },
+    {
+      "id": "U11",
+      "title": "Gates",
+      "wave": 5,
+      "file": "11-gates.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [],
+      "depends_on": [
+        "U10"
+      ],
+      "waits": "",
+      "status": "green",
+      "started": "2026-12-07T07:32:42.340Z",
+      "ended": "2026-12-07T07:33:31.008Z",
+      "commit": "",
+      "rounds": 1
+    }
+  ],
+  "waves": [
+    {
+      "id": "W1",
+      "status": "green",
+      "started": "2026-12-07T04:58:49.415Z",
+      "ended": "2026-12-07T05:04:56.834Z"
+    },
+    {
+      "id": "W2",
+      "status": "green",
+      "started": "2026-12-07T05:05:16.100Z",
+      "ended": "2026-12-07T05:22:26.282Z"
+    },
+    {
+      "id": "W3",
+      "status": "green",
+      "started": "2026-12-07T05:22:56.680Z",
+      "ended": "2026-12-07T05:28:17.242Z"
+    },
+    {
+      "id": "W4",
+      "status": "green",
+      "started": "2026-12-07T05:28:43.556Z",
+      "ended": "2026-12-07T07:32:15.840Z"
+    },
+    {
+      "id": "W5",
+      "status": "green",
+      "started": "2026-12-07T07:32:42.305Z",
+      "ended": "2026-12-07T07:33:46.473Z"
+    }
+  ],
+  "shared_files": [
+    {
+      "id": "S1",
+      "file": "CLAUDE.md, docs/**",
+      "why": "every human-facing doc is the docs unit's; U1 to U8 report a falsified passage with DOCS FALSIFIED and never edit it",
+      "owner": "U10"
+    },
+    {
+      "id": "S2",
+      "file": ".config/mise/tasks/** (the synced copies with the Synced from bootstrap header)",
+      "why": "written by the self-sync after landing (A1); a unit never edits a synced copy",
+      "owner": "orchestrator"
+    },
+    {
+      "id": "S3",
+      "file": "e2e/repo/commands/helpers_test.go",
+      "why": "the shared helpers of the commands package; U1 adds gitTaskPath, and U2 to U8 only read it",
+      "owner": "U1"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "decision": "Finding 1: code:git-config --fix runs git config unset --local <key>, which needs git 2.46 or later. How does it remove a key on an older git?",
+      "ruling": "Always use the old form git config --local --unset-all <key>. Every git version accepts it. git config --local --list shows a key once for each value, so the task removes each key once only: it skips a key that an earlier line of the list already removed (the order of the list stays). Then each key that the task removes is set, and the exit code 5 of a missing key cannot occur.",
+      "rejected": "Try git config unset first and fall back to the old form on a failure: two code paths for no gain.",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D2",
+      "decision": "Finding 2: git:tag --push checks with git fetch --quiet origin and git branch --remotes --contains HEAD, which also matches another remote and a stale remote-tracking branch of origin. What is the check?",
+      "ruling": "Fetch with git fetch --quiet --prune origin. Then the check passes only when git for-each-ref --contains HEAD --count=1 --format=%(refname) refs/remotes/origin/ prints a ref. The error text of the refusal stays: No branch of origin contains HEAD. Push or land the commit first.",
+      "rejected": "Keep git branch --remotes and filter its output by the origin/ prefix: the output format is for people, and a branch name can contain origin/.",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D3",
+      "decision": "Finding 10: git:tag accepts a tag name that starts with -, because git check-ref-format refs/tags/<name> accepts it. What does the task do?",
+      "ruling": "Before the check-ref-format check, a name that starts with - stops the task with exit 1 and the error: The tag name <name> starts with -. git reads it as an option.",
+      "rejected": "Pass -- before the name in each git call: the name still reads as an option to a person who copies a command.",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D4",
+      "decision": "Finding 3: code:sec:10-gitleaks passes --redact=50, which shows half of each secret. What is the flag?",
+      "ruling": "--redact (100%) in both calls, the --staged call and the dir call. The flag stays one argument, never --redact 100 as two arguments (M63: gitleaks read a second argument as the path to scan).",
+      "rejected": "--redact=100: the same effect as --redact, with a number to maintain.",
+      "units": [
+        "U5"
+      ]
+    },
+    {
+      "id": "D5",
+      "decision": "Finding 4: git:pull --all runs git branch --quiet --track <branch> origin/<branch> with no --, and does not check the name. What changes?",
+      "ruling": "Before the git branch call, run git check-ref-format --branch <branch> (it refuses a name that starts with -). A refused name is skipped with the warning <branch>: skipped, not a valid branch name, and the run goes on with the next branch; a skipped name does not change the exit code. The git branch call gets -- before the branch name: git branch --quiet --track -- <branch> origin/<branch>.",
+      "rejected": "Stop the whole pull on a bad name: one odd branch on origin then blocks each pull.",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D6",
+      "decision": "Finding 8: the git() helper of git:pull sends stderr to DEVNULL, so a failed fetch shows only FAILED to fetch origin!. What does the task show?",
+      "ruling": "The git() helper captures stderr (stderr=subprocess.PIPE) and returns it with the code and stdout. Each FAILED error line of the task is followed by the stderr of that git call, each line printed with helpers.print_error, indented by two spaces. When the stderr of the fetch contains would clobber existing tag, the task also prints: A tag on origin differs from the local tag of the same name. Examine both tags. To take the tag of origin: git fetch origin --force tag <name>. To delete the local tag: git tag -d <name>. <name> is the tag that the git message names (the text after the last -> on the rejected line, without the parenthesis); if the task cannot read it, it prints <name> literally. The fetch drops --quiet (git fetch --prune --tags origin): with --quiet, git 2.56 prints no rejected line on stderr. The stderr is captured, so the progress lines of a good fetch do not show; it is printed only on a failure.",
+      "rejected": "Pass stderr through to the terminal unchanged: the message then comes before the FAILED line, and the tag case gets no fix.",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D7",
+      "decision": "Finding 5: for a branch that exists only on origin, git:worktree:create runs mise trust and git:worktree:setup on code that another person pushed, with only a warning. How does the task get consent? (User answer: option 1.)",
+      "ruling": "Option 1, chosen by the user. A new flag # USAGE flag \"--trust\" help=\"trust the mise config of a branch that comes from origin, and set it up, with no question\". For a branch only on origin: with --trust, the task trusts and runs setup as today, with no question. Without --trust, when stdin and stdout are both a terminal (sys.stdin.isatty() and sys.stdout.isatty()), the task prints with helpers.print_warn The mise config of the worktree comes from origin/<branch>, which another person can push. and asks Trust the mise config of origin/<branch> and run git:worktree:setup? [y/N] ; y or yes (any case) continues as with --trust; any other answer, an empty answer or EOF is no. Without --trust and with no terminal, or after a no: the task creates the worktree, does not run mise trust and does not run git:worktree:setup, prints with helpers.print_warn the lines Skipped mise trust and git:worktree:setup: the branch comes from origin/<branch>. Review the branch before you run a mise command in the worktree, then run: and the two commands mise -C <worktree> trust and mise run --cd <worktree> git:worktree:setup (the path quoted with shlex.quote), and exits 0. --no-setup keeps its meaning: with consent, the trust runs and the setup does not. A new branch and a branch that exists locally do not change: trust and setup run with no question. The help text of --no-setup changes to: skip git:worktree:setup in the new worktree; mise trust still runs, except for a branch from origin with no consent. The same warning line replaces the old line \"... is trusted and run as is\" and prints before the question and with --trust (then the task goes on with no question). With no consent, only the skip lines print, and no other warning.",
+      "rejected": "Always require --trust (a person must run the command again); never trust or set up a branch from origin (always a manual step).",
+      "units": [
+        "U4",
+        "U10"
+      ]
+    },
+    {
+      "id": "D8",
+      "decision": "Finding 7: checks.has_uncommitted_changes runs git status --porcelain, which also lists untracked files, against its docstring. What changes?",
+      "ruling": "Add --untracked-files=no to that call: git status --porcelain --untracked-files=no --ignore-submodules=dirty. The inline status call of merge.py:201 does not change: it lists the files that a hook rewrote, and a new file from a hook must also show there. The only caller, merge.py:440, runs after the untracked check of merge.py:433, so the merge output does not change.",
+      "rejected": "Change merge.py:201 too: a hook that creates a file would then go unreported.",
+      "units": [
+        "U6"
+      ]
+    },
+    {
+      "id": "D9",
+      "decision": "Finding 11: in gate_files.py, a class that opens with ] (for example []a] or [!]a]) compiles to an invalid regex and raises an uncaught re.error. What is the rule?",
+      "ruling": "A ] directly after [, [! or [^ is a literal ] inside the class, as in gitignore and fnmatch: the search for the closing ] starts one character later. In the class body, ] is escaped as \\] and \\ as \\\\ in the regex. A [ with no closing ] stays a literal [, as today. compile_pattern also catches re.error and raises Malformed(f'pattern \"{pattern}\": invalid pattern: {e}'), in the form of the other Malformed messages, so compile_list prints gate_files: <where>: pattern \"<p>\": invalid pattern: <message> and exits 2.",
+      "rejected": "Refuse a leading ] as malformed: gitignore accepts it.",
+      "units": [
+        "U7"
+      ]
+    },
+    {
+      "id": "D10",
+      "decision": "Finding 9: git:worktree:list builds its suggested commands with f-strings, so a path, branch or URL with a space or a shell character gives a command that fails or acts on a different target. How are they built?",
+      "ruling": "Each path, branch, ref and URL that goes into a command is quoted with shlex.quote: git_in returns git -C <quoted path>, and the commands of the attention list (status, switch, pull, log, branch -d) and the fixes (git clone <url> <path>) quote each value. The placeholder <name> of the switch -c command and the literal commands (worktree prune, mise run git:worktree:setup) stay as they are. The a_cmd and r_fix strings carry the quoted form, so the JSON command and fix fields and the HTML page get the same string. worktrees_page.py does not change.",
+      "rejected": "Quote in each output separately: three places to keep in step.",
+      "units": [
+        "U8"
+      ]
+    },
+    {
+      "id": "D11",
+      "decision": "Finding 12: git:worktree:list starts about 10 git processes for each branch and about 11 for each worktree, with no timeout. How far does the fix go?",
+      "ruling": "Two changes. (a) collect_repo gets the facts of all local branches with one git for-each-ref refs/heads call, made right after the stash list call (code-worktrees.py:424) and before the worktree loop (:460), so the worktree loop and the branch loop read the same map; the for-each-ref call at :555 goes away (the branch loop iterates the keys of the map), with the format fields that ref_facts reads today (the upstream, the track state, the committer date and the object name), and ref_facts reads from that map, so the per-row for-each-ref of ref_facts and the per-branch rev-parse of the branch loop go away. The other per-row calls (row_base, counts, merged_into, the sync merge-base) stay. (b) Each subprocess.run of the file gets timeout=30 (a module constant GIT_TIMEOUT = 30). A subprocess.TimeoutExpired is caught where the call is made and counts as a failed call (the same path as a non-zero exit), and the task prints with helpers.print_warn on stderr: git <args> timed out after 30 s in <repo>. The rows and the order of the output do not change. A timed-out call returns code 124 (the code of timeout(1)) and an empty stdout. In git_must, a timeout therefore stops the task with exit 124, as any failed call does there, after the warning.",
+      "rejected": "Batch every per-row call (rev-list, merge-base): a larger rewrite than the finding needs. No timeout and only the batch: a hung git still hangs the task.",
+      "units": [
+        "U8"
+      ]
+    },
+    {
+      "id": "D12",
+      "decision": "Where do the new e2e cases go, and how do they get a fake git or a fake mise on PATH?",
+      "ruling": "U1 adds gitTaskPath(c, dir, args...) to e2e/repo/commands/helpers_test.go: the same as gitTask, but with dir put first on PATH (prependPath) for the mise run and the task. Each later unit of e2e/repo/commands puts its cases in its own new test file (gitconfig_test.go, pull_test.go, worktree_origin_test.go, worktrees_list_test.go), or in release_test.go for U2, so the owned files are disjoint. A fake git or mise is a script written with writeScript that logs or changes one call and execs the real command (the real git found with exec.LookPath before the PATH change; the real mise is harness.RealMise) for each other call.",
+      "rejected": "Add each case to tasks_test.go: four units would then write one file.",
+      "units": [
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U8"
+      ]
+    },
+    {
+      "id": "D13",
+      "decision": "How is the terminal question of D7 tested?",
+      "ruling": "With the macOS script command, which gives the task a pseudo-terminal: printf 'y\\n' | script -q /dev/null <the mise run command> and printf 'n\\n' | script -q /dev/null <the same command>. The y case logs a trust and a setup call in the fake mise; the n case logs neither and prints the two commands. If script is not on PATH, the two cases call t.Skip with one line. The no-terminal case (the plain gitTaskPath call) and the --trust case need no script.",
+      "rejected": "Test only the no-terminal path and --trust: the question then has no test.",
+      "units": [
+        "U4"
+      ]
+    },
+    {
+      "id": "D14",
+      "decision": "A review unit in this change plan?",
+      "ruling": "Yes, U9 after the eight fix units. The change lands runnable code: eight Python task and library files that each consumer runs, and new e2e tests.",
+      "rejected": "Only the wave review: the code then gets no /code-review and no /security-review.",
+      "units": [
+        "U9"
+      ]
+    },
+    {
+      "id": "D15",
+      "decision": "Execution mode.",
+      "ruling": "teams, the stated default: the edit units of wave 2 and the wave reviewer can send messages to each other. No technical reason makes it wrong for this plan.",
+      "rejected": "solo.",
+      "units": []
+    },
+    {
+      "id": "D16",
+      "decision": "Does a consumer need a migrate.md item?",
+      "ruling": "Yes, M70: (1) git:worktree:create no longer trusts or sets up a branch that exists only on origin without consent; a script or agent that relied on it passes --trust, else it runs the two printed commands; the consent guards git:worktree:setup and the trust of a config file that only that branch has, because mise trusts by itself the config paths that the main checkout trusts (D23), so a person reviews the branch before a mise command in the worktree; (2) code:sec:10-gitleaks redacts each secret in full; nothing to do. Plus its row in the index table of migrate.md. The other fixes change no contract and need no item.",
+      "rejected": "No item: an agent that creates worktrees for branches from origin would then stop at a skipped setup with no explanation.",
+      "units": [
+        "U10"
+      ]
+    },
+    {
+      "id": "D17",
+      "decision": "Finding 6 (the engine pin of setup:configs): in this plan?",
+      "ruling": "No. It is a design change of the engine: the clone is always fetched at main HEAD and cli/VERSION refuses an older engine, so a pin also needs a pinned clone. It is planned as a second, independent change plan after this one.",
+      "rejected": "One plan for all twelve findings: the eleven fixes would wait on a design decision.",
+      "units": []
+    },
+    {
+      "id": "D18",
+      "decision": "Rulings review round 1: three test setups of the units did not reach the failing case. How does each test reach it?",
+      "ruling": "(U5) TestGitleaksStaged sets usage_debug=true for the new assertion, so the task passes --verbose and gitleaks prints the finding; without it, gitleaks prints no secret at any redaction. (U8) The quoting case gets its git -C command from a detached worktree (git worktree add --detach \"<path with a space>\"), which the task lists with a switch -c <name> command (code-worktrees.py:541), and its branch -d command from the merged branch feat$x. (U2) The another-remote and stale-origin cases first make a local commit, so HEAD is on no branch of origin; only the other remote, or the stale origin/stale ref, contains it.",
+      "rejected": "Keep the setups as written: each case then passes before the fix and tests nothing.",
+      "units": [
+        "U2",
+        "U5",
+        "U8"
+      ]
+    },
+    {
+      "id": "D19",
+      "decision": "Rulings review round 1: docs/design/repo.md:373-387 (the git:worktree:create signature and the trust of a branch from origin), docs/sync/vwf.md:95 (then trust and set it up) and docs/design/mise.md:728-733 (the one home of the glob rule of gate patterns) describe the changed behaviour, and no unit owns them. Who updates them?",
+      "ruling": "U10 owns them too: its owns gains docs/design/repo.md, docs/design/mise.md and docs/sync/vwf.md, and its Edits name the passages.",
+      "rejected": "Leave them stale: each is the home of a rule this plan changes.",
+      "units": [
+        "U10"
+      ]
+    },
+    {
+      "id": "D20",
+      "decision": "Rulings review round 2: the terminal question of D7 needs the terminal under mise run. mise connects stdin to a single task only with interleave output and no redaction, unless the task is interactive or raw. How does the task get the terminal?",
+      "ruling": "git-worktree-create.py gets the header line # MISE interactive=true. The mise docs (tasks/task-configuration, interactive): \"Give the task your terminal for its whole run. Like raw, it connects stdin, stdout, and stderr directly\"; and (tasks/running-tasks): \"Set interactive = true on a task that needs the terminal, such as one that prompts.\" So the question works in each consumer, with or without the raw setting, and the script cases of D13 need no --raw or MISE_RAW. The unit confirms that the nested mise run --cd <wt> git:worktree:setup still runs under interactive=true (the --trust case of the test logs it).",
+      "rejected": "Depend on the raw setting of the user (a consumer without it never sees the question); pass --raw in the docs (each caller must remember it).",
+      "units": [
+        "U4",
+        "U10"
+      ]
+    },
+    {
+      "id": "D21",
+      "decision": "Rulings review round 2: three small cases of the rulings were open.",
+      "ruling": "(U4) With --no-setup and a branch only on origin, the question asks only Trust the mise config of origin/<branch>? [y/N] and, with no consent, the skip lines print only mise -C <worktree> trust. (U3) When the fetch rejects more than one tag, the task prints the explanation once and the two fix commands for each rejected tag, in the order of the git lines. (U8) The quoting test replaces the placeholder <name> with x in each command before it splits the command, because the shell reads <name> as a redirect.",
+      "rejected": "Ask about the setup that --no-setup skips; fix only the first tag; quote the placeholder in the output (it is a placeholder for a person to replace, not a value).",
+      "units": [
+        "U3",
+        "U4",
+        "U8"
+      ]
+    },
+    {
+      "id": "D22",
+      "decision": "Rulings review round 2: do the gate lines need -- before --all (mise run <task> -- --all)?",
+      "ruling": "No. mise passes each argument after the task name to the task, and this repository runs the same gate lines (mise x -- mise run code:format --all, mise x -- mise run code:lint --all) in each plan, for example the archived plan 2026-12-06-task-python-floor, which ran green. CLAUDE.md names mise run test --all and mise run code --all too.",
+      "rejected": "Add -- to each line: a change with no effect.",
+      "units": []
+    },
+    {
+      "id": "D23",
+      "decision": "Rulings review round 3: mise 2026.12.3 trusts configs by itself (mise trust --help: \"Trusting a config file in a repository's main checkout also trusts the same path in its git worktrees\"; mise run trusts its active config). So a skipped mise trust does not keep the config of origin/<branch> untrusted. What does the consent of D7 guard, and what do the texts say?",
+      "ruling": "Chosen by the user: the consent of D7 stays for both steps, and the texts describe it correctly. Without consent, the task does not run git:worktree:setup and does not run mise trust, which leaves untrusted only a config file that exists on that branch alone. The skip line tells the person to review the branch before a mise command in the worktree (D7 text), because mise already trusts the shared config paths. The task does not run mise trust --ignore. The comment of the consent block in git-worktree-create.py, the docs of U10 and M70 (D16) say this; no text claims that the skip keeps the whole config untrusted. mise trust takes a config file, not a folder, so each printed trust command is mise -C <worktree> trust, with the path quoted by shlex.quote.",
+      "rejected": "mise -C <worktree> trust --ignore with no consent: mise keeps the ignore, so the worktree stays blocked after the review until the person removes it.",
+      "units": [
+        "U4",
+        "U10"
+      ]
+    },
+    {
+      "id": "D24",
+      "decision": "Rulings review round 4 returned three gaps: (1) a key with two values gets a second --unset-all that exits 5; (2) the existing warning of git-worktree-create.py:124 says the config is trusted and run as is, false before consent; (3) the worktree loop (:460) runs before the for-each-ref at :555 and must read the batched map.",
+      "ruling": "Approved by the user: (1) D1 amended: each key is removed once, and the U1 test adds a key with two values; (2) D7 amended: the new warning text, before the question and with --trust, and no extra warning without consent; (3) D11 amended: the batched call moves after the stash list at :424, and both loops read its map.",
+      "rejected": "Accept them as open gaps: each would stop the run with a question.",
+      "units": [
+        "U1",
+        "U4",
+        "U8"
+      ]
+    },
+    {
+      "id": "D25",
+      "decision": "Q1: D13 names printf y | script -q /dev/null for the terminal cases of U4; on macOS script sends ^D when its stdin ends, and the piped answer is lost. Amend D13 to accept the os.Pipe feed that U4 wrote?",
+      "ruling": "Amend D13: the terminal cases write the answer into an os.Pipe after the log shows [y/N], still under script -q /dev/null.",
+      "rejected": "Keep D13 literal",
+      "units": [
+        "U4"
+      ]
+    },
+    {
+      "id": "D26",
+      "decision": "Q2: D16 and the Edits of U10 name the new migrate item M70, but M70 already exists in docs/sync/migrate.md. Is the item of this plan M71?",
+      "ruling": "Keep M71: the item of this plan is M71; the verification line and the commit text read M71 in place of M70.",
+      "rejected": "Renumber the existing M70 to M71 and use M70 for this plan",
+      "units": [
+        "U10"
+      ]
+    }
+  ],
+  "stages": {
+    "renders": {
+      "state": "skipped",
+      "detail": "no covers: a change plan has no acceptance criteria and no Screens contract",
+      "started": "",
+      "ended": "2026-12-07T05:28:17.510Z"
+    },
+    "acceptance": {
+      "state": "skipped",
+      "detail": "no covers: a change plan has no acceptance criteria and no Screens contract",
+      "started": "",
+      "ended": "2026-12-07T05:28:17.310Z"
+    },
+    "ux": {
+      "state": "skipped",
+      "detail": "no covers: a change plan has no acceptance criteria and no Screens contract",
+      "started": "",
+      "ended": "2026-12-07T05:28:17.409Z"
+    },
+    "reconcile": {
+      "state": "skipped",
+      "detail": "no covers and no code unit: no stamps and nothing to persist; no Reconcile commit",
+      "started": "",
+      "ended": "2026-12-07T05:28:43.366Z"
+    }
+  },
+  "gaps": [
+    {
+      "id": "G1",
+      "unit": "U10",
+      "stage": "",
+      "text": "R1 rule-5: CLAUDE.md:589 (the e2e/repo/pylib passage) is falsified by TestChecksUntracked of U6, which has an inline expected value · handed to U10 as a DOCS FALSIFIED line; CLAUDE.md is already in the owns of U10",
+      "state": "closed"
+    },
+    {
+      "id": "G2",
+      "unit": "U10",
+      "stage": "",
+      "text": "R2 rule-5: docs/sync/vwf.md:95 (then trust and set it up) is falsified by U4 for a branch only on origin with no consent · handed to U10 as a DOCS FALSIFIED line; D19 already puts the passage in the owns of U10",
+      "state": "closed"
+    }
+  ],
+  "overrides": [],
+  "run": {
+    "worktree": ".worktrees/synced-task-fixes",
+    "log": "~/Library/Caches/vwf/bootstrap/2026-12-06-synced-task-fixes.jsonl"
+  }
+}
