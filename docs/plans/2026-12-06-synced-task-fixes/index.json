@@ -9,8 +9,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "APPROVED",
-    "detail": "APPROVED 2026-12-07 by the user"
+    "state": "RUNNING",
+    "detail": "RUNNING since 2026-12-07T04:58:44Z in /Users/virajpatel/Projects/github.com/virajp/bootstrap/.worktrees/synced-task-fixes"
   },
   "consent": {
     "merge": true,
@@ -67,11 +67,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-07T04:58:49.452Z",
+      "ended": "2026-12-07T05:00:37.605Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U2",
@@ -149,11 +149,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-07T04:58:49.521Z",
+      "ended": "2026-12-07T05:00:37.705Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U6",
@@ -168,11 +168,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-07T04:58:49.598Z",
+      "ended": "2026-12-07T05:00:37.806Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U7",
@@ -187,11 +187,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-07T04:58:49.669Z",
+      "ended": "2026-12-07T05:00:37.906Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U8",
@@ -301,8 +301,8 @@
   "waves": [
     {
       "id": "W1",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-07T04:58:49.415Z",
       "ended": ""
     },
     {
@@ -601,7 +601,15 @@
       "ended": ""
     }
   },
-  "gaps": [],
+  "gaps": [
+    {
+      "id": "G1",
+      "unit": "U10",
+      "stage": "",
+      "text": "R1 rule-5: CLAUDE.md:589 (the e2e/repo/pylib passage) is falsified by TestChecksUntracked of U6, which has an inline expected value · handed to U10 as a DOCS FALSIFIED line; CLAUDE.md is already in the owns of U10",
+      "state": "closed"
+    }
+  ],
   "overrides": [],
   "run": {
     "worktree": ".worktrees/synced-task-fixes",
