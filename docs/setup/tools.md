@@ -42,7 +42,38 @@ and `bootstrap mac detect --add` change the `[tools.<name>]` tables.
 `[mise.bootstrap.packages]` or `[mise.tools]` of `macos.toml`.
 
 A key of `[tools.<name>]` sets a value of that tool. It answers a question of
-the tool, or it replaces a key of `[defaults]` of its `tools.toml`.
+the tool, or it replaces a key of `[defaults]` of its `tools.toml`. A key of
+`[choices]` permits only the values of its list: another value stops the sync
+with code 2.
+
+A browser tool installs the stable channel of its browser. To use another
+channel, set `channel` in its table, for example:
+
+```toml
+[tools.firefox]
+channel = "developer-edition"
+```
+
+The sync then renders the cask `brew-cask:firefox@developer-edition`. The
+section of each browser below gives its channels. `bootstrap mac detect --add`
+finds an installed channel cask, and writes its `channel`. When the stable
+cask is installed too, the stable channel wins. When two other channels are
+installed, the first one in the order of `[choices]` wins.
+
+Each Chromium browser tool sets `CHROME_EXECUTABLE` in its `[mise.env]` to the
+executable of its app, for its channel. Firefox and Zen do not set it. When two
+of these tools are selected, mise loads `~/.config/mise/conf.d/` in the order
+of the folder names, and the last one wins. For example, with `brave-browser`
+and `google-chrome`, Chrome wins. To pick the browser, override the value in
+`macos.toml`:
+
+```toml
+[overrides.mise.env]
+CHROME_EXECUTABLE = "${HOME}/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"
+```
+
+The override applies to each selected tool that sets the variable. It is not
+rendered, so it gives the full path.
 
 `[mise.bootstrap.packages]` of a `tools.toml` lists the Homebrew formulae
 (`brew:<name>`), the casks (`brew-cask:<name>`) and the Mac App Store apps
@@ -104,6 +135,8 @@ Each section below gives these items for one tool:
   `<tool>`. The section has one item for each tool.
 - **Defaults:** the keys of `[defaults]`. A key of `[tools.<name>]` in
   `macos.toml` replaces it.
+- **Choices:** the keys of `[choices]`, each with its permitted values. `""`
+  is the default.
 - **Mise sections:** the `[mise.*]` tables of `tools.toml`. They become
   `~/.config/mise/conf.d/<tool>/mise.toml`, which the sync generates.
 - **Runtime:** the `runtime` paths of `tools.toml`: the files and folders
@@ -259,11 +292,14 @@ Bitwarden, the password manager.
 
 ### `brave-browser`
 
-Brave Browser. Its `[mise.env]` sets `CHROME_EXECUTABLE` to the Brave app in
-`~/Applications`, so a tool that reads that variable starts Brave.
+Brave Browser. Its `[mise.env]` sets `CHROME_EXECUTABLE` to the Brave app of
+its channel in `~/Applications`, so a tool that reads that variable starts
+Brave.
 
 - **Packs:** `essentials`
 - **Files:** none
+- **Defaults:** `channel = ""`, the stable channel
+- **Choices:** `channel`: `""`, `"beta"`, `"nightly"`
 - **Mise sections:** `[mise.bootstrap.packages]`, `[mise.env]`
 
 ### `btop`
@@ -417,6 +453,16 @@ codeburn, the usage and cost report of the AI tools, and its aistats alias.
 - **Files:** none
 - **Mise sections:** `[mise.tools]`, `[mise.shell_alias]`
 
+### `comet`
+
+Comet, the web browser of Perplexity. Its `[mise.env]` sets
+`CHROME_EXECUTABLE` to the Comet app in `~/Applications`. Homebrew has no other
+channel of Comet.
+
+- **Packs:** none
+- **Files:** none
+- **Mise sections:** `[mise.bootstrap.packages]`, `[mise.env]`
+
 ### `coreutils`
 
 coreutils, the GNU core utilities.
@@ -549,6 +595,18 @@ Final Cut Pro, from the Mac App Store.
 - **Packs:** none
 - **Depends:** `mas`
 - **Files:** none
+- **Mise sections:** `[mise.bootstrap.packages]`
+
+### `firefox`
+
+Mozilla Firefox. It does not set `CHROME_EXECUTABLE`, because Firefox is not
+based on Chromium.
+
+- **Packs:** none
+- **Files:** none
+- **Defaults:** `channel = ""`, the stable channel
+- **Choices:** `channel`: `""`, `"beta"`, `"esr"`, `"developer-edition"`,
+  `"nightly"`
 - **Mise sections:** `[mise.bootstrap.packages]`
 
 ### `fish`
@@ -761,11 +819,14 @@ glab, the GitLab CLI.
 
 ### `google-chrome`
 
-Google Chrome.
+Google Chrome. Its `[mise.env]` sets `CHROME_EXECUTABLE` to the Chrome app of
+its channel in `~/Applications`.
 
 - **Packs:** `essentials`
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Defaults:** `channel = ""`, the stable channel
+- **Choices:** `channel`: `""`, `"beta"`, `"dev"`, `"canary"`
+- **Mise sections:** `[mise.bootstrap.packages]`, `[mise.env]`
 
 ### `gping`
 
@@ -923,6 +984,17 @@ Mac App Store command-line interface.
 - **Contributes to `mise`:** the line `mas` of `skill.lines` (the skill
   `mac-setup`)
 - **Mise sections:** `[mise.bootstrap.packages]`
+
+### `microsoft-edge`
+
+Microsoft Edge. Its `[mise.env]` sets `CHROME_EXECUTABLE` to the Edge app of
+its channel in `~/Applications`.
+
+- **Packs:** none
+- **Files:** none
+- **Defaults:** `channel = ""`, the stable channel
+- **Choices:** `channel`: `""`, `"beta"`, `"dev"`, `"canary"`
+- **Mise sections:** `[mise.bootstrap.packages]`, `[mise.env]`
 
 ### `microsoft-excel`
 
@@ -1181,6 +1253,17 @@ from it, on a new install.
   **Whisper** with the **turbo** model. The app downloads the model to
   `~/.cache/openwhispr/`.
 
+### `opera`
+
+Opera. Its `[mise.env]` sets `CHROME_EXECUTABLE` to the executable `Opera` of
+the Opera app of its channel in `~/Applications`.
+
+- **Packs:** none
+- **Files:** none
+- **Defaults:** `channel = ""`, the stable channel
+- **Choices:** `channel`: `""`, `"beta"`, `"developer"`
+- **Mise sections:** `[mise.bootstrap.packages]`, `[mise.env]`
+
 ### `orbstack`
 
 OrbStack (Docker and Kubernetes), its env, the docker and kubectl aliases, its
@@ -1429,6 +1512,16 @@ The Unarchiver, from the Mac App Store.
 - **Files:** none
 - **Mise sections:** `[mise.bootstrap.packages]`
 
+### `thebrowsercompany-dia`
+
+Dia, the web browser of The Browser Company. Its `[mise.env]` sets
+`CHROME_EXECUTABLE` to the Dia app in `~/Applications`. Homebrew has no other
+channel of Dia.
+
+- **Packs:** none
+- **Files:** none
+- **Mise sections:** `[mise.bootstrap.packages]`, `[mise.env]`
+
 ### `touchid-sudo`
 
 Touch ID for sudo (/etc/pam.d/sudo_local). Each macOS update writes
@@ -1617,6 +1710,17 @@ Multiplayer environment for coding with agents.
 
 - **Packs:** none
 - **Files:** none
+- **Mise sections:** `[mise.bootstrap.packages]`
+
+### `zen`
+
+Zen Browser. It does not set `CHROME_EXECUTABLE`, because Zen is not based on
+Chromium.
+
+- **Packs:** none
+- **Files:** none
+- **Defaults:** `channel = ""`, the stable channel
+- **Choices:** `channel`: `""`, `"twilight"`
 - **Mise sections:** `[mise.bootstrap.packages]`
 
 ### `zoxide`

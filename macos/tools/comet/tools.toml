@@ -1,0 +1,12 @@
+# The comet tool: Comet, the web browser of Perplexity. Homebrew has no other
+# channel of Comet.
+
+category = "browsers"
+description = "Comet"
+summary = "The Comet web browser of Perplexity"
+
+[mise.bootstrap.packages]
+"brew-cask:comet" = "latest" # Comet
+
+[mise.env]
+CHROME_EXECUTABLE = "${HOME}/Applications/Comet.app/Contents/MacOS/Comet"

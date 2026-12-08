@@ -51,6 +51,9 @@ const (
 	// AddPackage writes Package to the own [mise] tables of macos.toml (Mac
 	// only).
 	AddPackage
+	// SetValue writes Value to the key Key of the table of the tool of Names
+	// in the values file: detect writes the installed choice of a tool.
+	SetValue
 )
 
 // Item is one item of the change list.
@@ -60,6 +63,8 @@ type Item struct {
 	Exclude  []string // AddPack: the member keys that the pack does not add.
 	Old, New string   // Replace.
 	Package  Package  // AddPackage.
+	// Key and Value: SetValue.
+	Key, Value string
 	// Pack is the pack whose deselect a RemoveTool item is, or empty. Plan
 	// does not read it; the TUI shows the item as one change of the pack.
 	Pack string
@@ -1072,6 +1077,12 @@ func (pl *planner) item(it Item) error {
 			return problem(fail.Usage, "a package of macos.toml is only for the Mac side", "")
 		}
 		pl.note(it.Package.expr(), "add "+it.Package.Key+" to "+it.Package.Table())
+	case SetValue:
+		if len(it.Names) != 1 {
+			return problem(fail.Other, "a SetValue item names one tool", "")
+		}
+		t := it.Names[0]
+		pl.note(".tools["+q(t)+"]["+q(it.Key)+"] = "+q(it.Value), "set "+t+"."+it.Key)
 	default:
 		return problem(fail.Other, fmt.Sprintf("an unknown item kind %d", it.Kind), "")
 	}

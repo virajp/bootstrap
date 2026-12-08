@@ -465,6 +465,10 @@ func (x *Index) macosRules(tool string) []*fail.Error {
 			if _, ok := v.(*Obj); !ok {
 				bad("[mise] must be a table")
 			}
+		case "choices":
+			for _, text := range ChoicesMessages(v) {
+				bad("%s", text)
+			}
 		case "questions":
 			qs, ok := v.(*Obj)
 			if !ok {
@@ -524,7 +528,7 @@ func (x *Index) macosRules(tool string) []*fail.Error {
 		case "default_envs", "root_only", "mise_env", "formatter", "hosts", "ports", "part_pattern", "env_names", "main_env":
 			bad("%s is for repo tools only", k)
 		default:
-			bad("%s is not a key of tools.toml - the keys are description, summary, category, selectable, stage, depends, parent, runtime, tasks_root, [defaults], [questions], [contributes], [files], [tasks], [mise], [runner] and [hints]", k)
+			bad("%s is not a key of tools.toml - the keys are description, summary, category, selectable, stage, depends, parent, runtime, tasks_root, [defaults], [choices], [questions], [contributes], [files], [tasks], [mise], [runner] and [hints]", k)
 		}
 	}
 	for _, text := range m.keyBad {
@@ -598,4 +602,77 @@ func RuntimePathOK(p string) bool {
 		}
 	}
 	return true
+}
+
+// Choices gives the [choices] table of the manifest <raw>: the permitted
+// values of each value key, by key. A key whose entry is not a list of
+// strings is left out: ChoicesMessages reports it.
+func Choices(raw *Obj) map[string][]string {
+	out := map[string][]string{}
+	if raw == nil {
+		return out
+	}
+	t, ok := raw.Get("choices").(*Obj)
+	if !ok {
+		return out
+	}
+	for _, k := range t.Keys() {
+		l, ok := t.Get(k).([]any)
+		if !ok || len(l) == 0 {
+			continue
+		}
+		var vs []string
+		for _, e := range l {
+			s, ok := e.(string)
+			if !ok {
+				vs = nil
+				break
+			}
+			vs = append(vs, s)
+		}
+		if vs != nil {
+			out[k] = vs
+		}
+	}
+	return out
+}
+
+// ChoicesMessages gives a message for each problem of the [choices] value
+// <v>: it must be a table, and each entry a list of distinct strings that is
+// not empty.
+func ChoicesMessages(v any) []string {
+	t, ok := v.(*Obj)
+	if !ok {
+		return []string{"[choices] must be a table of lists of strings"}
+	}
+	var out []string
+	for _, k := range t.Keys() {
+		l, ok := t.Get(k).([]any)
+		if !ok || len(l) == 0 {
+			out = append(out, fmt.Sprintf("[choices] %s must be a list of strings that is not empty", k))
+			continue
+		}
+		seen := map[string]bool{}
+		for _, e := range l {
+			s, ok := e.(string)
+			if !ok {
+				out = append(out, fmt.Sprintf("[choices] %s has %s - each choice is a string", k, JSON(e)))
+				continue
+			}
+			if seen[s] {
+				out = append(out, fmt.Sprintf("[choices] %s has %s two times", k, JSON(s)))
+			}
+			seen[s] = true
+		}
+	}
+	return out
+}
+
+// ChoiceList gives the choices <vs> as a message lists them: "a", "b" and "c".
+func ChoiceList(vs []string) string {
+	var q []string
+	for _, v := range vs {
+		q = append(q, JSON(v))
+	}
+	return andList(q)
 }

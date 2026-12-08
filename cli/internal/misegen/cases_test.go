@@ -32,6 +32,8 @@ func TestMacosCases(t *testing.T) {
 	// own is the Mac mise tool of today: its own_folder names the folder of
 	// the own config (D14).
 	own := macosTool("mise", `[runner]`, `own_folder = "zz-macos"`)
+	channel := macosTool("mtest", `[defaults]`, `channel = ""`, `[choices]`, `channel = [ "", "beta" ]`, `[mise.bootstrap.packages]`,
+		`"brew-cask:app<% with .config.channel %>@<% . %><% end %>" = "latest"`, `"brew:tool" = "latest"`)
 	cases := []mcase{
 		{name: "all-sections", mode: "direct", tools: "mtest", files: allSections},
 		{name: "mise-env-in-one-of-two", mode: "direct", tools: "bad good",
@@ -52,6 +54,14 @@ func TestMacosCases(t *testing.T) {
 		{name: "raw-not-toml", mode: "render", tools: "mtest", files: macosTool("mtest", `[mise.env]`, `<% if true %>`, `X = "a"`, `<% end %>`)},
 		{name: "no-values-file", mode: "render", tools: "mtest", noValue: true, files: envX},
 		{name: "empty-output", mode: "direct", tools: "mtest", files: macosTool("mtest", `[defaults]`, `x = "a"`)},
+		// A rendered package key can differ from its template: the cask of a
+		// channel.
+		{name: "package-key-default", mode: "direct", tools: "mtest", files: channel},
+		{name: "package-key-channel", mode: "direct", tools: "mtest", files: macosTool("mtest", `[defaults]`, `channel = "beta"`, `[mise.bootstrap.packages]`,
+			`"brew-cask:app<% with .config.channel %>@<% . %><% end %>" = "latest"`, `"brew:tool" = "latest"`)},
+		// A render cannot add a package: two keys render to one.
+		{name: "package-key-collapses", mode: "direct", tools: "mtest",
+			files: macosTool("mtest", `[defaults]`, `x = "a"`, `[mise.bootstrap.packages]`, `"brew-cask:<% .config.x %>" = "latest"`, `"brew-cask:a" = "latest"`)},
 	}
 	for i := range cases {
 		cases[i].name = "macos-" + cases[i].name

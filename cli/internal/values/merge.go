@@ -2,6 +2,7 @@ package values
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -244,6 +245,11 @@ func shapeMessages(shown, tool string, t *source.Obj) []string {
 			}
 		}
 	}
+	if t.Has("choices") {
+		for _, text := range source.ChoicesMessages(t.Get("choices")) {
+			out = append(out, at+text)
+		}
+	}
 	if t.Has("contributes") {
 		cs, ok := t.Get("contributes").(*source.Obj)
 		if !ok {
@@ -437,7 +443,9 @@ func Merge(in Input) (*Result, error) {
 	for _, m := range mergedList {
 		if m.bad != "" {
 			probs = append(probs, fail.New(fail.Usage, "%s", m.bad))
+			continue
 		}
+		probs = append(probs, choiceProblems(in, m.n, raw[m.n], m.v)...)
 	}
 	if len(probs) > 0 {
 		return nil, source.Problems(probs)
@@ -446,6 +454,30 @@ func Merge(in Input) (*Result, error) {
 		res.Values[m.n] = m.v
 	}
 	return res, nil
+}
+
+// choiceProblems gives a problem for each value of the merged values <v> of
+// <tool> that is not one of its [choices] in the manifest <raw>.
+func choiceProblems(in Input, tool string, raw, v *source.Obj) []*fail.Error {
+	choices := source.Choices(raw)
+	keys := make([]string, 0, len(choices))
+	for k := range choices {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var out []*fail.Error
+	for _, k := range keys {
+		if !v.Has(k) {
+			continue
+		}
+		s, ok := v.Get(k).(string)
+		if ok && slices.Contains(choices[k], s) {
+			continue
+		}
+		out = append(out, fail.New(fail.Usage, "[tools.%s] of %s sets %s to %s, which is not one of its choices - the choices are %s",
+			tool, in.ShownValues, k, source.JSON(v.Get(k)), source.ChoiceList(choices[k])))
+	}
+	return out
 }
 
 func asObj(v any) *source.Obj {

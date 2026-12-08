@@ -4,5 +4,15 @@ category = "browsers"
 description = "Google Chrome"
 summary = "The Google Chrome web browser"
 
+# The channel of Chrome: "" is the stable channel.
+[defaults]
+channel = ""
+
+[choices]
+channel = [ "", "beta", "dev", "canary" ]
+
 [mise.bootstrap.packages]
-"brew-cask:google-chrome" = "latest" # Google Chrome
+"brew-cask:google-chrome<% with .config.channel %>@<% . %><% end %>" = "latest" # Google Chrome
+
+[mise.env]
+CHROME_EXECUTABLE = "<% $app := index (dict `` `Google Chrome` `beta` `Google Chrome Beta` `dev` `Google Chrome Dev` `canary` `Google Chrome Canary`) .config.channel %>${HOME}/Applications/<% $app %>.app/Contents/MacOS/<% $app %>"

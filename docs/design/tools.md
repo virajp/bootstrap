@@ -59,6 +59,7 @@ sync.
 | `[files."<target>"]`                            | Optional  | Optional  | The source, the mode and the condition of one config file. See [The `[files]` table](#the-files-table).                                                                                     |
 | `[tasks."<path>"]`                              | Optional  | Optional  | The source, the mode and the condition of one task file. See [The `[tasks]` table](#the-tasks-table).                                                                                       |
 | `[defaults]`                                    | Optional  | Optional  | The values of the tool. See [below](#the-defaults-questions-and-contributes-tables).                                                                                                        |
+| `[choices]`                                     | Optional  | Optional  | The permitted values of each value key. See [below](#the-defaults-questions-and-contributes-tables).                                                                                        |
 | `[questions.<key>]`                             | Optional  | Optional  | The question for one value.                                                                                                                                                                 |
 | `[contributes.<tool>]`                          | Optional  | Optional  | Values for another selected tool, for example the hooks of `pre-commit` or the extensions of `vscode`.                                                                                      |
 | `[[contributes_items.<owner>."<target>".item]]` | Optional  | Unknown   | Items for a merge-mode file of another tool. See [below](#the-defaults-questions-and-contributes-tables).                                                                                   |
@@ -590,7 +591,8 @@ a shared file of a format with comments. See
 
 ## The `[defaults]`, `[questions]` and `[contributes]` tables
 
-A `tools.toml` can have three optional tables for the values of a tool. A
+A `tools.toml` can have four optional tables for the values of a tool:
+these three and `[choices]`. A
 template reads
 the values as `.config` (the values of its tool) and `.all` (the values of each
 selected
@@ -629,6 +631,7 @@ settings = [ "editor.formatOnSave" ]
 | `[defaults]`                                    | Any key                                                                                                                                          | The values of the tool.                      |
 | `[questions.<key>]`                             | `question` (necessary, a string), `detect` (a string, a shell command), `example`, `group` (a string), `note` (a string), `optional` (a boolean) | The question for one value.                  |
 | `[contributes.<tool>]`                          | Any key                                                                                                                                          | Values for another selected tool.            |
+| `[choices]`                                     | Any key: a list of strings                                                                                                                       | The permitted values of a value key.         |
 | `[[contributes_items.<owner>."<target>".item]]` | The item keys of the merge spec of `<owner>` for `<target>`                                                                                      | Items for a merge-mode file of another tool. |
 
 The repo side examines these tables for each selected tool, and the Mac side for
@@ -644,6 +647,31 @@ each tool of the clone. These stop the sync:
   `optional` that is not `true` or `false`.
 - A `[questions.<key>]` has a `group` and `optional = true`. `optional = false`
   with a `group` is valid.
+
+`[choices]` limits a value of the tool to a list of strings. For example, the
+Mac browser tools select the channel of their cask:
+
+```toml
+[defaults]
+channel = "" # the stable channel
+
+[choices]
+channel = [ "", "beta", "esr", "developer-edition", "nightly" ]
+
+[mise.bootstrap.packages]
+"brew-cask:firefox<% with .config.channel %>@<% . %><% end %>" = "latest"
+```
+
+- Each entry of `[choices]` must be a list of distinct strings that is not
+  empty. Else the sync stops with code 2, on both sides.
+- After the merge of the values (see
+  [cli.md](cli.md#the-values-of-a-tool)), a key of `[choices]` with a value
+  that is not in its list stops the sync with code 2:
+  `[tools.<tool>] of <values file> sets <key> to <value>, which is not one of
+  its choices - the choices are <list>`. A key with no value is not examined.
+- `bootstrap mac detect` renders a template key of `[mise.bootstrap.packages]`
+  once for each choice. See
+  [cli.md](cli.md#the-package-scan-of-mac-detect).
 
 `[[contributes_items.<owner>."<target>".item]]` adds items to the merge-mode
 file `<target>` of the tool `<owner>`, in the item format of the merge spec of

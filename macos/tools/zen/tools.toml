@@ -1,0 +1,15 @@
+# The zen tool: Zen, the web browser.
+
+category = "browsers"
+description = "Zen Browser"
+summary = "The Zen web browser"
+
+# The channel of Zen: "" is the stable channel.
+[defaults]
+channel = ""
+
+[choices]
+channel = [ "", "twilight" ]
+
+[mise.bootstrap.packages]
+"brew-cask:zen<% with .config.channel %>@<% . %><% end %>" = "latest" # Zen Browser

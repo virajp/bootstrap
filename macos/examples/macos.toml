@@ -56,6 +56,8 @@ model = "opus"
 
 [tools.codeburn]
 
+[tools.comet]
+
 [tools.coreutils]
 
 [tools.curl]
@@ -83,6 +85,8 @@ model = "opus"
 [tools.eza]
 
 [tools.final-cut-pro]
+
+[tools.firefox]
 
 [tools.fish]
 
@@ -148,6 +152,8 @@ dock_orientation = "right"
 
 [tools.mas]
 
+[tools.microsoft-edge]
+
 [tools.microsoft-excel]
 
 [tools.microsoft-powerpoint]
@@ -169,6 +175,8 @@ dock_orientation = "right"
 [tools.opencode]
 
 [tools.openwhispr]
+
+[tools.opera]
 
 [tools.orbstack]
 
@@ -216,6 +224,8 @@ user = "sampleuser"
 
 [tools.the-unarchiver]
 
+[tools.thebrowsercompany-dia]
+
 [tools.touchid-sudo]
 
 [tools.transporter]
@@ -247,6 +257,8 @@ user = "sampleuser"
 [tools.zed]
 
 [tools.zed-delta]
+
+[tools.zen]
 
 [tools.zoxide]
 

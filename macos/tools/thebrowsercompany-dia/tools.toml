@@ -1,0 +1,12 @@
+# The thebrowsercompany-dia tool: Dia, the web browser of The Browser Company.
+# Homebrew has no other channel of Dia.
+
+category = "browsers"
+description = "Dia"
+summary = "The Dia web browser"
+
+[mise.bootstrap.packages]
+"brew-cask:thebrowsercompany-dia" = "latest" # Dia
+
+[mise.env]
+CHROME_EXECUTABLE = "${HOME}/Applications/Dia.app/Contents/MacOS/Dia"

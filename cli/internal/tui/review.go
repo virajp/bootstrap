@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -432,6 +433,8 @@ func (m *Model) changeLines() (packs, tools, pkgs []line) {
 			tools = append(tools, changeLine("+", stAdd, it.New, "replaces "+it.Old+"; its migrate script runs first"))
 		case it.Kind == core.AddPackage:
 			pkgs = append(pkgs, changeLine("+", stAdd, it.Package.Key, it.Package.Table()))
+		case it.Kind == core.SetValue:
+			tools = append(tools, changeLine("+", stAdd, it.Names[0]+"."+it.Key, "= "+strconv.Quote(it.Value)))
 		}
 	}
 	return packs, tools, pkgs

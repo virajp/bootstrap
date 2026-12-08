@@ -1,0 +1,15 @@
+# The firefox tool: Mozilla Firefox, the web browser.
+
+category = "browsers"
+description = "Mozilla Firefox"
+summary = "The Firefox web browser"
+
+# The channel of Firefox: "" is the stable channel.
+[defaults]
+channel = ""
+
+[choices]
+channel = [ "", "beta", "esr", "developer-edition", "nightly" ]
+
+[mise.bootstrap.packages]
+"brew-cask:firefox<% with .config.channel %>@<% . %><% end %>" = "latest" # Mozilla Firefox
