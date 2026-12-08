@@ -348,6 +348,12 @@ Do each command of these items in the clone.
    The values `settings` and `lists` of `claude-cli` are now in
    `[tools.claude]`. If `[tools.claude-cli]` has them, do M55 of
    `docs/sync/migrate.md` before the dry run.
+
+   Each Chromium browser tool now sets `CHROME_EXECUTABLE`, not only
+   `brave-browser`. With `brave-browser` and `google-chrome`, Chrome now wins.
+   If the owner selects two of these tools, ask which browser the variable
+   must start, and write that path in `[overrides.mise.env]` (see
+   [`tools.md`](tools.md#how-a-tool-works)).
 5. Do a dry run: `bootstrap mac migrate --answer … --dry-run`. It also moves an
    old form, for example a file without `format = 2`, the `[packs.*]` tables,
    or the table of the old Mac entry tool to `[tools.mise]` (see

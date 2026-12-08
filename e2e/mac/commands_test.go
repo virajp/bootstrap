@@ -229,7 +229,7 @@ func (c *mcase) fakePackages(nobrew bool) {
 	}
 	c.write(fake+"/brew", harness.Lines("#!/bin/sh",
 		`case "$1 $2" in leaves*) printf "pkgfmla\nloosefmla\n" ;;`,
-		`"list --formula") printf "pkgfmla\nloosefmla\ndepfmla\n" ;; "list --cask") echo loosecask ;; esac`))
+		`"list --formula") printf "pkgfmla\nloosefmla\ndepfmla\n" ;; "list --cask") printf "loosecask\nchancask@nightly\nchancask@beta\n" ;; esac`))
 	c.write(fake+"/mas", harness.Lines("#!/bin/sh", `echo "123  Some App  (1.0)"`))
 	c.chmod(fake+"/brew", 0o755)
 	c.chmod(fake+"/mas", 0o755)
@@ -245,6 +245,8 @@ func caseMacDetect(c *mcase) {
 	c.has("brew:pkgfmla, +1 more: installed")
 	c.has("brew:loosefmla is installed, but no Mac tool has it - add it to [mise.bootstrap.packages] of macos.toml")
 	c.has("brew-cask:loosecask is installed, but no Mac tool has it")
+	c.has("chantool is found, but it is not selected")
+	c.lacks("brew-cask:chancask@beta is installed")
 	c.has("mas:123 is installed, but no Mac tool has it")
 	c.has("loosetool is installed, but no Mac tool has it - add it to [mise.tools] of macos.toml")
 	c.lacks("pkgmise is installed")
@@ -263,6 +265,10 @@ func caseMacDetectYes(c *mcase) {
 	c.check("macos.toml has the cask", hasLine(c.values, `"brew-cask:loosecask" = "latest"`))
 	c.check("macos.toml has the app", hasLine(c.values, `"mas:123" = "latest"`))
 	c.check("macos.toml has the mise tool", hasLine(c.values, "[mise.tools.loosetool]"))
+	// Of two installed channels, the first choice of [choices] wins.
+	c.check("macos.toml selects chantool", hasLine(c.values, "[tools.chantool]"))
+	c.check("macos.toml has the channel of chantool", hasLine(c.values, `channel = "beta"`))
+	c.check("the sync renders the cask of the channel", hasLine(c.home+"/.config/mise/conf.d/chantool/mise.toml", `"brew-cask:chancask@beta" = "latest"`))
 	c.commitConfig()
 	c.mac("detect", "--no-bootstrap")
 	c.exit(0)

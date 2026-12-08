@@ -9,11 +9,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"os"
 	"os/exec"
 	"sort"
 	"strings"
 
 	"github.com/virajp/bootstrap/cli/internal/source"
+	"github.com/virajp/bootstrap/cli/internal/tmpl"
 )
 
 // The kinds of a package: a key of [mise.bootstrap.packages], or a key of
@@ -204,19 +207,115 @@ type macScan struct {
 	found   map[string]Detected // The result of each tool of tools.
 	unknown []Package           // The installed packages of no tool and of no [mise] table of macos.toml.
 	owner   map[Package]string  // The tool of each package key.
+	choice  map[string]Choice   // The installed choice of each tool of found that is not its default.
+}
+
+// Choice is a value of a tool that detect writes: the [choices] value whose
+// rendered package key is installed.
+type Choice struct{ Key, Value string }
+
+// choiceKey is a package key of a tool, rendered for one choice. A key
+// without <% has no choice and is a default key.
+type choiceKey struct {
+	Package
+	choice Choice
+	def    bool // Rendered with the [defaults] of the tool.
+}
+
+// toolKeys gives the package keys of the tools.toml <raw>. A key that holds
+// <% is a template: it is rendered with the [defaults] of the tool, then
+// once for each other value of each [choices] key. The context is the one
+// of the mise generator, with no other selected tool. A key whose render
+// fails is left out.
+func toolKeys(raw *source.Obj, home string) []choiceKey {
+	var out []choiceKey
+	var defs map[string]any
+	for _, p := range packageKeys(raw) {
+		if !strings.Contains(p.Key, "<%") {
+			out = append(out, choiceKey{Package: p, def: true})
+			continue
+		}
+		if defs == nil {
+			defs = map[string]any{}
+			if d, ok := raw.Get("defaults").(*source.Obj); ok {
+				if v, err := tmpl.DecodeJSON([]byte(source.JSON(d))); err == nil {
+					if m, ok := v.(map[string]any); ok {
+						defs = m
+					}
+				}
+			}
+		}
+		if k, ok := renderKey(p.Key, defs, home); ok {
+			out = append(out, choiceKey{Package: Package{p.Kind, k}, def: true})
+		}
+		choices := source.Choices(raw)
+		names := make([]string, 0, len(choices))
+		for n := range choices {
+			names = append(names, n)
+		}
+		sort.Strings(names)
+		for _, n := range names {
+			for _, c := range choices[n] {
+				if d, ok := defs[n].(string); ok && d == c {
+					continue
+				}
+				cfg := maps.Clone(defs)
+				cfg[n] = c
+				if k, ok := renderKey(p.Key, cfg, home); ok {
+					out = append(out, choiceKey{Package: Package{p.Kind, k}, choice: Choice{n, c}})
+				}
+			}
+		}
+	}
+	return out
+}
+
+// renderKey renders the package key <key> with the values <cfg> of its tool.
+func renderKey(key string, cfg map[string]any, home string) (string, bool) {
+	ctx := map[string]any{"config": cfg, "all": map[string]any{}, "env": map[string]any{"HOME": home, "USER": os.Getenv("USER")}}
+	out, err := tmpl.Render("package key", []byte(key), ctx, &tmpl.Options{MissingKey: "default"})
+	if err != nil || strings.Contains(string(out), "<no value>") {
+		return "", false
+	}
+	return string(out), true
+}
+
+// installedChoice gives the choice of the installed keys of <keys>, when no
+// default key is installed: the first installed key in the order of
+// [choices]. An installed default key wins, and gives no choice.
+func installedChoice(keys []choiceKey, have map[Package]bool) (Choice, bool) {
+	var first *Choice
+	for _, k := range keys {
+		if !have[k.match()] {
+			continue
+		}
+		if k.def {
+			return Choice{}, false
+		}
+		if first == nil {
+			c := k.choice
+			first = &c
+		}
+	}
+	if first == nil {
+		return Choice{}, false
+	}
+	return *first, true
 }
 
 // scanMac maps the installed packages <inst> and <deps> to the Mac tools of
 // <s>. Only <inst> gives the offers of the packages of no tool.
 func scanMac(s *State, inst, deps []Package) macScan {
-	r := macScan{found: map[string]Detected{}, owner: map[Package]string{}}
+	r := macScan{found: map[string]Detected{}, owner: map[Package]string{}, choice: map[string]Choice{}}
 	keys := map[string][]Package{}
+	rendered := map[string][]choiceKey{}
 	for t, m := range s.Sel.Idx.Manifests {
-		if ks := packageKeys(m.Raw); len(ks) > 0 {
-			keys[t] = ks
+		if ks := toolKeys(m.Raw, s.Home()); len(ks) > 0 {
+			rendered[t] = ks
 			r.tools = append(r.tools, t)
 			for _, k := range ks {
-				r.owner[k] = t
+				keys[t] = append(keys[t], k.Package)
+				r.owner[k.Package] = t
 				r.owner[k.match()] = t
 			}
 		}
@@ -243,6 +342,9 @@ func scanMac(s *State, inst, deps []Package) macScan {
 		}
 		sort.Strings(ev)
 		r.found[t] = Detected{Result: "match", Evidence: ev, Message: "installed"}
+		if c, ok := installedChoice(rendered[t], have); ok {
+			r.choice[t] = c
+		}
 	}
 	seen := map[Package]bool{}
 	for _, p := range inst {

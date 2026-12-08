@@ -579,7 +579,7 @@ func (m *Model) cliOf(it core.Item) string {
 func (m *Model) itemOf(t string) int {
 	for i := len(m.list.Items) - 1; i >= 0; i-- {
 		it := m.list.Items[i]
-		if (it.Kind != core.AddPack && slices.Contains(it.Names, t)) || it.Old == t || it.New == t {
+		if (it.Kind != core.AddPack && it.Kind != core.SetValue && slices.Contains(it.Names, t)) || it.Old == t || it.New == t {
 			return i
 		}
 	}
@@ -723,6 +723,13 @@ func (m *Model) undo(t string, mk mark) tea.Cmd {
 		items[i] = it
 	} else {
 		items = slices.Delete(items, i, i+1)
+	}
+	if it.Kind == core.AddTool {
+		// The value that detect found for <t> goes with it: its table would
+		// select <t> again.
+		items = slices.DeleteFunc(items, func(x core.Item) bool {
+			return x.Kind == core.SetValue && slices.Contains(x.Names, t)
+		})
 	}
 	m.setItems(items)
 	return nil

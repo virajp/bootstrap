@@ -1,0 +1,19 @@
+# The opera tool: Opera, the web browser.
+
+category = "browsers"
+description = "Opera"
+summary = "The Opera web browser"
+
+# The channel of Opera: "" is the stable channel.
+[defaults]
+channel = ""
+
+[choices]
+channel = [ "", "beta", "developer" ]
+
+[mise.bootstrap.packages]
+"brew-cask:opera<% with .config.channel %>@<% . %><% end %>" = "latest" # Opera
+
+# The executable of each channel is Opera.
+[mise.env]
+CHROME_EXECUTABLE = "${HOME}/Applications/<% index (dict `` `Opera` `beta` `Opera Beta` `developer` `Opera Developer`) .config.channel %>.app/Contents/MacOS/Opera"

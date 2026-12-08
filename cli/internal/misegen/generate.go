@@ -455,7 +455,7 @@ func (g *Generator) read(file, shown, name string, build func(all map[string]any
 	}
 	a, errA := jsonPaths(rawJSON)
 	b, errB := jsonPaths(copyJSON)
-	if errA != nil || errB != nil || !equalPaths(a, b) {
+	if errA != nil || errB != nil || !equalPaths(packageShape(a), packageShape(b)) {
 		return "", usage("%s: a rendered value changes the keys of the file", shown)
 	}
 	return copyPath, nil
@@ -550,6 +550,33 @@ func jsonPaths(text string) (map[string]bool, error) {
 	}
 	walk(v, nil)
 	return set, nil
+}
+
+// packageShape gives the paths of <set> with each key of
+// [mise.bootstrap.packages] as one "*" key and a "#<n>" path for the number
+// of those keys. A rendered package key can thus differ from its template,
+// for example the cask of a channel, but a render cannot add or remove a
+// package.
+func packageShape(set map[string]bool) map[string]bool {
+	out := map[string]bool{}
+	keys := map[string]bool{}
+	for k := range set {
+		var p []any
+		if err := json.Unmarshal([]byte(k), &p); err != nil || len(p) < 4 || p[0] != "mise" || p[1] != "bootstrap" || p[2] != "packages" {
+			out[k] = true
+			continue
+		}
+		if name, ok := p[3].(string); ok {
+			keys[name] = true
+		}
+		p[3] = "*"
+		j, _ := json.Marshal(p)
+		out[string(j)] = true
+	}
+	if len(keys) > 0 {
+		out[fmt.Sprintf("#%d", len(keys))] = true
+	}
+	return out
 }
 
 func equalPaths(a, b map[string]bool) bool {

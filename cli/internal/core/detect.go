@@ -42,6 +42,10 @@ type Detection struct {
 	// Unknown are the installed packages of no Mac tool and of no own
 	// [mise] table of macos.toml: each one is an offer for those tables.
 	Unknown []Package
+	// Choices holds the installed choice of each Mac tool whose installed
+	// package is not the one of its defaults, for example the cask of a
+	// channel. Items writes it for an added tool.
+	Choices map[string]Choice
 	// Notes are the lines of the package scan, for example a package manager
 	// that is not installed.
 	Notes []string
@@ -96,6 +100,7 @@ func DetectState(st *State) (*Detection, error) {
 		}
 		scan := scanMac(st, inst, deps)
 		d.Tools, d.Found, d.Unknown, d.storeTool = scan.tools, scan.found, scan.unknown, scan.appStoreTool()
+		d.Choices = scan.choice
 	} else {
 		if err := d.detectScripts(); err != nil || d.NoScripts {
 			return d, err
@@ -231,6 +236,11 @@ func (d *Detection) Items(tools []string, pkgs []Package) []Item {
 	var items []Item
 	if len(tools) > 0 {
 		items = append(items, Item{Kind: AddTool, Names: tools})
+	}
+	for _, t := range tools {
+		if c, ok := d.Choices[t]; ok {
+			items = append(items, Item{Kind: SetValue, Names: []string{t}, Key: c.Key, Value: c.Value})
+		}
 	}
 	for _, p := range pkgs {
 		items = append(items, Item{Kind: AddPackage, Package: p})

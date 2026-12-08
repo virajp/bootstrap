@@ -227,7 +227,7 @@ func TestRunnerKeysMacosBad(t *testing.T) {
 		{"install_hint empty", "[runner]\npath = \"~/r\"\ninstall_hint = \"\"\n", []string{at + "[runner] install_hint must be a string that is not empty"}},
 		{"bootstrap empty", "[runner]\nbootstrap = []\n", []string{at + "[runner] bootstrap must be a non-empty list of strings that are not empty"}},
 		{"own_folder bad", "[runner]\nown_folder = \"-x\"\n", []string{at + "[runner] own_folder must be one folder name [a-z0-9][a-z0-9-]*"}},
-		{"unknown top-level key", "runners = 1\n", []string{at + "runners is not a key of tools.toml - the keys are description, summary, category, selectable, stage, depends, parent, runtime, tasks_root, [defaults], [questions], [contributes], [files], [tasks], [mise], [runner] and [hints]"}},
+		{"unknown top-level key", "runners = 1\n", []string{at + "runners is not a key of tools.toml - the keys are description, summary, category, selectable, stage, depends, parent, runtime, tasks_root, [defaults], [choices], [questions], [contributes], [files], [tasks], [mise], [runner] and [hints]"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

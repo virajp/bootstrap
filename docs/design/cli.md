@@ -843,6 +843,18 @@ Mac, in `$HOME`:
   formula of `brew leaves --installed-on-request` can be an offer of a package
   of no tool. Thus a dependency is never an offer. `brew leaves` also does not
   list a formula of a tap that Homebrew does not trust.
+- A key of `[mise.bootstrap.packages]` that holds `<% %>` is a template (see
+  [mise.md](mise.md)). The scan renders it with the `[defaults]` of the tool,
+  then once for each other value of each key of `[choices]` (see
+  [tools.md](tools.md#the-defaults-questions-and-contributes-tables)). The
+  context has `.config`, an empty `.all` and `.env`. A render that fails, or
+  that holds `<no value>`, gives no key.
+- When a key of a non-default choice is installed, and no default key of the
+  tool is installed, the choice is the value of the tool: the first installed
+  one in the order of `[choices]`. `--add` writes it to `[tools.<tool>]` of
+  `macos.toml` when it adds the tool, for example `channel = "beta"`. An
+  installed default key wins, and a second installed channel is an offered
+  package of no tool.
 - Each key of `[mise.bootstrap.packages]` and `[mise.tools]` in a `tools.toml`
   belongs to that tool. A Mac tool with one or more installed keys gives
   `match`, with those keys as the evidence and the reason `installed`. A Mac
@@ -1771,6 +1783,10 @@ On the repo side, the overrides are the `[overrides.tools.<name>]` tables of
 answer in them counts as the answer of a question. A key of `repo.toml` has no
 override. A leftover `.config/bootstrap.overrides.toml` next to the values
 folder is not read.
+
+After the merge, each key of `[choices]` of a tool with a merged value must have
+one of its choices, else the sync stops with code 2. See
+[tools.md](tools.md#the-defaults-questions-and-contributes-tables).
 
 The merge runs before the mise config and the file loop, so a failure stops the
 sync before it writes a file of a tool, and `bootstrap_commit` stays. A dry run

@@ -1,0 +1,14 @@
+# The chantool tool of the fixture repo: a cask with a channel, for the
+# package scan of mac detect. No pack has it.
+
+category = "dev"
+summary = "The channel tool of the fixture repo"
+
+[defaults]
+channel = ""
+
+[choices]
+channel = [ "", "beta", "nightly" ]
+
+[mise.bootstrap.packages]
+"brew-cask:chancask<% with .config.channel %>@<% . %><% end %>" = "latest"

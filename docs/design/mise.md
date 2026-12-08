@@ -345,7 +345,15 @@ message `<shown>: not valid TOML before render: <message>` comes only from a
 direct call of the generator, as in the tests of `internal/misegen`.
 
 The rendered copy must have the same key paths as the raw file, so a rendered
-value cannot add a key or a table.
+value cannot add a key or a table. The one exception is a key of
+`[mise.bootstrap.packages]`: it can hold `<% %>`, and its rendered name can
+differ from the raw key, for example the cask of a channel
+(`"brew-cask:firefox<% with .config.channel %>@<% . %><% end %>"`). The table
+must keep the same number of keys and the same paths below each key, so a
+render cannot add or remove a package. Two keys that render to one name stop
+the render with the same message. See
+[tools.md](tools.md#the-defaults-questions-and-contributes-tables) for
+`[choices]`, which limits the values of such a key.
 
 The values file is trusted. Its writer can already add mise config directly, so
 the key-path check is the whole check. A rendered value that replaces a fixed
