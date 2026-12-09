@@ -557,6 +557,9 @@ func (s *state) toolValues() fail.Code {
 		Overrides:   over,
 		Derive:      s.derive,
 		NoPickCheck: s.noPick,
+		// The [overrides.mise] table of macos.toml, for .packages of a
+		// contribution render (D10).
+		MiseOverrides: values.MiseOverridesFile(s.valFile),
 	})
 	if err != nil {
 		return s.logAll(err)

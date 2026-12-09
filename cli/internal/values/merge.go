@@ -30,6 +30,10 @@ type Input struct {
 	// NoPickCheck: Merge applies the pick rule of the { from } choices, but
 	// reports no pick problem (a missing or a wrong pick).
 	NoPickCheck bool
+	// MiseOverrides is the [overrides.mise] table of the values file, nil
+	// when there is none. The render of a contribution reads its
+	// bootstrap.packages (D10).
+	MiseOverrides *source.Obj
 }
 
 // Pick is the pick of one { from } choice of a selected tool.
@@ -309,8 +313,26 @@ func sortedUnique(in []string) []string {
 // Merge merges the values of the selected tools, as `_se_values` does. The
 // error holds each message of bash in its order, and the code is 3 when a
 // contribution names a tool that bootstrap does not have, else 2. With no
-// selected tool, the result is empty.
+// selected tool, the result is empty. A contribution that holds a template
+// is rendered first (renderMerge).
 func Merge(in Input) (*Result, error) {
+	if needsRender(in) {
+		return renderMerge(in)
+	}
+	return mergePass(in, pass{})
+}
+
+// pass changes one run of mergePass. first: pass 1 of the render of the
+// contributions, which reports no contributor conflict and no choice, pick
+// or feature problem. contribs, when set, holds the rendered contributions
+// of each tool.
+type pass struct {
+	first    bool
+	contribs map[string]*source.Obj
+}
+
+// mergePass is one run of the merge of Merge.
+func mergePass(in Input, ps pass) (*Result, error) {
 	names := sortedUnique(in.Selected)
 	res := &Result{Tools: names, Values: map[string]*source.Obj{}, Derived: map[string]*source.Obj{}}
 	if len(names) == 0 {
@@ -344,6 +366,9 @@ func Merge(in Input) (*Result, error) {
 			}
 		}
 		contribs[n] = c
+		if ps.contribs != nil && ps.contribs[n] != nil {
+			contribs[n] = ps.contribs[n]
+		}
 	}
 
 	var bad2, bad3 []string
@@ -376,6 +401,10 @@ func Merge(in Input) (*Result, error) {
 		failTool := ""
 		for _, t := range from {
 			v, err := contributorsMerge(acc, contribs[t].Get(n), nil)
+			if err != nil && ps.first {
+				// Pass 1 skips a conflict: pass 2 reports it.
+				continue
+			}
 			if err != nil {
 				failed, failTool = err, t
 				break
@@ -477,15 +506,19 @@ func Merge(in Input) (*Result, error) {
 			probs = append(probs, fail.New(fail.Usage, "%s", m.bad))
 			continue
 		}
-		probs = append(probs, choiceProblems(in, m.n, raw[m.n], m.v)...)
+		if !ps.first {
+			probs = append(probs, choiceProblems(in, m.n, raw[m.n], m.v)...)
+		}
 		v, picks, bad := pickRule(in, m.n, raw[m.n], m.v, selected)
 		mergedList[i].v = v
 		res.Picks = append(res.Picks, picks...)
-		if !in.NoPickCheck {
+		if !in.NoPickCheck && !ps.first {
 			probs = append(probs, bad...)
 		}
 	}
-	probs = append(probs, featureProblems(in, names, raw)...)
+	if !ps.first {
+		probs = append(probs, featureProblems(in, names, raw)...)
+	}
 	if len(probs) > 0 {
 		return nil, source.Problems(probs)
 	}

@@ -17,6 +17,7 @@ import (
 	"github.com/virajp/bootstrap/cli/internal/header"
 	"github.com/virajp/bootstrap/cli/internal/source"
 	"github.com/virajp/bootstrap/cli/internal/tmpl"
+	"github.com/virajp/bootstrap/cli/internal/values"
 )
 
 // Generator holds the inputs of one run of the generator. Close removes its
@@ -183,7 +184,7 @@ func (g *Generator) Overrides(tools, envs []string, local bool) error {
 				return err
 			}
 			// A render that fails keeps the raw file here: Render reports it.
-			if copyPath, err := g.read(file, g.Shown+"/"+tool+"/tools.toml", tool, toolContext(tool)); err == nil {
+			if copyPath, err := g.read(file, g.Shown+"/"+tool+"/tools.toml", tool, g.toolContext(tool)); err == nil {
 				file = copyPath
 			}
 		}
@@ -293,7 +294,7 @@ func (g *Generator) Render(tool, confd string) ([]string, error) {
 		return nil, err
 	}
 	file := g.Shown + "/" + tool + "/tools.toml"
-	src, err := g.read(g.ToolsDir+"/"+tool+"/tools.toml", file, tool, toolContext(tool))
+	src, err := g.read(g.ToolsDir+"/"+tool+"/tools.toml", file, tool, g.toolContext(tool))
 	if err != nil {
 		return nil, err
 	}
@@ -346,15 +347,47 @@ func (g *Generator) Render(tool, confd string) ([]string, error) {
 }
 
 // toolContext builds the context of the render of the tools.toml of <tool>:
-// .config is its values, and .all the values of each tool.
-func toolContext(tool string) func(all map[string]any) map[string]any {
+// .config is its values, .all the values of each tool, and .packages the
+// packages of the tool with the [overrides.mise] of the values file
+// (values.Packages), so a [contributes] template that reads .packages
+// renders here too (D16 e).
+func (g *Generator) toolContext(tool string) func(all map[string]any) map[string]any {
 	return func(all map[string]any) map[string]any {
 		cfg := all[tool]
 		if cfg == nil || cfg == false {
 			cfg = map[string]any{}
 		}
-		return map[string]any{"config": cfg, "all": all}
+		ctx := map[string]any{"config": cfg, "all": all}
+		ctx["packages"] = g.packages(tool, map[string]any{
+			"config": cfg, "all": all,
+			"env": map[string]any{"HOME": g.getenv("HOME"), "USER": g.getenv("USER")},
+		})
+		return ctx
 	}
+}
+
+// packages gives the .packages of the render of the tools.toml of <tool>,
+// its package keys rendered with <ctx>. A key that cannot render gives no
+// map: the render of the file reports it.
+func (g *Generator) packages(tool string, ctx map[string]any) map[string]any {
+	var raw *source.Obj
+	if g.Index != nil && g.Index.Manifests[tool] != nil {
+		raw = g.Index.Manifests[tool].Raw
+	} else if r, err := source.ReadTOML(g.ToolsDir + "/" + tool + "/tools.toml"); err == nil {
+		raw = r
+	}
+	if raw == nil {
+		return map[string]any{}
+	}
+	var over *source.Obj
+	if g.Values != "" {
+		over = values.MiseOverridesFile(g.Values)
+	}
+	pkgs, err := values.Packages(raw, ctx, over)
+	if err != nil {
+		return map[string]any{}
+	}
+	return pkgs
 }
 
 // OwnConfig is `_se_mise_own_config`, only on the macos side: it generates

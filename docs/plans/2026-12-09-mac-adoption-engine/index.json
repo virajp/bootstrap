@@ -171,11 +171,11 @@
         "U3"
       ],
       "waits": "It edits the Merge flow of cli/internal/values/merge.go that U1 changes, the Merge call of cli/internal/macos/macos.go that U3 changes and the render context of cli/internal/misegen/generate.go that U2 changes, and it applies the string-to-table override rule of U2 to the packages of a tool.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-09T19:59:28.534Z",
+      "ended": "2026-12-09T20:08:44.839Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U5",
@@ -268,8 +268,8 @@
     },
     {
       "id": "W3",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-09T19:59:28.463Z",
       "ended": ""
     },
     {

@@ -25,6 +25,9 @@ func (s *state) toolValues() fail.Code {
 		Overrides:   over,
 		Derive:      s.derive,
 		NoPickCheck: s.noPick,
+		// The [overrides.mise] table of tools.toml, for .packages of a
+		// contribution render (D10).
+		MiseOverrides: values.MiseOverridesOf(s.vals.Raw),
 	})
 	if err != nil {
 		return s.logAll(err)
