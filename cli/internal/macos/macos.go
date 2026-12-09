@@ -540,6 +540,16 @@ func (s *state) readValues() fail.Code {
 	return fail.OK
 }
 
+// Derive gives the derive step of the merge of a sync, for the picks of a
+// write command: values.Input.Derive with the index <idx> of the clone, the
+// scripts run in <home> with the input of a sync. Their stderr goes to
+// <stderr>.
+func Derive(home string, idx *source.Index, stderr io.Writer) func([]string, map[string]*source.Obj) (map[string]*source.Obj, error) {
+	s := &state{stdout: io.Discard, stderr: stderr, getenv: os.Getenv, dirDone: map[string]bool{}, derived: map[string]*source.Obj{}}
+	s.home, s.idx, s.src = strings.TrimSuffix(home, "/"), idx, idx.Source
+	return s.derive
+}
+
 // toolValues is `_ss_tool_values`: the values of each selected tool.
 func (s *state) toolValues() fail.Code {
 	overrides := values.OverridesPath(s.config + "/" + valuesName)

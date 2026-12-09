@@ -241,7 +241,7 @@ func (a *app) detect(mac bool, o opts) fail.Code {
 		report.NewPrinter(a.stdout, style).Success("No tool to add")
 		if !toLink {
 			// --add goes on to the picks that need an answer (D15 c).
-			if !o.add || !slices.ContainsFunc(core.PicksOf(d.Sel), values.Pick.Missing) {
+			if !o.add || !slices.ContainsFunc(core.PicksOf(sd, d.Sel, sd.Values), values.Pick.Missing) {
 				return fail.OK
 			}
 			return a.finish(sd, o, core.List{})

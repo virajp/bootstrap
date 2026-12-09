@@ -2,11 +2,14 @@ package core
 
 import (
 	"fmt"
+	"io"
 	"slices"
 	"strings"
 
 	"github.com/virajp/bootstrap/cli/internal/fail"
+	"github.com/virajp/bootstrap/cli/internal/macos"
 	"github.com/virajp/bootstrap/cli/internal/questions"
+	"github.com/virajp/bootstrap/cli/internal/repo"
 	"github.com/virajp/bootstrap/cli/internal/source"
 	"github.com/virajp/bootstrap/cli/internal/values"
 )
@@ -93,26 +96,48 @@ func Pending(sel *Selected, given map[string]string, only map[string]bool) []que
 // key Key of the tool Tool. An empty Value removes a pick that is set.
 type PickAnswer struct{ Tool, Key, Value string }
 
-// PicksOf gives the picks of the { from } choices of the selection <sel>:
-// the merge of its values with no derive script and no pick check. A merge
-// that fails gives no pick: the sync reports its problems.
-func PicksOf(sel *Selected) []values.Pick {
-	if sel == nil || sel.Idx == nil || sel.Res == nil {
-		return nil
-	}
-	res, err := values.Merge(values.Input{
-		Index:       sel.Idx,
-		Selected:    sel.Tools,
-		Keep:        sel.Res.Keep,
-		User:        sel.User,
-		ShownRoot:   sel.Idx.Source.ToolsShown(),
-		Overrides:   sel.Over,
-		NoPickCheck: true,
-	})
-	if err != nil {
+// PicksOf gives the picks of the { from } choices of the selection <sel> of
+// the values <file> (the file or folder that SelectionOf read) on the side
+// <sd>: the merge of its values as the sync merges them, with the derive
+// scripts and the [overrides.mise] table, and no pick check. A merge that
+// fails gives no pick: the sync reports its problems.
+func PicksOf(sd Side, sel *Selected, file string) []values.Pick {
+	res, err := mergeOf(sd, sel, file, nil)
+	if err != nil || res == nil {
 		return nil
 	}
 	return res.Picks
+}
+
+// mergeOf is the merge of PicksOf, with the user values <user> in place of
+// sel.User when it is not nil.
+func mergeOf(sd Side, sel *Selected, file string, user *source.Obj) (*values.Result, error) {
+	if sel == nil || sel.Idx == nil || sel.Res == nil {
+		return nil, nil
+	}
+	if user == nil {
+		user = sel.User
+	}
+	in := values.Input{
+		Index:       sel.Idx,
+		Selected:    sel.Tools,
+		Keep:        sel.Res.Keep,
+		User:        user,
+		ShownRoot:   sel.Idx.Source.ToolsShown(),
+		Overrides:   sel.Over,
+		NoPickCheck: true,
+	}
+	// The same derive step and [overrides.mise] table as the front-end of
+	// the sync (macos.go toolValues, repo/context.go), so the candidates
+	// are the ones of the next sync. The sync shows the stderr of a script.
+	if sd.Mac {
+		in.Derive = macos.Derive(sd.Home(), sel.Idx, io.Discard)
+		in.MiseOverrides = values.MiseOverridesFile(file)
+	} else {
+		in.Derive = repo.Derive(sd.Root, file, sel.Idx, io.Discard)
+		in.MiseOverrides = values.MiseOverridesOf(sel.Raw)
+	}
+	return values.Merge(in)
 }
 
 // CheckPicks examines the pick answers <answers> against the picks <picks>:

@@ -1,8 +1,13 @@
 package mac
 
 import (
+	"fmt"
+	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/virajp/bootstrap/e2e/internal/harness"
 )
@@ -19,6 +24,10 @@ func TestPick(t *testing.T) {
 		{"pick: a pick that is not a candidate stops the sync", casePickWrong},
 		{"pick: 1 candidate is the pick", casePickOne},
 		{"pick: a plan of add tool with no pick prints the line", casePickAdd},
+		{"pick: remove tool removes the wrong pick of the values file", casePickRemoveUser},
+		{"pick: remove tool clears the wrong pick of a default", casePickRemoveLower},
+		{"pick: remove tool keeps the wrong pick of the overrides file", casePickRemoveOverride},
+		{"pick: add tool on a terminal writes the answer", casePickAnswer},
 	}
 	for _, tc := range cases {
 		runCase(t, tc.name, tc.body)
@@ -110,4 +119,129 @@ func casePickAdd(c *mcase) {
 	c.mac("add", "tool", "pb", "--dry-run")
 	c.exit(0)
 	c.has(`defaults.features.f of pickowner has no pick - run bootstrap mac config set tools.pickowner.defaults.features.f <candidate> (the candidates are "pa" and "pb")`)
+}
+
+// A set pick of the values file that is not a candidate of the new
+// selection goes with the change, and each table of its key path that is
+// then empty goes too (D19 f).
+func casePickRemoveUser(c *mcase) {
+	c.useConfig("ok")
+	c.caseTree(pickTools)
+	c.pickValues([]string{"pa", "pb"}, `defaults.features.f = "pb"`)
+	c.mac("remove", "tool", "--yes", "--no-bootstrap", "pb")
+	c.exit(0)
+	c.check("macos.toml keeps [tools.pickowner]", hasStr(c.values, "[tools.pickowner]"))
+	c.check("macos.toml has no pick and no empty table of its path", !hasStr(c.values, "defaults") && !hasStr(c.values, "features"))
+	c.runDry()
+	c.exit(0)
+}
+
+// pickToolsDefault is pickTools, with the default pick pb of pickowner.
+func pickToolsDefault(c *mcase) {
+	pickTools(c)
+	b, err := os.ReadFile(c.toolsToml("pickowner"))
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	c.write(c.toolsToml("pickowner"), strings.Replace(string(b), "[defaults.defaults.features]\n", "[defaults.defaults.features]\nf = \"pb\"\n", 1))
+}
+
+// A wrong pick of a default is cleared with "" in the values file, so the
+// next sync applies the pick rule (D19 f).
+func casePickRemoveLower(c *mcase) {
+	c.useConfig("ok")
+	c.caseTree(pickToolsDefault)
+	c.pickValues([]string{"pa", "pb"})
+	c.runDry()
+	c.exit(0)
+	c.mac("remove", "tool", "--yes", "--no-bootstrap", "pb")
+	c.exit(0)
+	c.check(`macos.toml clears the pick with f = ""`, hasStr(c.values, `f = ""`))
+	c.runDry()
+	c.exit(0)
+}
+
+// A wrong pick of the overrides file wins over each answer: the change
+// writes no pick and warns with the name of that file.
+func casePickRemoveOverride(c *mcase) {
+	c.useConfig("ok")
+	c.caseTree(pickTools)
+	c.write(filepath.Join(c.cfg, "macos.overrides.toml"), harness.Lines(
+		"[tools.pickowner.defaults.features]",
+		`f = "pb"`,
+	))
+	c.pickValues([]string{"pa", "pb"})
+	c.mac("remove", "tool", "--yes", "--no-bootstrap", "pb")
+	c.exit(0)
+	c.has("defaults.features.f of pickowner is pb in macos.overrides.toml, which wins over macos.toml")
+	c.check("macos.toml has no pick", !hasStr(c.values, "features"))
+}
+
+// On a terminal, add tool asks for the pick before the consent, and writes
+// the answer at the dotted key (D3, D16 a, D17).
+func casePickAnswer(c *mcase) {
+	if _, err := exec.LookPath("script"); err != nil {
+		c.t.Skip("no script command: the terminal case needs a pseudo-terminal")
+	}
+	c.useConfig("ok")
+	c.caseTree(pickTools)
+	c.pickValues([]string{"pa"})
+	c.macTerm([][2]string{{"? Which tool is the default for defaults.features.f of pickowner? (pa, pb)", "pb\n"}, {"[y/N]", "y\n"}},
+		"add", "tool", "--no-bootstrap", "pb")
+	c.exit(0)
+	c.check(`macos.toml has the pick f = "pb"`, hasStr(c.values, `f = "pb"`))
+	c.check("the rendered file shows the pick", hasStr(filepath.Join(c.home, ".config", "pickowner", "pick.txt"), "pick=pb\n"))
+}
+
+// macTerm is mac under `script -q /dev/null`, which gives the command a
+// pseudo-terminal. For each pair of <answers>, it types the text once the
+// log shows the prompt, in order: script sends an EOF to the terminal when
+// its stdin ends, so the stdin stays open until the run ends.
+func (c *mcase) macTerm(answers [][2]string, args ...string) {
+	c.t.Helper()
+	c.runs++
+	c.log = filepath.Join(c.dir, fmt.Sprintf("run-%d.txt", c.runs))
+	f, err := os.Create(c.log)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	in, typer, err := os.Pipe()
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	defer func() { _ = typer.Close() }()
+	cmd := exec.Command("script", append([]string{"-q", "/dev/null", harness.Bin, "mac"}, args...)...)
+	cmd.Dir = c.cfg
+	cmd.Env = harness.SetEnv(c.env, "BOOTSTRAP_CLONE="+c.clone)
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = in, f, f
+	if err := cmd.Start(); err != nil {
+		_ = in.Close()
+		c.t.Fatal(err)
+	}
+	_ = in.Close()
+	done := make(chan struct{})
+	go func() {
+		deadline := time.Now().Add(60 * time.Second)
+		next, from := 0, 0
+		for next < len(answers) && time.Now().Before(deadline) {
+			select {
+			case <-done:
+				return
+			case <-time.After(100 * time.Millisecond):
+			}
+			log := harness.ReadFile(c.log)
+			if i := strings.Index(log[from:], answers[next][0]); i >= 0 {
+				from += i + len(answers[next][0])
+				_, _ = typer.WriteString(answers[next][1])
+				next++
+			}
+		}
+	}()
+	err = cmd.Wait()
+	close(done)
+	c.rc = 0
+	if err != nil {
+		c.rc = cmd.ProcessState.ExitCode()
+	}
 }

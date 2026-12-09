@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/virajp/bootstrap/cli/internal/questions"
 	"github.com/virajp/bootstrap/cli/internal/report"
 	"github.com/virajp/bootstrap/cli/internal/tui"
+	"github.com/virajp/bootstrap/cli/internal/values"
 )
 
 // init is `bootstrap [mac] migrate` (init is its old name). It never opens
@@ -105,10 +107,19 @@ func (a *app) finish(sd core.Side, o opts, l core.List) fail.Code {
 		po.Stdout, po.Stderr = a.stdout, a.stderr
 		return core.Plan(sd, l, po)
 	}
-	p, err := plan()
-	for _, w := range p.Warnings {
-		a.warnf("%s", w)
+	// The warnings of each plan, each one once: a plan again gives the
+	// warnings of the first plan too.
+	warned := map[string]bool{}
+	warn := func(p *core.PlanResult) {
+		for _, w := range p.Warnings {
+			if !warned[w] {
+				warned[w] = true
+				a.warnf("%s", w)
+			}
+		}
 	}
+	p, err := plan()
+	warn(p)
 	if err != nil {
 		return a.logErr(err)
 	}
@@ -127,17 +138,26 @@ func (a *app) finish(sd core.Side, o opts, l core.List) fail.Code {
 		for _, ans := range answered {
 			l.Answers = append(l.Answers, core.Answer{Name: ans[0] + "." + ans[1], Value: ans[2]})
 		}
-		if p, err = plan(); err != nil {
+		p, err = plan()
+		warn(p)
+		if err != nil {
 			return a.logErr(err)
 		}
 	}
 	// The picks of the { from } choices: the questions, or the line of each
 	// one that stays without a pick. Their answers join the change list.
-	if picks, code := a.askPicks(p.Picks, o); code != fail.OK {
+	// A pick that the overrides file sets gets no question: the warning of
+	// the plan names that file.
+	ask := slices.DeleteFunc(slices.Clone(p.Picks), func(pk values.Pick) bool {
+		return slices.ContainsFunc(p.Overridden, func(ov values.Pick) bool { return ov.Owner == pk.Owner && ov.Key == pk.Key })
+	})
+	if picks, code := a.askPicks(ask, o); code != fail.OK {
 		return code
 	} else if len(picks) > 0 {
 		l.Picks = picks
-		if p, err = plan(); err != nil {
+		p, err = plan()
+		warn(p)
+		if err != nil {
 			return a.logErr(err)
 		}
 		if o.json {

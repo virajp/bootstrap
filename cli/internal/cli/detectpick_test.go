@@ -89,3 +89,18 @@ func TestPickLinesJSON(t *testing.T) {
 		t.Errorf("warnings = %+v", a.warnings)
 	}
 }
+
+// An answer that is not a candidate, or that names no { from } choice, is
+// code 2; an empty answer and a candidate pass.
+func TestCheckPicks(t *testing.T) {
+	picks := []values.Pick{twoCands}
+	ok := []core.PickAnswer{{Tool: "o", Key: "defaults.features.f", Value: "b"}, {Tool: "o", Key: "defaults.features.f", Value: ""}}
+	if err := core.CheckPicks(picks, ok); err != nil {
+		t.Errorf("err = %v", err)
+	}
+	for _, ans := range []core.PickAnswer{{Tool: "o", Key: "defaults.features.f", Value: "z"}, {Tool: "o", Key: "x", Value: "a"}} {
+		if err := core.CheckPicks(picks, []core.PickAnswer{ans}); fail.CodeOf(err) != fail.Usage {
+			t.Errorf("%+v: code %d, want 2", ans, fail.CodeOf(err))
+		}
+	}
+}

@@ -151,6 +151,9 @@ type PlanResult struct {
 	// Picks are the picks of the { from } choices of the new selection that
 	// need an answer (values.Pick.Missing), after the answers of List.Picks.
 	Picks []values.Pick
+	// Overridden are the wrong picks of Picks that the overrides file sets:
+	// no answer changes them, so the caller asks no question for them.
+	Overridden []values.Pick
 	// MacMigrate: the plan is of mac migrate, which runs no sync. On a Mac
 	// with no manifest, FirstSetup is true, and Apply runs the first setup
 	// of the Mac (macos.FirstSetupFlag) in place of the sync.
@@ -382,7 +385,7 @@ func Plan(sd Side, l List, o Options) (*PlanResult, error) {
 			return p, err
 		}
 	}
-	if err := p.writePicks(sel, l.Picks, write); err != nil {
+	if err := p.writePicks(sel, tmpValues, l.Picks, write); err != nil {
 		return p, err
 	}
 	if len(p.Pending) > 0 {
@@ -461,43 +464,98 @@ func Plan(sd Side, l List, o Options) (*PlanResult, error) {
 }
 
 // writePicks examines the pick answers <answers> against the picks of the
-// selection <sel>, adds each one to p.Next and writes the temporary copy
-// again with <write>, and keeps in p.Picks the picks that still need an
-// answer. An empty answer removes a pick that the values file sets.
-func (p *PlanResult) writePicks(sel *Selected, answers []PickAnswer, write func() error) error {
-	picks := PicksOf(sel)
+// selection <sel> of the values <file>, adds each one to p.Next and writes
+// the temporary copy again with <write>, and keeps in p.Picks the picks that
+// still need an answer. An empty answer clears a wrong pick: it removes the
+// pick of the values file, or sets it to "" when a layer below the values
+// file (a default, a contribution or a derive script) gives the wrong pick.
+// A pick that the overrides file sets wins over each answer: it stays, in
+// p.Overridden too, and a wrong one gets a warning that names that file.
+func (p *PlanResult) writePicks(sel *Selected, file string, answers []PickAnswer, write func() error) error {
+	picks := PicksOf(p.Side, sel, file)
 	if err := CheckPicks(picks, answers); err != nil {
 		return err
 	}
+	p.Overridden = nil
+	over := map[int]bool{}
+	for i, pk := range picks {
+		if sel == nil || valueAt(sel.Over, pk.Owner, pk.Key) == nil {
+			continue
+		}
+		over[i] = true
+		if pk.Wrong() {
+			p.Overridden = append(p.Overridden, pk)
+			p.Warnings = append(p.Warnings, fmt.Sprintf("%s of %s is %s in %s, which wins over %s, and it is not one of the tools that give %s - change it there",
+				pk.Key, pk.Owner, pk.Tool, p.overridesShown(), p.Show(p.EditFile()), pk.From))
+		}
+	}
+	// The picks of the user values that an empty answer clears: the merge
+	// without them tells if a lower layer gives a wrong pick.
+	var lower []values.Pick
+	var cleared []PickAnswer
+	for _, ans := range answers {
+		i := pickIndex(picks, ans)
+		if ans.Value == "" && !over[i] && sel != nil && valueAt(sel.User, ans.Tool, ans.Key) != nil {
+			cleared = append(cleared, ans)
+		}
+	}
+	if len(cleared) > 0 {
+		user := sel.User
+		for _, ans := range cleared {
+			user = without(user, append([]string{ans.Tool}, strings.Split(ans.Key, ".")...))
+		}
+		res, err := mergeOf(p.Side, sel, file, user)
+		if err == nil && res != nil {
+			lower = res.Picks
+		}
+	}
 	var exprs []string
 	for _, ans := range answers {
+		i := pickIndex(picks, ans)
+		if over[i] {
+			continue
+		}
 		path := strings.Split(ans.Key, ".")
-		i := slices.IndexFunc(picks, func(pk values.Pick) bool { return pk.Owner == ans.Tool && pk.Key == ans.Key })
-		picks[i].Tool = ans.Value
 		at := ".tools[" + q(ans.Tool) + "]"
 		for _, seg := range path {
 			at += "[" + q(seg) + "]"
 		}
 		if ans.Value != "" {
+			picks[i].Tool = ans.Value
 			exprs = append(exprs, at+" = "+q(ans.Value))
 			p.Notes = append(p.Notes, "pick "+ans.Value+" for "+ans.Key+" of "+ans.Tool)
 			continue
 		}
-		var own any
-		if sel.User != nil {
-			own = sel.User.Get(ans.Tool)
-		}
-		for _, seg := range path {
-			o, ok := own.(*source.Obj)
-			if !ok {
-				own = nil
-				break
+		userSets := valueAt(sel.User, ans.Tool, ans.Key) != nil
+		lowerWrong := !userSets && picks[i].Wrong()
+		if userSets {
+			if j := pickIndex(lower, ans); j >= 0 {
+				lowerWrong = lower[j].Wrong()
 			}
-			own = o.Get(seg)
 		}
-		if own != nil {
+		switch {
+		case lowerWrong:
+			// The values file clears the wrong pick of a lower layer.
+			exprs = append(exprs, at+" = "+q(""))
+			p.Notes = append(p.Notes, "clear the pick of "+ans.Key+" of "+ans.Tool)
+		case userSets:
 			exprs = append(exprs, "del("+at+")")
+			// Each table of the key path that is now empty goes; the
+			// [tools.<tool>] table stays.
+			for n := len(path) - 1; n > 0; n-- {
+				parent := ".tools[" + q(ans.Tool) + "]"
+				for _, seg := range path[:n] {
+					parent += "[" + q(seg) + "]"
+				}
+				exprs = append(exprs, "del("+parent+" | select(length == 0))")
+			}
 			p.Notes = append(p.Notes, "remove the pick of "+ans.Key+" of "+ans.Tool)
+		default:
+			continue
+		}
+		picks[i].Tool = ""
+		if len(picks[i].Candidates) == 1 {
+			picks[i].Tool = picks[i].Candidates[0]
 		}
 	}
 	p.Picks = nil
@@ -514,6 +572,61 @@ func (p *PlanResult) writePicks(sel *Selected, answers []PickAnswer, write func(
 		return err
 	}
 	return write()
+}
+
+// overridesShown gives the overrides file of the side in a message:
+// macos.overrides.toml next to macos.toml, or the [overrides.tools.*]
+// tables of tools.toml.
+func (p *PlanResult) overridesShown() string {
+	if p.Mac {
+		return p.Show(values.OverridesPath(p.Values))
+	}
+	return "[overrides.tools] of " + p.Show(values.ToolsFile(p.Values))
+}
+
+// pickIndex gives the index in <picks> of the pick of the answer <ans>, or
+// -1.
+func pickIndex(picks []values.Pick, ans PickAnswer) int {
+	return slices.IndexFunc(picks, func(pk values.Pick) bool { return pk.Owner == ans.Tool && pk.Key == ans.Key })
+}
+
+// valueAt gives the value of the dotted key <key> of the table <tool> of
+// <o>, or nil.
+func valueAt(o *source.Obj, tool, key string) any {
+	if o == nil {
+		return nil
+	}
+	cur := o.Get(tool)
+	for _, seg := range strings.Split(key, ".") {
+		t, ok := cur.(*source.Obj)
+		if !ok {
+			return nil
+		}
+		cur = t.Get(seg)
+	}
+	return cur
+}
+
+// without gives a copy of <o> without the value at <path>; each table of
+// the path is a copy.
+func without(o *source.Obj, path []string) *source.Obj {
+	out := source.NewObj()
+	if o == nil {
+		return out
+	}
+	for _, k := range o.Keys() {
+		v := o.Get(k)
+		if k == path[0] {
+			if len(path) == 1 {
+				continue
+			}
+			if t, ok := v.(*source.Obj); ok {
+				v = without(t, path[1:])
+			}
+		}
+		out.Set(k, v)
+	}
+	return out
 }
 
 // addProjects adds the change of repo.toml that adds the [projects.<name>]

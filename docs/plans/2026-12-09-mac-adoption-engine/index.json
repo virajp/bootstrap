@@ -89,9 +89,9 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "green",
+      "status": "running",
       "started": "2026-12-09T19:34:05.221Z",
-      "ended": "2026-12-09T19:46:35.859Z",
+      "ended": "",
       "commit": "73ffdbb",
       "rounds": 2
     },
@@ -192,14 +192,14 @@
         "U4"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-09T20:11:11.273Z",
       "ended": "",
       "commit": "",
-      "rounds": 0,
+      "rounds": 1,
       "range": {
-        "from": "",
-        "to": ""
+        "from": "288614c",
+        "to": "b84e4de"
       }
     },
     {
@@ -274,8 +274,8 @@
     },
     {
       "id": "W4",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-09T20:11:11.201Z",
       "ended": ""
     },
     {
@@ -491,6 +491,15 @@
         "U1",
         "U3",
         "U6"
+      ]
+    },
+    {
+      "id": "D20",
+      "decision": "Q1: Should the core.Plan tests of the pick path also go in a new cli/internal/core/pickplan_test.go, outside U1 Owns?",
+      "ruling": "Keep as is: the coverage stays in e2e/mac/pick_test.go and cli/internal/cli/detectpick_test.go. User, 2026-12-10.",
+      "rejected": "Add cli/internal/core/pickplan_test.go to U1 Owns",
+      "units": [
+        "U1"
       ]
     }
   ],
