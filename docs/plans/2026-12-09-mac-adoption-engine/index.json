@@ -1,0 +1,526 @@
+{
+  "format": 1,
+  "type": "vwf-change-plan",
+  "title": "The engine of the Mac adoption on a used Mac: picks, string-to-table overrides, feature scripts, rendered contributions",
+  "requires": [],
+  "source": [],
+  "backlog": [],
+  "backlog_pieces": [],
+  "gaps_of": [],
+  "execution": "teams",
+  "status": {
+    "state": "APPROVED",
+    "detail": "APPROVED 2026-12-10 by the user"
+  },
+  "consent": {
+    "merge": true,
+    "end_all_run": false
+  },
+  "gates": {
+    "unit": [
+      "mise x -- mise run code:format --all"
+    ],
+    "wave": [
+      "mise x -- mise run code:lint --all"
+    ],
+    "plan": [
+      "mise x -- mise run code:precommit --all",
+      "env CLAUDE_PLUGINS_CLONE=$HOME/Projects/github.com/virajp/claude-plugins mise x -- mise run test"
+    ],
+    "keeps": [
+      {
+        "id": "K1",
+        "check": "After U4: in cli/, build the engine of the tree (mise x -- go build -o <scratch>/bootstrap ./cmd/bootstrap). Make a scratch HOME with a copy of macos/examples/macos.toml at <scratch>/home/.config/bootstrap/macos.toml, and run <scratch>/bootstrap mac sync --dry-run with HOME=<scratch>/home, XDG_CONFIG_HOME=<scratch>/home/.config, XDG_CACHE_HOME=<scratch>/home/.cache, XDG_STATE_HOME=<scratch>/home/.local/state and BOOTSTRAP_CLONE at this worktree, so the run never reads or writes the real ~/.config/bootstrap. No tool of macos/tools/ uses a pick, a feature script or a contribution template yet.",
+        "pass": "Exit 0, and the planned file list is the same as the list of the same command with the engine of the branch base (git archive <base> cli | tar -x -C <scratch>/base; build it the same way): the new rules change nothing for a catalog that does not use them."
+      }
+    ]
+  },
+  "after_landing": [
+    {
+      "id": "A1",
+      "step": "In the main checkout, on a clean main after the landing: mise run setup:configs",
+      "mode": "run",
+      "notes": "The self-sync of CLAUDE.md step 4 (standing consent). This plan changes no file of repo/tools/, so the sync can write only bootstrap_commit."
+    },
+    {
+      "id": "A2",
+      "step": "plan-management archive docs/plans/2026-12-09-mac-adoption-engine, only when the gaps list of this folder has no open entry",
+      "mode": "run",
+      "notes": "The standing consent: archive only with no open gap."
+    }
+  ],
+  "release_levels": [
+    {
+      "id": "bootstrap",
+      "level": "MINOR",
+      "reason": "New engine behaviour: [choices] accepts { from = ... } picks and dotted keys, an [overrides.mise.<path>] can change a string package or tool to a table, the Mac sync runs default-<feature> scripts, and a contribution is a template. No old value breaks. The catalog folder 2026-12-09-mac-adoption-catalog needs this release, because an older engine refuses a { from } choice and a default-<feature> script name."
+    }
+  ],
+  "dependencies": [],
+  "units": [
+    {
+      "id": "U1",
+      "title": "The pick rule of [choices]",
+      "wave": 1,
+      "file": "01-pick.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "cli/internal/source/check.go",
+        "cli/internal/source/choicesfrom_test.go",
+        "cli/internal/values/merge.go",
+        "cli/internal/values/choices_test.go",
+        "cli/internal/values/pick_test.go",
+        "cli/internal/schema/",
+        "cli/internal/cli/select.go",
+        "cli/internal/cli/init.go",
+        "cli/internal/cli/cli.go",
+        "cli/internal/cli/values.go",
+        "cli/internal/cli/detectpick_test.go",
+        "cli/internal/core/detect.go",
+        "cli/internal/core/packages.go",
+        "cli/internal/core/plan.go",
+        "cli/internal/core/answers.go",
+        "cli/internal/core/apply.go",
+        "cli/internal/macos/macos.go",
+        "cli/internal/repo/repo.go",
+        "cli/internal/repo/context.go",
+        "e2e/mac/pick_test.go"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U2",
+      "title": "An override changes a string package or tool to a table",
+      "wave": 1,
+      "file": "02-override.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "cli/internal/misegen/templates.go",
+        "cli/internal/misegen/generate.go",
+        "cli/internal/misegen/overridetable_test.go",
+        "e2e/mac/overridetable_test.go"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U3",
+      "title": "The default-<feature> scripts of the Mac sync",
+      "wave": 2,
+      "file": "03-scripts.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "cli/internal/source/inventory.go",
+        "cli/internal/source/defaultscript_test.go",
+        "cli/internal/selection/form_test.go",
+        "cli/internal/scripts/scripts.go",
+        "cli/internal/scripts/feature_test.go",
+        "cli/internal/macos/scripts.go",
+        "cli/internal/macos/macos.go",
+        "cli/internal/macos/feature_test.go",
+        "cli/internal/report/report.go",
+        "cli/internal/core/apply.go",
+        "cli/internal/core/applyfeature_test.go",
+        "e2e/mac/featurescripts_test.go"
+      ],
+      "depends_on": [
+        "U1"
+      ],
+      "waits": "It reads the picks that U1 adds to values.Result (Picks) to find the tool whose default-<feature> script runs.",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U4",
+      "title": "A contribution is a template with the values and packages of its own tool",
+      "wave": 3,
+      "file": "04-contributions.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "cli/internal/values/merge.go",
+        "cli/internal/values/contrib.go",
+        "cli/internal/values/contrib_test.go",
+        "cli/internal/macos/macos.go",
+        "cli/internal/cli/values.go",
+        "cli/internal/repo/context.go",
+        "cli/internal/misegen/generate.go",
+        "cli/internal/misegen/contribctx_test.go",
+        "e2e/mac/contribrender_test.go"
+      ],
+      "depends_on": [
+        "U1",
+        "U2",
+        "U3"
+      ],
+      "waits": "It edits the Merge flow of cli/internal/values/merge.go that U1 changes, the Merge call of cli/internal/macos/macos.go that U3 changes and the render context of cli/internal/misegen/generate.go that U2 changes, and it applies the string-to-table override rule of U2 to the packages of a tool.",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U5",
+      "title": "Review: the picks, the overrides, the feature scripts and the rendered contributions",
+      "wave": 4,
+      "file": "05-review.md",
+      "kind": "review",
+      "model": "opus",
+      "owns": [],
+      "depends_on": [
+        "U1",
+        "U2",
+        "U3",
+        "U4"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0,
+      "range": {
+        "from": "",
+        "to": ""
+      }
+    },
+    {
+      "id": "U6",
+      "title": "Docs",
+      "wave": 5,
+      "file": "06-docs.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "docs/design/cli.md",
+        "docs/design/mac.md",
+        "docs/design/tools.md",
+        "docs/design/mise.md",
+        "docs/design/bootstrap-config.md",
+        "CLAUDE.md",
+        "README.md"
+      ],
+      "depends_on": [
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U5"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U7",
+      "title": "Gates",
+      "wave": 6,
+      "file": "07-gates.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "cli/internal/source/testdata/toml-yq.golden"
+      ],
+      "depends_on": [
+        "U6"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    }
+  ],
+  "waves": [
+    {
+      "id": "W1",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W2",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W3",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W4",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W5",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W6",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    }
+  ],
+  "shared_files": [
+    {
+      "id": "S1",
+      "file": "e2e/mac/mac_test.go, e2e/mac/sync_test.go, e2e/mac/helpers_test.go, macos/fixtures/",
+      "why": "the case list and the helpers of e2e/mac, and the fixture catalog. No unit edits mac_test.go, sync_test.go, helpers_test.go or macos/fixtures/. Each unit writes its cases as a new Test function in its own new test file, builds its fixture tools in code in the case with the helpers that exist (expect, prepend and appendTo of sync_test.go, useConfig of helpers_test.go), and adds a new helper only in its own test file (D19 j).",
+      "owner": "none (each unit adds files only)"
+    },
+    {
+      "id": "S2",
+      "file": "docs/design/*.md, CLAUDE.md, README.md",
+      "why": "the docs that this folder falsifies; docs/setup/ and docs/sync/ describe the tools, which change only in the catalog folder",
+      "owner": "U6"
+    },
+    {
+      "id": "S3",
+      "file": "cli/internal/source/testdata/toml-yq.golden",
+      "why": "the golden reads only repo/ and macos/ (cli/internal/source/toml_test.go); this folder changes neither, so U7 expects no change",
+      "owner": "U7"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "decision": "How does a tool pick one of the tools that contribute to a key (a feature such as ssh-agent or chromium)?",
+      "ruling": "A [choices] entry can be a table { from = \"<path>\" } instead of a list. <path> is a dotted path into the merged values of the same tool; the keys of the table at that path are the candidates (the names of the contributing tools). The value of the choice key is the pick. 0 candidates: the value is \"\". 1 candidate: with no value or \"\", the engine sets the value to that candidate. 2 or more candidates and no pick: code 2, a message that names the candidates and the line to add. A pick that is not a candidate: code 2. A pick that is set stays. User, 2026-12-09: 'yes, option 2'.",
+      "rejected": "A fixed key of one tool for each feature (the engine names the feature); a pick by the order of the tool names.",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D2",
+      "decision": "Where are the picks, and how does a key below [defaults] get a choice?",
+      "ruling": "The mise tool of macos/tools/ owns [tools.mise.defaults.features] (for example chromium = \"google-chrome\", ssh-agent = \"1password\"). A [choices] key can be a dotted path, written as a quoted TOML key, for example \"defaults.features.ssh-agent\" = { from = \"features.ssh-agent\" }. A key with no dot works as today. The list form also accepts a dotted key. User, 2026-12-09: the mise tool owns the defaults; plan shape approved.",
+      "rejected": "One flat value for each feature (ssh_agent, chromium); a new top-level table of macos.toml.",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D3",
+      "decision": "Who asks for a pick, and what does --yes do?",
+      "ruling": "bootstrap mac detect --add on a terminal asks one question for each choice with 2 or more candidates and no pick, lists the candidates, and writes the answer to the values file with the writer of bootstrap mac config set. With --yes, or with no terminal, it picks none and prints one line for each such choice: the candidates and the command bootstrap mac config set tools.<tool>.<key> <candidate>. The TUI asks nothing in this plan (the TUI defaults screen is parked). User, 2026-12-09: 'The TUI and mac detect --add on a terminal ask. --yes picks none and prints one line.'",
+      "rejected": "A question in each sync; the first candidate by name.",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D4",
+      "decision": "How does a pick reach the other parts of the engine?",
+      "ruling": "values.Result gets a field Picks []Pick, with Pick { Owner, Key, From, Tool string }: Owner is the tool of the [choices] entry, Key the dotted choice key, From the from path, Tool the pick (\"\" for none). source gets func ChoicesFrom(raw *Obj) map[string]string (choice key to from path). U3 reads Picks; U1 writes them. The names are fixed here, so U1 and U3 agree.",
+      "rejected": "U3 reads the values again and finds the picks by itself.",
+      "units": [
+        "U1",
+        "U3"
+      ]
+    },
+    {
+      "id": "D5",
+      "decision": "How is an app that the user adopts in /Applications recorded?",
+      "ruling": "An [overrides.mise.<path>] can change a string to a table at the two mise paths whose value is a string or a table with version: bootstrap.packages.<key> and tools.<name>. For example [overrides.mise.bootstrap.packages.\"brew-cask:slack\"] appdir = \"/Applications\" on \"brew-cask:slack\" = \"latest\" gives { version = \"latest\", appdir = \"/Applications\" }. The check of the override accepts the new leaf; the apply turns the string into { version = <string> } and merges the leaf. User, 2026-12-09: '1'.",
+      "rejected": "A new value adopted_apps of the mise tool, which the engine applies to the packages of other tools.",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D6",
+      "decision": "Which scripts does a feature pick run, and when?",
+      "ruling": "A tool can have a script scripts/default-<feature>, where <feature> is the last segment of the key of a { from } choice (default-ssh-agent for \"defaults.features.ssh-agent\"). The Mac sync runs the script of the picked tool of each such choice at each sync that is not a dry run, after the after scripts of stage all. It runs with the input of an after script. The script must be idempotent. scripts/default and the categories are not in this plan. User, 2026-12-09: 'it's better to run at each sync'; 'defer the categories'.",
+      "rejected": "A run only when the pick changes; a scripts/default of each category now.",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D7",
+      "decision": "What can a feature script report, and does it stop the sync?",
+      "ruling": "Its stdout is empty or one JSON object with the optional keys warnings (a list of strings), errors (a list of strings) and restart (a string). A warning prints as a warning (yellow), an error as an error (red). A script never stops the sync: an exit code that is not 0, or stdout that is not such an object, is one error line that names the script, plus its stderr lines. After all steps, the sync exits 1 when a script gave an error. User, 2026-12-09: 'if these scripts are running after install and/or files changes then they must only generate warning or error but never stop the sync'; 'both text color as well as exit 1 after all steps'.",
+      "rejected": "A script that stops the sync with code 2; plain text output.",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D8",
+      "decision": "Does a sync with a script error record bootstrap_commit?",
+      "ruling": "Yes. The files, packages and links are in sync with that commit; only the state outside bootstrap is wrong, and the next sync runs the script again. User, 2026-12-09: '1, record the commit after a script error'.",
+      "rejected": "Keep the old commit after a script error.",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D9",
+      "decision": "Which exit code wins when a sync needs a restart and a script gave an error?",
+      "ruling": "Exit 4 wins. The restart lines and the error lines print; the sync returns fail.Terminal and, as today for a restart, records no bootstrap_commit. User, 2026-12-09: '1, exit 4 wins'.",
+      "rejected": "Exit 1 wins.",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D10",
+      "decision": "How does a contribution give a value that depends on the contributing tool (the app path of a browser channel, the socket of a Bitwarden build)?",
+      "ruling": "A string in a [contributes.<owner>] table can be a template (<% %>). The engine renders it with the values of its own tool, the contributing tool: .config is that tool's merged values in a first pass of the merge (with the contributions of other tools not rendered), .env holds HOME and USER, and .packages is a map of each package key of that tool's [mise.bootstrap.packages] to its value after the render of the key and the [overrides.mise.bootstrap.packages] of the values file, a string or a table. The rendered contributions then merge as today. User, 2026-12-09: 'option 1, render the contribution'; '1, expose the packages to the template'.",
+      "rejected": "An appdir value in each app tool; a contribution with no template.",
+      "units": [
+        "U4"
+      ]
+    },
+    {
+      "id": "D11",
+      "decision": "Does the engine name the tools, the features or Homebrew?",
+      "ruling": "No. The decision 2026-11-28-engine-names-no-domain-knowledge holds: no Go file of cli/ names a tool, a feature (ssh-agent, chromium) or a folder such as /Applications. The feature name comes from the choice key, the candidates from the contributions. TestEngineNamesNoTool must stay green with no new allow-list entry. The mise paths bootstrap.packages and tools are the mise format, which misegen already knows.",
+      "rejected": "A Go list of the features.",
+      "units": [
+        "U1",
+        "U2",
+        "U3",
+        "U4"
+      ]
+    },
+    {
+      "id": "D12",
+      "decision": "Does this plan need a review unit?",
+      "ruling": "Yes, one, after U1 to U4: the folder lands runnable Go code of the engine, so it runs /code-review and /security-review and the two reviewers.",
+      "rejected": "The wave review only.",
+      "units": [
+        "U5"
+      ]
+    },
+    {
+      "id": "D13",
+      "decision": "Which execution mode?",
+      "ruling": "teams, the default: the units of a wave and the wave reviewer can send messages, which helps U1 and U3 agree on the Picks API in practice. No technical reason forces solo.",
+      "rejected": "solo.",
+      "units": []
+    },
+    {
+      "id": "D14",
+      "decision": "In which order do the engine and the catalog land?",
+      "ruling": "The engine folder lands, then the user cuts a release of the engine by hand, then the catalog folder 2026-12-09-mac-adoption-catalog runs (decision 2026-11-28-engine-names-no-domain-knowledge, D8 of that chain). This folder changes no file of macos/tools/.",
+      "rejected": "One folder for the engine and the catalog.",
+      "units": []
+    },
+    {
+      "id": "D15",
+      "decision": "The edges of the pick rule (rulings review, round 1).",
+      "ruling": "(a) A pick that is set and is not a candidate is code 2, also with 0 candidates (for example its tool is not selected any more): the rule \"0 candidates gives \\\"\\\"\" applies only to a missing or empty value. (b) values.Input gets NoPickCheck bool: with it, Merge applies the pick rule but reports no pick problem, and Result.Picks gets a field Candidates []string; mac detect --add merges with NoPickCheck to find the picks to ask. (c) mac detect --add asks for each missing pick also when no tool is offered; the No tool to add path continues to the pick questions with --add. (d) Order: the pick questions come first, their answers join the change list, the [y/N] consent covers them, and a declined consent writes nothing. (e) The last segment of the key of a { from } choice must match [a-z0-9][a-z0-9-]*, and two { from } choices of the selected tools must not end in the same last segment: each is a code 2 check of the catalog. (f) The feature scripts run one after another, in the order of Result.Picks. (g) The macos state keeps the picks in a new field (picks []values.Pick), set where toolValues keeps the merged values. (h) The contribution render: the derive scripts run once, in pass 1, and pass 2 reuses their output; pass 1 reports no contributor conflict and no choice problem (pass 2 reports them). (i) The dotted list choice keys also reach the package scan of mac detect (core/packages.go toolKeys), by the full key path. (j) The string-to-table override applies only below [mise]; a string only in [mise_env.<env>] keeps the none message. (k) The gate lines keep the form mise x -- mise run <task> --all, as the archived plans use them.",
+      "rejected": "A silent reset of a set pick; a second read of the contributions in detect; a feature script that runs twice.",
+      "units": [
+        "U1",
+        "U2",
+        "U3",
+        "U4"
+      ]
+    },
+    {
+      "id": "D16",
+      "decision": "The edges of the pick rule and the render (rulings review, round 2).",
+      "ruling": "(a) A pick answer of mac detect --add travels in core.List (a new field Picks, the dotted key and the answer for each tool) and core.Plan, and finish writes it after the consent with the other changes; it never writes before the consent. (b) The dry-run sync inside core.Plan merges with NoPickCheck, so a missing pick never stops a plan; the next real sync gives the code 2 of D1. (c) The candidates of a { from } choice are only the keys at the from path that are names of selected tools; other keys are ignored (no candidate, no script). (d) The override check of D5 runs against the rendered tools.toml (the copy of Generator.read), so an override at a rendered template key such as brew-cask:google-chrome@beta is found. (e) misegen renders [contributes] strings too when it reads a tools.toml, so its render context also gets packages, the same map that U4 computes for the contribution render; U4 puts the function where both values and misegen can call it with no import cycle. (f) The e2e helpers expect, prepend and appendTo are in e2e/mac/sync_test.go and useConfig in e2e/mac/helpers_test.go; a unit adds a new helper only in its own test file.",
+      "rejected": "A pick answer written before the consent; a plan that stops on a missing pick; a check against the raw key.",
+      "units": [
+        "U1",
+        "U2",
+        "U4"
+      ]
+    },
+    {
+      "id": "D17",
+      "decision": "Do mac add tool and mac add pack ask for a missing pick?",
+      "ruling": "Yes. add tool and add pack (app.change of cli/internal/cli/select.go) ask as mac detect --add does: on a terminal, one question for each pick with 2 or more candidates and no value in the new selection; with --yes, --json or no terminal, the line with the config set command. The questions come before the consent and their answers travel in core.List (D16 a). The code is shared by detect --add and change. The repo side has no { from } choice today; the code is generic. User, 2026-12-10: \"1, add tool and add pack also ask\".",
+      "rejected": "Only mac detect --add asks; add tool prints the line and the next sync stops with code 2.",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D18",
+      "decision": "The edges of the apply sync, the override render and the pick key (rulings review, round 3).",
+      "ruling": "(a) The sync that core.Apply runs after it writes (apply.go:104-117) also merges with NoPickCheck, as the dry run of core.Plan (D16 b): an add or a detect --add with --yes, or with an empty answer, keeps the new tools, prints the config set line, and only the next sync stops with code 2. (b) NoPickCheck travels to the front-end as a hidden flag of the sync, as macos.FirstSetupFlag does: a const NoPickFlag = \"--no-pick-check\" in cli/internal/macos/macos.go and the same flag in the arg parser of cli/internal/repo/repo.go; SyncArgs callers in core/plan.go and core/apply.go append it. U1 adds it. (c) A feature-script error does not undo an apply: U3 marks the result of a feature-script error in report.Result (one new bool field), and core.Apply restores the values file only when the code is not OK and not Terminal and a failed result is not a feature-script result. (d) In \"defaults.features.<feature>\" the first segment is a value key of the owner tool literally named defaults: the manifest declares it as [defaults.defaults.features] and a user writes [tools.mise.defaults.features]; it is not the [defaults] table. (e) The override check of D16 (d) reads the rendered tools.toml only when the generator has the values (g.All is set: the Mac side, macos.go:332 after toolValues); the repo side (rules.go:318, before the values) keeps the check of today against the raw file. (f) The pick questions and lines of D17 run in app.change for each verb (add, remove, replace, of tool and pack), because the shared code examines the new selection, not the verb. (g) The context of a contribution render is .config, .env and .packages only (D10); U4 adds no .all.",
+      "rejected": "An apply that undoes the change on a missing pick; a pick passed in an env variable; a rendered check on the repo side before the values.",
+      "units": [
+        "U1",
+        "U2",
+        "U3",
+        "U4"
+      ]
+    },
+    {
+      "id": "D19",
+      "decision": "The edges of the pick rule, the feature results and the docs (rulings review, round 4).",
+      "ruling": "(a) A contribution template gets .config, .env and .packages only (D18 g); the docs name no .all. (b) Each message of a list choice stays as it is today (check.go:652 included); a malformed { from } entry gets a new message of its own. (c) U1 carries NoPickCheck into values.Input on both sides: cli/internal/repo/context.go (repo) and toolValues of cli/internal/macos/macos.go (Mac). (d) bootstrap [mac] config get and show merge with NoPickCheck (cli/internal/cli/values.go:366): a read command never stops on a missing pick. (e) mac migrate (finish with Init) uses the same pick code as app.change: a question on a terminal, else the config set line. (f) A set pick that is not a candidate of the new selection (remove or replace of the picked tool) counts as missing: on a terminal the change asks again and writes the new answer; else it removes the old pick from the values with the change and prints the config set line. (g) With --json, the no-pick line is an envelope warning, not only an infof. (h) A feature-script error is a report.Result with Kind \"script\" and Path \"scripts/default-<feature> of <tool>\" and the new bool field (D18 c); it appears in the --json outcomes as any result, with no change to plandata.go; U6 adds the kind to the JSON contract text of docs/design/cli.md. (i) U3 adds default-<feature> to the message of inventory.go:445 and updates its pin in cli/internal/selection/form_test.go:126. (j) The units build fixtures in code only; no unit adds a folder below macos/fixtures/. User, 2026-12-10: 'yes, accept both'.",
+      "rejected": "A read command that stops on a missing pick; a stale pick kept after a remove; a fixture folder per unit.",
+      "units": [
+        "U1",
+        "U3",
+        "U6"
+      ]
+    }
+  ],
+  "stages": {
+    "renders": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "acceptance": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "ux": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "reconcile": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    }
+  },
+  "gaps": [],
+  "overrides": [],
+  "run": {}
+}

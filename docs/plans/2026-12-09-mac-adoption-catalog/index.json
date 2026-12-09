@@ -1,0 +1,631 @@
+{
+  "format": 1,
+  "type": "vwf-change-plan",
+  "title": "The catalog and the AI steps of the Mac adoption on a used Mac: feature picks, forges, agents, shells, adopted apps",
+  "requires": [
+    "docs/plans/2026-12-09-mac-adoption-engine"
+  ],
+  "source": [],
+  "backlog": [],
+  "backlog_pieces": [],
+  "gaps_of": [],
+  "execution": "teams",
+  "status": {
+    "state": "APPROVED",
+    "detail": "APPROVED 2026-12-10 by the user"
+  },
+  "consent": {
+    "merge": true,
+    "end_all_run": false
+  },
+  "gates": {
+    "unit": [
+      "mise x -- mise run code:format --all"
+    ],
+    "wave": [
+      "mise x -- mise run code:lint --all"
+    ],
+    "plan": [
+      "mise x -- mise run code:precommit --all",
+      "env CLAUDE_PLUGINS_CLONE=$HOME/Projects/github.com/virajp/claude-plugins mise x -- mise run test"
+    ],
+    "keeps": [
+      {
+        "id": "K1",
+        "check": "Before wave 1: cat cli/VERSION in the worktree, and git tag --list 'bootstrap@*' --sort=-v:refname | head -n 1.",
+        "pass": "The newest tag is a release cut after the landing of 2026-12-09-mac-adoption-engine (newer than bootstrap@6.6.0), and cli/VERSION names it. Else stop: the user must cut the engine release first (D14)."
+      },
+      {
+        "id": "K2",
+        "check": "After U8: in cli/, build the engine of the tree (mise x -- go build -o <scratch>/bootstrap ./cmd/bootstrap). Make a scratch folder with the isolation of e2e/macostools (macostools_test.go:96-120): HOME=<scratch>/home, XDG_CACHE_HOME, XDG_CONFIG_HOME, XDG_STATE_HOME and XDG_DATA_HOME below <scratch>/xdg, BOOTSTRAP_CACHE=<scratch>/xdg/cache/bootstrap, GIT_CONFIG_GLOBAL=<scratch>/gitconfig (empty), GIT_CONFIG_NOSYSTEM=1, TMPDIR=<scratch>/tmp, BOOTSTRAP_CLONE at this worktree; copy macos/examples/macos.toml to <scratch>/xdg/config/bootstrap/macos.toml and git init that folder with one commit. Run <scratch>/bootstrap mac sync --no-bootstrap with BOOTSTRAP_VERBOSE=1 (it never runs mise bootstrap, so no cask, no sudo). Then examine <scratch>/home/.ssh/config, <scratch>/home/.ssh/github.com.pub, <scratch>/home/.config/git/identity, <scratch>/home/.config/git/github.config, the three mise shell files and <scratch>/home/.config/mise/conf.d/homebrew/mise.toml, and run ssh -G github.com -F <a copy of <scratch>/home/.ssh/config with its Include lines removed (D22 c)> and ssh-keygen -l -f <scratch>/home/.ssh/github.com.pub.",
+        "pass": "The sync exits 0, 1 or 4 (1 only for the error of a default-ssh-agent script with no socket in the scratch HOME). The Host github.com block comes before Host * with IdentityAgent, IdentityFile ~/.ssh/github.com.pub and IdentitiesOnly yes; ssh -G shows that IdentityAgent and an IdentityFile that ends in /.ssh/github.com.pub (D24 e); ssh-keygen -l reads the .pub file with its header; the identity file has the includeIf lines of the match value; the three mise shell files export CHROME_EXECUTABLE with the executable of the pick; /etc/shells is a [bootstrap.files] block with the three shells."
+      }
+    ]
+  },
+  "after_landing": [
+    {
+      "id": "A1",
+      "step": "In the main checkout, on a clean main after the landing: mise run setup:configs",
+      "mode": "run",
+      "notes": "The self-sync of CLAUDE.md step 4 (standing consent). This plan changes no file of repo/tools/, so the sync can write only bootstrap_commit."
+    },
+    {
+      "id": "A2",
+      "step": "plan-management archive docs/plans/2026-12-09-mac-adoption-catalog, only when the gaps list of this folder has no open entry",
+      "mode": "run",
+      "notes": "The standing consent: archive only with no open gap. The test on the Mac of the user is a hand step after this, and the Mac update (bootstrap mac migrate with M72) is the user's."
+    }
+  ],
+  "release_levels": [
+    {
+      "id": "bootstrap",
+      "level": "NONE",
+      "reason": "No engine change: cli/ does not change. A Mac gets the catalog through bootstrap_commit, and the git values change through the item M72 of docs/sync/migrate.md."
+    }
+  ],
+  "dependencies": [],
+  "units": [
+    {
+      "id": "U1",
+      "title": "The mise tool owns the feature picks and CHROME_EXECUTABLE",
+      "wave": 1,
+      "file": "01-mise.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "macos/tools/mise/"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U2",
+      "title": "The Chromium browsers contribute to the chromium feature",
+      "wave": 1,
+      "file": "02-chromium.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "macos/tools/google-chrome/",
+        "macos/tools/brave-browser/",
+        "macos/tools/microsoft-edge/",
+        "macos/tools/opera/",
+        "macos/tools/thebrowsercompany-dia/",
+        "macos/tools/comet/"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U3",
+      "title": "The git tool gets flat forge values for GitHub and GitLab",
+      "wave": 1,
+      "file": "03-git.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "macos/tools/git/"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U4",
+      "title": "The ssh tool writes a Host block and a key file for each forge",
+      "wave": 1,
+      "file": "04-ssh.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "macos/tools/ssh/"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U5",
+      "title": "1password contributes to the ssh-agent feature and examines its socket",
+      "wave": 1,
+      "file": "05-1password.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "macos/tools/1password/"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U6",
+      "title": "bitwarden gets a build value, the ssh-agent feature and a signing wrapper",
+      "wave": 1,
+      "file": "06-bitwarden.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "macos/tools/bitwarden/"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U7",
+      "title": "homebrew owns the /etc/shells block, and the shells contribute their paths",
+      "wave": 1,
+      "file": "07-shells.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "macos/tools/homebrew/",
+        "macos/tools/bash/",
+        "macos/tools/zsh/",
+        "macos/tools/fish/"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U8",
+      "title": "The example values file and the macostools tests",
+      "wave": 2,
+      "file": "08-example-tests.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "macos/examples/macos.toml",
+        "e2e/macostools/"
+      ],
+      "depends_on": [
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U6",
+        "U7"
+      ],
+      "waits": "The example must give the new values of U1, U3 and U6, and the tests examine the files that U1 to U7 render.",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U9",
+      "title": "Review: the tools, the scripts, the wrapper and the tests",
+      "wave": 3,
+      "file": "09-review.md",
+      "kind": "review",
+      "model": "opus",
+      "owns": [],
+      "depends_on": [
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U6",
+        "U7",
+        "U8"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0,
+      "range": {
+        "from": "",
+        "to": ""
+      }
+    },
+    {
+      "id": "U10",
+      "title": "Docs",
+      "wave": 4,
+      "file": "10-docs.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "docs/setup/index.md",
+        "docs/setup/tools.md",
+        "docs/setup/migrate-dotfiles.md",
+        "docs/sync/migrate.md",
+        "docs/design/mac.md",
+        "docs/design/tools.md",
+        "docs/design/cli.md",
+        "CLAUDE.md",
+        "README.md"
+      ],
+      "depends_on": [
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U6",
+        "U7",
+        "U8",
+        "U9"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U11",
+      "title": "Gates",
+      "wave": 5,
+      "file": "11-gates.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "cli/internal/source/testdata/toml-yq.golden"
+      ],
+      "depends_on": [
+        "U10"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    }
+  ],
+  "waves": [
+    {
+      "id": "W1",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W2",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W3",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W4",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W5",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    }
+  ],
+  "shared_files": [
+    {
+      "id": "S1",
+      "file": "docs/setup/*.md, docs/sync/migrate.md, docs/design/*.md, CLAUDE.md, README.md",
+      "why": "the docs of the tools and of the AI steps, which each tool unit falsifies",
+      "owner": "U10"
+    },
+    {
+      "id": "S2",
+      "file": "cli/internal/source/testdata/toml-yq.golden",
+      "why": "the golden reads repo/ and macos/ (cli/internal/source/toml_test.go); the tool units change macos/tools/, so U11 runs the generator once over the finished tree",
+      "owner": "U11"
+    },
+    {
+      "id": "S3",
+      "file": "macos/examples/macos.toml",
+      "why": "the model of e2e/macostools, which each tool unit with a new value would change",
+      "owner": "U8"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "decision": "Where are the defaults of the features?",
+      "ruling": "The mise tool of macos/tools/ owns them: [defaults.defaults.features] with chromium = \"\" and ssh-agent = \"\", and [choices] \"defaults.features.chromium\" = { from = \"features.chromium\" } and \"defaults.features.ssh-agent\" = { from = \"features.ssh-agent\" }. A user pick is [tools.mise.defaults.features] in macos.toml. The engine rule (plan 2026-12-09-mac-adoption-engine, D1): 0 candidates gives \"\", 1 is picked, 2 or more with no pick stop the sync with code 2. User, 2026-12-09: 'Can we use the existing mise tool own the CHROME_EXECUTABLE ? … we can have a common toml section managing all defaults'.",
+      "rejected": "A value of each browser or manager tool; the categories now.",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D2",
+      "decision": "How does a tool give a feature?",
+      "ruling": "A contribution to the mise tool: [contributes.mise.features.chromium.<tool>] executable = \"<path>\" for a Chromium browser; [contributes.mise.features.ssh-agent.<tool>] socket = \"<path, ~ allowed>\" and sign_program = \"<path>\" for an SSH agent. A tool that declares the contribution supports the feature (static support). firefox and zen give no chromium entry.",
+      "rejected": "A list of features in the engine.",
+      "units": [
+        "U1",
+        "U2",
+        "U5",
+        "U6"
+      ]
+    },
+    {
+      "id": "D3",
+      "decision": "Who sets CHROME_EXECUTABLE?",
+      "ruling": "Only the mise tool, from the chromium pick: its shell files (files/.config/bash/01b-mise.bash.tmpl, files/.config/zsh/01b-mise.zsh.tmpl, files/.config/fish/conf.d/06-mise.fish.tmpl) export CHROME_EXECUTABLE = the executable of the picked tool, only when a pick exists; with no pick the variable is not set. Not [mise.env]: a tools.toml must be valid TOML before the render, so a template cannot give false there, and an empty value can confuse a tool such as Flutter. Each Chromium tool drops its own [mise.env] CHROME_EXECUTABLE. User, 2026-12-09: the mise tool owns CHROME_EXECUTABLE; 2026-12-10: '1, the shell files export it'.",
+      "rejected": "Each browser sets it (the last conf.d file wins); [mise.env] with a quoted template (an empty value with no pick).",
+      "units": [
+        "U1",
+        "U2",
+        "U8"
+      ]
+    },
+    {
+      "id": "D4",
+      "decision": "What is the app path of an adopted browser?",
+      "ruling": "The executable contribution is a template: the folder is the appdir of the cask package of the tool (.packages, after the [overrides.mise.bootstrap.packages] of macos.toml), else ${HOME}/Applications. The app name follows the channel value, as today. User, 2026-12-09: '1, expose the packages to the template'.",
+      "rejected": "An appdir value of each app tool.",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D5",
+      "decision": "What are the git values of a forge?",
+      "ruling": "Flat values of [tools.git] with a forge prefix, for github and gitlab: <forge>_email, <forge>_auth_key (a public key line, mandatory for a selected forge), <forge>_signing_key (a public key line, optional), <forge>_match (remote, folder or both; the default both) and <forge>_agent (the name of a tool that gives ssh-agent; the default \"\"). A forge is selected when its email is set. The two email questions keep group = \"email\", so at least one forge is selected. name stays. email_github, email_gitlab and signing_key go. Only github.com and gitlab.com; one account for each forge. User, 2026-12-09: '1, flat values with a prefix'; 'One per forge'; 'right now only these 2'.",
+      "rejected": "Tables [tools.git.github] (the engine has no nested question key); a forge list.",
+      "units": [
+        "U3",
+        "U4"
+      ]
+    },
+    {
+      "id": "D6",
+      "decision": "Which agent and signing program does a forge use?",
+      "ruling": "The agent of a forge is <forge>_agent, else the ssh-agent pick of the mise tool (.all.mise.defaults.features.ssh-agent), else none. With an agent, its socket is .all.mise.features.ssh-agent.<agent>.socket and its signing program .all.mise.features.ssh-agent.<agent>.sign_program. With none, ssh uses the macOS ssh-agent (SSH_AUTH_SOCK) and git uses the default ssh-keygen. A <forge>_agent that is not a key of .all.mise.features.ssh-agent stops the render with a message that names the candidates. User, 2026-12-09: 'So if multiple password managers are installed, github.com can select its own identity_agent'.",
+      "rejected": "One agent for all forges.",
+      "units": [
+        "U3",
+        "U4"
+      ]
+    },
+    {
+      "id": "D7",
+      "decision": "Is sign_program mandatory?",
+      "ruling": "Yes: each ssh-agent contribution gives socket and sign_program. ssh-keygen -Y sign reads only SSH_AUTH_SOCK, so an agent other than the SSH_AUTH_SOCK agent cannot sign without its own program. e2e/macostools examines the rule for each tool of macos/tools/. User, 2026-12-09: '1, sign_program is mandatory'.",
+      "rejected": "A generic wrapper of the catalog; a code 2 stop.",
+      "units": [
+        "U5",
+        "U6",
+        "U8"
+      ]
+    },
+    {
+      "id": "D8",
+      "decision": "What does git write for a forge?",
+      "ruling": "The files github.config and gitlab.config always ship; the file of a forge that is not selected holds only the header. For a selected forge, <forge>.config has [user] name, email, and with a signing key: user.signingkey = \"key::<signing key>\", commit.gpgsign = true, tag.gpgsign = true, and gpg.ssh.program = the sign_program of the agent when there is one. The identity file includes <forge>.config only for a selected forge: <forge>_match remote gives the hasconfig https and ssh lines, folder the gitdir:<projects_dir>/<host>/ line, both all three. The global config keeps gpg.format = ssh and the allowedSignersFile, and loses commit.gpgsign and gpg.ssh.program. allowed_signers has one line for each selected forge with a signing key. User, 2026-12-09: 'ssh-key is mandatory for authentication but ssh-signing is conditional'; 'either the upstream url (remote-url) or folder or both'.",
+      "rejected": "Write only the files of a selected forge (a [files] when needs a boolean value, which git does not have).",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D9",
+      "decision": "What does ssh write for a forge?",
+      "ruling": "For each selected forge, before Host *: Host <host> with IdentityAgent \"<socket>\" (only when the forge has an agent), IdentityFile ~/.ssh/<host>.pub and IdentitiesOnly yes. ~/.ssh/github.com.pub and ~/.ssh/gitlab.com.pub always ship (perm 644): the auth key line of a selected forge, else only the header. Host * gets IdentityAgent from the ssh-agent pick of the mise tool, not from a contribution of the ssh tool. No private key file anywhere. User, 2026-12-09: 'no support for private key in ~/.ssh folder or anywhere in file system'.",
+      "rejected": "Keep the identity_agent contribution to the ssh tool.",
+      "units": [
+        "U4"
+      ]
+    },
+    {
+      "id": "D10",
+      "decision": "What does the default-ssh-agent script of a manager do?",
+      "ruling": "scripts/default-ssh-agent of 1password and of bitwarden runs at each sync when the tool is the ssh-agent pick. It examines that the socket of the tool is a socket (test -S). With no socket it prints an error: the agent is off, and the setting of the app that turns it on. Else it prints nothing. It changes nothing. User, 2026-12-09: 'default-ssh-agent reports an error for a missing socket'.",
+      "rejected": "A script that turns on the agent.",
+      "units": [
+        "U5",
+        "U6"
+      ]
+    },
+    {
+      "id": "D11",
+      "decision": "How does bitwarden sign, and which build is it?",
+      "ruling": "bitwarden gets a value build = \"cask\" with [choices] build = [\"cask\", \"app-store\"]. The package key is brew-cask:bitwarden or mas:1352778147. The socket is ~/.bitwarden-ssh-agent.sock (cask, the .dmg build) or ~/Library/Containers/com.bitwarden.desktop/Data/.bitwarden-ssh-agent.sock (app-store). The tool ships ~/.local/bin/bitwarden-ssh-sign (perm 755), a template that sets SSH_AUTH_SOCK to the socket of the build and runs ssh-keygen with the same arguments; sign_program is that path. User, 2026-12-09: 'yes, ship the wrapper'; 'the wrapper must adopt if Bitwarden is already installed'; 'yes, add the build value'.",
+      "rejected": "A wrapper in scripts/ (never copied, so git cannot run it).",
+      "units": [
+        "U6"
+      ]
+    },
+    {
+      "id": "D12",
+      "decision": "How does /etc/shells get the Homebrew shells?",
+      "ruling": "The homebrew tool owns one [mise.bootstrap.files.\"/etc/shells\"] with id = \"bootstrap\" and a block of the paths that the shells contribute ([contributes.homebrew] shells = [\"/opt/homebrew/bin/<shell>\"]). mise keeps the other lines of the file and uses sudo for the change. The [mise.dotfiles] /etc/shells lines of bash, zsh and fish go. mise uses the most local declaration of one path as a whole, so only one tool declares /etc/shells. User, 2026-12-09: 'I feel 3rd approach makes sense'; 'agree with your recommendation'.",
+      "rejected": "The dotfile lines (fail without root); the user step only; a sudo command in the docs; no login shell change.",
+      "units": [
+        "U7"
+      ]
+    },
+    {
+      "id": "D13",
+      "decision": "Who runs the steps that need sudo?",
+      "ruling": "The user runs each command that runs mise bootstrap (bootstrap mac migrate, updateall) in a terminal and types the password; the files step (sudo_local, /etc/shells) and the user step (chsh) need it. The AI does the questions, writes macos.toml and examines the result. User, 2026-12-09: '1, the user runs it in a terminal'.",
+      "rejected": "--skip files,user through the [runner].",
+      "units": [
+        "U10"
+      ]
+    },
+    {
+      "id": "D14",
+      "decision": "Which engine does this folder need?",
+      "ruling": "The release that the user cuts by hand after the landing of 2026-12-09-mac-adoption-engine. K1 examines it before wave 1. The e2e tests build the engine of the tree, so they pass without it; the Mac of the user needs it.",
+      "rejected": "One folder for the engine and the catalog.",
+      "units": []
+    },
+    {
+      "id": "D15",
+      "decision": "What do the AI steps of docs/setup/index.md add?",
+      "ruling": "For a used Mac: (a) after the first setup, the agent's shell runs export PATH=\"$HOME/.local/share/mise/shims:$HOME/.local/bin:$PATH\"; (b) a Homebrew mise (brew list --formula mise) stays, and the AI tells the user to remove it after the curl mise works, because bootstrap removes nothing it did not install; (c) for each app in /Applications that a selected cask or mas package also installs, the user selects adopt or migrate; adopt writes [overrides.mise.bootstrap.packages.\"<key>\"] appdir = \"/Applications\" (an App Store app can only be adopted: it keeps its mas package, or bitwarden gets build = \"app-store\"); migrate lets the sync install into ~/Applications, then the user removes the old copy in Finder; (d) the forge questions: which forges, the email, the auth key, the signing key, the match, the agent; the AI offers to add each key to the forge (gh ssh-key add, glab ssh-key add) only with the approval of the user; (e) the user turns on the SSH agent in the manager app; (f) the user runs the sync commands in a terminal (D13). The AI steps find the duplicates with commands; mac detect does not report them. User, 2026-12-09: 'Ideally AI'; 'for each app'; 'AI gives the commands or steps to user'; 'A PATH export in the agent's shell'.",
+      "rejected": "mac detect reports the duplicates (Homebrew knowledge in the engine).",
+      "units": [
+        "U10"
+      ]
+    },
+    {
+      "id": "D16",
+      "decision": "How does a Mac with the old git values move?",
+      "ruling": "Item M72 of docs/sync/migrate.md and the update steps of docs/setup/index.md: email_github becomes github_email, email_gitlab becomes gitlab_email, signing_key becomes <forge>_signing_key of each selected forge, and the AI asks for <forge>_auth_key (often the same key). No MigrateMac branch names git (decision 2026-11-28-engine-names-no-domain-knowledge). The Mac side has no unknown-key check: the sync stops only because the email group is empty (no github_email and no gitlab_email); the old keys stay silently until the AI removes them (D20 c).",
+      "rejected": "An engine migration of the git values.",
+      "units": [
+        "U10"
+      ]
+    },
+    {
+      "id": "D17",
+      "decision": "Does this plan need a review unit?",
+      "ruling": "Yes, one, after U1 to U8: the folder lands runnable files (the default-ssh-agent scripts and the bitwarden-ssh-sign wrapper) and the git and ssh config that git and ssh run with.",
+      "rejected": "The wave review only.",
+      "units": [
+        "U9"
+      ]
+    },
+    {
+      "id": "D18",
+      "decision": "Which execution mode?",
+      "ruling": "teams, the default: U3 and U4 share the forge value names and U1, U2, U5 and U6 the feature contributions, so messages help. No technical reason forces solo.",
+      "rejected": "solo.",
+      "units": []
+    },
+    {
+      "id": "D19",
+      "decision": "The edges of the catalog (rulings review, round 1).",
+      "ruling": "(a) [tag] forceSignAnnotated = true moves from config.tmpl into <forge>.config, beside the signing key. (b) M72 removes an [overrides.mise.env] CHROME_EXECUTABLE that the old docs told the user to write; the chromium pick replaces it. (c) mise on PATH must be the curl mise (docs/design/mac.md, the mise check), so the user removes a Homebrew mise (brew uninstall mise) after the curl installer and before the first sync command; the AI gives the command. (d) U11 changes only the testdata golden of cli/, which is no engine behaviour: the release level stays NONE, and Out of scope means no engine code. (e) The source bitwarden-ssh-sign.tmpl has mode 755, as the other shebang templates. (f) The scripts default-ssh-agent have no Synced from bootstrap header (a script is never copied); they get a purpose comment. (g) The /etc/shells block lists the shells in the order of the contributions (tool names); no sort. (h) A template stop uses test.Fail of the template engine. (i) The example values file gets a real public key line that U8 generates with ssh-keygen -t ed25519 in a scratch folder (only the .pub line goes in the file; the private key is deleted), so ssh-keygen -l reads the rendered .pub. (j) The gate lines keep the form mise x -- mise run <task> --all, as the archived plans use them. (k) Verification greps of a folder use grep -rn.",
+      "rejected": "A sorted block; a header in a script that is never copied; a sample key that is not a valid key.",
+      "units": [
+        "U3",
+        "U4",
+        "U5",
+        "U6",
+        "U7",
+        "U8",
+        "U10",
+        "U11"
+      ]
+    },
+    {
+      "id": "D20",
+      "decision": "The edges of the catalog (rulings review, round 2).",
+      "ruling": "(a) The example keeps ssh-agent = \"1password\". A real sync in a scratch HOME has no agent socket, so the default-ssh-agent script gives an error and exit 1. U8 adds a helper in e2e/macostools that accepts exit 1 only when the one error line is the line of the agent script, and uses it in each case that runs the real sync of the example (macostools_test.go, vorssaint_test.go, claude_test.go); a case with any other error still fails. (b) K2 runs with the isolation of e2e/macostools and --no-bootstrap. (c) The Mac side has no unknown-key check, so an old signing_key or a hand-written [tools.ssh] identity_agent stays silently; only an empty email group stops the sync. M72 and the docs say so, and M72 tells the AI to remove the old keys. (d) U10 also edits the git-identity contributor row of docs/design/tools.md (about :764) for the bitwarden line. (e) [mise.bootstrap.files.\"/etc/shells\"] sets owner = \"root\", group = \"wheel\" and mode = \"0644\", as touchid-sudo sets them for sudo_local.",
+      "rejected": "A fake socket in the scratch HOME (the socket path can pass the length limit of a Unix socket); an example with no pick; the claim that the sync refuses the old keys.",
+      "units": [
+        "U7",
+        "U8",
+        "U10"
+      ]
+    },
+    {
+      "id": "D21",
+      "decision": "Does updateall continue after exit 1 of the sync?",
+      "ruling": "Yes. updateall (macos/tools/mise/tasks/updateall.py) runs the later steps when updateall:configs exits 1, then exits 1 at the end with one error line: the sync reported errors, see its output. Each other code that is not 0 keeps the behaviour of today (exit 4 the restart, exit 2 and 3 a stop). User, 2026-12-10: \"1, updateall continues after exit 1\".",
+      "rejected": "updateall stops at exit 1, as today.",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D22",
+      "decision": "The edges of the docs and the ssh check (rulings review, round 3).",
+      "ruling": "(a) The verification grep of the old git keys runs only on docs/setup/, docs/sync/, docs/design/, CLAUDE.md and README.md; it finds only M72, the update steps and the older items of docs/sync/migrate.md. docs/plans/, docs/memory/ and docs/scratchpad/ are history and are not changed. (b) U10 also edits docs/design/mac.md:104-106 (updateall runs its other steps only when updateall:configs returns 0), for D21. (c) The ssh -G test of U8 and the check of K2 run ssh -G on a copy of the rendered config with the Include lines removed, because OpenSSH reads ~ in Include from the user account, not from HOME.",
+      "rejected": "A check that depends on the files of the machine; edits to history files.",
+      "units": [
+        "U8",
+        "U10"
+      ]
+    },
+    {
+      "id": "D23",
+      "decision": "What is migrate for a cask that Homebrew installed into /Applications?",
+      "ruling": "When brew list --cask shows the cask, migrate is: the AI gives the user brew uninstall --cask <cask>, the user runs it, and the next mise bootstrap installs the app into the appdir of the tool (~/Applications). The data of the app in ~/Library stays. For an app that the user installed by hand (brew list --cask does not show it), migrate stays: the user removes it in Finder. Adopt writes the appdir = \"/Applications\" override in both cases. User, 2026-12-10: \"1, migrate is brew uninstall then reinstall\".",
+      "rejected": "Adopt as the only choice for a Homebrew cask.",
+      "units": [
+        "U10"
+      ]
+    },
+    {
+      "id": "D24",
+      "decision": "The edges of the tests and the docs (rulings review, round 4).",
+      "ruling": "(a) The CHROME_EXECUTABLE case with no Chromium tool selected also removes [tools.mise.defaults.features] chromium from its copy of the example: a set pick that is not a candidate stops the sync with code 2 (engine D15 a), also with 0 candidates. (b) U10 also edits docs/design/tools.md:610-611 (the Mac tools that use [contributes]): the browsers, bitwarden, bash, zsh and fish contribute too. (c) The grep of the old git keys accepts the older items of docs/sync/migrate.md (:954 included); they are history and do not change. (d) Lines /opt/homebrew/bin/<shell> outside the bootstrap block of /etc/shells are harmless duplicates. M72 and the update steps tell the AI to show them and to give the user one sudo command that removes them; the user runs it. (e) The ssh -G checks (U8 and K2) match IdentityFile by the suffix /.ssh/github.com.pub, because ssh -G expands ~ to the home of the user account, not to HOME. User, 2026-12-10: 'yes, accept both'.",
+      "rejected": "An exact match on ~/.ssh/github.com.pub; a sync that removes lines outside its block.",
+      "units": [
+        "U8",
+        "U10"
+      ]
+    }
+  ],
+  "stages": {
+    "renders": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "acceptance": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "ux": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "reconcile": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    }
+  },
+  "gaps": [],
+  "overrides": [],
+  "run": {}
+}
