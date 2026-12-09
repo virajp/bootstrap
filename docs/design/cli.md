@@ -281,8 +281,8 @@ candidate needs no answer: the merge sets it.
 - A wrong pick with no new answer is cleared: the change removes the pick from
   the values file, with each table of its key path that is then empty. When a
   layer below the values file (a default, a contribution or a derive script)
-  gives the wrong pick, the change writes `""` there in place, so the pick is
-  missing.
+  gives the wrong pick, the change writes `""` at the dotted key below
+  `[tools.<owner>]` of the values file, so the pick is missing.
 - Each pick with 2 or more candidates that stays without a pick prints one
   line: `<key> of <owner> has no pick - run bootstrap [mac] config set
   tools.<owner>.<key> <candidate> (the candidates are <list>)`. With `--json`,
@@ -803,8 +803,9 @@ Found, not selected
   It runs only the merge of the picks, with no dry run of the sync, and the
   derive scripts run once. With no pick that needs an answer, it exits 0. On
   a terminal, a missing pick gets its question, and an answer goes to the plan
-  with the dry run, the change list and the consent. Without an answer, the
-  command prints the `config set` line of each pick and writes nothing. A
+  with the dry run, the change list and the consent. Without an answer, and
+  with no wrong pick, the command prints the `config set` line of each pick
+  and writes nothing. A wrong pick is cleared as in [The picks](#the-picks). A
   merge that fails stops the command with its code.
 - A plain `detect`, without `--add`, runs no derive script and reads no pick.
 
@@ -1852,11 +1853,9 @@ template, the merge has one pass.
 
 After the merge, each key of a list entry of `[choices]` of a tool with a
 merged value must have one of its choices, else the sync stops with code 2.
-Each `{ from }` entry gets the pick rule: the candidates are the selected tools
-that are keys of the table at its `from` path; with no value, 0 candidates
-give `""` and 1 candidate gives that candidate; 2 or more candidates and no
-pick, or a pick that is not a candidate, stop the sync with code 2. See
-[tools.md](tools.md#the-from-choices). The hidden flag `--no-pick-check` of the
+Each `{ from }` entry gets the pick rule of
+[tools.md](tools.md#the-from-choices): a missing or a wrong pick stops the
+sync with code 2. The hidden flag `--no-pick-check` of the
 front-end, and `config get` and `config show`, apply the rule but report no
 missing or wrong pick (see [The picks](#the-picks)). A value that is not a
 table at a parent segment of a choice key stops the sync also with that flag.
