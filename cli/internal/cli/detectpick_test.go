@@ -1,0 +1,91 @@
+package cli
+
+import (
+	"bytes"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/virajp/bootstrap/cli/internal/core"
+	"github.com/virajp/bootstrap/cli/internal/fail"
+	"github.com/virajp/bootstrap/cli/internal/values"
+)
+
+// pickApp is an app with <stdin>, on a terminal when <terminal>.
+func pickApp(stdin string, terminal, json bool) (*app, *bytes.Buffer, *bytes.Buffer) {
+	var stdout, stderr bytes.Buffer
+	a := &app{stdin: strings.NewReader(stdin), stdout: &stdout, stderr: &stderr,
+		getenv: func(string) string { return "" }, terminal: terminal, json: json}
+	return a, &stdout, &stderr
+}
+
+var (
+	twoCands = values.Pick{Owner: "o", Key: "defaults.features.f", From: "features.f", Candidates: []string{"a", "b"}}
+	oneCand  = values.Pick{Owner: "o", Key: "defaults.features.g", From: "features.g", Candidates: []string{"a"}}
+)
+
+// On a terminal, one question for each pick with 2 or more candidates, asked
+// again for an answer that is not a candidate.
+func TestAskPicksTerminal(t *testing.T) {
+	wrong := oneCand
+	wrong.Tool = "z"
+	a, stdout, _ := pickApp("c\nb\n", true, false)
+	got, code := a.askPicks([]values.Pick{twoCands, wrong}, opts{})
+	if code != fail.OK {
+		t.Fatalf("code = %d", code)
+	}
+	want := []core.PickAnswer{{Tool: "o", Key: "defaults.features.f", Value: "b"}, {Tool: "o", Key: "defaults.features.g", Value: ""}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("answers = %+v, want %+v", got, want)
+	}
+	q := "? Which tool is the default for defaults.features.f of o? (a, b) "
+	if n := strings.Count(stdout.String(), q); n != 2 {
+		t.Errorf("the question shows %d times, want 2:\n%s", n, stdout.String())
+	}
+	if strings.Contains(stdout.String(), "defaults.features.g of o?") {
+		t.Errorf("a pick with 1 candidate is asked:\n%s", stdout.String())
+	}
+}
+
+// An empty answer picks none.
+func TestAskPicksEmpty(t *testing.T) {
+	a, _, _ := pickApp("\n", true, false)
+	got, code := a.askPicks([]values.Pick{twoCands}, opts{})
+	if code != fail.OK || len(got) != 0 {
+		t.Errorf("answers = %+v, code %d, want none", got, code)
+	}
+}
+
+// With --yes, nothing is asked: a wrong pick goes, and the line names the
+// config set command.
+func TestAskPicksYes(t *testing.T) {
+	wrong := twoCands
+	wrong.Tool = "z"
+	a, stdout, _ := pickApp("b\n", true, false)
+	got, _ := a.askPicks([]values.Pick{twoCands, wrong}, opts{yes: true})
+	want := []core.PickAnswer{{Tool: "o", Key: "defaults.features.f", Value: ""}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("answers = %+v, want %+v", got, want)
+	}
+	if stdout.Len() != 0 {
+		t.Errorf("a question with --yes:\n%s", stdout.String())
+	}
+	a, _, stderr := pickApp("", false, false)
+	a.pickLines(true, []values.Pick{twoCands, oneCand})
+	line := `defaults.features.f of o has no pick - run bootstrap mac config set tools.o.defaults.features.f <candidate> (the candidates are "a" and "b")`
+	if !strings.Contains(stderr.String()+stdout.String(), line) {
+		t.Errorf("no line %q in:\n%s", line, stderr.String())
+	}
+	if strings.Contains(stderr.String(), "defaults.features.g") {
+		t.Errorf("a line for a pick with 1 candidate:\n%s", stderr.String())
+	}
+}
+
+// With --json, the line is a warning of the envelope.
+func TestPickLinesJSON(t *testing.T) {
+	a, _, _ := pickApp("", false, true)
+	a.pickLines(false, []values.Pick{twoCands})
+	if len(a.warnings) != 1 || !strings.Contains(a.warnings[0].Message, "run bootstrap config set tools.o.defaults.features.f <candidate>") {
+		t.Errorf("warnings = %+v", a.warnings)
+	}
+}

@@ -70,6 +70,11 @@ or when a script asks for it)
 // Mac with no manifest: the first setup, in place of the sync.
 const FirstSetupFlag = "--first-setup"
 
+// NoPickFlag is the hidden flag of the front-end that the sync of a write
+// command passes: the merge applies the pick rule of the { from } choices,
+// but a missing or a wrong pick does not stop the sync.
+const NoPickFlag = "--no-pick-check"
+
 // ManifestFile is the path of the manifest of the Mac: macos-generated.tsv
 // of the cache.
 func ManifestFile(getenv func(string) string) string {
@@ -175,6 +180,7 @@ type state struct {
 	merged    map[string]bool // The shared files that this run merged.
 	dirDone   map[string]bool // The folders at their dir_perm.
 	show      string          // _SS_SHOW
+	noPick    bool            // NoPickFlag: the merge reports no pick problem.
 }
 
 // Run runs `bootstrap mac sync <args>` and gives its exit code. The usage of
@@ -247,6 +253,8 @@ func (s *state) run(args []string) fail.Code {
 			bootstrap = false
 		case FirstSetupFlag:
 			firstSetup = true
+		case NoPickFlag:
+			s.noPick = true
 		case "-h", "--help":
 			_, _ = fmt.Fprint(s.stdout, Usage)
 			return fail.OK
@@ -539,6 +547,7 @@ func (s *state) toolValues() fail.Code {
 		ShownValues: valuesName,
 		Overrides:   over,
 		Derive:      s.derive,
+		NoPickCheck: s.noPick,
 	})
 	if err != nil {
 		return s.logAll(err)

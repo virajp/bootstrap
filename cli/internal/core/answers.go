@@ -2,10 +2,13 @@ package core
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/virajp/bootstrap/cli/internal/fail"
 	"github.com/virajp/bootstrap/cli/internal/questions"
+	"github.com/virajp/bootstrap/cli/internal/source"
+	"github.com/virajp/bootstrap/cli/internal/values"
 )
 
 // CheckAnswers examines the answers <answers> of the selection <sel>, and
@@ -84,4 +87,48 @@ func Pending(sel *Selected, given map[string]string, only map[string]bool) []que
 		}
 	}
 	return out
+}
+
+// PickAnswer is the answer of a { from } choice: the pick Value of the dotted
+// key Key of the tool Tool. An empty Value removes a pick that is set.
+type PickAnswer struct{ Tool, Key, Value string }
+
+// PicksOf gives the picks of the { from } choices of the selection <sel>:
+// the merge of its values with no derive script and no pick check. A merge
+// that fails gives no pick: the sync reports its problems.
+func PicksOf(sel *Selected) []values.Pick {
+	if sel == nil || sel.Idx == nil || sel.Res == nil {
+		return nil
+	}
+	res, err := values.Merge(values.Input{
+		Index:       sel.Idx,
+		Selected:    sel.Tools,
+		Keep:        sel.Res.Keep,
+		User:        sel.User,
+		ShownRoot:   sel.Idx.Source.ToolsShown(),
+		Overrides:   sel.Over,
+		NoPickCheck: true,
+	})
+	if err != nil {
+		return nil
+	}
+	return res.Picks
+}
+
+// CheckPicks examines the pick answers <answers> against the picks <picks>:
+// each one must name a { from } choice of a selected tool, and its value
+// must be empty or one of the candidates. Else a problem with code 2.
+func CheckPicks(picks []values.Pick, answers []PickAnswer) error {
+	var errs []error
+	for _, ans := range answers {
+		i := slices.IndexFunc(picks, func(p values.Pick) bool { return p.Owner == ans.Tool && p.Key == ans.Key })
+		if i < 0 {
+			errs = append(errs, problem(fail.Usage, fmt.Sprintf("%s of %s is not a { from } choice of the selected tools", ans.Key, ans.Tool), ""))
+			continue
+		}
+		if ans.Value != "" && !slices.Contains(picks[i].Candidates, ans.Value) {
+			errs = append(errs, problem(fail.Usage, fmt.Sprintf("%s is not a candidate of %s of %s", ans.Value, ans.Key, ans.Tool), "the candidates are "+source.ChoiceList(picks[i].Candidates)))
+		}
+	}
+	return join(errs)
 }

@@ -105,6 +105,9 @@ func Apply(p *PlanResult, o Options) (fail.Code, bool, []report.Result, error) {
 	if p.FirstSetup {
 		args = append(args, macos.FirstSetupFlag)
 	}
+	// A missing pick does not undo the change: the next sync stops on it
+	// (D18 a).
+	args = append(args, macos.NoPickFlag)
 	out, errw := o.writers()
 	// The scripts of the sync read the values with bootstrap config (D19).
 	restoreEnv := setEnv("BOOTSTRAP_VALUES", p.Values, !p.Mac)

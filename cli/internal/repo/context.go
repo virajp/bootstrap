@@ -24,6 +24,7 @@ func (s *state) toolValues() fail.Code {
 		ShownValues: s.showTools,
 		Overrides:   over,
 		Derive:      s.derive,
+		NoPickCheck: s.noPick,
 	})
 	if err != nil {
 		return s.logAll(err)

@@ -131,6 +131,20 @@ func (a *app) finish(sd core.Side, o opts, l core.List) fail.Code {
 			return a.logErr(err)
 		}
 	}
+	// The picks of the { from } choices: the questions, or the line of each
+	// one that stays without a pick. Their answers join the change list.
+	if picks, code := a.askPicks(p.Picks, o); code != fail.OK {
+		return code
+	} else if len(picks) > 0 {
+		l.Picks = picks
+		if p, err = plan(); err != nil {
+			return a.logErr(err)
+		}
+		if o.json {
+			a.data = writeData{Plan: planDataOf(p), Outcomes: outcomesOf(nil)}
+		}
+	}
+	a.pickLines(sd.Mac, p.Picks)
 	a.reasons = append(a.reasons, p.Reasons...)
 	for _, s := range p.Skipped {
 		a.infof("%s", skipText(s))

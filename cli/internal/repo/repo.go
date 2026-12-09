@@ -62,8 +62,14 @@ type pend struct {
 	tmp  string
 }
 
+// NoPickFlag is the hidden flag of the front-end that the sync of a write
+// command passes: the merge applies the pick rule of the { from } choices,
+// but a missing or a wrong pick does not stop the sync.
+const NoPickFlag = "--no-pick-check"
+
 // state is the state of one run, as the _RS_* variables of bash.
 type state struct {
+	noPick         bool // NoPickFlag: the merge reports no pick problem.
 	stdout, stderr io.Writer
 	r              *report.Report
 	e              *target.Env
@@ -221,6 +227,8 @@ func (s *state) run(args []string) fail.Code {
 			dryRun = true
 		case "--check":
 			check = true
+		case NoPickFlag:
+			s.noPick = true
 		default:
 			s.r.Log(Usage)
 			return fail.Usage

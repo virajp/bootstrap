@@ -2,12 +2,15 @@ package cli
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"text/tabwriter"
 
 	"github.com/virajp/bootstrap/cli/internal/core"
 	"github.com/virajp/bootstrap/cli/internal/fail"
 	"github.com/virajp/bootstrap/cli/internal/report"
+	"github.com/virajp/bootstrap/cli/internal/source"
+	"github.com/virajp/bootstrap/cli/internal/values"
 )
 
 // The selection commands: add tool, add pack, remove tool, replace tool and
@@ -237,7 +240,11 @@ func (a *app) detect(mac bool, o opts) fail.Code {
 		_, _ = fmt.Fprintln(a.stdout)
 		report.NewPrinter(a.stdout, style).Success("No tool to add")
 		if !toLink {
-			return fail.OK
+			// --add goes on to the picks that need an answer (D15 c).
+			if !o.add || !slices.ContainsFunc(core.PicksOf(d.Sel), values.Pick.Missing) {
+				return fail.OK
+			}
+			return a.finish(sd, o, core.List{})
 		}
 		if !o.add {
 			// The projects never change the code of a plain detect.
@@ -298,4 +305,52 @@ func detectText(d core.Detected) string {
 		return text
 	}
 	return text + ": " + d.Message
+}
+
+// askPicks gives the answers of the picks <picks> that need one (D3, D17):
+// on a terminal with no --yes, one question for each pick with 2 or more
+// candidates, asked again for an answer that is not a candidate; an empty
+// answer picks none. A wrong pick with no new answer is removed (D19 f).
+func (a *app) askPicks(picks []values.Pick, o opts) ([]core.PickAnswer, fail.Code) {
+	terminal := !o.yes && !o.auto && a.interactive()
+	var out []core.PickAnswer
+	for _, pk := range picks {
+		answer := ""
+		if terminal && len(pk.Candidates) > 1 {
+			if pk.Wrong() {
+				a.infof("%s of %s is %s, which is not one of the tools that give %s", pk.Key, pk.Owner, pk.Tool, pk.From)
+			}
+			for {
+				_, _ = fmt.Fprintf(a.stdout, "? Which tool is the default for %s of %s? (%s) ", pk.Key, pk.Owner, strings.Join(pk.Candidates, ", "))
+				line, ok := a.readLine()
+				answer = strings.TrimSpace(line)
+				if !ok || answer == "" || slices.Contains(pk.Candidates, answer) {
+					break
+				}
+				a.errorf("%s is not one of the candidates %s", answer, source.ChoiceList(pk.Candidates))
+			}
+		}
+		if answer != "" || pk.Wrong() {
+			out = append(out, core.PickAnswer{Tool: pk.Owner, Key: pk.Key, Value: answer})
+		}
+	}
+	return out, fail.OK
+}
+
+// pickLines prints one line for each pick of <picks> with 2 or more
+// candidates and no pick: the command that sets it. With --json, the line is
+// a warning of the envelope (D19 g).
+func (a *app) pickLines(mac bool, picks []values.Pick) {
+	for _, pk := range picks {
+		if len(pk.Candidates) < 2 || pk.Tool != "" {
+			continue
+		}
+		line := fmt.Sprintf("%s of %s has no pick - run %s tools.%s.%s <candidate> (the candidates are %s)",
+			pk.Key, pk.Owner, cmdName(mac, "config set"), pk.Owner, pk.Key, source.ChoiceList(pk.Candidates))
+		if a.json {
+			a.warnf("%s", line)
+		} else {
+			a.infof("%s", line)
+		}
+	}
 }

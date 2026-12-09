@@ -9,8 +9,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "APPROVED",
-    "detail": "APPROVED 2026-12-10 by the user"
+    "state": "RUNNING",
+    "detail": "RUNNING since 2026-12-09T19:33:23Z in /Users/virajpatel/Projects/github.com/virajp/bootstrap/.worktrees/mac-adoption-engine"
   },
   "consent": {
     "merge": true,
@@ -89,11 +89,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-09T19:34:05.221Z",
+      "ended": "2026-12-09T19:46:35.859Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U2",
@@ -110,11 +110,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-09T19:34:05.293Z",
+      "ended": "2026-12-09T19:46:35.935Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U3",
@@ -256,8 +256,8 @@
   "waves": [
     {
       "id": "W1",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-09T19:34:05.149Z",
       "ended": ""
     },
     {
@@ -520,7 +520,15 @@
       "ended": ""
     }
   },
-  "gaps": [],
+  "gaps": [
+    {
+      "id": "G1",
+      "unit": "U6",
+      "stage": "",
+      "text": "R1 rule 5: docs/design/cli.md:1787 (each key of [choices] with a merged value must have one of its choices) is falsified by the { from } pick rule; U1 did not report it · handed to the docs unit U6 as a DOCS FALSIFIED line; cli.md is already in U6 owns, so no widening",
+      "state": "closed"
+    }
+  ],
   "overrides": [],
   "run": {
     "worktree": ".worktrees/mac-adoption-engine",

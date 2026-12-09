@@ -101,6 +101,9 @@ type List struct {
 	// (detect --add, repo side).
 	Projects []projects.Project
 	Links    []Link
+	// Picks are the answers of the { from } choices of the new selection,
+	// which Plan writes to the values file with the other changes.
+	Picks []PickAnswer
 }
 
 // Skip is a member of a pack that add pack leaves out, and why: "hosts"
@@ -145,6 +148,9 @@ type PlanResult struct {
 	// a question is pending: the caller asks them, and plans again with the
 	// answers.
 	Pending []questions.Question
+	// Picks are the picks of the { from } choices of the new selection that
+	// need an answer (values.Pick.Missing), after the answers of List.Picks.
+	Picks []values.Pick
 	// MacMigrate: the plan is of mac migrate, which runs no sync. On a Mac
 	// with no manifest, FirstSetup is true, and Apply runs the first setup
 	// of the Mac (macos.FirstSetupFlag) in place of the sync.
@@ -376,6 +382,9 @@ func Plan(sd Side, l List, o Options) (*PlanResult, error) {
 			return p, err
 		}
 	}
+	if err := p.writePicks(sel, l.Picks, write); err != nil {
+		return p, err
+	}
 	if len(p.Pending) > 0 {
 		return p, nil
 	}
@@ -406,6 +415,8 @@ func Plan(sd Side, l List, o Options) (*PlanResult, error) {
 	if p.FirstSetup {
 		args = append(args, macos.FirstSetupFlag)
 	}
+	// A missing pick never stops a plan: the next sync stops on it (D16 b).
+	args = append(args, macos.NoPickFlag)
 	planned, _, pc := run(args, io.Discard, io.Discard)
 	if pc != fail.OK {
 		// Again, with the output, so the messages show.
@@ -447,6 +458,62 @@ func Plan(sd Side, l List, o Options) (*PlanResult, error) {
 	}
 	sort.Slice(p.Files, func(i, j int) bool { return p.Files[i].Path < p.Files[j].Path })
 	return p, nil
+}
+
+// writePicks examines the pick answers <answers> against the picks of the
+// selection <sel>, adds each one to p.Next and writes the temporary copy
+// again with <write>, and keeps in p.Picks the picks that still need an
+// answer. An empty answer removes a pick that the values file sets.
+func (p *PlanResult) writePicks(sel *Selected, answers []PickAnswer, write func() error) error {
+	picks := PicksOf(sel)
+	if err := CheckPicks(picks, answers); err != nil {
+		return err
+	}
+	var exprs []string
+	for _, ans := range answers {
+		path := strings.Split(ans.Key, ".")
+		i := slices.IndexFunc(picks, func(pk values.Pick) bool { return pk.Owner == ans.Tool && pk.Key == ans.Key })
+		picks[i].Tool = ans.Value
+		at := ".tools[" + q(ans.Tool) + "]"
+		for _, seg := range path {
+			at += "[" + q(seg) + "]"
+		}
+		if ans.Value != "" {
+			exprs = append(exprs, at+" = "+q(ans.Value))
+			p.Notes = append(p.Notes, "pick "+ans.Value+" for "+ans.Key+" of "+ans.Tool)
+			continue
+		}
+		var own any
+		if sel.User != nil {
+			own = sel.User.Get(ans.Tool)
+		}
+		for _, seg := range path {
+			o, ok := own.(*source.Obj)
+			if !ok {
+				own = nil
+				break
+			}
+			own = o.Get(seg)
+		}
+		if own != nil {
+			exprs = append(exprs, "del("+at+")")
+			p.Notes = append(p.Notes, "remove the pick of "+ans.Key+" of "+ans.Tool)
+		}
+	}
+	p.Picks = nil
+	for _, pk := range picks {
+		if pk.Missing() {
+			p.Picks = append(p.Picks, pk)
+		}
+	}
+	if len(exprs) == 0 {
+		return nil
+	}
+	var err error
+	if p.Next, err = EditTOML(p.Next, exprs); err != nil {
+		return err
+	}
+	return write()
 }
 
 // addProjects adds the change of repo.toml that adds the [projects.<name>]
@@ -1082,7 +1149,11 @@ func (pl *planner) item(it Item) error {
 			return problem(fail.Other, "a SetValue item names one tool", "")
 		}
 		t := it.Names[0]
-		pl.note(".tools["+q(t)+"]["+q(it.Key)+"] = "+q(it.Value), "set "+t+"."+it.Key)
+		at := ".tools[" + q(t) + "]"
+		for _, seg := range strings.Split(it.Key, ".") {
+			at += "[" + q(seg) + "]"
+		}
+		pl.note(at+" = "+q(it.Value), "set "+t+"."+it.Key)
 	default:
 		return problem(fail.Other, fmt.Sprintf("an unknown item kind %d", it.Kind), "")
 	}

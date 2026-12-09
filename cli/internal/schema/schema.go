@@ -622,8 +622,8 @@ func moved(t *source.Obj, prefix, shown string) []*fail.Error {
 
 // ToolKey tells if <key> is a key of the `[tools.<tool>]` table of
 // `tools.toml` by the catalog <idx>: env, files, or a question or a default
-// of the tool, or projects. A tool that the catalog does not have gives
-// false.
+// of the tool, projects, or the first segment of the key of a { from }
+// [choices] entry of the tool. A tool that the catalog does not have gives false.
 func ToolKey(idx *source.Index, tool, key string) bool {
 	m := idx.Manifests[tool]
 	if m == nil {
@@ -637,6 +637,12 @@ func ToolKey(idx *source.Index, tool, key string) bool {
 	}
 	for _, table := range []string{"questions", "defaults"} {
 		if t, ok := m.Raw.Get(table).(*source.Obj); ok && t.Has(key) {
+			return true
+		}
+	}
+	// A { from } choice can name a key that no default has.
+	for k := range source.ChoicesFrom(m.Raw) {
+		if first, _, _ := strings.Cut(k, "."); first == key {
 			return true
 		}
 	}

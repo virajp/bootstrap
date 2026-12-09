@@ -59,3 +59,27 @@ func TestChoicesMessages(t *testing.T) {
 		}
 	}
 }
+
+// A dotted list choice key names a value below a table of the tool.
+func TestMergeChoicesDotted(t *testing.T) {
+	idx := &source.Index{Names: []string{"a"}, Manifests: map[string]*source.Manifest{
+		"a": {Tool: "a", Raw: obj(map[string]any{
+			"defaults": map[string]any{"browser": map[string]any{"channel": ""}},
+			"choices":  map[string]any{"browser.channel": []any{"", "beta"}},
+		})},
+	}}
+	merge := func(user map[string]any) error {
+		_, err := Merge(Input{Index: idx, Selected: []string{"a"}, User: obj(map[string]any{"a": user}),
+			ShownRoot: "macos/tools", ShownValues: "macos.toml"})
+		return err
+	}
+	for _, ok := range []map[string]any{{}, {"browser": map[string]any{"channel": "beta"}}} {
+		if err := merge(ok); err != nil {
+			t.Errorf("Merge of %v: %v", ok, err)
+		}
+	}
+	want := `[tools.a] of macos.toml sets browser.channel to "rc", which is not one of its choices - the choices are "" and "beta"`
+	if err := merge(map[string]any{"browser": map[string]any{"channel": "rc"}}); err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("Merge = %v, want %q", err, want)
+	}
+}

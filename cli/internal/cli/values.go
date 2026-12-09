@@ -372,6 +372,8 @@ func (a *app) toolsGet(sd core.Side, k *valuesKey, raw, env *source.Obj, form st
 		ShownValues: k.shown,
 		Overrides:   sel.Over,
 		Derive:      repo.Derive(sd.Root, sd.Values, sel.Idx, a.stderr),
+		// A read command never stops on a missing pick (D19 d).
+		NoPickCheck: true,
 	})
 	if err != nil {
 		return a.logErr(err)

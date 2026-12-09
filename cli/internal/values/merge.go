@@ -2,6 +2,7 @@ package values
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -26,7 +27,31 @@ type Input struct {
 	// values of levels 1 and 2, and gives the values of level 3 of each tool
 	// (nil for a tool without a derive script).
 	Derive func(tools []string, base map[string]*source.Obj) (map[string]*source.Obj, error)
+	// NoPickCheck: Merge applies the pick rule of the { from } choices, but
+	// reports no pick problem (a missing or a wrong pick).
+	NoPickCheck bool
 }
+
+// Pick is the pick of one { from } choice of a selected tool.
+type Pick struct {
+	Owner string // The tool of the [choices] entry.
+	Key   string // The dotted choice key.
+	From  string // The from path.
+	// Tool is the pick: "" for none. A value that is not a string is its
+	// JSON text.
+	Tool string
+	// Candidates are the keys of the table at the from path that are names
+	// of selected tools, sorted.
+	Candidates []string
+}
+
+// Wrong tells if the pick is set to a tool that is not one of its
+// candidates.
+func (p Pick) Wrong() bool { return p.Tool != "" && !slices.Contains(p.Candidates, p.Tool) }
+
+// Missing tells if the pick needs an answer: it has no tool and 2 or more
+// candidates, or it is wrong.
+func (p Pick) Missing() bool { return (p.Tool == "" && len(p.Candidates) > 1) || p.Wrong() }
 
 // Result holds the merged values of the selected tools.
 type Result struct {
@@ -35,6 +60,9 @@ type Result struct {
 	// Derived holds the values of level 3 of each tool whose derive script
 	// gave a value, for config get (D35).
 	Derived map[string]*source.Obj
+	// Picks holds one pick for each { from } choice of each selected tool,
+	// sorted by owner, then key.
+	Picks []Pick
 }
 
 // Lines gives the `ctx<TAB><tool><TAB><json>` lines of `_se_values`, one for
@@ -440,13 +468,24 @@ func Merge(in Input) (*Result, error) {
 		}
 		mergedList = append(mergedList, merged{n: x.n, v: v})
 	}
-	for _, m := range mergedList {
+	selected := map[string]bool{}
+	for _, n := range names {
+		selected[n] = true
+	}
+	for i, m := range mergedList {
 		if m.bad != "" {
 			probs = append(probs, fail.New(fail.Usage, "%s", m.bad))
 			continue
 		}
 		probs = append(probs, choiceProblems(in, m.n, raw[m.n], m.v)...)
+		v, picks, bad := pickRule(in, m.n, raw[m.n], m.v, selected)
+		mergedList[i].v = v
+		res.Picks = append(res.Picks, picks...)
+		if !in.NoPickCheck {
+			probs = append(probs, bad...)
+		}
 	}
+	probs = append(probs, featureProblems(in, names, raw)...)
 	if len(probs) > 0 {
 		return nil, source.Problems(probs)
 	}
@@ -467,15 +506,143 @@ func choiceProblems(in Input, tool string, raw, v *source.Obj) []*fail.Error {
 	sort.Strings(keys)
 	var out []*fail.Error
 	for _, k := range keys {
-		if !v.Has(k) {
+		val := getpath(v, strings.Split(k, "."))
+		if val == nil {
 			continue
 		}
-		s, ok := v.Get(k).(string)
+		s, ok := val.(string)
 		if ok && slices.Contains(choices[k], s) {
 			continue
 		}
 		out = append(out, fail.New(fail.Usage, "[tools.%s] of %s sets %s to %s, which is not one of its choices - the choices are %s",
-			tool, in.ShownValues, k, source.JSON(v.Get(k)), source.ChoiceList(choices[k])))
+			tool, in.ShownValues, k, source.JSON(val), source.ChoiceList(choices[k])))
+	}
+	return out
+}
+
+// pickRule applies the pick rule to each { from } choice of <tool>, in key
+// order, on its merged values <v>: the candidates are the keys of the table
+// at the from path that are <selected> tools. A missing or empty value gets
+// "" with 0 candidates and the candidate with 1; with 2 or more it is a
+// problem. A value that is set and is not a candidate is a problem. It gives
+// the values, with the tables of the key path that a set value needs, the
+// picks and the problems.
+func pickRule(in Input, tool string, raw, v *source.Obj, selected map[string]bool) (*source.Obj, []Pick, []*fail.Error) {
+	from := source.ChoicesFrom(raw)
+	keys := make([]string, 0, len(from))
+	for k := range from {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var picks []Pick
+	var bad []*fail.Error
+	for _, k := range keys {
+		path := strings.Split(k, ".")
+		var cands []string
+		if t, ok := getpath(v, strings.Split(from[k], ".")).(*source.Obj); ok {
+			for _, c := range t.Keys() {
+				if selected[c] {
+					cands = append(cands, c)
+				}
+			}
+		}
+		sort.Strings(cands)
+		pick := Pick{Owner: tool, Key: k, From: from[k], Candidates: cands}
+		val := getpath(v, path)
+		s, isString := val.(string)
+		switch {
+		case val == nil || (isString && s == ""):
+			switch len(cands) {
+			case 0:
+				v = setPath(v, path, "")
+			case 1:
+				v = setPath(v, path, cands[0])
+				pick.Tool = cands[0]
+			default:
+				// With NoPickCheck the sync goes on with no pick: the
+				// templates see "", as with 0 candidates.
+				v = setPath(v, path, "")
+				bad = append(bad, fail.New(fail.Usage, "[tools.%s] of %s has no pick for %s - the candidates are %s - add %s = %s to [tools.%s]",
+					tool, in.ShownValues, k, source.ChoiceList(cands), tomlKey(path), source.JSON(cands[0]), tool))
+			}
+		case !isString:
+			pick.Tool = strings.TrimSpace(source.JSON(val))
+			bad = append(bad, wrongPick(in, tool, k, from[k], val, cands))
+		default:
+			pick.Tool = s
+			if !slices.Contains(cands, s) {
+				bad = append(bad, wrongPick(in, tool, k, from[k], val, cands))
+			}
+		}
+		picks = append(picks, pick)
+	}
+	return v, picks, bad
+}
+
+// wrongPick is the problem of a pick <val> of <key> of <tool> that is not one
+// of the candidates <cands> of <from>.
+func wrongPick(in Input, tool, key, from string, val any, cands []string) *fail.Error {
+	list := "none"
+	if len(cands) > 0 {
+		list = source.ChoiceList(cands)
+	}
+	return fail.New(fail.Usage, "[tools.%s] of %s sets %s to %s, which is not one of the tools that give %s - the candidates are %s",
+		tool, in.ShownValues, key, strings.TrimSpace(source.JSON(val)), from, list)
+}
+
+// bareKeyRe is the form of a bare TOML key.
+var bareKeyRe = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
+
+// tomlKey gives the dotted key <path> as a TOML key: each segment bare when
+// it can be, else quoted.
+func tomlKey(path []string) string {
+	segs := make([]string, len(path))
+	for i, p := range path {
+		segs[i] = p
+		if !bareKeyRe.MatchString(p) {
+			segs[i] = strings.TrimSpace(source.JSON(p))
+		}
+	}
+	return strings.Join(segs, ".")
+}
+
+// setPath gives a copy of <v> with <val> at <path>: each table of the path is
+// a copy, and a missing one is a new table.
+func setPath(v *source.Obj, path []string, val any) *source.Obj {
+	out := v.Clone()
+	if len(path) == 1 {
+		out.Set(path[0], val)
+		return out
+	}
+	next, ok := out.Get(path[0]).(*source.Obj)
+	if !ok {
+		next = source.NewObj()
+	}
+	out.Set(path[0], setPath(next, path[1:], val))
+	return out
+}
+
+// featureProblems gives a problem for each two { from } choices of the
+// selected tools <names> whose keys end in the same last segment.
+func featureProblems(in Input, names []string, raw map[string]*source.Obj) []*fail.Error {
+	first := map[string]string{}
+	var out []*fail.Error
+	for _, n := range names {
+		from := source.ChoicesFrom(raw[n])
+		keys := make([]string, 0, len(from))
+		for k := range from {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			seg := source.LastSegment(k)
+			where := fmt.Sprintf("%s/%s/tools.toml [choices] %s", in.ShownRoot, n, k)
+			if f, ok := first[seg]; ok {
+				out = append(out, fail.New(fail.Usage, "%s and %s end in the same segment %s - rename one", f, where, seg))
+				continue
+			}
+			first[seg] = where
+		}
 	}
 	return out
 }
