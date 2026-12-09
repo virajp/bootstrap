@@ -1,0 +1,15 @@
+# Security review: mac-adoption-engine (branch delta against main at 288614c)
+
+No vulnerabilities found with confidence 8 or higher.
+
+## What was checked
+
+- **Running the feature scripts** (`cli/internal/macos/scripts.go` `features()`, `cli/internal/scripts/scripts.go` `Runner.Feature`):
+  - The script name is `default-` plus the last segment of a `[choices]` key. That key comes from the clone's `tools.toml`, which is trusted. `ChoicesMessages` in `cli/internal/source/check.go` limits the segment to `[a-z0-9][a-z0-9-]*`, so it cannot carry `/` or `..`.
+  - The picked tool runs only when it is one of the candidates (`slices.Contains(p.Candidates, p.Tool)`). A pick in `macos.toml` therefore cannot name an arbitrary tool or path.
+  - Values reach the script as JSON on the existing input channel, never as shell text or as arguments.
+  - The script's stdout is read as JSON into warnings, errors and restart strings, which are only printed. Nothing in that output is run, used as a path or written to a file.
+- **Template rendering** (`cli/internal/misegen/generate.go`, `templates.go`, `values.Packages`): the templates come from the trusted clone. The new `.packages` context is built from the clone's `[mise.bootstrap.packages]` and the owner's overrides. `HOME` and `USER` come from the environment, which is trusted. No file that the sync writes has a path built from a value.
+- **An override that changes a string package or tool to a table**: this changes only the TOML structure written into the owner's own `conf.d`. The existing check still refuses a path that no selected tool has.
+- **The `--no-pick-check` flag**: CLI flags are trusted. The flag only hides pick problems in the report, and the candidate check still guards the script run.
+- **The other files** (`cli`, `core`, `repo`, `report`, `schema`, `values`): no new command run, no file path built from untrusted input, no deserialization of untrusted data and no logging of secrets.

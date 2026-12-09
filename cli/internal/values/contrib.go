@@ -87,6 +87,10 @@ func renderMerge(in Input) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
+	getenv := in.Getenv
+	if getenv == nil {
+		getenv = os.Getenv
+	}
 	rendered := map[string]*source.Obj{}
 	var probs []*fail.Error
 	for _, t := range r1.Tools {
@@ -101,8 +105,8 @@ func renderMerge(in Input) (*Result, error) {
 			probs = append(probs, fail.New(fail.Usage, "%scannot build the context of the render", at))
 			continue
 		}
-		ctx := map[string]any{"config": config, "env": renderEnv()}
-		pkgs, err := Packages(m.Raw, ctx, in.MiseOverrides)
+		ctx := map[string]any{"config": config, "env": renderEnv(getenv)}
+		pkgs, err := Packages(m.Raw, ctx, in.MiseOverrides, getenv)
 		if err != nil {
 			probs = append(probs, fail.New(fail.Usage, "%s[mise.bootstrap.packages] %s", at, err))
 			continue
@@ -110,7 +114,7 @@ func renderMerge(in Input) (*Result, error) {
 		ctx["packages"] = pkgs
 		out := source.NewObj()
 		for _, owner := range c.Keys() {
-			v, msgs := renderValue(c.Get(owner), ctx, nil)
+			v, msgs := renderValue(c.Get(owner), ctx, getenv, nil)
 			for _, msg := range msgs {
 				probs = append(probs, fail.New(fail.Usage, "%s[contributes.%s] %s", at, owner, msg))
 			}
@@ -128,9 +132,9 @@ func renderMerge(in Input) (*Result, error) {
 	return mergePass(second, pass{contribs: rendered})
 }
 
-// renderEnv is the .env of a render: HOME and USER.
-func renderEnv() map[string]any {
-	return map[string]any{"HOME": os.Getenv("HOME"), "USER": os.Getenv("USER")}
+// renderEnv is the .env of a render: HOME and USER of <getenv>.
+func renderEnv(getenv func(string) string) map[string]any {
+	return map[string]any{"HOME": getenv("HOME"), "USER": getenv("USER")}
 }
 
 // toTemplate gives <v> with the types of a template context.
@@ -143,8 +147,9 @@ func toTemplate(v any) (any, error) {
 
 // render renders the template <s> with <ctx>, as misegen renders a
 // tools.toml: a missing key gives "<no value>", which is an error here.
-func render(s string, ctx any) (string, error) {
-	out, err := tmpl.Render("contribution", []byte(s), ctx, &tmpl.Options{MissingKey: "default"})
+// env.Getenv reads <getenv>.
+func render(s string, ctx any, getenv func(string) string) (string, error) {
+	out, err := tmpl.Render("contribution", []byte(s), ctx, &tmpl.Options{MissingKey: "default", Env: getenv})
 	if err != nil {
 		return "", fmt.Errorf("%s", tmpl.Message(err))
 	}
@@ -158,13 +163,13 @@ func render(s string, ctx any) (string, error) {
 // <path> is the key path of <v>; a list item is <key>[<i>]. It gives the
 // rendered value and a "<path>: cannot render: <reason>" message for each
 // string whose render fails.
-func renderValue(v any, ctx any, path []string) (any, []string) {
+func renderValue(v any, ctx any, getenv func(string) string, path []string) (any, []string) {
 	switch x := v.(type) {
 	case string:
 		if !isTemplate(x) {
 			return x, nil
 		}
-		s, err := render(x, ctx)
+		s, err := render(x, ctx, getenv)
 		if err != nil {
 			return x, []string{fmt.Sprintf("%s: cannot render: %s", strings.Join(path, "."), err)}
 		}
@@ -173,7 +178,7 @@ func renderValue(v any, ctx any, path []string) (any, []string) {
 		out := source.NewObj()
 		var msgs []string
 		for _, k := range x.Keys() {
-			e, m := renderValue(x.Get(k), ctx, append(append([]string(nil), path...), k))
+			e, m := renderValue(x.Get(k), ctx, getenv, append(append([]string(nil), path...), k))
 			out.Set(k, e)
 			msgs = append(msgs, m...)
 		}
@@ -186,7 +191,7 @@ func renderValue(v any, ctx any, path []string) (any, []string) {
 			if len(p) > 0 {
 				p[len(p)-1] += "[" + strconv.Itoa(i) + "]"
 			}
-			r, m := renderValue(e, ctx, p)
+			r, m := renderValue(e, ctx, getenv, p)
 			out[i] = r
 			msgs = append(msgs, m...)
 		}
@@ -201,9 +206,10 @@ func renderValue(v any, ctx any, path []string) (any, []string) {
 // [overrides.mise] table <over> at bootstrap.packages.<key> (D5: a table
 // over a string makes the string { version = <string> }, then the tables
 // merge; any other override replaces the value). A value is a string or a
-// table, with the types of a template context. The error names the key
-// whose render fails.
-func Packages(raw *source.Obj, ctx map[string]any, over *source.Obj) (map[string]any, error) {
+// table, with the types of a template context. env.Getenv of a key reads
+// <getenv> (nil: the process environment). The error names the key whose
+// render fails.
+func Packages(raw *source.Obj, ctx map[string]any, over *source.Obj, getenv func(string) string) (map[string]any, error) {
 	out := map[string]any{}
 	pkgs, ok := getpath(raw, []string{"mise", "bootstrap", "packages"}).(*source.Obj)
 	if !ok {
@@ -216,7 +222,7 @@ func Packages(raw *source.Obj, ctx map[string]any, over *source.Obj) (map[string
 	for _, k := range pkgs.Keys() {
 		key := k
 		if isTemplate(k) {
-			s, err := render(k, ctx)
+			s, err := render(k, ctx, getenv)
 			if err != nil {
 				return nil, fmt.Errorf("%s: cannot render: %s", k, err)
 			}

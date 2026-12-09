@@ -375,6 +375,7 @@ func (a *app) toolsGet(sd core.Side, k *valuesKey, raw, env *source.Obj, form st
 		// A read command never stops on a missing pick (D19 d).
 		NoPickCheck:   true,
 		MiseOverrides: values.MiseOverridesOf(raw),
+		Getenv:        a.getenv,
 	})
 	if err != nil {
 		return a.logErr(err)

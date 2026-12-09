@@ -34,6 +34,10 @@ type Input struct {
 	// when there is none. The render of a contribution reads its
 	// bootstrap.packages (D10).
 	MiseOverrides *source.Obj
+	// Getenv reads HOME and USER of .env and each env.Getenv of a
+	// contribution render, as misegen reads them. Nil reads the process
+	// environment.
+	Getenv func(string) string
 }
 
 // Pick is the pick of one { from } choice of a selected tool.
@@ -509,9 +513,12 @@ func mergePass(in Input, ps pass) (*Result, error) {
 		if !ps.first {
 			probs = append(probs, choiceProblems(in, m.n, raw[m.n], m.v)...)
 		}
-		v, picks, bad := pickRule(in, m.n, raw[m.n], m.v, selected)
+		v, picks, bad, hard := pickRule(in, m.n, raw[m.n], m.v, selected)
 		mergedList[i].v = v
 		res.Picks = append(res.Picks, picks...)
+		if !ps.first {
+			probs = append(probs, hard...)
+		}
 		if !in.NoPickCheck && !ps.first {
 			probs = append(probs, bad...)
 		}
@@ -559,8 +566,10 @@ func choiceProblems(in Input, tool string, raw, v *source.Obj) []*fail.Error {
 // "" with 0 candidates and the candidate with 1; with 2 or more it is a
 // problem. A value that is set and is not a candidate is a problem. It gives
 // the values, with the tables of the key path that a set value needs, the
-// picks and the problems.
-func pickRule(in Input, tool string, raw, v *source.Obj, selected map[string]bool) (*source.Obj, []Pick, []*fail.Error) {
+// picks and the problems. It also gives a hard problem, which NoPickCheck
+// does not hide, for each choice key with a value that is not a table at a
+// parent segment: the rule never replaces that value.
+func pickRule(in Input, tool string, raw, v *source.Obj, selected map[string]bool) (*source.Obj, []Pick, []*fail.Error, []*fail.Error) {
 	from := source.ChoicesFrom(raw)
 	keys := make([]string, 0, len(from))
 	for k := range from {
@@ -568,9 +577,14 @@ func pickRule(in Input, tool string, raw, v *source.Obj, selected map[string]boo
 	}
 	sort.Strings(keys)
 	var picks []Pick
-	var bad []*fail.Error
+	var bad, hard []*fail.Error
 	for _, k := range keys {
 		path := strings.Split(k, ".")
+		if at, val, ok := nonTableParent(v, path); !ok {
+			hard = append(hard, fail.New(fail.Usage, "the values of %s set %s to %s, which is not a table - the [choices] key %s needs a table there",
+				tool, tomlKey(at), strings.TrimSpace(source.JSON(val)), k))
+			continue
+		}
 		var cands []string
 		if t, ok := getpath(v, strings.Split(from[k], ".")).(*source.Obj); ok {
 			for _, c := range t.Keys() {
@@ -609,7 +623,26 @@ func pickRule(in Input, tool string, raw, v *source.Obj, selected map[string]boo
 		}
 		picks = append(picks, pick)
 	}
-	return v, picks, bad
+	return v, picks, bad, hard
+}
+
+// nonTableParent finds the first parent segment of <path> in <v> whose value
+// is set and is not a table. It gives that key path and its value, and false;
+// true when each parent is a table or missing.
+func nonTableParent(v *source.Obj, path []string) ([]string, any, bool) {
+	cur := v
+	for i := 0; i < len(path)-1; i++ {
+		e := cur.Get(path[i])
+		if e == nil {
+			return nil, nil, true
+		}
+		t, ok := e.(*source.Obj)
+		if !ok {
+			return path[:i+1], e, false
+		}
+		cur = t
+	}
+	return nil, nil, true
 }
 
 // wrongPick is the problem of a pick <val> of <key> of <tool> that is not one
@@ -640,7 +673,9 @@ func tomlKey(path []string) string {
 }
 
 // setPath gives a copy of <v> with <val> at <path>: each table of the path is
-// a copy, and a missing one is a new table.
+// a copy, and a missing one is a new table. pickRule calls it only when no
+// parent segment of <path> holds a value that is not a table
+// (nonTableParent).
 func setPath(v *source.Obj, path []string, val any) *source.Obj {
 	out := v.Clone()
 	if len(path) == 1 {

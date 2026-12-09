@@ -28,6 +28,7 @@ func (s *state) toolValues() fail.Code {
 		// The [overrides.mise] table of tools.toml, for .packages of a
 		// contribution render (D10).
 		MiseOverrides: values.MiseOverridesOf(s.vals.Raw),
+		Getenv:        s.getenv,
 	})
 	if err != nil {
 		return s.logAll(err)

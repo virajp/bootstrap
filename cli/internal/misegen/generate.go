@@ -350,26 +350,31 @@ func (g *Generator) Render(tool, confd string) ([]string, error) {
 // .config is its values, .all the values of each tool, and .packages the
 // packages of the tool with the [overrides.mise] of the values file
 // (values.Packages), so a [contributes] template that reads .packages
-// renders here too (D16 e).
-func (g *Generator) toolContext(tool string) func(all map[string]any) map[string]any {
-	return func(all map[string]any) map[string]any {
+// renders here too (D16 e). The error names the package key that cannot
+// render.
+func (g *Generator) toolContext(tool string) func(all map[string]any) (map[string]any, error) {
+	return func(all map[string]any) (map[string]any, error) {
 		cfg := all[tool]
 		if cfg == nil || cfg == false {
 			cfg = map[string]any{}
 		}
 		ctx := map[string]any{"config": cfg, "all": all}
-		ctx["packages"] = g.packages(tool, map[string]any{
+		pkgs, err := g.packages(tool, map[string]any{
 			"config": cfg, "all": all,
 			"env": map[string]any{"HOME": g.getenv("HOME"), "USER": g.getenv("USER")},
 		})
-		return ctx
+		if err != nil {
+			return nil, err
+		}
+		ctx["packages"] = pkgs
+		return ctx, nil
 	}
 }
 
 // packages gives the .packages of the render of the tools.toml of <tool>,
-// its package keys rendered with <ctx>. A key that cannot render gives no
-// map: the render of the file reports it.
-func (g *Generator) packages(tool string, ctx map[string]any) map[string]any {
+// its package keys rendered with <ctx>. The error is a package key that
+// cannot render: "[mise.bootstrap.packages] <key>: cannot render: <reason>".
+func (g *Generator) packages(tool string, ctx map[string]any) (map[string]any, error) {
 	var raw *source.Obj
 	if g.Index != nil && g.Index.Manifests[tool] != nil {
 		raw = g.Index.Manifests[tool].Raw
@@ -377,17 +382,17 @@ func (g *Generator) packages(tool string, ctx map[string]any) map[string]any {
 		raw = r
 	}
 	if raw == nil {
-		return map[string]any{}
+		return map[string]any{}, nil
 	}
 	var over *source.Obj
 	if g.Values != "" {
 		over = values.MiseOverridesFile(g.Values)
 	}
-	pkgs, err := values.Packages(raw, ctx, over)
+	pkgs, err := values.Packages(raw, ctx, over, g.getenv)
 	if err != nil {
-		return map[string]any{}
+		return nil, fmt.Errorf("[mise.bootstrap.packages] %s", err)
 	}
-	return pkgs
+	return pkgs, nil
 }
 
 // OwnConfig is `_se_mise_own_config`, only on the macos side: it generates
@@ -430,14 +435,14 @@ func (g *Generator) OwnConfig(confd string, tools []string) ([]string, error) {
 	for _, t := range strings.Split(list, " ") {
 		keep[t] = true
 	}
-	src, err := g.read(g.Values, MacosValues, own, func(all map[string]any) map[string]any {
+	src, err := g.read(g.Values, MacosValues, own, func(all map[string]any) (map[string]any, error) {
 		some := map[string]any{}
 		for k, v := range all {
 			if keep[k] {
 				some[k] = v
 			}
 		}
-		return map[string]any{"all": some}
+		return map[string]any{"all": some}, nil
 	})
 	if err != nil {
 		return nil, err
@@ -462,9 +467,10 @@ func hasKey(m map[string]any, k string) bool {
 // <file>: <file> itself, or a temp copy, rendered with the template engine,
 // when it holds `<%`. <shown> names <file> in a message, and <name> names the
 // temp files. <build> builds the context from the merged values; .env is added
-// to it. The error (code 2) is a render that fails, a copy that is not valid
-// TOML, or a copy with other key paths than <file>.
-func (g *Generator) read(file, shown, name string, build func(all map[string]any) map[string]any) (string, error) {
+// to it. The error (code 2) is a context that <build> cannot build, a render
+// that fails, a copy that is not valid TOML, or a copy with other key paths
+// than <file>.
+func (g *Generator) read(file, shown, name string, build func(all map[string]any) (map[string]any, error)) (string, error) {
 	raw, err := os.ReadFile(file)
 	if err != nil || !bytes.Contains(raw, []byte("<%")) {
 		// grep fails on a file that it cannot read: the caller reads it.
@@ -479,7 +485,10 @@ func (g *Generator) read(file, shown, name string, build func(all map[string]any
 		}
 		all = m
 	}
-	ctx := build(all)
+	ctx, err := build(all)
+	if err != nil {
+		return "", usage("%s: %s", shown, err)
+	}
 	ctx["env"] = map[string]any{"HOME": g.getenv("HOME"), "USER": g.getenv("USER")}
 	copyPath := filepath.Join(g.work, name+".toml")
 	// `--missing-key default`: `required` must see a key that is missing.

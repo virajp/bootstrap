@@ -150,3 +150,39 @@ func TestMergeContributionConflict(t *testing.T) {
 		}
 	}
 }
+
+// The render reads .env and env.Getenv through Input.Getenv, as misegen
+// does with its Getenv.
+func TestMergeContributionGetenv(t *testing.T) {
+	idx := contribIndex(map[string]any{
+		"contributes": map[string]any{"o": map[string]any{"path": `<% .env.HOME %>-<% .env.USER %>-<% env.Getenv "T_VAR" %>`}},
+	})
+	env := map[string]string{"HOME": "/h", "USER": "u", "T_VAR": "v"}
+	res, err := Merge(Input{Index: idx, Selected: []string{"o", "c"}, User: source.NewObj(), ShownRoot: "macos/tools", ShownValues: "macos.toml",
+		Getenv: func(n string) string { return env[n] }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := res.Values["o"].Get("path"); got != "/h-u-v" {
+		t.Errorf("path %v, want /h-u-v", got)
+	}
+}
+
+// A { from } choice whose parent segment holds a value that is not a table
+// is a code-2 problem, also with NoPickCheck: the pick rule never replaces
+// that value.
+func TestPickRuleNonTableParent(t *testing.T) {
+	idx := &source.Index{Names: []string{"o"}, Manifests: map[string]*source.Manifest{
+		"o": {Tool: "o", Raw: obj(map[string]any{
+			"defaults": map[string]any{"defaults": "x", "features": map[string]any{}},
+			"choices":  map[string]any{"defaults.features.f": map[string]any{"from": "features.f"}},
+		})},
+	}}
+	for _, noPick := range []bool{false, true} {
+		_, err := Merge(Input{Index: idx, Selected: []string{"o"}, User: source.NewObj(), ShownRoot: "macos/tools", ShownValues: "macos.toml", NoPickCheck: noPick})
+		const want = `the values of o set defaults to "x", which is not a table - the [choices] key defaults.features.f needs a table there`
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("NoPickCheck %v: error %v, want %q", noPick, err, want)
+		}
+	}
+}

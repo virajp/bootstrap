@@ -1,0 +1,60 @@
+```json
+[
+  {
+    "file": "cli/internal/core/plan.go",
+    "line": 488,
+    "summary": "A write command can report a wrong pick as fixed, or as just unset, when the value doesn't come from the user's own [tools.<tool>] table. `writePicks` only deletes a pick it finds in `sel.User`, and it only writes answers to `.tools[...]`. A wrong pick that comes from `[overrides.tools.<tool>]` (repo), from `<values>.overrides.toml` (Mac), from the owner's `[defaults]` or from a contribution is never removed, and an answer written to [tools] is masked by the override. Even so, `picks[i].Tool = ans.Value` makes `p.Picks` say the pick is fine or merely missing. Fix: look up the layer the value actually comes from (overrides, defaults, user) and say so, or keep it in `p.Picks` as wrong when the change can't fix it.",
+    "failure_scenario": "Mac: macos.overrides.toml sets [tools.mise.defaults.features] ssh-agent = \"1password\" and 1password is removed. `mac remove tool 1password --yes` → askPicks sends {Value:\"\"} → own == nil so nothing is deleted → p.Picks shows 'has no pick - run config set ...'. The user runs config set, which writes [tools] and is overridden again. Every later `mac sync` exits 2 with the wrong-pick error.",
+    "severity": "important"
+  },
+  {
+    "file": "cli/internal/core/answers.go",
+    "line": 103,
+    "summary": "The pick questions and no-pick lines can disagree with the picks the real sync enforces. `PicksOf` merges with no `Derive` and no `MiseOverrides`. The sync (macos `toolValues` and repo `context.go`) merges with both, and it applies the pick rule to values that include derived (level 3) values and contributions rendered with the package overrides. Fix: pass the same `Derive` (or the derived values) and `MiseOverrides` into `PicksOf`, so the picks a write command asks about match the ones the next sync checks.",
+    "failure_scenario": "The table at a { from } path, or part of it, comes from a tool's derive script. PicksOf sees 0 or 1 candidates, so `add tool` asks nothing and prints no config-set line. The sync inside Apply passes with --no-pick-check. The next plain `mac sync` finds 2 candidates and stops with code 2.",
+    "severity": "important"
+  },
+  {
+    "file": "cli/internal/core/apply.go",
+    "line": 129,
+    "summary": "Apply keeps the new values file after a sync that failed for a reason other than a feature script. `onlyFeatureErrors` is true whenever a feature result exists and no outcome has Kind Failed. But in `macos.run`, `recordCommit` fails after `features()` with fail.Other and records no Failed outcome. Fix: have the sync report whether a non-feature failure happened (for example a Failed outcome for the recordCommit failure), or check that the code came only from the feature-error branch.",
+    "failure_scenario": "A default-<feature> script prints an error, then recordCommit cannot write bootstrap_commit. The sync returns fail.Other, onlyFeatureErrors returns true, and the values file stays even though the sync failed to finish.",
+    "severity": "nit"
+  },
+  {
+    "file": "cli/internal/values/contrib.go",
+    "line": 141,
+    "summary": "A contribution can render to different values in the merge and in misegen. In the merge, `.env` comes from `os.Getenv` (`renderEnv`), and `render` passes no `Env` option, so `env.Getenv` reads the process environment. misegen renders the same tools.toml with `g.getenv` (`toolContext` and `read` with `Env: g.getenv`). Fix: thread a getenv function through `values.Input` and use it for both `.env` and `tmpl.Options.Env`.",
+    "failure_scenario": "A caller that sets HOME/USER through Generator.Getenv rather than the process environment (as tests and the Mac state do) gets a contribution rendered with one HOME in the values and another in the mise render check.",
+    "severity": "nit"
+  },
+  {
+    "file": "cli/internal/misegen/generate.go",
+    "line": 355,
+    "summary": "When a package key fails to render, the user sees a misleading error. `Generator.packages` drops the `values.Packages` error and returns an empty map, so a [contributes] template that reads `.packages.<key>` renders `<no value>`, and `read` reports 'an expression has no value - a key is missing'. Fix: return the Packages error and report it with the tools.toml path, as `renderMerge` does ('[mise.bootstrap.packages] <key>: cannot render').",
+    "failure_scenario": "A templated package key refers to a missing .config key, and a contribution reads .packages. The mise render fails with 'a key is missing' on the contribution line, not on the package key that broke.",
+    "severity": "nit"
+  },
+  {
+    "file": "cli/internal/core/plan.go",
+    "line": 499,
+    "summary": "Removing a pick leaves empty tables in the user's values file. `writePicks` uses `del(.tools[t][seg1][seg2][leaf])` and never prunes the parent tables, unlike the item path, which adds `del(.tools | select(length == 0))`. Fix: after the delete, remove the parent tables of the path that are now empty.",
+    "failure_scenario": "The user's only key under [tools.mise] is defaults.features.ssh-agent = \"x\", and it becomes a wrong pick. A non-interactive add removes it, and macos.toml ends up with an empty [tools.mise.defaults.features] table.",
+    "severity": "nit"
+  },
+  {
+    "file": "cli/internal/values/merge.go",
+    "line": 645,
+    "summary": "Applying a pick can silently overwrite a user value. `setPath` swaps any part of the dotted path that isn't a table for a new table, so a merged value that is a string or list at a parent segment is lost when the pick rule writes \"\" or the single candidate. Fix: when a parent segment is set and isn't a table, report a problem rather than replacing it.",
+    "failure_scenario": "A tool's merged values have defaults = \"x\" (a string) and a { from } choice key defaults.features.ssh-agent with 1 candidate. The pick rule replaces defaults with {features:{ssh-agent:<cand>}}, and templates that read .config.defaults get a table with no error.",
+    "severity": "nit"
+  },
+  {
+    "file": "cli/internal/cli/init.go",
+    "line": 143,
+    "summary": "Warnings from the re-plan after the pick answers are never shown. The first plan prints `p.Warnings` before it checks the error. The second `plan()` call, made after `askPicks`, skips both the warnings and that order, so a warning that only the new plan has, or one that comes with its error, is dropped. Fix: print `p.Warnings` after the re-plan too, before checking `err`.",
+    "failure_scenario": "A pick answer changes the selection's values, and the re-plan emits a new warning or fails with a warning attached. The user sees only the error, or nothing at all.",
+    "severity": "nit"
+  }
+]
+```

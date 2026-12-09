@@ -53,3 +53,19 @@ func TestRenderContributionPackages(t *testing.T) {
 		}
 	}
 }
+
+// A package key that cannot render names the key, as the merge does.
+func TestRenderContributionPackagesError(t *testing.T) {
+	bad := strings.Replace(ctxTool, `"brew-cask:x<% with .config.channel %>@<% . %><% end %>"`, `"brew-cask:x<% .config.nope %>"`, 1)
+	idx := openClone(t, source.Macos, map[string]string{"m/tools.toml": bad})
+	vals := filepath.Join(t.TempDir(), "macos.toml")
+	writeFile(t, vals, "format = 2\n")
+	all := source.FromMap(map[string]any{"m": map[string]any{"channel": "beta"}}).(*source.Obj)
+	g := &Generator{Side: source.Macos, ToolsDir: idx.Source.ToolsDir(), Shown: "macos/tools", Values: vals, ValuesShown: "macos.toml", Index: idx, Tools: []string{"m"}, All: all}
+	defer func() { _ = g.Close() }()
+	_, err := g.Render("m", t.TempDir())
+	const want = "macos/tools/m/tools.toml: [mise.bootstrap.packages] brew-cask:x<% .config.nope %>: cannot render: an expression has no value - a key is missing"
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("error %v, want %q", err, want)
+	}
+}

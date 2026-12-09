@@ -570,6 +570,7 @@ func (s *state) toolValues() fail.Code {
 		// The [overrides.mise] table of macos.toml, for .packages of a
 		// contribution render (D10).
 		MiseOverrides: values.MiseOverridesFile(s.valFile),
+		Getenv:        s.getenv,
 	})
 	if err != nil {
 		return s.logAll(err)
