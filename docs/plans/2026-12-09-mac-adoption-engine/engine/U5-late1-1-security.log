@@ -1,0 +1,23 @@
+# Security review: mac-adoption-engine (vs main)
+
+No vulnerabilities found with high confidence.
+
+Everything that reaches a sensitive operation in this diff comes from inputs the owner writes: the `tools.toml` files in the clone, `macos.toml` and the `.config/bootstrap` values, environment variables, CLI flags, and the interactive prompt.
+
+What was checked, and why each area is safe:
+
+- **Running the `default-<feature>` scripts** (`cli/internal/macos/scripts.go`, `features()`):
+  - The script name is `"default-" + LastSegment(p.Key)`. `ChoicesMessages` (`cli/internal/source/check.go:696`) requires the last key segment to match `[a-z0-9][a-z0-9-]*`, so it cannot contain `/` or `..`.
+  - A script runs only when `p.Tool` is in `p.Candidates`, which are the selected tools.
+  - The script runs as `bash <path>` through the existing runner. The values go in as JSON on stdin, and nothing is put into a shell string.
+- **Reading a script's result** (`cli/internal/scripts/scripts.go`, `Feature`):
+  - Stdout is decoded as strict JSON, with a check of the keys and types (`warnings`, `errors`, `restart`).
+  - The errors and stderr go only to the report or the terminal. They never reach a command or a file path.
+- **Template rendering** (`cli/internal/values/contrib.go`, `cli/internal/misegen/generate.go`, `cli/internal/misegen/templates.go`):
+  - Only template strings from the clone's `tools.toml` are rendered: the contribution strings and the `bootstrap.packages` keys.
+  - The values are passed in as context data and never become part of the template text, so there is no second-order template injection.
+  - The temp copies are written to the engine's work directory, under fixed names that come from the selected tools.
+- **The interactive pick questions** (`cli/internal/cli/select.go`, `askPicks`):
+  - An answer is accepted only when it exactly matches a candidate or is empty.
+  - The suggested `config set` line is only printed. It is never run.
+- **Secrets exposure:** the context exposes only `HOME` and `USER` as `.env`, the same as before. The feature scripts send stderr to the terminal, as the existing derive and after scripts do. No new logging of values was added.

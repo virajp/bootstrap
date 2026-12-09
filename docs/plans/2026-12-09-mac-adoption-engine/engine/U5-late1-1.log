@@ -1,0 +1,36 @@
+```json
+[
+  {
+    "file": "cli/internal/cli/select.go",
+    "line": 249,
+    "summary": "`detect --add` can report \"No tool to add\" and exit 0 while a derive script or pick merge is failing, and the user is never told. The error from `core.PicksOf` is dropped with `_`, and `PicksOf` sends the derive script's output to `io.Discard`. The comment above it says \"the sync reports its problems\", but this branch returns `fail.OK` before any sync or `finish` runs. Fix: when `PicksOf` returns an error, pass it to `a.logErr` and return that code, or call `a.finish` so the plan reports it.",
+    "failure_scenario": "A Mac with no new tools and a `{ from }` choice whose derive script exits non-zero. `bootstrap mac detect --add` makes `PicksOf` return (nil, err), the error is ignored, `ContainsFunc` is false, and the command prints \"No tool to add\" and exits 0. The broken script and the unanswered pick go unreported.",
+    "severity": "pre_existing"
+  },
+  {
+    "file": "cli/internal/cli/select.go",
+    "line": 253,
+    "summary": "With `--add` and a missing pick, the derive scripts run twice: once in `core.PicksOf` to find the missing pick, and again when `a.finish` builds the plan, which makes a new `pickMerge` (plan.go:479). This breaks D15 (h), \"the derive scripts run once\", and goes against the rejected option \"a second read of the contributions in detect\". Fix: pass the picks already computed, or the `pickMerge`, to `finish`, or let `finish` decide alone whether a pick needs an answer.",
+    "failure_scenario": "`bootstrap mac detect --add` with no offers and one missing pick. Every derive script runs in `PicksOf`, then runs again in the plan's pick merge. A slow or side-effecting derive script costs twice, and the two runs can disagree on the candidates.",
+    "severity": "pre_existing"
+  },
+  {
+    "file": "cli/internal/cli/select.go",
+    "line": 246,
+    "summary": "The fix stops a plain `detect` from running derive scripts, but no test was added that fails without it. The current `grammar_test.go` cases for `run(\"detect\")` only check for \"No tool to add\" and exit 0, and would also pass with the old code that ran derive. Fix: add a test where a plain `detect` with a `{ from }` choice records whether its derive script ran (for example a marker file) and asserts it did not.",
+    "failure_scenario": "User-level ~/.claude/CLAUDE.md, \"Goal-Driven Execution\": \"'Fix the bug' → write a test that reproduces it, then make it pass\". Commit 742cf4a is a `fix:` that only changes cli/internal/cli/select.go, with no test, so the regression can come back unnoticed.",
+    "severity": "nit"
+  },
+  {
+    "file": "docs/plans/2026-12-09-mac-adoption-engine/index.json",
+    "line": 194,
+    "summary": "U5, the review unit, is marked `green` with range `ef0938c..df1f591`. The two later U1 fixes (c38ee59 and 742cf4a) fall outside that range, so the plan records code as reviewed that no review row covers. Fix: extend U5's range to 742cf4a, or record this review as a new round over `df1f591..742cf4a`.",
+    "failure_scenario": "Plan bookkeeping shows U5 as a green review up to df1f591 while U1 points at 742cf4a. A reader of the plan assumes the change to the pick branch of `detect` was reviewed when it was not.",
+    "severity": "nit"
+  }
+]
+```
+
+I found no new bug in the code change. In `cli/internal/cli/select.go` (around lines 245–253), moving the `!o.add` return above `core.PicksOf` does what the commit says: a plain `detect` with no offers and no projects now skips the derive scripts. The `--add` path behaves as before. The change also applies to repo-side `detect`, not only `mac detect`; that looks intended, since the new comment is general.
+
+The two `pre_existing` findings are about the `--add` path this change leaves in place.

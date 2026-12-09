@@ -31,6 +31,10 @@ func TestPick(t *testing.T) {
 		{"pick: remove tool keeps the wrong pick of the overrides file", casePickRemoveOverride},
 		{"pick: add tool keeps the empty pick of the overrides file", casePickAddOverrideEmpty},
 		{"pick: add tool on a terminal writes the answer", casePickAnswer},
+		{"pick: a plain detect runs no derive script", casePickDetectPlain},
+		{"pick: detect --add runs the derive scripts once for the picks", casePickDetectOnce},
+		{"pick: detect --add reports a derive script that fails", casePickDetectDeriveFails},
+		{"pick: detect --add with each pick set ends with No tool to add", casePickDetectSet},
 	}
 	for _, tc := range cases {
 		runCase(t, tc.name, tc.body)
@@ -283,4 +287,90 @@ func (c *mcase) macTerm(answers [][2]string, args ...string) {
 	if err != nil {
 		c.rc = cmd.ProcessState.ExitCode()
 	}
+}
+
+// pickDerive is pickTools, with a derive script of pickowner that appends a
+// line to the marker file <marker> and exits with <code>.
+func pickDerive(marker string, code int) func(c *mcase) {
+	return func(c *mcase) {
+		pickTools(c)
+		script := filepath.Join(c.work, "tools", "pickowner", "scripts", "derive")
+		c.write(script, harness.Lines("#!/bin/sh", "cat > /dev/null", "echo ran >> '"+marker+"'",
+			fmt.Sprintf("[ %d = 0 ] || { echo 'derive broke' >&2; exit %d; }", code, code), "echo '{}'"))
+		c.chmod(script, 0o755)
+	}
+}
+
+// noPackages: a fake mise with no installed tool for the package scan of
+// mac detect, and no brew and no mas, so detect offers nothing.
+func (c *mcase) noPackages() {
+	fake := c.dir + "/fake/.local/bin"
+	c.write(fake+"/mise", harness.Lines("#!/bin/sh",
+		`if [ "$1" = ls ]; then echo '{}'; exit 0; fi`,
+		"exec '"+harness.RealMise+`' "$@"`))
+	c.chmod(fake+"/mise", 0o755)
+	c.setEnv("PATH=" + fake + ":/usr/bin:/bin")
+}
+
+// runs gives the number of lines of the marker file <marker>.
+func runs(marker string) int {
+	return strings.Count(harness.ReadFile(marker), "ran\n")
+}
+
+// A plain detect reads no pick, so it runs no derive script; detect --add
+// goes on to the picks and runs them (D15 c).
+func casePickDetectPlain(c *mcase) {
+	marker := filepath.Join(c.dir, "derive-runs")
+	c.useConfig("ok")
+	c.caseTree(pickDerive(marker, 0))
+	c.pickValues([]string{"pa", "pb"})
+	c.noPackages()
+	c.mac("detect", "--no-bootstrap")
+	c.exit(0)
+	c.has("No tool to add")
+	c.check("a plain detect runs no derive script", runs(marker) == 0)
+	c.mac("detect", "--add", "--dry-run", "--no-bootstrap")
+	c.exit(0)
+	c.check("detect --add runs the derive script", runs(marker) > 0)
+}
+
+// detect --add with no tool to add and a missing pick runs the derive
+// scripts once in the pick merge of its plan, and once in the dry run of the
+// sync of that plan (D15 h).
+func casePickDetectOnce(c *mcase) {
+	marker := filepath.Join(c.dir, "derive-runs")
+	c.useConfig("ok")
+	c.caseTree(pickDerive(marker, 0))
+	c.pickValues([]string{"pa", "pb"})
+	c.noPackages()
+	c.mac("detect", "--add", "--dry-run", "--no-bootstrap")
+	c.exit(0)
+	c.has("No tool to add")
+	c.has(`defaults.features.f of pickowner has no pick - run bootstrap mac config set tools.pickowner.defaults.features.f <candidate> (the candidates are "pa" and "pb")`)
+	c.check(fmt.Sprintf("the derive script runs 2 times, not %d", runs(marker)), runs(marker) == 2)
+}
+
+// A derive script that fails is a problem of detect --add, not a silent
+// "No tool to add".
+func casePickDetectDeriveFails(c *mcase) {
+	marker := filepath.Join(c.dir, "derive-runs")
+	c.useConfig("ok")
+	c.caseTree(pickDerive(marker, 3))
+	c.pickValues([]string{"pa", "pb"})
+	c.noPackages()
+	c.mac("detect", "--add", "--dry-run", "--no-bootstrap")
+	c.check(fmt.Sprintf("exit %d is not 0", c.rc), c.rc != 0)
+	c.has("derive broke")
+}
+
+// With each pick set, detect --add has nothing to write: "No tool to add"
+// stays the last line.
+func casePickDetectSet(c *mcase) {
+	c.useConfig("ok")
+	c.caseTree(pickTools)
+	c.pickValues([]string{"pa", "pb"}, `defaults.features.f = "pb"`)
+	c.noPackages()
+	c.mac("detect", "--add", "--yes", "--no-bootstrap")
+	c.exit(0)
+	c.check("the last line is No tool to add", strings.HasSuffix(strings.TrimSpace(c.flat()), "No tool to add"))
 }

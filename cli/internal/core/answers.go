@@ -96,14 +96,10 @@ func Pending(sel *Selected, given map[string]string, only map[string]bool) []que
 // key Key of the tool Tool. An empty Value removes a pick that is set.
 type PickAnswer struct{ Tool, Key, Value string }
 
-// PicksOf gives the picks of the { from } choices of the selection <sel> of
-// the values <file> (the file or folder that SelectionOf read) on the side
-// <sd>: the merge of its values as the sync merges them, with the derive
-// scripts and the [overrides.mise] table, and no pick check. With no { from }
-// choice of a selected tool, it merges nothing. It gives the error of the
-// merge too.
-func PicksOf(sd Side, sel *Selected, file string) ([]values.Pick, error) {
-	return (&pickMerge{sd: sd, sel: sel, file: file}).picks(nil)
+// HasPicks tells if a selected tool of the selection <sel> has a { from }
+// choice, without a merge: only then can a plan find a pick to answer.
+func HasPicks(sel *Selected) bool {
+	return sel != nil && sel.Idx != nil && sel.Res != nil && hasFrom(sel)
 }
 
 // pickMerge runs the merges of the picks of one plan. The derive scripts
@@ -122,7 +118,7 @@ type pickMerge struct {
 // of sel.User when it is not nil.
 func (m *pickMerge) picks(user *source.Obj) ([]values.Pick, error) {
 	sel := m.sel
-	if sel == nil || sel.Idx == nil || sel.Res == nil || !hasFrom(sel) {
+	if !HasPicks(sel) {
 		return nil, nil
 	}
 	if user == nil {

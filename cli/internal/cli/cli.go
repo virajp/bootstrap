@@ -300,14 +300,18 @@ type opts struct {
 	verbose, add                         bool
 	// auto: the command writes its changes with no consent, as sync does
 	// when it migrates first.
-	auto    bool
-	answers []string
-	backup  string            // mac migrate: --backup, the backup clone.
-	kind    string            // add, remove, replace: the kind word, tool or pack.
-	names   []string          // The names after the kind word.
-	exclude []string          // add pack: the members of --exclude.
-	values  map[string]string // The value flags of the settings, by flag name.
-	format  string            // config get, config show: --format.
+	auto bool
+	// picksOnly: the command writes only the answers of the picks, as
+	// detect --add with no tool to add; with no pick to answer, it stops
+	// after the plan and writes nothing.
+	picksOnly bool
+	answers   []string
+	backup    string            // mac migrate: --backup, the backup clone.
+	kind      string            // add, remove, replace: the kind word, tool or pack.
+	names     []string          // The names after the kind word.
+	exclude   []string          // add pack: the members of --exclude.
+	values    map[string]string // The value flags of the settings, by flag name.
+	format    string            // config get, config show: --format.
 }
 
 // Run runs the command of <args> and gives its exit code. With a literal

@@ -240,16 +240,14 @@ func (a *app) detect(mac bool, o opts) fail.Code {
 		_, _ = fmt.Fprintln(a.stdout)
 		report.NewPrinter(a.stdout, style).Success("No tool to add")
 		if !toLink {
-			// --add goes on to the picks that need an answer (D15 c). A
-			// merge that fails gives no pick: the sync reports its problems.
-			// A plain detect runs no derive script, so it reads no pick.
-			if !o.add {
+			// --add goes on to the picks that need an answer (D15 c): the one
+			// pick merge of the plan finds them, and its sync reports a
+			// merge that fails. A plain detect runs no derive script, so it
+			// reads no pick.
+			if !o.add || !core.HasPicks(d.Sel) {
 				return fail.OK
 			}
-			picks, _ := core.PicksOf(sd, d.Sel, sd.Values)
-			if !slices.ContainsFunc(picks, values.Pick.Missing) {
-				return fail.OK
-			}
+			o.picksOnly = true
 			return a.finish(sd, o, core.List{})
 		}
 		if !o.add {

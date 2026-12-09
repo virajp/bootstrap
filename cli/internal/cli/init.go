@@ -123,6 +123,15 @@ func (a *app) finish(sd core.Side, o opts, l core.List) fail.Code {
 	if err != nil {
 		return a.logErr(err)
 	}
+	// A pick that the overrides file sets needs no answer here.
+	overridden := func(p *core.PlanResult) func(values.Pick) bool {
+		return func(pk values.Pick) bool {
+			return slices.ContainsFunc(p.Overridden, func(ov values.Pick) bool { return ov.Owner == pk.Owner && ov.Key == pk.Key })
+		}
+	}
+	if o.picksOnly && len(slices.DeleteFunc(slices.Clone(p.Picks), overridden(p))) == 0 {
+		return fail.OK
+	}
 	if o.json {
 		a.data = writeData{Plan: planDataOf(p), Outcomes: outcomesOf(nil)}
 		if len(p.Pending) > 0 {
@@ -148,11 +157,6 @@ func (a *app) finish(sd core.Side, o opts, l core.List) fail.Code {
 	// one that stays without a pick. Their answers join the change list.
 	// A pick that the overrides file sets gets no question: the warning of
 	// the plan names that file.
-	overridden := func(p *core.PlanResult) func(values.Pick) bool {
-		return func(pk values.Pick) bool {
-			return slices.ContainsFunc(p.Overridden, func(ov values.Pick) bool { return ov.Owner == pk.Owner && ov.Key == pk.Key })
-		}
-	}
 	ask := slices.DeleteFunc(slices.Clone(p.Picks), overridden(p))
 	if picks, code := a.askPicks(ask, o); code != fail.OK {
 		return code
