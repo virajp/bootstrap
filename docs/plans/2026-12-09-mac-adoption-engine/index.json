@@ -141,11 +141,11 @@
         "U1"
       ],
       "waits": "It reads the picks that U1 adds to values.Result (Picks) to find the tool whose default-<feature> script runs.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-09T19:51:46.486Z",
+      "ended": "2026-12-09T19:57:13.930Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U4",
@@ -262,8 +262,8 @@
     },
     {
       "id": "W2",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-09T19:51:46.411Z",
       "ended": ""
     },
     {
@@ -526,6 +526,13 @@
       "unit": "U6",
       "stage": "",
       "text": "R1 rule 5: docs/design/cli.md:1787 (each key of [choices] with a merged value must have one of its choices) is falsified by the { from } pick rule; U1 did not report it · handed to the docs unit U6 as a DOCS FALSIFIED line; cli.md is already in U6 owns, so no widening",
+      "state": "closed"
+    },
+    {
+      "id": "G2",
+      "unit": "U6",
+      "stage": "",
+      "text": "R2 rule 5: docs/design/mac.md:331-336 (The first setup and exit 4: exit 4 only from an after script; the dry run names only mise bootstrap and the after script) is falsified by the feature-script restart (D9) and the dry run; U3 did not report it · handed to the docs unit U6 as a DOCS FALSIFIED line; mac.md is already in U6 owns, so no widening",
       "state": "closed"
     }
   ],

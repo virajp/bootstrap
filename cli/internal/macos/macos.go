@@ -181,6 +181,7 @@ type state struct {
 	dirDone   map[string]bool // The folders at their dir_perm.
 	show      string          // _SS_SHOW
 	noPick    bool            // NoPickFlag: the merge reports no pick problem.
+	picks     []values.Pick   // The picks of the { from } choices, in the order of the merge.
 }
 
 // Run runs `bootstrap mac sync <args>` and gives its exit code. The usage of
@@ -427,6 +428,10 @@ func (s *state) run(args []string) fail.Code {
 		s.r.Summary(int(code))
 		return code
 	}
+	// The feature scripts never stop the sync: their errors give exit 1
+	// after all steps, and a restart wins (exit 4).
+	more, errs := s.features()
+	restart = append(restart, more...)
 	if len(restart) > 0 {
 		for _, r := range restart {
 			s.r.Warn(r)
@@ -435,6 +440,10 @@ func (s *state) run(args []string) fail.Code {
 		return fail.Terminal
 	}
 	if commit != "" && s.recordCommit(commit) != fail.OK {
+		s.r.Summary(1)
+		return fail.Other
+	}
+	if errs > 0 {
 		s.r.Summary(1)
 		return fail.Other
 	}
@@ -563,6 +572,7 @@ func (s *state) toolValues() fail.Code {
 		return fail.Usage
 	}
 	s.all = m.All()
+	s.picks = m.Picks
 	s.ctx = map[string]any{}
 	return fail.OK
 }

@@ -25,6 +25,9 @@ const (
 	Kept
 	Skipped
 	Failed
+	// Script is an error of a script that does not stop the run. It has no
+	// list line and no count in the last line.
+	Script
 	nKinds
 )
 
@@ -32,6 +35,7 @@ const (
 var names = [nKinds]string{
 	Changed: "changed", New: "new", Seeded: "seeded", Removed: "removed",
 	Unchanged: "unchanged", Kept: "kept", Skipped: "skipped", Failed: "failed",
+	Script: "script",
 }
 
 // String gives the lower-case word of the kind, for example "changed".
@@ -48,6 +52,9 @@ type Result struct {
 	Kind Kind
 	Path string
 	Text string
+	// Feature marks an error of a feature script (default-<feature>), with
+	// the kind Script: it does not undo the change of a write command.
+	Feature bool
 }
 
 const (
@@ -74,6 +81,7 @@ var kinds = [nKinds]struct {
 	Kept:      {"", "", "", "", "kept seeds"},
 	Skipped:   {"", "", "", "", "skipped"},
 	Failed:    {red, "✗", "failed", "failed", "failed"},
+	Script:    {"", "", "", "", ""},
 }
 
 // CloneShown is true when the command already printed its clone line. Then the
