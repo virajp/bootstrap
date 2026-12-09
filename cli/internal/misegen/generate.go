@@ -156,7 +156,9 @@ func (g *Generator) envWith(vars map[string]string) func(string) string {
 // tool of <tools>. Each value must replace a value that a selected tool has,
 // at the same path below [mise] or [mise_env.<env>]. <envs> holds the
 // environments of the values file (repo); empty when the caller already
-// reported their problem. <local> is for `repo_sync --check`: it needs no
+// reported their problem. With the merged values (g.All), it reads the
+// rendered copy of each tools.toml (read), so an override at a rendered key
+// is found; without them, or when the render fails, the raw file. <local> is for `repo_sync --check`: it needs no
 // tools, and it skips the check of each path. The error holds a message (code
 // 2) for each problem.
 func (g *Generator) Overrides(tools, envs []string, local bool) error {
@@ -175,7 +177,17 @@ func (g *Generator) Overrides(tools, envs []string, local bool) error {
 	}
 	ctx["o"] = o
 	for _, tool := range tools {
-		t, err := readTOMLFile(g.ToolsDir + "/" + tool + "/tools.toml")
+		file := g.ToolsDir + "/" + tool + "/tools.toml"
+		if g.All != nil {
+			if err := g.workDir(); err != nil {
+				return err
+			}
+			// A render that fails keeps the raw file here: Render reports it.
+			if copyPath, err := g.read(file, g.Shown+"/"+tool+"/tools.toml", tool, toolContext(tool)); err == nil {
+				file = copyPath
+			}
+		}
+		t, err := readTOMLFile(file)
 		if err != nil {
 			return bad()
 		}
@@ -281,13 +293,7 @@ func (g *Generator) Render(tool, confd string) ([]string, error) {
 		return nil, err
 	}
 	file := g.Shown + "/" + tool + "/tools.toml"
-	src, err := g.read(g.ToolsDir+"/"+tool+"/tools.toml", file, tool, func(all map[string]any) map[string]any {
-		cfg := all[tool]
-		if cfg == nil || cfg == false {
-			cfg = map[string]any{}
-		}
-		return map[string]any{"config": cfg, "all": all}
-	})
+	src, err := g.read(g.ToolsDir+"/"+tool+"/tools.toml", file, tool, toolContext(tool))
 	if err != nil {
 		return nil, err
 	}
@@ -337,6 +343,18 @@ func (g *Generator) Render(tool, confd string) ([]string, error) {
 		written = append(written, w)
 	}
 	return written, nil
+}
+
+// toolContext builds the context of the render of the tools.toml of <tool>:
+// .config is its values, and .all the values of each tool.
+func toolContext(tool string) func(all map[string]any) map[string]any {
+	return func(all map[string]any) map[string]any {
+		cfg := all[tool]
+		if cfg == nil || cfg == false {
+			cfg = map[string]any{}
+		}
+		return map[string]any{"config": cfg, "all": all}
+	}
 }
 
 // OwnConfig is `_se_mise_own_config`, only on the macos side: it generates

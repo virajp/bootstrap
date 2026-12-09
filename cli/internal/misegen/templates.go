@@ -8,16 +8,22 @@ package misegen
 // and the mise template share. "se_leaves" prints the key path of each value
 // of the table .v that is not a table, as a JSON list after the path .p, one
 // per line. "se_has" prints 1 when the table .v has a value at the path .p
-// that is not a table.
+// that is not a table. "se_lift" is for a leaf .p of a mise path whose value
+// is a string or a table with version: bootstrap.packages.<key>.<leaf> or
+// tools.<name>.<leaf>. It prints the path of <key> or <name> as a JSON list
+// when the table .v has a string there, or a table when .t is set.
 const defines = `<% define "se_leaves" %><% range $k, $x := .v %><% $p := coll.Append $k $.p %><% if test.IsKind "map" $x %><% template "se_leaves" (dict "p" $p "v" $x) %><% else %><% $p | data.ToJSON %>
 <% end %><% end %><% end -%>
 <% define "se_has" %><% $v := .v %><% $ok := true %><% range .p %><% if not (test.IsKind "map" $v) %><% $ok = false %><% else if not (has $v .) %><% $ok = false %><% else %><% $v = index $v . %><% end %><% end %><% if and $ok (not (test.IsKind "map" $v)) %>1<% end %><% end -%>
+<% define "se_lift" %><% $p := .p %><% $q := coll.Slice %><% if and (eq (len $p) 4) (eq (index $p 0) "bootstrap") (eq (index $p 1) "packages") %><% $q = coll.Slice "bootstrap" "packages" (index $p 2) %><% else if and (eq (len $p) 3) (eq (index $p 0) "tools") %><% $q = coll.Slice "tools" (index $p 1) %><% end %><% if $q %><% $v := .v %><% $ok := true %><% range $q %><% if not (test.IsKind "map" $v) %><% $ok = false %><% else if not (has $v .) %><% $ok = false %><% else %><% $v = index $v . %><% end %><% end %><% if and $ok (or (test.IsKind "string" $v) (and .t (test.IsKind "map" $v))) %><% $q | data.ToJSON %><% end %><% end %><% end -%>
 `
 
 // overridesTemplate is _SE_MISE_OVERRIDES_TEMPLATE without the defines. It
 // examines the mise and mise_env keys of [overrides] of the values file (.o)
 // against the tools.toml of each selected tool (.tool_<name>). It prints one
-// "<problem> <path> <arg>" line, tab separated, for each problem.
+// "<problem> <path> <arg>" line, tab separated, for each problem. A leaf of
+// [overrides.mise] below a string at bootstrap.packages.<key> or tools.<name>
+// of [mise] is found (se_lift): the apply changes that string to a table.
 const overridesTemplate = defines + `<% if has .o "overrides" -%>
 <% $ov := .o.overrides -%>
 <% $side := env.Getenv "BOOTSTRAP_MISE_SIDE" -%>
@@ -56,6 +62,7 @@ lock	overrides.<% join $p "." %>	-
 <% if . -%>
 <% $t := index $ (printf "tool_%s" .) -%>
 <% if tmpl.Exec "se_has" (dict "v" (index $t "mise") "p" $rest) %><% $found = true %><% end -%>
+<% if and (eq $k "mise") (tmpl.Exec "se_lift" (dict "v" (index $t "mise") "p" $rest "t" "")) %><% $found = true %><% end -%>
 <% if has $t "mise_env" -%>
 <% range $e, $y := $t.mise_env -%>
 <% if and (strings.Contains (printf " %s " $e) $envs) (or (not $only) (eq $only $e)) (tmpl.Exec "se_has" (dict "v" $y "p" $rest)) %><% $found = true %><% end -%>
@@ -76,7 +83,9 @@ none	overrides.<% join $p "." %>	<% if $only %>mise_env.<% $only %>.<% join $res
 // miseTemplate is _SE_MISE_TEMPLATE without the defines. It builds one output
 // from the [mise] and [mise_env] tables of a tools.toml (.t), as TOML, with the
 // overrides of the values file (.o). After the TOML, a "#@override <path>" line
-// names each output path that an override changed.
+// names each output path that an override changed. A leaf of [overrides.mise]
+// below a string package or tool (se_lift) changes the string to
+// { version = <string> } before the merge.
 const miseTemplate = defines + `<% $m := dict %><% if has .t "mise" %><% $m = .t.mise %><% end -%>
 <% $macos := eq (env.Getenv "BOOTSTRAP_MISE_SIDE") "macos" -%>
 <% if and $macos (has .t "mise_env") %><% test.Fail "[mise_env.*] is not valid on the macos side, which has no environments" %><% end -%>
@@ -99,7 +108,14 @@ const miseTemplate = defines + `<% $m := dict %><% if has .t "mise" %><% $m = .t
 <% $ine := tmpl.Exec "se_has" (dict "v" $me "p" $rest) -%>
 <% if and $inm (eq $k "mise") %><% $m = coll.Merge $n $m %><% end -%>
 <% if or $ine (and $inm (eq $k "mise_env")) %><% $me = coll.Merge $n $me %><% end -%>
-<% if or $inm $ine %><% $marks = coll.Append (join $rest ".") $marks %><% end -%>
+<% $lp := "" %><% if and (eq $k "mise") (not $inm) (not $ine) %><% $lp = tmpl.Exec "se_lift" (dict "v" $m "p" $rest "t" "1") %><% end -%>
+<% if $lp -%>
+<% $q := data.JSONArray $lp -%>
+<% $s := $m %><% range $q %><% $s = index $s . %><% end -%>
+<% if not (test.IsKind "map" $s) %><% $w := dict "version" $s %><% range math.Seq (math.Sub (len $q) 1) 0 %><% $w = dict (index $q .) $w %><% end %><% $m = coll.Merge $w $m %><% end -%>
+<% $m = coll.Merge $n $m -%>
+<% end -%>
+<% if or $inm $ine $lp %><% $marks = coll.Append (join $rest ".") $marks %><% end -%>
 <% end -%>
 <% end -%>
 <% end -%>
