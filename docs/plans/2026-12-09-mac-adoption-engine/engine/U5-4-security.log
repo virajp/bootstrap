@@ -1,0 +1,27 @@
+# Security review: mac-adoption-engine (288614c..HEAD)
+
+No findings.
+
+I found no high-confidence vulnerability in this branch. Every new input that reaches a script path, a template or a subprocess comes from a trusted source: the owner's bootstrap clone, the user's own values files, or the environment. So there were no candidates to filter.
+
+What I checked:
+
+- **The script path of a feature script** (`cli/internal/macos/scripts.go`, `features()`):
+  - The name is `source.DefaultPrefix + source.LastSegment(p.Key)`.
+  - `p.Key` is a `[choices]` key from a tool's `tools.toml` in the clone. `ChoicesMessages` (`cli/internal/source/check.go:700`) requires the last segment of a `{ from }` key to match `[a-z0-9][a-z0-9-]*`. So the name cannot hold `/`, `..` or shell metacharacters.
+  - The script runs only when `slices.Contains(p.Candidates, p.Tool)` holds. The candidates are the keys at the from path that are also names of selected tools, so a pick value from the user's values cannot name an arbitrary path.
+  - The script runs as `bash <path>` through the existing `Runner`/`jobs` code, with JSON as its input. No string is passed to a shell.
+- **The result of a feature script** (`cli/internal/scripts/scripts.go`, `Runner.Feature`):
+  - It only parses JSON and accepts only the keys `warnings`, `errors` and `restart`, then prints the strings it finds.
+  - Nothing it returns is executed or used to build a path.
+- **The render of contributions** (`cli/internal/values/contrib.go`):
+  - Only `[contributes.*]` strings and `[mise.bootstrap.packages]` keys from the clone's `tools.toml` are rendered as templates.
+  - The user's values, `HOME`/`USER` and packages go into the template context as data. The rendered output is merged as data in pass 2 and is never rendered again, so a value that holds `<%` cannot inject a template.
+  - The `[overrides.mise]` table is merged with `liftMerge`/`replaceMerge` and is not rendered.
+- **The misegen templates** (`se_lift` and the lift branch of `miseTemplate`):
+  - The override paths only walk map keys that already exist, and they wrap a string as `{ version = ... }`.
+  - `data.JSONArray $lp` parses JSON that the template itself produced, so no outside input is evaluated.
+- **`NoPickFlag` and `onlyFeatureErrors`** (`cli/internal/macos/macos.go`, `cli/internal/core/apply.go`):
+  - They change only whether the values file is put back after a feature-script error, and they skip the stop on a missing or wrong pick.
+  - The flag is hidden, but it is a CLI flag, which is trusted. It loosens no authorization and does not widen file access.
+- **`Derive` and `MiseOverridesFile`**: they read only the values file and clone index paths that already exist, and they build no path from outside input.
