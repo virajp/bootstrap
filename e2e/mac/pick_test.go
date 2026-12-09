@@ -33,11 +33,12 @@ func TestPick(t *testing.T) {
 		{"pick: add tool on a terminal writes the answer", casePickAnswer},
 		{"pick: a plain detect runs no derive script", casePickDetectPlain},
 		{"pick: detect --add with each pick set runs the derive scripts 1 time", casePickDetectSetRuns},
-		{"pick: detect --add with a missing pick runs the derive scripts 2 times", casePickDetectMissingRuns},
+		{"pick: detect --add with a missing pick runs the derive scripts 1 time", casePickDetectMissingRuns},
 		{"pick: detect --add reports a derive script that fails", casePickDetectDeriveFails},
 		{"pick: detect --add with each pick set ends with No tool to add", casePickDetectSet},
 		{"pick: detect --add with each pick set runs no sync", casePickDetectSetNoSync},
 		{"pick: detect --add --yes with a missing pick writes no file", casePickDetectMissingYes},
+		{"pick: detect --add --yes with each missing pick in the overrides file writes no file", casePickDetectOverride},
 	}
 	for _, tc := range cases {
 		runCase(t, tc.name, tc.body)
@@ -358,8 +359,8 @@ func casePickDetectSetRuns(c *mcase) {
 }
 
 // detect --add with no tool to add and a missing pick runs the derive
-// scripts once in the pick merge of its plan, and once in the dry run of the
-// sync of that plan (D15 h).
+// scripts once, in the pick merge of its plan: with no answer, the plan runs
+// no sync (D15 h).
 func casePickDetectMissingRuns(c *mcase) {
 	marker := filepath.Join(c.dir, "derive-runs")
 	c.useConfig("ok")
@@ -370,7 +371,7 @@ func casePickDetectMissingRuns(c *mcase) {
 	c.exit(0)
 	c.has("No tool to add")
 	c.has(`defaults.features.f of pickowner has no pick - run bootstrap mac config set tools.pickowner.defaults.features.f <candidate> (the candidates are "pa" and "pb")`)
-	c.check(fmt.Sprintf("the derive script runs 2 times, not %d", runs(marker)), runs(marker) == 2)
+	c.check(fmt.Sprintf("the derive script runs 1 time, not %d", runs(marker)), runs(marker) == 1)
 }
 
 // A derive script that fails is a problem of detect --add, not a silent
@@ -434,4 +435,25 @@ func casePickDetectMissingYes(c *mcase) {
 	c.exit(0)
 	c.has(`defaults.features.f of pickowner has no pick - run bootstrap mac config set tools.pickowner.defaults.features.f <candidate>`)
 	c.check("the drifted file stays", harness.ReadFile(drifted) == "drifted\n")
+}
+
+// With each missing pick set in the overrides file, detect --add warns with
+// the name of that file, prints no config set line and writes nothing
+// (D21).
+func casePickDetectOverride(c *mcase) {
+	c.useConfig("ok")
+	c.caseTree(pickTools)
+	c.write(filepath.Join(c.cfg, "macos.overrides.toml"), harness.Lines(
+		"[tools.pickowner.defaults.features]",
+		`f = ""`,
+	))
+	c.pickValues([]string{"pa", "pb"})
+	before := harness.ReadFile(c.values)
+	c.noPackages()
+	c.mac("detect", "--add", "--yes", "--no-bootstrap")
+	c.exit(0)
+	c.has(`defaults.features.f of pickowner has no pick in macos.overrides.toml, which wins over macos.toml - the candidates are "pa" and "pb" - change it there`)
+	c.lacks("has no pick - run")
+	c.check("macos.toml stays", harness.ReadFile(c.values) == before)
+	c.check("no file of a tool is written", !exists(filepath.Join(c.home, ".config", "pickowner", "pick.txt")))
 }

@@ -192,8 +192,7 @@ type Options struct {
 	NoBootstrap bool
 	// PicksOnly: the plan is for the picks only, as detect --add with no
 	// tool to add. A pick merge that fails is an error also with no answer,
-	// and with no answer and no pick to answer, Plan stops after the pick
-	// merge, with no sync.
+	// and with no answer, Plan stops after the pick merge, with no sync.
 	PicksOnly bool
 	// Stdout and Stderr take the output of the sync front-end: the sync of
 	// Apply, and the dry run of a plan that fails. Nil discards it.

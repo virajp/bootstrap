@@ -389,9 +389,9 @@ func Plan(sd Side, l List, o Options) (*PlanResult, error) {
 	if err := p.writePicks(sel, tmpValues, l.Picks, o.PicksOnly, write); err != nil {
 		return p, err
 	}
-	if o.PicksOnly && len(l.Picks) == 0 && !slices.ContainsFunc(p.Picks, func(pk values.Pick) bool {
-		return pickIndex(p.Overridden, PickAnswer{Tool: pk.Owner, Key: pk.Key}) < 0
-	}) {
+	// With no pick answer, a plan of the picks only ends here: the caller
+	// asks the picks or prints their lines, and with an answer plans again.
+	if o.PicksOnly && len(l.Picks) == 0 {
 		return p, nil
 	}
 	if len(p.Pending) > 0 {
