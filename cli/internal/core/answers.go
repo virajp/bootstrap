@@ -1,8 +1,8 @@
 package core
 
 import (
+	"bytes"
 	"fmt"
-	"io"
 	"slices"
 	"strings"
 
@@ -108,7 +108,9 @@ func PicksOf(sd Side, sel *Selected, file string) ([]values.Pick, error) {
 
 // pickMerge runs the merges of the picks of one plan. The derive scripts
 // run once: each later merge reuses their output, because it differs only in
-// the user values, which the derive scripts never get.
+// the user values, which the derive scripts never get. stderr keeps the
+// output of the derive scripts on stderr: the caller shows it when it stops
+// on the error of the merge.
 type pickMerge struct {
 	sd      Side
 	sel     *Selected
@@ -116,6 +118,7 @@ type pickMerge struct {
 	ran     bool
 	derived map[string]*source.Obj
 	err     error
+	stderr  bytes.Buffer
 }
 
 // picks gives the picks of the merge, with the user values <user> in place
@@ -139,13 +142,13 @@ func (m *pickMerge) picks(user *source.Obj) ([]values.Pick, error) {
 	}
 	// The same derive step and [overrides.mise] table as the front-end of
 	// the sync (macos.go toolValues, repo/context.go), so the candidates
-	// are the ones of the next sync. The sync shows the stderr of a script.
+	// are the ones of the next sync. m.stderr keeps the stderr of a script.
 	var derive func([]string, map[string]*source.Obj) (map[string]*source.Obj, error)
 	if m.sd.Mac {
-		derive = macos.Derive(m.sd.Home(), sel.Idx, io.Discard)
+		derive = macos.Derive(m.sd.Home(), sel.Idx, &m.stderr)
 		in.MiseOverrides = values.MiseOverridesFile(m.file)
 	} else {
-		derive = repo.Derive(m.sd.Root, m.file, sel.Idx, io.Discard)
+		derive = repo.Derive(m.sd.Root, m.file, sel.Idx, &m.stderr)
 		in.MiseOverrides = values.MiseOverridesOf(sel.Raw)
 	}
 	in.Derive = func(tools []string, base map[string]*source.Obj) (map[string]*source.Obj, error) {

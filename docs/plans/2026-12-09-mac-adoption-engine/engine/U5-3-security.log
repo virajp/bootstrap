@@ -1,0 +1,14 @@
+# Security review: mac-adoption-engine (delta against main at 288614c), U5 round 3
+
+No findings.
+
+None of the new inputs reach a command, a template or a file path without going through trusted data first.
+
+- **Feature scripts (`cli/internal/macos/scripts.go:132`, `features()`).** The script name is `default-` plus the last segment of the `[choices]` key. That key comes from a `tools.toml` in the bootstrap clone, which is trusted. The check also limits that segment to `[a-z0-9][a-z0-9-]*` (`cli/internal/source/check.go`). The pick value from the user's values file is used only as a tool name, and only after `slices.Contains(p.Candidates, p.Tool)` restricts it to a selected tool that gives the `from` path. A value like `../x` can't reach a script path. Before a script runs, `Runner.Has` confirms the file exists and is a regular file. The script's output goes through the same JSON parse as the other scripts (`Runner.Feature`). Its warnings and errors are only printed or reported, never run.
+- **Contribution templates (`cli/internal/values/contrib.go`).** The template text comes only from `[contributes.*]` tables and `[mise.bootstrap.packages]` keys in the clone's `tools.toml`, which is trusted. The render context holds the user's values, `HOME`/`USER` and packages, all trusted under the trust model. Rendered strings go back in as data and are not rendered a second time as templates. The template package `cli/internal/tmpl` and its functions did not change on this branch.
+- **Override lift (`cli/internal/misegen/templates.go`, `se_lift`, and `liftMerge`).** This turns a string into a `{ version = ... }` table in the generated mise data. It writes no file and runs no command, and its inputs are the user's own `[overrides.mise]`.
+- **File writes and processes.** In the non-test diff under `cli/`, no added line contains `WriteFile`, `os.Create`, `MkdirAll`, `filepath.Join`, `exec.Command`, `Remove`, `Rename`, `Symlink` or `OpenFile`. The feature scripts run through the existing runner, with one job at a time.
+
+Checked: the feature script names, the pick values, the template rendering, the override lift and the bad-path reporting. `apply.go`, `merge.go`, `answers.go` and `plan.go` were not traced line by line; a grep of the non-test diff found no new file or process operations in any of them.
+
+No candidate findings, so no false-positive filter pass was needed.

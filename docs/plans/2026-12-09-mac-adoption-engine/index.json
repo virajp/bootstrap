@@ -92,8 +92,8 @@
       "status": "running",
       "started": "2026-12-09T19:34:05.221Z",
       "ended": "",
-      "commit": "93b9e1e",
-      "rounds": 3
+      "commit": "ef0938c",
+      "rounds": 4
     },
     {
       "id": "U2",
@@ -196,10 +196,10 @@
       "started": "2026-12-09T20:11:11.273Z",
       "ended": "",
       "commit": "",
-      "rounds": 2,
+      "rounds": 3,
       "range": {
-        "from": "b84e4de",
-        "to": "c4e5b3b"
+        "from": "c4e5b3b",
+        "to": "ef0938c"
       }
     },
     {

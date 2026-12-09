@@ -151,8 +151,9 @@ type PlanResult struct {
 	// Picks are the picks of the { from } choices of the new selection that
 	// need an answer (values.Pick.Missing), after the answers of List.Picks.
 	Picks []values.Pick
-	// Overridden are the wrong picks of Picks that the overrides file sets:
-	// no answer changes them, so the caller asks no question for them.
+	// Overridden are the picks of Picks that the overrides file sets and
+	// that need an answer (a wrong pick, or no pick with 2 or more
+	// candidates): no answer changes them, so the caller asks no question for them.
 	Overridden []values.Pick
 	// MacMigrate: the plan is of mac migrate, which runs no sync. On a Mac
 	// with no manifest, FirstSetup is true, and Apply runs the first setup
@@ -385,7 +386,8 @@ func Plan(sd Side, l List, o Options) (*PlanResult, error) {
 			return p, err
 		}
 	}
-	if err := p.writePicks(sel, tmpValues, l.Picks, write); err != nil {
+	_, errw := o.writers()
+	if err := p.writePicks(sel, tmpValues, l.Picks, write, errw); err != nil {
 		return p, err
 	}
 	if len(p.Pending) > 0 {
@@ -473,11 +475,13 @@ func Plan(sd Side, l List, o Options) (*PlanResult, error) {
 // is a problem with code 2, and when it needs an answer (a wrong pick, or no
 // pick with 2 or more candidates) it goes in p.Overridden too, with a
 // warning that names that file. A merge that fails stops the answers: with
-// no answer, the sync reports its problems.
-func (p *PlanResult) writePicks(sel *Selected, file string, answers []PickAnswer, write func() error) error {
+// no answer, the sync reports its problems. When the merge stops the
+// answers, the stderr of the derive scripts goes to <stderr>.
+func (p *PlanResult) writePicks(sel *Selected, file string, answers []PickAnswer, write func() error, stderr io.Writer) error {
 	pm := &pickMerge{sd: p.Side, sel: sel, file: file}
 	picks, err := pm.picks(nil)
 	if err != nil && len(answers) > 0 {
+		_, _ = stderr.Write(pm.stderr.Bytes())
 		return err
 	}
 	if err := CheckPicks(picks, answers); err != nil {

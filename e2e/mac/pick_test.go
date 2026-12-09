@@ -236,8 +236,10 @@ func (c *mcase) macTerm(answers [][2]string, args ...string) {
 	cmd.Dir = c.cfg
 	cmd.Env = harness.SetEnv(c.env, "BOOTSTRAP_CLONE="+c.clone)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = in, f, f
-	// Its own process group, so a kill at the deadline ends the command
-	// under script too.
+	// Its own process group, so a kill at the deadline ends script. script
+	// starts the command in a new session and process group, which the kill
+	// does not reach: the command ends on the SIGHUP or EOF when the pty
+	// closes.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	if err := cmd.Start(); err != nil {
 		_ = in.Close()
