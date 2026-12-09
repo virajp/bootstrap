@@ -301,9 +301,9 @@ type opts struct {
 	// auto: the command writes its changes with no consent, as sync does
 	// when it migrates first.
 	auto bool
-	// picksOnly: the command writes only the answers of the picks, as
-	// detect --add with no tool to add; with no pick to answer, it stops
-	// after the plan and writes nothing.
+	// picksOnly: the command changes only the picks, as detect --add with
+	// no tool to add. With no pick to answer, it stops after the plan; with
+	// no answer, after the line of each pick. Either way it writes nothing.
 	picksOnly bool
 	answers   []string
 	backup    string            // mac migrate: --backup, the backup clone.

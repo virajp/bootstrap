@@ -32,9 +32,12 @@ func TestPick(t *testing.T) {
 		{"pick: add tool keeps the empty pick of the overrides file", casePickAddOverrideEmpty},
 		{"pick: add tool on a terminal writes the answer", casePickAnswer},
 		{"pick: a plain detect runs no derive script", casePickDetectPlain},
-		{"pick: detect --add runs the derive scripts once for the picks", casePickDetectOnce},
+		{"pick: detect --add with each pick set runs the derive scripts 1 time", casePickDetectSetRuns},
+		{"pick: detect --add with a missing pick runs the derive scripts 2 times", casePickDetectMissingRuns},
 		{"pick: detect --add reports a derive script that fails", casePickDetectDeriveFails},
 		{"pick: detect --add with each pick set ends with No tool to add", casePickDetectSet},
+		{"pick: detect --add with each pick set runs no sync", casePickDetectSetNoSync},
+		{"pick: detect --add --yes with a missing pick writes no file", casePickDetectMissingYes},
 	}
 	for _, tc := range cases {
 		runCase(t, tc.name, tc.body)
@@ -302,14 +305,20 @@ func pickDerive(marker string, code int) func(c *mcase) {
 }
 
 // noPackages: a fake mise with no installed tool for the package scan of
-// mac detect, and no brew and no mas, so detect offers nothing.
+// mac detect, and a brew and a mas that list nothing, so detect offers
+// nothing. The fake mise hands each other call to the mise shim of the
+// harness.
 func (c *mcase) noPackages() {
 	fake := c.dir + "/fake/.local/bin"
 	c.write(fake+"/mise", harness.Lines("#!/bin/sh",
 		`if [ "$1" = ls ]; then echo '{}'; exit 0; fi`,
-		"exec '"+harness.RealMise+`' "$@"`))
-	c.chmod(fake+"/mise", 0o755)
-	c.setEnv("PATH=" + fake + ":/usr/bin:/bin")
+		"exec '"+filepath.Join(harness.ShimDir, "mise")+`' "$@"`))
+	c.write(fake+"/brew", harness.Lines("#!/bin/sh", "exit 0"))
+	c.write(fake+"/mas", harness.Lines("#!/bin/sh", "exit 0"))
+	for _, n := range []string{"mise", "brew", "mas"} {
+		c.chmod(fake+"/"+n, 0o755)
+	}
+	c.prependPath(fake)
 }
 
 // runs gives the number of lines of the marker file <marker>.
@@ -334,10 +343,24 @@ func casePickDetectPlain(c *mcase) {
 	c.check("detect --add runs the derive script", runs(marker) > 0)
 }
 
+// detect --add with no tool to add and each pick set runs the derive
+// scripts once, in the pick merge of its plan, and no sync.
+func casePickDetectSetRuns(c *mcase) {
+	marker := filepath.Join(c.dir, "derive-runs")
+	c.useConfig("ok")
+	c.caseTree(pickDerive(marker, 0))
+	c.pickValues([]string{"pa", "pb"}, `defaults.features.f = "pb"`)
+	c.noPackages()
+	c.mac("detect", "--add", "--dry-run", "--no-bootstrap")
+	c.exit(0)
+	c.has("No tool to add")
+	c.check(fmt.Sprintf("the derive script runs 1 time, not %d", runs(marker)), runs(marker) == 1)
+}
+
 // detect --add with no tool to add and a missing pick runs the derive
 // scripts once in the pick merge of its plan, and once in the dry run of the
 // sync of that plan (D15 h).
-func casePickDetectOnce(c *mcase) {
+func casePickDetectMissingRuns(c *mcase) {
 	marker := filepath.Join(c.dir, "derive-runs")
 	c.useConfig("ok")
 	c.caseTree(pickDerive(marker, 0))
@@ -373,4 +396,42 @@ func casePickDetectSet(c *mcase) {
 	c.mac("detect", "--add", "--yes", "--no-bootstrap")
 	c.exit(0)
 	c.check("the last line is No tool to add", strings.HasSuffix(strings.TrimSpace(c.flat()), "No tool to add"))
+}
+
+// pickCheckFails is pickTools, with the tool pc, whose check script fails
+// in the sync.
+func pickCheckFails(c *mcase) {
+	pickTools(c)
+	c.write(c.toolsToml("pc"), harness.Lines(`summary = "x"`, `category = "dev"`))
+	script := filepath.Join(c.work, "tools", "pc", "scripts", "check")
+	c.write(script, harness.Lines("#!/bin/sh", "cat > /dev/null", "echo 'pc is broken'", "exit 2"))
+	c.chmod(script, 0o755)
+}
+
+// With each pick set, detect --add runs no sync: a problem of the sync of
+// another tool does not stop it.
+func casePickDetectSetNoSync(c *mcase) {
+	c.useConfig("ok")
+	c.caseTree(pickCheckFails)
+	c.pickValues([]string{"pa", "pb", "pc"}, `defaults.features.f = "pb"`)
+	c.noPackages()
+	c.mac("detect", "--add", "--yes", "--no-bootstrap")
+	c.exit(0)
+	c.lacks("pc is broken")
+	c.check("the last line is No tool to add", strings.HasSuffix(strings.TrimSpace(c.flat()), "No tool to add"))
+}
+
+// With a missing pick and no answer, detect --add prints the line of the
+// pick and writes nothing: a file that differs from its sync stays.
+func casePickDetectMissingYes(c *mcase) {
+	c.useConfig("ok")
+	c.caseTree(pickTools)
+	c.pickValues([]string{"pa", "pb"})
+	drifted := filepath.Join(c.home, ".config", "pickowner", "pick.txt")
+	c.write(drifted, "drifted\n")
+	c.noPackages()
+	c.mac("detect", "--add", "--yes", "--no-bootstrap")
+	c.exit(0)
+	c.has(`defaults.features.f of pickowner has no pick - run bootstrap mac config set tools.pickowner.defaults.features.f <candidate>`)
+	c.check("the drifted file stays", harness.ReadFile(drifted) == "drifted\n")
 }

@@ -85,7 +85,8 @@
         "cli/internal/macos/macos.go",
         "cli/internal/repo/repo.go",
         "cli/internal/repo/context.go",
-        "e2e/mac/pick_test.go"
+        "e2e/mac/pick_test.go",
+        "cli/internal/core/core.go"
       ],
       "depends_on": [],
       "waits": "",

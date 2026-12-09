@@ -386,8 +386,13 @@ func Plan(sd Side, l List, o Options) (*PlanResult, error) {
 			return p, err
 		}
 	}
-	if err := p.writePicks(sel, tmpValues, l.Picks, write); err != nil {
+	if err := p.writePicks(sel, tmpValues, l.Picks, o.PicksOnly, write); err != nil {
 		return p, err
+	}
+	if o.PicksOnly && len(l.Picks) == 0 && !slices.ContainsFunc(p.Picks, func(pk values.Pick) bool {
+		return pickIndex(p.Overridden, PickAnswer{Tool: pk.Owner, Key: pk.Key}) < 0
+	}) {
+		return p, nil
 	}
 	if len(p.Pending) > 0 {
 		return p, nil
@@ -473,12 +478,13 @@ func Plan(sd Side, l List, o Options) (*PlanResult, error) {
 // A pick that the overrides file sets wins over each answer: an answer to it
 // is a problem with code 2, and when it needs an answer (a wrong pick, or no
 // pick with 2 or more candidates) it goes in p.Overridden too, with a
-// warning that names that file. A merge that fails stops the answers: with
-// no answer, the sync reports its problems.
-func (p *PlanResult) writePicks(sel *Selected, file string, answers []PickAnswer, write func() error) error {
+// warning that names that file. A merge that fails stops the answers, and
+// with <picksOnly> the plan: else, with no answer, the sync reports its
+// problems.
+func (p *PlanResult) writePicks(sel *Selected, file string, answers []PickAnswer, picksOnly bool, write func() error) error {
 	pm := &pickMerge{sd: p.Side, sel: sel, file: file}
 	picks, err := pm.picks(nil)
-	if err != nil && len(answers) > 0 {
+	if err != nil && (len(answers) > 0 || picksOnly) {
 		return err
 	}
 	if err := CheckPicks(picks, answers); err != nil {

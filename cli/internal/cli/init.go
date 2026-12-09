@@ -99,7 +99,7 @@ func (a *app) finish(sd core.Side, o opts, l core.List) fail.Code {
 	for _, ans := range o.answers {
 		l.Answers = append(l.Answers, core.FlagAnswer(ans))
 	}
-	opt := core.Options{DryRun: o.dryRun, NoBootstrap: o.noBootstrap, Stdout: a.stdout, Stderr: a.stderr}
+	opt := core.Options{DryRun: o.dryRun, NoBootstrap: o.noBootstrap, PicksOnly: o.picksOnly, Stdout: a.stdout, Stderr: a.stderr}
 	plan := func() (*core.PlanResult, error) {
 		stop := a.spin("Planning ...")
 		defer stop()
@@ -160,6 +160,11 @@ func (a *app) finish(sd core.Side, o opts, l core.List) fail.Code {
 	ask := slices.DeleteFunc(slices.Clone(p.Picks), overridden(p))
 	if picks, code := a.askPicks(ask, o); code != fail.OK {
 		return code
+	} else if o.picksOnly && len(picks) == 0 {
+		// No answer: the command prints the line of each pick and writes
+		// nothing.
+		a.pickLines(sd.Mac, ask)
+		return fail.OK
 	} else if len(picks) > 0 {
 		l.Picks = picks
 		p, err = plan()
