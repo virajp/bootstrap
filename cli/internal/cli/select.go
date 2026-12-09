@@ -242,8 +242,12 @@ func (a *app) detect(mac bool, o opts) fail.Code {
 		if !toLink {
 			// --add goes on to the picks that need an answer (D15 c). A
 			// merge that fails gives no pick: the sync reports its problems.
+			// A plain detect runs no derive script, so it reads no pick.
+			if !o.add {
+				return fail.OK
+			}
 			picks, _ := core.PicksOf(sd, d.Sel, sd.Values)
-			if !o.add || !slices.ContainsFunc(picks, values.Pick.Missing) {
+			if !slices.ContainsFunc(picks, values.Pick.Missing) {
 				return fail.OK
 			}
 			return a.finish(sd, o, core.List{})

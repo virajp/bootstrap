@@ -92,7 +92,7 @@
       "status": "running",
       "started": "2026-12-09T19:34:05.221Z",
       "ended": "",
-      "commit": "df1f591",
+      "commit": "c38ee59",
       "rounds": 5
     },
     {
@@ -192,9 +192,9 @@
         "U4"
       ],
       "waits": "",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-09T20:11:11.273Z",
-      "ended": "",
+      "ended": "2026-12-09T22:19:43.167Z",
       "commit": "",
       "rounds": 4,
       "range": {
@@ -500,6 +500,26 @@
       "rejected": "Add cli/internal/core/pickplan_test.go to U1 Owns",
       "units": [
         "U1"
+      ]
+    },
+    {
+      "id": "D21",
+      "decision": "Q2: When the overrides file sets a { from } pick that is wrong or missing, does a write command ask or print the config set line?",
+      "ruling": "Ratify the U1 fix: no question and no config set line for such a pick; a warning names the overrides file; an answer to that pick is code 2. U6 documents it. User, 2026-12-10.",
+      "rejected": "Keep D3/D17 as written and ask or print the line for these picks too",
+      "units": [
+        "U1",
+        "U6"
+      ]
+    },
+    {
+      "id": "D22",
+      "decision": "Q3: On a remove or replace with no terminal, a pick can be wrong at a layer below the values file. Does the change write \"\" for that key into the values file?",
+      "ruling": "Ratify writing \"\": it makes the pick missing (D1), and the config set line then fixes it. U6 documents the \"\" entry. User, 2026-12-10.",
+      "rejected": "Remove only what the values file sets and leave a lower-layer wrong pick in place",
+      "units": [
+        "U1",
+        "U6"
       ]
     }
   ],
