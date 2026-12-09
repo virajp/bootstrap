@@ -1,0 +1,41 @@
+I found 5 issues in `b84e4de..c4e5b3b`, and none of them was verified by running it. The two marked important both come from the new pick logic. When the overrides file sets a pick to "", an answer to that pick is dropped without any message. The new derive step can also fail quietly, which leaves a wrong pick in place or gives a misleading error. The other three are a slower plan, a test that can hang, and a confusing warning.
+
+```json
+[
+  {
+    "file": "cli/internal/core/plan.go",
+    "line": 481,
+    "summary": "A pick that the overrides file sets to \"\" (with 2 or more candidates) still gets a question, and the answer is then dropped without any message. `writePicks` marks it in `over` and skips every answer for it. But `p.Overridden` only takes picks where `pk.Wrong()` is true, so the `ask` filter in init.go:151 keeps this pick. pickLines then prints 'run bootstrap mac config set …', which the overrides file beats too. Fix: put every Missing pick that the overrides file sets into `p.Overridden`, with a warning that names that file, and refuse with code 2, not drop, an answer for an overridden key.",
+    "failure_scenario": "macos.overrides.toml has [tools.o.defaults.features] f = \"\", and the candidates are pa and pb. `mac add tool pb` on a terminal asks 'Which tool is the default for defaults.features.f of o?'. The user types pb, and writePicks skips it because over[i] is set. The plan then prints 'has no pick - run bootstrap mac config set …', and the next `mac sync` still finds no pick.",
+    "severity": "important"
+  },
+  {
+    "file": "cli/internal/core/answers.go",
+    "line": 156,
+    "summary": "A failed merge in PicksOf/mergeOf is now hidden in more cases. The merge now runs derive scripts with stderr sent to io.Discard, and it can stop on the new non-table-parent problem; both errors are thrown away. PicksOf then returns nil, so CheckPicks rejects a valid answer with '<key> of <tool> is not a { from } choice of the selected tools'. In writePicks (plan.go:506-510), a failed merge for the lower layer leaves `lower` nil, so `lowerWrong` is false and the code takes `del`. That removes the user pick but leaves a wrong pick from a default or contribution in place. Fix: return the merge error from PicksOf/mergeOf and report it, and in writePicks stop instead of falling back to `del` when the lower merge fails.",
+    "failure_scenario": "A derive script fails once (for example a network call) while the plan runs again after an answer. The user sees 'defaults.features.f of o is not a { from } choice' for a pick they were just asked about. In the clear path, the user's wrong pick is deleted, the default's wrong pick shows through, and the next sync stops with code 2.",
+    "severity": "important"
+  },
+  {
+    "file": "cli/internal/core/answers.go",
+    "line": 190,
+    "summary": "Each plan now runs every selected tool's derive scripts several more times. PicksOf runs them once in writePicks, mergeOf may run them again for the lower layer, and the dry-run sync runs them once more. `finish` can plan up to 3 times, and `detect --add` also calls PicksOf first. Each derive is a separate script process (uv). Fix: run derive once per plan and reuse the derived values, or skip derive in PicksOf when no { from } path can depend on it.",
+    "failure_scenario": "A Mac with many tools that have derive scripts runs `mac add tool x` on a terminal with one question and one pick. That is about 3 plans × (PicksOf + lower merge + dry-run sync) derive runs, so the command takes several times longer than before.",
+    "severity": "nit"
+  },
+  {
+    "file": "e2e/mac/pick_test.go",
+    "line": 1033,
+    "summary": "If an expected prompt never shows up, macTerm hangs until the `go test` timeout instead of failing. After the 60 s deadline the typing goroutine stops, but `typer` stays open until macTerm returns, and macTerm only returns after cmd.Wait. The CLI keeps waiting on the pseudo-terminal for input, so Wait never returns. Fix: when the deadline passes or all answers are typed, close `typer` or kill `cmd`, and fail the case with the log.",
+    "failure_scenario": "A change rewords '? Which tool is the default for …'. casePickAnswer never types pb, bootstrap waits on readLine forever, and the whole e2e/mac package fails after about 10 min with a panic, not a clear CHECK failure.",
+    "severity": "nit"
+  },
+  {
+    "file": "cli/internal/core/plan.go",
+    "line": 488,
+    "summary": "On the repo side the warning for an overridden pick says a file wins over itself. `overridesShown` gives '[overrides.tools] of <tools.toml>' and `p.Show(p.EditFile())` is also tools.toml, so the line reads '… in [overrides.tools] of .config/bootstrap/tools.toml, which wins over .config/bootstrap/tools.toml'. Fix: on the repo side, name the tables, for example 'wins over [tools.<tool>] of tools.toml'.",
+    "failure_scenario": "Repo: [overrides.tools.o.defaults.features] f = \"pb\", then `bootstrap remove tool pb` → warning: '…is pb in [overrides.tools] of .config/bootstrap/tools.toml, which wins over .config/bootstrap/tools.toml…'.",
+    "severity": "nit"
+  }
+]
+```

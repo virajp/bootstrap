@@ -240,8 +240,10 @@ func (a *app) detect(mac bool, o opts) fail.Code {
 		_, _ = fmt.Fprintln(a.stdout)
 		report.NewPrinter(a.stdout, style).Success("No tool to add")
 		if !toLink {
-			// --add goes on to the picks that need an answer (D15 c).
-			if !o.add || !slices.ContainsFunc(core.PicksOf(sd, d.Sel, sd.Values), values.Pick.Missing) {
+			// --add goes on to the picks that need an answer (D15 c). A
+			// merge that fails gives no pick: the sync reports its problems.
+			picks, _ := core.PicksOf(sd, d.Sel, sd.Values)
+			if !o.add || !slices.ContainsFunc(picks, values.Pick.Missing) {
 				return fail.OK
 			}
 			return a.finish(sd, o, core.List{})

@@ -6,6 +6,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -27,6 +29,7 @@ func TestPick(t *testing.T) {
 		{"pick: remove tool removes the wrong pick of the values file", casePickRemoveUser},
 		{"pick: remove tool clears the wrong pick of a default", casePickRemoveLower},
 		{"pick: remove tool keeps the wrong pick of the overrides file", casePickRemoveOverride},
+		{"pick: add tool keeps the empty pick of the overrides file", casePickAddOverrideEmpty},
 		{"pick: add tool on a terminal writes the answer", casePickAnswer},
 	}
 	for _, tc := range cases {
@@ -177,6 +180,24 @@ func casePickRemoveOverride(c *mcase) {
 	c.check("macos.toml has no pick", !hasStr(c.values, "features"))
 }
 
+// An empty pick of the overrides file with 2 candidates wins over each
+// answer too: the change warns with the name of that file, and prints no
+// config set line, which would not change the pick.
+func casePickAddOverrideEmpty(c *mcase) {
+	c.useConfig("ok")
+	c.caseTree(pickTools)
+	c.write(filepath.Join(c.cfg, "macos.overrides.toml"), harness.Lines(
+		"[tools.pickowner.defaults.features]",
+		`f = ""`,
+	))
+	c.pickValues([]string{"pa"})
+	c.mac("add", "tool", "--yes", "--no-bootstrap", "pb")
+	c.exit(0)
+	c.has(`defaults.features.f of pickowner has no pick in macos.overrides.toml, which wins over macos.toml - the candidates are "pa" and "pb" - change it there`)
+	c.lacks("has no pick - run")
+	c.check("macos.toml has no pick", !hasStr(c.values, "features"))
+}
+
 // On a terminal, add tool asks for the pick before the consent, and writes
 // the answer at the dotted key (D3, D16 a, D17).
 func casePickAnswer(c *mcase) {
@@ -215,20 +236,33 @@ func (c *mcase) macTerm(answers [][2]string, args ...string) {
 	cmd.Dir = c.cfg
 	cmd.Env = harness.SetEnv(c.env, "BOOTSTRAP_CLONE="+c.clone)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = in, f, f
+	// Its own process group, so a kill at the deadline ends the command
+	// under script too.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	if err := cmd.Start(); err != nil {
 		_ = in.Close()
 		c.t.Fatal(err)
 	}
 	_ = in.Close()
+	// A prompt that never shows, or a run that waits for more input, ends
+	// at the deadline: the case kills the run and fails with its log.
 	done := make(chan struct{})
+	var timedOut atomic.Bool
 	go func() {
-		deadline := time.Now().Add(60 * time.Second)
+		deadline := time.After(60 * time.Second)
 		next, from := 0, 0
-		for next < len(answers) && time.Now().Before(deadline) {
+		for {
 			select {
 			case <-done:
 				return
+			case <-deadline:
+				timedOut.Store(true)
+				_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+				return
 			case <-time.After(100 * time.Millisecond):
+			}
+			if next == len(answers) {
+				continue
 			}
 			log := harness.ReadFile(c.log)
 			if i := strings.Index(log[from:], answers[next][0]); i >= 0 {
@@ -240,6 +274,9 @@ func (c *mcase) macTerm(answers [][2]string, args ...string) {
 	}()
 	err = cmd.Wait()
 	close(done)
+	if timedOut.Load() {
+		c.t.Fatalf("the run did not end in 60 s; its log:\n%s", harness.ReadFile(c.log))
+	}
 	c.rc = 0
 	if err != nil {
 		c.rc = cmd.ProcessState.ExitCode()

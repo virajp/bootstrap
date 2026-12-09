@@ -469,10 +469,17 @@ func Plan(sd Side, l List, o Options) (*PlanResult, error) {
 // still need an answer. An empty answer clears a wrong pick: it removes the
 // pick of the values file, or sets it to "" when a layer below the values
 // file (a default, a contribution or a derive script) gives the wrong pick.
-// A pick that the overrides file sets wins over each answer: it stays, in
-// p.Overridden too, and a wrong one gets a warning that names that file.
+// A pick that the overrides file sets wins over each answer: an answer to it
+// is a problem with code 2, and when it needs an answer (a wrong pick, or no
+// pick with 2 or more candidates) it goes in p.Overridden too, with a
+// warning that names that file. A merge that fails stops the answers: with
+// no answer, the sync reports its problems.
 func (p *PlanResult) writePicks(sel *Selected, file string, answers []PickAnswer, write func() error) error {
-	picks := PicksOf(p.Side, sel, file)
+	pm := &pickMerge{sd: p.Side, sel: sel, file: file}
+	picks, err := pm.picks(nil)
+	if err != nil && len(answers) > 0 {
+		return err
+	}
 	if err := CheckPicks(picks, answers); err != nil {
 		return err
 	}
@@ -483,19 +490,33 @@ func (p *PlanResult) writePicks(sel *Selected, file string, answers []PickAnswer
 			continue
 		}
 		over[i] = true
-		if pk.Wrong() {
-			p.Overridden = append(p.Overridden, pk)
-			p.Warnings = append(p.Warnings, fmt.Sprintf("%s of %s is %s in %s, which wins over %s, and it is not one of the tools that give %s - change it there",
-				pk.Key, pk.Owner, pk.Tool, p.overridesShown(), p.Show(p.EditFile()), pk.From))
+		if !pk.Missing() {
+			continue
 		}
+		p.Overridden = append(p.Overridden, pk)
+		if pk.Wrong() {
+			p.Warnings = append(p.Warnings, fmt.Sprintf("%s of %s is %s in %s, which wins over %s, and it is not one of the tools that give %s - change it there",
+				pk.Key, pk.Owner, pk.Tool, p.overridesShown(), p.overriddenShown(pk.Owner), pk.From))
+		} else {
+			p.Warnings = append(p.Warnings, fmt.Sprintf("%s of %s has no pick in %s, which wins over %s - the candidates are %s - change it there",
+				pk.Key, pk.Owner, p.overridesShown(), p.overriddenShown(pk.Owner), source.ChoiceList(pk.Candidates)))
+		}
+	}
+	var errs []error
+	for _, ans := range answers {
+		if over[pickIndex(picks, ans)] {
+			errs = append(errs, problem(fail.Usage, fmt.Sprintf("%s of %s is set in %s, which wins over each answer", ans.Key, ans.Tool, p.overridesShown()), "change it there"))
+		}
+	}
+	if err := join(errs); err != nil {
+		return err
 	}
 	// The picks of the user values that an empty answer clears: the merge
 	// without them tells if a lower layer gives a wrong pick.
 	var lower []values.Pick
 	var cleared []PickAnswer
 	for _, ans := range answers {
-		i := pickIndex(picks, ans)
-		if ans.Value == "" && !over[i] && sel != nil && valueAt(sel.User, ans.Tool, ans.Key) != nil {
+		if ans.Value == "" && sel != nil && valueAt(sel.User, ans.Tool, ans.Key) != nil {
 			cleared = append(cleared, ans)
 		}
 	}
@@ -504,17 +525,13 @@ func (p *PlanResult) writePicks(sel *Selected, file string, answers []PickAnswer
 		for _, ans := range cleared {
 			user = without(user, append([]string{ans.Tool}, strings.Split(ans.Key, ".")...))
 		}
-		res, err := mergeOf(p.Side, sel, file, user)
-		if err == nil && res != nil {
-			lower = res.Picks
+		if lower, err = pm.picks(user); err != nil {
+			return err
 		}
 	}
 	var exprs []string
 	for _, ans := range answers {
 		i := pickIndex(picks, ans)
-		if over[i] {
-			continue
-		}
 		path := strings.Split(ans.Key, ".")
 		at := ".tools[" + q(ans.Tool) + "]"
 		for _, seg := range path {
@@ -567,7 +584,6 @@ func (p *PlanResult) writePicks(sel *Selected, file string, answers []PickAnswer
 	if len(exprs) == 0 {
 		return nil
 	}
-	var err error
 	if p.Next, err = EditTOML(p.Next, exprs); err != nil {
 		return err
 	}
@@ -582,6 +598,16 @@ func (p *PlanResult) overridesShown() string {
 		return p.Show(values.OverridesPath(p.Values))
 	}
 	return "[overrides.tools] of " + p.Show(values.ToolsFile(p.Values))
+}
+
+// overriddenShown gives the place of the values of <owner> that the
+// overrides file wins over in a message: macos.toml, or the [tools.<owner>]
+// table of tools.toml.
+func (p *PlanResult) overriddenShown(owner string) string {
+	if p.Mac {
+		return p.Show(p.EditFile())
+	}
+	return "[tools." + owner + "] of " + p.Show(values.ToolsFile(p.Values))
 }
 
 // pickIndex gives the index in <picks> of the pick of the answer <ans>, or

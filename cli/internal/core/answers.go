@@ -99,20 +99,30 @@ type PickAnswer struct{ Tool, Key, Value string }
 // PicksOf gives the picks of the { from } choices of the selection <sel> of
 // the values <file> (the file or folder that SelectionOf read) on the side
 // <sd>: the merge of its values as the sync merges them, with the derive
-// scripts and the [overrides.mise] table, and no pick check. A merge that
-// fails gives no pick: the sync reports its problems.
-func PicksOf(sd Side, sel *Selected, file string) []values.Pick {
-	res, err := mergeOf(sd, sel, file, nil)
-	if err != nil || res == nil {
-		return nil
-	}
-	return res.Picks
+// scripts and the [overrides.mise] table, and no pick check. With no { from }
+// choice of a selected tool, it merges nothing. It gives the error of the
+// merge too.
+func PicksOf(sd Side, sel *Selected, file string) ([]values.Pick, error) {
+	return (&pickMerge{sd: sd, sel: sel, file: file}).picks(nil)
 }
 
-// mergeOf is the merge of PicksOf, with the user values <user> in place of
-// sel.User when it is not nil.
-func mergeOf(sd Side, sel *Selected, file string, user *source.Obj) (*values.Result, error) {
-	if sel == nil || sel.Idx == nil || sel.Res == nil {
+// pickMerge runs the merges of the picks of one plan. The derive scripts
+// run once: each later merge reuses their output, because it differs only in
+// the user values, which the derive scripts never get.
+type pickMerge struct {
+	sd      Side
+	sel     *Selected
+	file    string
+	ran     bool
+	derived map[string]*source.Obj
+	err     error
+}
+
+// picks gives the picks of the merge, with the user values <user> in place
+// of sel.User when it is not nil.
+func (m *pickMerge) picks(user *source.Obj) ([]values.Pick, error) {
+	sel := m.sel
+	if sel == nil || sel.Idx == nil || sel.Res == nil || !hasFrom(sel) {
 		return nil, nil
 	}
 	if user == nil {
@@ -130,14 +140,36 @@ func mergeOf(sd Side, sel *Selected, file string, user *source.Obj) (*values.Res
 	// The same derive step and [overrides.mise] table as the front-end of
 	// the sync (macos.go toolValues, repo/context.go), so the candidates
 	// are the ones of the next sync. The sync shows the stderr of a script.
-	if sd.Mac {
-		in.Derive = macos.Derive(sd.Home(), sel.Idx, io.Discard)
-		in.MiseOverrides = values.MiseOverridesFile(file)
+	var derive func([]string, map[string]*source.Obj) (map[string]*source.Obj, error)
+	if m.sd.Mac {
+		derive = macos.Derive(m.sd.Home(), sel.Idx, io.Discard)
+		in.MiseOverrides = values.MiseOverridesFile(m.file)
 	} else {
-		in.Derive = repo.Derive(sd.Root, file, sel.Idx, io.Discard)
+		derive = repo.Derive(m.sd.Root, m.file, sel.Idx, io.Discard)
 		in.MiseOverrides = values.MiseOverridesOf(sel.Raw)
 	}
-	return values.Merge(in)
+	in.Derive = func(tools []string, base map[string]*source.Obj) (map[string]*source.Obj, error) {
+		if !m.ran {
+			m.ran = true
+			m.derived, m.err = derive(tools, base)
+		}
+		return m.derived, m.err
+	}
+	res, err := values.Merge(in)
+	if err != nil || res == nil {
+		return nil, err
+	}
+	return res.Picks, nil
+}
+
+// hasFrom tells if a selected tool of <sel> has a { from } choice.
+func hasFrom(sel *Selected) bool {
+	for _, t := range sel.Tools {
+		if m, ok := sel.Idx.Manifests[t]; ok && len(source.ChoicesFrom(m.Raw)) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // CheckPicks examines the pick answers <answers> against the picks <picks>:

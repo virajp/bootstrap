@@ -148,9 +148,12 @@ func (a *app) finish(sd core.Side, o opts, l core.List) fail.Code {
 	// one that stays without a pick. Their answers join the change list.
 	// A pick that the overrides file sets gets no question: the warning of
 	// the plan names that file.
-	ask := slices.DeleteFunc(slices.Clone(p.Picks), func(pk values.Pick) bool {
-		return slices.ContainsFunc(p.Overridden, func(ov values.Pick) bool { return ov.Owner == pk.Owner && ov.Key == pk.Key })
-	})
+	overridden := func(p *core.PlanResult) func(values.Pick) bool {
+		return func(pk values.Pick) bool {
+			return slices.ContainsFunc(p.Overridden, func(ov values.Pick) bool { return ov.Owner == pk.Owner && ov.Key == pk.Key })
+		}
+	}
+	ask := slices.DeleteFunc(slices.Clone(p.Picks), overridden(p))
 	if picks, code := a.askPicks(ask, o); code != fail.OK {
 		return code
 	} else if len(picks) > 0 {
@@ -164,7 +167,9 @@ func (a *app) finish(sd core.Side, o opts, l core.List) fail.Code {
 			a.data = writeData{Plan: planDataOf(p), Outcomes: outcomesOf(nil)}
 		}
 	}
-	a.pickLines(sd.Mac, p.Picks)
+	// A pick that the overrides file sets gets no line either: a config set
+	// does not change it.
+	a.pickLines(sd.Mac, slices.DeleteFunc(slices.Clone(p.Picks), overridden(p)))
 	a.reasons = append(a.reasons, p.Reasons...)
 	for _, s := range p.Skipped {
 		a.infof("%s", skipText(s))
