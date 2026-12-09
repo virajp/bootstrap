@@ -191,8 +191,10 @@ and the message names the key and the file.
 - `repo.toml` and `releases.toml`: one table of keys in Go, with the key path,
   the type, the enum values, the default and whether the key is required.
 - `tools.toml`: a key of `[tools.<folder>]` is valid when the tool is in the
-  catalog of the clone and the key is `env`, `files`, `projects`, or one of its
-  questions or `[defaults]`. A tool that the clone does not have stops the
+  catalog of the clone and the key is `env`, `files`, `projects`, one of its
+  questions or `[defaults]`, or the first segment of the key of a `{ from }`
+  entry of its `[choices]` (a pick at a dotted path below `[tools.<folder>]`). A
+  tool that the clone does not have stops the
   selection with
   code 3. The keys of `[overrides.tools.*]` keep the rules of
   [cli.md](cli.md#the-values-of-a-tool). A key that lives in `repo.toml` now
@@ -596,7 +598,9 @@ file uses `projects`.
 ### `[tools.<folder>].<key>`
 
 A value of the tool, for its templates and its scripts: one of its questions
-or `[defaults]`.
+or `[defaults]`, or a pick of a `{ from }` choice at its dotted path, for
+example `[tools.mise.defaults.features]` with `ssh-agent = "1password"`. See
+[tools.md](tools.md#the-from-choices).
 
 ```toml
 [tools.node]

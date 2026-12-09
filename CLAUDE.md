@@ -608,7 +608,17 @@ the module of the test (see "The test cache" below).
   with the exit code, the output and the files of each case. The entry cases
   run the task `updateall:configs` of `macos/tools/mise/` against a local bare
   origin. The download cases run `upgrade:macos:download` with fake `arch`,
-  `softwareupdate` and `mas` commands. Each case has its own temporary `HOME`.
+  `softwareupdate` and `mas` commands. The pick cases run the `{ from }` pick
+  rule with 1 and 2 candidates and a wrong pick, a plan and a terminal answer
+  of `mac add tool`, `mac remove tool` with a wrong pick of the values file,
+  of a default and of the overrides file, and `mac detect --add` with no tool
+  to add (a plain `detect` runs no derive script; the picks-only plan runs them
+  once and no sync). The override table case changes a string package to a
+  table with an `[overrides.mise]` leaf. The feature script cases run
+  `default-<feature>` with a warning, an error, an exit code, a restart (exit 4
+  wins) and a dry run (no script). The contribution render cases render a
+  contribution template with `.packages`, with and without an override of the
+  package. Each case has its own temporary `HOME`.
 - `e2e/macostools`: `bootstrap mac sync` with each tool of `macos/tools/` and a
   copy of `macos/examples/macos.toml`, in a temporary `HOME`. No `[files]`
   table gives `mode = "seed"` to a JSON, YAML or TOML target; the example

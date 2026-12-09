@@ -227,8 +227,8 @@
         "U5"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-09T22:50:53.576Z",
       "ended": "",
       "commit": "",
       "rounds": 0
@@ -275,14 +275,14 @@
     },
     {
       "id": "W4",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-09T20:11:11.201Z",
-      "ended": ""
+      "ended": "2026-12-09T22:50:45.294Z"
     },
     {
       "id": "W5",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-09T22:50:53.538Z",
       "ended": ""
     },
     {
@@ -526,28 +526,28 @@
   ],
   "stages": {
     "renders": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "skipped: the plan has no covers",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-09T22:50:45.365Z"
     },
     "acceptance": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "skipped: the plan has no covers",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-09T22:50:45.442Z"
     },
     "ux": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "skipped: the plan has no covers",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-09T22:50:45.517Z"
     },
     "reconcile": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "skipped: the plan has no covers and no code unit, so there is no stamp and nothing to persist",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-09T22:50:45.588Z"
     }
   },
   "gaps": [
@@ -563,6 +563,13 @@
       "unit": "U6",
       "stage": "",
       "text": "R2 rule 5: docs/design/mac.md:331-336 (The first setup and exit 4: exit 4 only from an after script; the dry run names only mise bootstrap and the after script) is falsified by the feature-script restart (D9) and the dry run; U3 did not report it · handed to the docs unit U6 as a DOCS FALSIFIED line; mac.md is already in U6 owns, so no widening",
+      "state": "closed"
+    },
+    {
+      "id": "G3",
+      "unit": "U6",
+      "stage": "",
+      "text": "U6 docs-sync: docs/setup/tools.md:46 (a [choices] key permits only the values of its list) and :138 (Choices: the keys of [choices], each with its permitted values) are falsified by the { from } choices and the default-<feature> scripts; docs/setup/ is outside U6 owns per its guardrail · handed to the plan 2026-12-09-mac-adoption-catalog, which owns docs/setup/",
       "state": "closed"
     }
   ],

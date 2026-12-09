@@ -304,11 +304,17 @@ overrides of the values file are not rendered.
 
 The render context is the same on both sides:
 
-| Key       | Value                            |
-| --------- | -------------------------------- |
-| `.config` | The values of the tool           |
-| `.all`    | The values of each selected tool |
-| `.env`    | `HOME` and `USER`                |
+| Key         | Value                                                                                                                                                                 |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.config`   | The values of the tool                                                                                                                                                |
+| `.all`      | The values of each selected tool                                                                                                                                      |
+| `.env`      | `HOME` and `USER`                                                                                                                                                     |
+| `.packages` | Each key of `[mise.bootstrap.packages]` of the tool, rendered, to its value with `[overrides.mise.bootstrap.packages.<key>]` of the values file: a string or a table. |
+
+`.packages` is also in the context of a `[contributes.<tool>]` template, so
+that template renders the same here and in the merge of the values (see
+[tools.md](tools.md#the-defaults-questions-and-contributes-tables)). A package
+key that cannot render stops the sync with code 2.
 
 An expression sits inside a TOML basic string (`"..."`), and each string literal
 inside the expression is a Go raw string in backticks:
@@ -367,16 +373,16 @@ error. The `repo` side writes one
 file for each environment. The `macos` side writes one file for each tool and
 refuses environments.
 
-| Rule                            | `repo`                                                    | `macos`                                                   |
-| ------------------------------- | --------------------------------------------------------- | --------------------------------------------------------- |
-| Output                          | `conf.d/<tool>/mise.<env>.toml`, one for each environment | `conf.d/<tool>/mise.toml`, one for each tool with content |
-| Dev-only sections               | Only in the main environment (`main_env`)                 | Written, because the Mac uses no environments             |
-| `[mise_env.*]`                  | Valid                                                     | A manifest error                                          |
-| `envs` of a mise tool           | Valid                                                     | A tool error                                              |
-| `requires_found` of a mise tool | Valid                                                     | A tool error                                              |
-| `[overrides.mise.*]`            | Valid                                                     | Valid. An override cannot add a key                       |
-| `[overrides.mise_env.*]`        | Valid                                                     | A values-file error                                       |
-| Override comment                | `# override: .config/bootstrap/tools.toml`                | `# override: macos.toml` (the file name only)             |
+| Rule                            | `repo`                                                    | `macos`                                                                                                                 |
+| ------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Output                          | `conf.d/<tool>/mise.<env>.toml`, one for each environment | `conf.d/<tool>/mise.toml`, one for each tool with content                                                               |
+| Dev-only sections               | Only in the main environment (`main_env`)                 | Written, because the Mac uses no environments                                                                           |
+| `[mise_env.*]`                  | Valid                                                     | A manifest error                                                                                                        |
+| `envs` of a mise tool           | Valid                                                     | A tool error                                                                                                            |
+| `requires_found` of a mise tool | Valid                                                     | A tool error                                                                                                            |
+| `[overrides.mise.*]`            | Valid                                                     | Valid. An override cannot add a key, except a leaf below a string package or tool (see [The overrides](#the-overrides)) |
+| `[overrides.mise_env.*]`        | Valid                                                     | A values-file error                                                                                                     |
+| Override comment                | `# override: .config/bootstrap/tools.toml`                | `# override: macos.toml` (the file name only)                                                                           |
 
 After a tool error, the files of that tool stay, the other tools continue, and
 the run fails. A values-file error stops the whole run before any write. A
@@ -509,6 +515,14 @@ example `doppler`.
   key by key; any other value replaces the default. An override replaces only a
   key that a
   selected tool has: it cannot add a key.
+- The one exception is a leaf of `[overrides.mise.<path>]` below a string at
+  one of the two paths whose value is a string or a table with `version`:
+  `bootstrap.packages.<key>` and `tools.<name>`. The sync changes the string
+  to `{ version = <string> }`, then merges the leaf. For example,
+  `[overrides.mise.bootstrap.packages."brew-cask:slack"]` with
+  `appdir = "/Applications"` over `"brew-cask:slack" = "latest"` gives
+  `{ version = "latest", appdir = "/Applications" }`. This applies only below
+  `[mise]`: a string only in `[mise_env.<env>]` keeps the path error.
 - These stop the sync: a path that no selected tool has, a key of
   `[overrides]`
   other than `mise` and `mise_env`, an environment outside
@@ -520,7 +534,9 @@ example `doppler`.
 - The sync examines the overrides before any write. `bootstrap check`
   examines
   their
-  structure, without the check of each path.
+  structure, without the check of each path. The Mac side examines each path
+  against the rendered copy of each `tools.toml`, so an override at a rendered
+  template key is found. The repo side examines the raw file.
 - The overrides are not rendered.
 
 The Mac side has only `[overrides.mise.*]`. See
