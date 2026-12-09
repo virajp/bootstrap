@@ -89,11 +89,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-09T19:34:05.221Z",
-      "ended": "",
-      "commit": "73ffdbb",
-      "rounds": 2
+      "ended": "2026-12-09T21:50:10.143Z",
+      "commit": "93b9e1e",
+      "rounds": 3
     },
     {
       "id": "U2",
@@ -141,9 +141,9 @@
         "U1"
       ],
       "waits": "It reads the picks that U1 adds to values.Result (Picks) to find the tool whose default-<feature> script runs.",
-      "status": "green",
+      "status": "running",
       "started": "2026-12-09T19:51:46.486Z",
-      "ended": "2026-12-09T19:57:13.930Z",
+      "ended": "",
       "commit": "46f7a94",
       "rounds": 1
     },

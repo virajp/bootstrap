@@ -10,6 +10,7 @@ import (
 	"github.com/virajp/bootstrap/cli/internal/report"
 	"github.com/virajp/bootstrap/cli/internal/selection"
 	"github.com/virajp/bootstrap/cli/internal/source"
+	"github.com/virajp/bootstrap/cli/internal/target"
 	"github.com/virajp/bootstrap/cli/internal/values"
 )
 
@@ -71,6 +72,31 @@ func TestFeatures(t *testing.T) {
 		{Kind: report.Script, Path: "scripts/default-g of pa", Text: "macos/tools/pa/scripts/default-g: oops", Feature: true},
 	}
 	if !reflect.DeepEqual(outcomes, want) {
+		t.Errorf("outcomes %+v", outcomes)
+	}
+}
+
+// TestRecordCommitFailed: a bootstrap_commit that cannot be written is a
+// failed outcome, so core.Apply puts the values file back also next to a
+// feature-script error (D18 c).
+func TestRecordCommitFailed(t *testing.T) {
+	config := t.TempDir()
+	// A link loop: the write of macos.toml fails.
+	if err := os.Symlink("loop", filepath.Join(config, "macos.toml")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("macos.toml", filepath.Join(config, "loop")); err != nil {
+		t.Fatal(err)
+	}
+	var errOut strings.Builder
+	r := report.NewReport(&errOut, report.Options{})
+	var outcomes []report.Result
+	r.ObserveOutcome = func(o report.Result) { outcomes = append(outcomes, o) }
+	s := &state{stderr: &errOut, r: r, e: &target.Env{Report: r}, config: config, home: config}
+	if code := s.recordCommit("abc"); code == 0 {
+		t.Fatalf("code %d, want a failure", code)
+	}
+	if len(outcomes) != 1 || outcomes[0].Kind != report.Failed || outcomes[0].Feature {
 		t.Errorf("outcomes %+v", outcomes)
 	}
 }

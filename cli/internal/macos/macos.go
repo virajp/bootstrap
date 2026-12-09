@@ -787,12 +787,18 @@ func (s *state) showPath(p string) string {
 
 // recordCommit is `_ss_record_commit`. A sync that changed no file keeps a
 // commit that is set, so it adds no commit to the repository of macos.toml.
+// A failure is a failed outcome of macos.toml, so a write command that sees
+// it puts its values file back, also next to a feature-script error (D18 c).
 func (s *state) recordCommit(commit string) fail.Code {
 	file := s.config + "/" + valuesName
 	if s.r.Changes() == 0 && !s.e.Edited && target.HasValue(file, "bootstrap_commit") {
 		return fail.OK
 	}
-	return s.e.RecordCommit(file, "bootstrap_commit", commit, "", newValues)
+	code := s.e.RecordCommit(file, "bootstrap_commit", commit, "", newValues)
+	if code != fail.OK && s.r.ObserveOutcome != nil {
+		s.r.ObserveOutcome(report.Result{Kind: report.Failed, Path: s.e.Show(file), Text: "cannot write bootstrap_commit"})
+	}
+	return code
 }
 
 // newValues is the start of a macos.toml that a sync creates: the header and
