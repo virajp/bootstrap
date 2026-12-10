@@ -190,6 +190,10 @@ type Options struct {
 	DryRun bool
 	// NoBootstrap skips the mise bootstrap of the first setup of a Mac.
 	NoBootstrap bool
+	// PicksOnly: the plan is for the picks only, as detect --add with no
+	// tool to add. A pick merge that fails is an error also with no answer,
+	// and with no answer, Plan stops after the pick merge, with no sync.
+	PicksOnly bool
 	// Stdout and Stderr take the output of the sync front-end: the sync of
 	// Apply, and the dry run of a plan that fails. Nil discards it.
 	Stdout, Stderr io.Writer

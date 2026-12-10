@@ -27,7 +27,7 @@ repo/tools/<tool>/
 ├── tools.toml   necessary
 ├── files/       optional: the config files and merge specs, one entry each in [files]
 ├── tasks/       optional: the task files, one entry each in [tasks]
-└── scripts/     optional: derive, check, after, detect, migrate-<tool>
+└── scripts/     optional: derive, check, after, detect, migrate-<tool>, default-<feature>
 ```
 
 Each file below `files/` and `tasks/` has an entry. The entry gives its target.
@@ -307,9 +307,11 @@ The sync never copies the categories file.
 - Each regular file of the tool folder, other than `tools.toml`, is below
   `files/`, `tasks/` or `scripts/`. A file outside these folders is the old
   form of a tool folder, and it stops the sync.
-- A file of `scripts/` must be `derive`, `check`, `after`, `detect` or
-  `migrate-<tool>`. Any other file there stops the sync. The Mac side runs no
-  `detect` script.
+- A file of `scripts/` must be `derive`, `check`, `after`, `detect`,
+  `migrate-<tool>` or `default-<feature>`, where `<feature>` matches
+  `[a-z0-9][a-z0-9-]*`. Any other file there stops the sync. The Mac side runs
+  no `detect` script, and only the Mac side runs a `default-<feature>` script
+  (see [The `from` choices](#the-from-choices)).
 - Each file below `files/` and `tasks/` has an entry: the entry names it in
   `source`, or a folder entry names a folder above it. A file without an entry
   stops the sync.
@@ -631,7 +633,7 @@ settings = [ "editor.formatOnSave" ]
 | `[defaults]`                                    | Any key                                                                                                                                          | The values of the tool.                      |
 | `[questions.<key>]`                             | `question` (necessary, a string), `detect` (a string, a shell command), `example`, `group` (a string), `note` (a string), `optional` (a boolean) | The question for one value.                  |
 | `[contributes.<tool>]`                          | Any key                                                                                                                                          | Values for another selected tool.            |
-| `[choices]`                                     | Any key: a list of strings                                                                                                                       | The permitted values of a value key.         |
+| `[choices]`                                     | A dotted value key: a list of strings, or a table `{ from = "<path>" }`                                                                          | The permitted values of a value key.         |
 | `[[contributes_items.<owner>."<target>".item]]` | The item keys of the merge spec of `<owner>` for `<target>`                                                                                      | Items for a merge-mode file of another tool. |
 
 The repo side examines these tables for each selected tool, and the Mac side for
@@ -648,7 +650,36 @@ each tool of the clone. These stop the sync:
 - A `[questions.<key>]` has a `group` and `optional = true`. `optional = false`
   with a `group` is valid.
 
-`[choices]` limits a value of the tool to a list of strings. For example, the
+A string of a `[contributes.<tool>]` table can be a template (`<% %>`). The
+engine renders it with the values of its own tool, the contributing tool, in
+two passes of the merge (see [cli.md](cli.md#the-values-of-a-tool)). The
+context has only these values:
+
+| Value       | Content                                                                                                                                                                                                                        |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `.config`   | The merged values of the contributing tool after the first pass, in which the contributions are not rendered.                                                                                                                  |
+| `.env`      | `HOME` and `USER`.                                                                                                                                                                                                             |
+| `.packages` | Each key of `[mise.bootstrap.packages]` of the contributing tool, rendered, to its value with the `[overrides.mise.bootstrap.packages.<key>]` of the values file: a string, or a table (see [mise.md](mise.md#the-overrides)). |
+
+For example, a tool gives the folder of its app, which an override of the
+values file can set as `appdir` of the package:
+
+```toml
+[mise.bootstrap.packages]
+"brew-cask:x<% with .config.channel %>@<% . %><% end %>" = "latest"
+
+[contributes.mise.features.browser.x]
+path = '<% $p := index .packages (printf "brew-cask:x@%s" .config.channel) %><% if test.IsKind "map" $p %><% $p.appdir | default "~/Applications" %><% else %>~/Applications<% end %>'
+```
+
+A render that fails, or a package key that cannot render, stops the sync with
+code 2. The context has no `.all`.
+
+`[choices]` limits a value of the tool. Its key is a value key of the tool,
+or a dotted path below the values of the tool, written as a quoted TOML key,
+for example `"defaults.features.ssh-agent"`. Each segment of a dotted key must
+not be empty. An entry is a list of strings, or a table `{ from = "<path>" }`
+(see [The `from` choices](#the-from-choices)). For example, the
 Mac browser tools select the channel of their cask:
 
 ```toml
@@ -662,16 +693,80 @@ channel = [ "", "beta", "esr", "developer-edition", "nightly" ]
 "brew-cask:firefox<% with .config.channel %>@<% . %><% end %>" = "latest"
 ```
 
-- Each entry of `[choices]` must be a list of distinct strings that is not
-  empty. Else the sync stops with code 2, on both sides.
+- Each list entry of `[choices]` must be a list of distinct strings that is
+  not empty. Else the sync stops with code 2, on both sides.
 - After the merge of the values (see
-  [cli.md](cli.md#the-values-of-a-tool)), a key of `[choices]` with a value
+  [cli.md](cli.md#the-values-of-a-tool)), a key of a list entry with a value
   that is not in its list stops the sync with code 2:
   `[tools.<tool>] of <values file> sets <key> to <value>, which is not one of
   its choices - the choices are <list>`. A key with no value is not examined.
 - `bootstrap mac detect` renders a template key of `[mise.bootstrap.packages]`
   once for each choice. See
   [cli.md](cli.md#the-package-scan-of-mac-detect).
+
+### The `from` choices
+
+A `{ from = "<path>" }` entry picks one of the tools that contribute to a
+table. `<path>` is a dotted path into the merged values of the same tool. The
+candidates are the keys of the table at `<path>` that are names of selected
+tools; the other keys are not candidates. The value of the choice key is the
+pick. For example, the `mise` tool of `macos/tools/` picks the SSH agent:
+
+```toml
+[defaults.defaults.features]
+ssh-agent = ""
+
+[choices]
+"defaults.features.ssh-agent" = { from = "features.ssh-agent" }
+```
+
+Here the first segment `defaults` is a value key of the tool, not the
+`[defaults]` table: a user writes the pick in `[tools.mise.defaults.features]`.
+
+The pick rule, after the merge of the values:
+
+| Candidates | No value, or `""`                                                                                                                                | A value that is a candidate | A value that is not a candidate |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- | ------------------------------- |
+| 0          | The value is `""`.                                                                                                                               | -                           | Code 2.                         |
+| 1          | The value is that candidate.                                                                                                                     | It stays.                   | Code 2.                         |
+| 2 or more  | Code 2: `[tools.<tool>] of <values file> has no pick for <key> - the candidates are <list> - add <key> = "<first candidate>" to [tools.<tool>]`. | It stays.                   | Code 2.                         |
+
+A value that is not a candidate gives `[tools.<tool>] of <values file> sets
+<key> to <value>, which is not one of the tools that give <path> - the
+candidates are <list>` (`none` with 0 candidates). A write command and a read
+command merge with no pick check: they apply the pick rule, but a missing or
+a wrong pick does not stop them (see
+[cli.md](cli.md#the-values-of-a-tool)).
+
+These stop the sync with code 2, on both sides:
+
+- A table entry with a key other than `from`, or a `from` that is not a dotted
+  path: `[choices] <key>: a table must have only the key from, a dotted path`.
+- The last segment of the key of a `{ from }` entry does not match
+  `[a-z0-9][a-z0-9-]*`.
+- Two `{ from }` entries of the selected tools end in the same last segment.
+- A parent segment of the choice key holds a value that is not a table.
+
+The last segment of the key is the feature, for example `ssh-agent`. A tool
+can have the script `scripts/default-<feature>`, for example
+`scripts/default-ssh-agent`. The Mac sync runs the script of the picked tool
+of each `{ from }` choice:
+
+- When: at each sync that is not a dry run, after the `after` scripts of the
+  end of the sync, one script after another, in the order of the picks (by
+  owner tool, then key). A pick of no tool, and a picked tool with no such
+  script, run nothing. The repo side runs no `default-<feature>` script.
+- Input: the input of an `after` script, the merged values of the picked tool.
+- Output: nothing, or one JSON object with the optional keys `warnings` (a
+  list of strings), `errors` (a list of strings) and `restart` (a string). A
+  warning prints as a warning, and an error as an error. `restart` asks for a
+  new terminal, as for an `after` script.
+- A feature script never stops the sync. An exit code that is not 0, or
+  output that is not such an object, is an error that names the script, with
+  its stderr lines. After all steps, the sync exits 1 when a script gave an
+  error, and 4 when a script asked for a restart. See
+  [mac.md](mac.md#the-run-order).
+- The script must be idempotent: it runs at each sync.
 
 `[[contributes_items.<owner>."<target>".item]]` adds items to the merge-mode
 file `<target>` of the tool `<owner>`, in the item format of the merge spec of

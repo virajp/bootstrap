@@ -1,0 +1,55 @@
+```json
+[
+  {
+    "file": "cli/internal/cli/select.go",
+    "line": 247,
+    "summary": "`detect --add` now runs a full plan, including the sync dry run, whenever a selected tool has a `{ from }` choice, even when every pick is already set. Before, only the pick merge ran, and the command exited 0 when no pick was missing. The gate is now `core.HasPicks(d.Sel)`, which says only that a pick choice exists; it does not say a pick needs an answer, so `finish` runs `core.Plan` with its spinner and the whole `frontEnd` sync dry run every time. Fix: decide early from the pick merge alone, or accept the change and record in docs/design/cli.md that `detect --add` runs a sync dry run and can exit non-zero for sync problems unrelated to detect.",
+    "failure_scenario": "A Mac selects a tool with a `{ from }` choice, every pick is set, and nothing is offered. The sync dry run hits an unrelated problem (for example a script of another tool that fails, or a value that fails its check). `bootstrap mac detect --add` prints \"No tool to add\", then the sync's error output, and exits non-zero. Before this change it exited 0. Each run also costs a full sync dry run where before it cost one derive pass.",
+    "severity": "important"
+  },
+  {
+    "file": "cli/internal/cli/cli.go",
+    "line": 304,
+    "summary": "The `picksOnly` comment says the command \"writes only the answers of the picks\", but nothing enforces that. `finish` checks `picksOnly` only for its early return. Once a missing pick exists, it goes on to show and apply every `p.Files` entry of the sync dry run (all the Mac drift), even when no pick gets an answer (no terminal, or the user skips it). Fix: when `o.picksOnly`, leave out `p.Files` and `p.Before` and keep only the values-file change, or stop when `askPicks` returns no answer. Otherwise, correct the comment.",
+    "failure_scenario": "A Mac has a missing pick and some drift (files the sync would rewrite). With no terminal, `bootstrap mac detect --add --yes` prints the pick line, then lists and writes every drifted file through `core.Apply`, which is a full `mac sync`, although the user asked `detect` to add tools and answered no pick.",
+    "severity": "pre_existing"
+  },
+  {
+    "file": "cli/internal/cli/init.go",
+    "line": 132,
+    "summary": "The early return for `picksOnly` comes after `warn(p)` and after the \"Planning ...\" spinner. So a `detect --add` with nothing to do still prints the plan's warnings and its spinner after the \"No tool to add\" line. The design doc says that when nothing is offered, \"the last line is `✔ No tool to add`\". Fix: on the `picksOnly` path, print the plan's warnings only when a pick needs an answer, or update docs/design/cli.md.",
+    "failure_scenario": "A pick is set in macos.overrides.toml to a tool that is not a candidate (a wrong overridden pick). `bootstrap mac detect --add` prints \"No tool to add\", then the warning \"... change it there\", and exits 0. The last line is not \"No tool to add\", which goes against docs/design/cli.md:757.",
+    "severity": "nit"
+  },
+  {
+    "file": "docs/design/cli.md",
+    "line": 757,
+    "summary": "The design doc still says that when nothing is offered, the last line is `✔ No tool to add`. It does not say that `--add` goes on to the pick questions or pick lines, or that it can now fail on a derive or sync problem. The new e2e case `casePickDetectOnce` expects a pick line after \"No tool to add\", which contradicts the doc. Fix: add the pick behaviour of `detect --add` to the `detect` section of cli.md.",
+    "failure_scenario": "Rule in CLAUDE.md, \"Where the rules are\": \"Each rule of the sync has one place in `docs/design/` ... Read `docs/design/cli.md` before you change `cli/`.\" This commit changes what `detect --add` prints and when it exits non-zero, but the rule's one place in docs/design/ is not updated.",
+    "severity": "nit"
+  },
+  {
+    "file": "e2e/mac/pick_test.go",
+    "line": 307,
+    "summary": "`noPackages` replaces PATH with only `fake:/usr/bin:/bin`. This drops the harness mise shim and every test tool on PATH (yq, gomplate, uv), so each `mise x --` of the engine goes to the real mise in a scratch HOME. The cases become slow, depend on what the real mise can resolve there, and can break on a machine with a different setup. Fix: put the fake folder first with `c.prependPath(fake)`, and make the fake `mise` pass the other calls to the harness shim instead of `harness.RealMise`.",
+    "failure_scenario": "CLAUDE.md, \"Tests\", says: \"The mise shim: `mise x -- <command>` runs the command directly ... A `mise x` costs 0.1 s alone and more than 1 s under load.\" These four cases bypass the shim. On a machine where the scratch HOME's real mise cannot resolve yq, the cases fail for a reason unrelated to the code under test.",
+    "severity": "nit"
+  },
+  {
+    "file": "e2e/mac/pick_test.go",
+    "line": 35,
+    "summary": "The case is named \"detect --add runs the derive scripts once for the picks\", but its body asserts that the script runs exactly 2 times. Also, the count holds only when the first sync dry run succeeds: `core.Plan` runs the sync again with output when `pc != OK`, which gives 3. Fix: rename the case to match the 2 it checks, for example \"once in the pick merge and once in the sync dry run\".",
+    "failure_scenario": "A reader or a failure log sees the case name promise one run while the assertion expects two, and misreads the D15 (h) contract when the case fails.",
+    "severity": "nit"
+  },
+  {
+    "file": "docs/plans/2026-12-09-mac-adoption-engine/index.json",
+    "line": 95,
+    "summary": "Unit U1 is marked `green` with `commit: 742cf4a`, but the later U1 fix e99f4a4 (\"let finish decide the picks of detect --add\") is outside that record. Fix: move U1's commit to e99f4a4, or add a round for it.",
+    "failure_scenario": "The plan's bookkeeping shows U1 as finished at 742cf4a. A later review or landing step that reads the commit field never covers e99f4a4's change to `finish` and `detect`.",
+    "severity": "nit"
+  }
+]
+```
+
+I found seven findings: one important, one pre-existing, five nits. The important one is that `detect --add` now runs a full sync dry run whenever a selected tool has a pick choice, even with every pick set. A sync problem unrelated to detect can then turn its former exit 0 into a failure. I checked and dropped one suspected bug: a derive failure staying silent while a question is pending cannot happen. `Plan` with an empty change list gives an empty `AskOnly` map, so nothing is ever pending on this path.

@@ -257,7 +257,11 @@ Two Mac sources do not follow this rule, each from its old copy:
    question can have no answer. A question of a group needs no answer, but its
    group needs one answer that is not empty, else the run stops with code 2.
    The message names the question or the group, and the hint is
-   `run bootstrap mac migrate`.
+   `run bootstrap mac migrate`. The merge applies the pick rule of each
+   `{ from }` choice: a missing or a wrong pick stops the run with code 2,
+   except with the hidden flag `--no-pick-check` of a write command (see
+   [cli.md](cli.md#the-values-of-a-tool)). The front-end keeps the picks for
+   step 8.
 4. It runs the check scripts.
 5. It examines `[overrides.mise*]`, and generates the mise config of each tool
    and of `macos.toml` into a work folder.
@@ -268,8 +272,17 @@ Two Mac sources do not follow this rule, each from its old copy:
 7. It makes the links of the backup clone (see
    [The backup clone](#the-backup-clone)), then writes each file of the plan in
    one pass, and applies the stale rule.
-8. It writes the manifest, runs the `after` scripts, and sets
-   `bootstrap_commit`. It runs no `mise bootstrap`.
+8. It writes the manifest, runs the `after` scripts, then runs the
+   `default-<feature>` script of the picked tool of each `{ from }` choice, one
+   after another, in the order of the picks. Then it sets `bootstrap_commit`.
+   It runs no `mise bootstrap`. A feature script never stops the run: each of
+   its warnings prints as a warning, and each of its errors as an error, with
+   the tool name. See [tools.md](tools.md#the-from-choices).
+9. After all steps, the run exits 4 when an `after` or a `default-<feature>`
+   script asked for a restart, else 1 when a `default-<feature>` script gave an
+   error, else 0. A script error does not keep the old `bootstrap_commit`: the
+   files, the packages and the links are in sync with the commit, and the next
+   sync runs the script again. A restart sets no `bootstrap_commit`.
 
 The write of one file is in
 [cli.md](cli.md#the-write-of-one-target). A file takes this
@@ -329,12 +342,14 @@ first: on a Mac with no manifest, that is the first setup, and the sync stops
 there with its exit 4.
 
 **Exit 4** is not a failure of a file: the rest needs a new terminal. A sync
-also stops with exit 4 when an `after` script asks for a restart, before it
-sets `bootstrap_commit`. Open a new terminal, then run the command again.
+also stops with exit 4 when an `after` script or a `default-<feature>` script
+asks for a restart, before it sets `bootstrap_commit`. Exit 4 wins over the
+exit 1 of an error of a `default-<feature>` script: the error lines and the
+restart lines print. Open a new terminal, then run the command again.
 `updateall` also stops with exit 4, and it names `mise run updateall`.
 
-A dry run runs no `mise bootstrap` and no `after` script, and never stops with
-exit 4.
+A dry run runs no `mise bootstrap`, no `after` script and no
+`default-<feature>` script, and never stops with exit 4.
 
 The other exit codes are in [cli.md](cli.md#the-exit-codes).
 

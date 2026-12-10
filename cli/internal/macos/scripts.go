@@ -1,7 +1,10 @@
 package macos
 
 import (
+	"slices"
+
 	"github.com/virajp/bootstrap/cli/internal/fail"
+	"github.com/virajp/bootstrap/cli/internal/report"
 	"github.com/virajp/bootstrap/cli/internal/scripts"
 	"github.com/virajp/bootstrap/cli/internal/source"
 )
@@ -118,4 +121,42 @@ func (s *state) after(stage string) ([]string, fail.Code) {
 		}
 	}
 	return restart, s.logAll(source.Problems(probs))
+}
+
+// features runs the feature script default-<feature> of the picked tool of
+// each { from } choice, one after another, in the order of the picks, with
+// the input of an after script. <feature> is the last segment of the key of
+// the choice. A pick that is not a candidate, and a tool with no such
+// script, run nothing. It prints each warning and each error, and gives the
+// restart reasons, as `<tool>: <reason>`, and the count of the errors.
+func (s *state) features() (restart []string, errs int) {
+	r := s.runner()
+	r.Jobs = 1
+	for _, p := range s.picks {
+		// Only a candidate runs: a selected tool that gives the from path.
+		if !slices.Contains(p.Candidates, p.Tool) {
+			continue
+		}
+		name := source.DefaultPrefix + source.LastSegment(p.Key)
+		res := r.Run(s.jobs(name, []string{p.Tool}, s.toolVals))[0]
+		if res.Ran && res.Code == 0 && len(res.Stderr) > 0 {
+			_, _ = s.stderr.Write(res.Stderr)
+		}
+		warnings, errors, reason := r.Feature(res)
+		for _, w := range warnings {
+			s.r.Warn(p.Tool + ": " + w)
+		}
+		path := source.ScriptsDir + "/" + name + " of " + p.Tool
+		for _, e := range errors {
+			s.r.Error(p.Tool + ": " + e)
+			if s.r.ObserveOutcome != nil {
+				s.r.ObserveOutcome(report.Result{Kind: report.Script, Path: path, Text: e, Feature: true})
+			}
+		}
+		errs += len(errors)
+		if reason != "" {
+			restart = append(restart, p.Tool+": "+reason)
+		}
+	}
+	return restart, errs
 }

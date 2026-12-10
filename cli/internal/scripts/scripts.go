@@ -1,5 +1,6 @@
 // Package scripts runs the scripts of a tool: the files `derive`, `check`,
-// `after`, `detect` and `migrate-<tool>` in `<side>/tools/<tool>/scripts/` of
+// `after`, `detect`, `migrate-<tool>` and `default-<feature>` in
+// `<side>/tools/<tool>/scripts/` of
 // the clone. The engine never copies them. Each one runs as `bash <path>`
 // with the environment of the exec prefix of [runner] (`mise x`) in its
 // folder, which mise resolves once
@@ -347,6 +348,70 @@ func (r Runner) Restart(res Result) (string, []*fail.Error) {
 		return "", r.failed(res, "printed a restart that is not a string")
 	}
 	return s, nil
+}
+
+// Feature reads the result of a feature script (default-<feature>). A
+// feature script never stops the sync: each problem is one of its errors.
+// Its stdout is empty or one JSON object with the optional keys warnings and
+// errors (lists of strings) and restart (a string). An exit code that is not
+// 0 gives one error that names the script and one error for each stderr
+// line; stdout that is not such an object gives one error that names the
+// script. A script that did not run gives nothing. The caller writes the
+// stderr of a script with exit code 0.
+func (r Runner) Feature(res Result) (warnings, errors []string, restart string) {
+	if !res.Ran {
+		return nil, nil, ""
+	}
+	shown := r.ShownPath(res.Tool, res.Name)
+	if res.Code != 0 {
+		errors = append(errors, fmt.Sprintf("%s failed with exit code %d", shown, res.Code))
+		for _, l := range lines(res.Stderr) {
+			errors = append(errors, shown+": "+l)
+		}
+		return nil, errors, ""
+	}
+	if strings.TrimSpace(string(res.Stdout)) == "" {
+		return nil, nil, ""
+	}
+	bad := func(reason string) ([]string, []string, string) {
+		return nil, []string{shown + " did not print a valid result: " + reason}, ""
+	}
+	o, err := FromJSON(res.Stdout)
+	if err != nil {
+		return bad(err.Error())
+	}
+	for _, k := range o.Keys() {
+		v := o.Get(k)
+		switch k {
+		case "warnings", "errors":
+			list, ok := v.([]any)
+			if !ok {
+				return bad(k + " is not a list of strings")
+			}
+			var out []string
+			for _, e := range list {
+				s, ok := e.(string)
+				if !ok {
+					return bad(k + " is not a list of strings")
+				}
+				out = append(out, s)
+			}
+			if k == "warnings" {
+				warnings = out
+			} else {
+				errors = out
+			}
+		case "restart":
+			s, ok := v.(string)
+			if !ok {
+				return bad("restart is not a string")
+			}
+			restart = s
+		default:
+			return bad("the key " + k + " is not warnings, errors or restart")
+		}
+	}
+	return warnings, errors, restart
 }
 
 // FromJSON decodes a JSON object into an object with sorted keys. A whole

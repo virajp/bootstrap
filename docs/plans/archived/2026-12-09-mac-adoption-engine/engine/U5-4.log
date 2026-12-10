@@ -1,0 +1,50 @@
+```json
+[
+  {
+    "file": "cli/internal/core/plan.go",
+    "line": 485,
+    "summary": "This commit is meant to show the output of a failing derive script, but it does not change what the user sees for that script. When a script fails, the derive step keeps its stderr out of the buffer: `derive` in cli/internal/macos/scripts.go:41-47 and cli/internal/repo/scripts.go:69-75 skips to the next script on a problem before it writes `res.Stderr`. That stderr already reaches the user, because `Runner.failed` (cli/internal/scripts/scripts.go:283-288) puts each of its lines into the returned problem. So `pm.stderr` holds only the stderr of the scripts that succeeded. Fix: drop the change, or say in the commit and the comments that it prints the stderr of the scripts that succeeded. If the goal was the failing script's output, check that `r.failed` already covers it.",
+    "failure_scenario": "`mac add tool pb` runs with a pick answer, and derive script X exits 1 after it writes 'reason' to stderr. Before this change, the error already showed 'X: reason' and 'X failed with exit code 1'. After it, the output is the same, plus the stderr of each other derive script that succeeded. The output the commit message promises was already there, and the new lines come from scripts that are not the cause.",
+    "severity": "nit"
+  },
+  {
+    "file": "cli/internal/core/plan.go",
+    "line": 483,
+    "summary": "When the merge error does not come from a derive script, the user now gets unrelated script output before the error. Line 483 writes the buffered stderr of every derive script on any merge error once answers are given. Examples of such errors: a non-table parent of a { from } key, or a bad contribution path. Fix: write `pm.stderr` only when the error comes from the derive step (`pm.err != nil`), or leave it out.",
+    "failure_scenario": "Values file sets `tools.o.defaults = \"x\"` (non-table parent), and a derive script prints a harmless deprecation warning on stderr. `bootstrap add tool o --pick ...` prints that warning first and then the merge problem. The output points the user at the script instead of the values file.",
+    "severity": "nit"
+  },
+  {
+    "file": "cli/internal/core/plan.go",
+    "line": 532,
+    "summary": "The second merge can also stop the answers, but on that path the derive output is not shown. The new doc comment says 'When the merge stops the answers, the stderr of the derive scripts goes to <stderr>'. The `pm.picks(user)` call at line 532 is the merge that runs after an empty answer clears a pick, and its error is returned without writing `pm.stderr`. Fix: write `pm.stderr` on that path too, or narrow the comment to the first merge.",
+    "failure_scenario": "`--pick o.f=` clears a user pick, and the merge without that user value fails. The command stops with the merge problem, and none of the derive output that the doc comment promises is shown.",
+    "severity": "nit"
+  },
+  {
+    "file": "cli/internal/core/plan.go",
+    "line": 482,
+    "summary": "The fix has no test. The range changes no `_test.go` file except a comment in e2e/mac/pick_test.go, so no case covers derive stderr on a failed pick merge. ~/.claude/CLAUDE.md, \"Goal-Driven Execution\", says: '\"Fix the bug\" → write a test that reproduces it, then make it pass'. Fix: add an e2e/mac pick case where a derive script writes to stderr and the merge fails with a pick answer, and check what reaches stderr.",
+    "failure_scenario": "~/.claude/CLAUDE.md rule broken: '\"Fix the bug\" → write a test that reproduces it, then make it pass'. Commit df1f591 is titled 'fix: show the derive output ...' and adds no test. A test would also have shown that the failing script's output was already in the error (see the first finding).",
+    "severity": "nit"
+  },
+  {
+    "file": "cli/internal/core/plan.go",
+    "line": 428,
+    "summary": "A second variable named `errw` now hides the first one. Line 389 declares `errw` at function scope, and `out, errw := o.writers()` at line 428 declares another `errw` inside the `if pc != fail.OK` block. It behaves the same today, but a govet shadow check would flag it, and a later edit could use the wrong one. Fix: use `out := ...` with the outer `errw` at line 428, or declare both writers once at line 389.",
+    "failure_scenario": "Shadowing that does no harm today. A linter with govet shadow turned on reports it, and a future edit of the outer `errw` would not reach the retry run.",
+    "severity": "nit"
+  },
+  {
+    "file": "cli/internal/cli/select.go",
+    "line": 245,
+    "summary": "`detect --add` drops the merge error from `core.PicksOf`, prints 'No tool to add' and exits 0. The comment says 'the sync reports its problems', but no sync runs on this path when there are no picks. Errors that never reach the user: a failing derive script, which now also has buffered stderr, or a bad values parent. Fix: when `err != nil` and `o.add` is set, go on to `a.finish`, whose dry run reports the problems, or log the error.",
+    "failure_scenario": "A derive script exits 1, or a { from } key has a non-table parent. `bootstrap mac detect --add` finds no tool to add, `PicksOf` returns (nil, err), and the command exits 0 with 'No tool to add'. The broken values, and the pick that needs an answer, never show.",
+    "severity": "pre_existing"
+  }
+]
+```
+
+I found 6 issues; none blocks the merge. The main one is that the fix in df1f591 does not change what the user sees for a failing derive script. When a script fails, its stderr is never written to the new buffer, because the problem already carries each of its lines. The buffer only holds the stderr of the scripts that succeeded, so the error now comes with their unrelated output.
+
+The changed code is in `cli/internal/core/plan.go` and `cli/internal/core/answers.go`. I ran no tests and changed no files.

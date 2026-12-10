@@ -46,7 +46,9 @@ type Step struct {
 // stops with fail.Terminal (a new terminal is necessary) did its work, so the
 // values file stays and Apply gives that code and false. A problem
 // before the sync gives its code and an error. It also gives the outcomes of
-// the sync, one for each call of report.Outcome, also when the sync fails.
+// the sync, one for each call of report.Outcome, also when the sync fails. A
+// sync whose failed results are only errors of feature scripts also did its
+// work: the values file stays, and Apply gives the code and false.
 func Apply(p *PlanResult, o Options) (fail.Code, bool, []report.Result, error) {
 	step := func(s Step) {
 		if o.Step != nil {
@@ -105,18 +107,36 @@ func Apply(p *PlanResult, o Options) (fail.Code, bool, []report.Result, error) {
 	if p.FirstSetup {
 		args = append(args, macos.FirstSetupFlag)
 	}
+	// A missing pick does not undo the change: the next sync stops on it
+	// (D18 a).
+	args = append(args, macos.NoPickFlag)
 	out, errw := o.writers()
 	// The scripts of the sync read the values with bootstrap config (D19).
 	restoreEnv := setEnv("BOOTSTRAP_VALUES", p.Values, !p.Mac)
 	_, outcomes, code := frontEnd(p.Mac)(args, out, errw)
 	restoreEnv()
-	if code != fail.OK && code != fail.Terminal {
+	if code != fail.OK && code != fail.Terminal && !onlyFeatureErrors(outcomes) {
 		if err := p.restore(); err != nil {
 			return code, false, outcomes, err
 		}
 		return code, true, outcomes, nil
 	}
 	return code, false, outcomes, nil
+}
+
+// onlyFeatureErrors tells if the failed results of a sync are only errors of
+// feature scripts: the sync did its work, so the values file stays (D18 c).
+func onlyFeatureErrors(outcomes []report.Result) bool {
+	feature := false
+	for _, o := range outcomes {
+		switch {
+		case o.Feature:
+			feature = true
+		case o.Kind == report.Failed:
+			return false
+		}
+	}
+	return feature
 }
 
 // writeFolder writes the files of the migration below the values folder

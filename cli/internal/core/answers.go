@@ -2,10 +2,16 @@ package core
 
 import (
 	"fmt"
+	"io"
+	"slices"
 	"strings"
 
 	"github.com/virajp/bootstrap/cli/internal/fail"
+	"github.com/virajp/bootstrap/cli/internal/macos"
 	"github.com/virajp/bootstrap/cli/internal/questions"
+	"github.com/virajp/bootstrap/cli/internal/repo"
+	"github.com/virajp/bootstrap/cli/internal/source"
+	"github.com/virajp/bootstrap/cli/internal/values"
 )
 
 // CheckAnswers examines the answers <answers> of the selection <sel>, and
@@ -84,4 +90,99 @@ func Pending(sel *Selected, given map[string]string, only map[string]bool) []que
 		}
 	}
 	return out
+}
+
+// PickAnswer is the answer of a { from } choice: the pick Value of the dotted
+// key Key of the tool Tool. An empty Value removes a pick that is set.
+type PickAnswer struct{ Tool, Key, Value string }
+
+// HasPicks tells if a selected tool of the selection <sel> has a { from }
+// choice, without a merge: only then can a plan find a pick to answer.
+func HasPicks(sel *Selected) bool {
+	return sel != nil && sel.Idx != nil && sel.Res != nil && hasFrom(sel)
+}
+
+// pickMerge runs the merges of the picks of one plan. The derive scripts
+// run once: each later merge reuses their output, because it differs only in
+// the user values, which the derive scripts never get.
+type pickMerge struct {
+	sd      Side
+	sel     *Selected
+	file    string
+	ran     bool
+	derived map[string]*source.Obj
+	err     error
+}
+
+// picks gives the picks of the merge, with the user values <user> in place
+// of sel.User when it is not nil.
+func (m *pickMerge) picks(user *source.Obj) ([]values.Pick, error) {
+	sel := m.sel
+	if !HasPicks(sel) {
+		return nil, nil
+	}
+	if user == nil {
+		user = sel.User
+	}
+	in := values.Input{
+		Index:       sel.Idx,
+		Selected:    sel.Tools,
+		Keep:        sel.Res.Keep,
+		User:        user,
+		ShownRoot:   sel.Idx.Source.ToolsShown(),
+		Overrides:   sel.Over,
+		NoPickCheck: true,
+	}
+	// The same derive step and [overrides.mise] table as the front-end of
+	// the sync (macos.go toolValues, repo/context.go), so the candidates
+	// are the ones of the next sync. The stderr of a failing script reaches
+	// the user through the problem of the derive step.
+	var derive func([]string, map[string]*source.Obj) (map[string]*source.Obj, error)
+	if m.sd.Mac {
+		derive = macos.Derive(m.sd.Home(), sel.Idx, io.Discard)
+		in.MiseOverrides = values.MiseOverridesFile(m.file)
+	} else {
+		derive = repo.Derive(m.sd.Root, m.file, sel.Idx, io.Discard)
+		in.MiseOverrides = values.MiseOverridesOf(sel.Raw)
+	}
+	in.Derive = func(tools []string, base map[string]*source.Obj) (map[string]*source.Obj, error) {
+		if !m.ran {
+			m.ran = true
+			m.derived, m.err = derive(tools, base)
+		}
+		return m.derived, m.err
+	}
+	res, err := values.Merge(in)
+	if err != nil || res == nil {
+		return nil, err
+	}
+	return res.Picks, nil
+}
+
+// hasFrom tells if a selected tool of <sel> has a { from } choice.
+func hasFrom(sel *Selected) bool {
+	for _, t := range sel.Tools {
+		if m, ok := sel.Idx.Manifests[t]; ok && len(source.ChoicesFrom(m.Raw)) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// CheckPicks examines the pick answers <answers> against the picks <picks>:
+// each one must name a { from } choice of a selected tool, and its value
+// must be empty or one of the candidates. Else a problem with code 2.
+func CheckPicks(picks []values.Pick, answers []PickAnswer) error {
+	var errs []error
+	for _, ans := range answers {
+		i := slices.IndexFunc(picks, func(p values.Pick) bool { return p.Owner == ans.Tool && p.Key == ans.Key })
+		if i < 0 {
+			errs = append(errs, problem(fail.Usage, fmt.Sprintf("%s of %s is not a { from } choice of the selected tools", ans.Key, ans.Tool), ""))
+			continue
+		}
+		if ans.Value != "" && !slices.Contains(picks[i].Candidates, ans.Value) {
+			errs = append(errs, problem(fail.Usage, fmt.Sprintf("%s is not a candidate of %s of %s", ans.Value, ans.Key, ans.Tool), "the candidates are "+source.ChoiceList(picks[i].Candidates)))
+		}
+	}
+	return join(errs)
 }

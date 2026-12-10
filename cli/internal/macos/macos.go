@@ -70,6 +70,11 @@ or when a script asks for it)
 // Mac with no manifest: the first setup, in place of the sync.
 const FirstSetupFlag = "--first-setup"
 
+// NoPickFlag is the hidden flag of the front-end that the sync of a write
+// command passes: the merge applies the pick rule of the { from } choices,
+// but a missing or a wrong pick does not stop the sync.
+const NoPickFlag = "--no-pick-check"
+
 // ManifestFile is the path of the manifest of the Mac: macos-generated.tsv
 // of the cache.
 func ManifestFile(getenv func(string) string) string {
@@ -175,6 +180,8 @@ type state struct {
 	merged    map[string]bool // The shared files that this run merged.
 	dirDone   map[string]bool // The folders at their dir_perm.
 	show      string          // _SS_SHOW
+	noPick    bool            // NoPickFlag: the merge reports no pick problem.
+	picks     []values.Pick   // The picks of the { from } choices, in the order of the merge.
 }
 
 // Run runs `bootstrap mac sync <args>` and gives its exit code. The usage of
@@ -247,6 +254,8 @@ func (s *state) run(args []string) fail.Code {
 			bootstrap = false
 		case FirstSetupFlag:
 			firstSetup = true
+		case NoPickFlag:
+			s.noPick = true
 		case "-h", "--help":
 			_, _ = fmt.Fprint(s.stdout, Usage)
 			return fail.OK
@@ -419,6 +428,10 @@ func (s *state) run(args []string) fail.Code {
 		s.r.Summary(int(code))
 		return code
 	}
+	// The feature scripts never stop the sync: their errors give exit 1
+	// after all steps, and a restart wins (exit 4).
+	more, errs := s.features()
+	restart = append(restart, more...)
 	if len(restart) > 0 {
 		for _, r := range restart {
 			s.r.Warn(r)
@@ -427,6 +440,10 @@ func (s *state) run(args []string) fail.Code {
 		return fail.Terminal
 	}
 	if commit != "" && s.recordCommit(commit) != fail.OK {
+		s.r.Summary(1)
+		return fail.Other
+	}
+	if errs > 0 {
 		s.r.Summary(1)
 		return fail.Other
 	}
@@ -523,6 +540,16 @@ func (s *state) readValues() fail.Code {
 	return fail.OK
 }
 
+// Derive gives the derive step of the merge of a sync, for the picks of a
+// write command: values.Input.Derive with the index <idx> of the clone, the
+// scripts run in <home> with the input of a sync. Their stderr goes to
+// <stderr>.
+func Derive(home string, idx *source.Index, stderr io.Writer) func([]string, map[string]*source.Obj) (map[string]*source.Obj, error) {
+	s := &state{stdout: io.Discard, stderr: stderr, getenv: os.Getenv, dirDone: map[string]bool{}, derived: map[string]*source.Obj{}}
+	s.home, s.idx, s.src = strings.TrimSuffix(home, "/"), idx, idx.Source
+	return s.derive
+}
+
 // toolValues is `_ss_tool_values`: the values of each selected tool.
 func (s *state) toolValues() fail.Code {
 	overrides := values.OverridesPath(s.config + "/" + valuesName)
@@ -539,6 +566,11 @@ func (s *state) toolValues() fail.Code {
 		ShownValues: valuesName,
 		Overrides:   over,
 		Derive:      s.derive,
+		NoPickCheck: s.noPick,
+		// The [overrides.mise] table of macos.toml, for .packages of a
+		// contribution render (D10).
+		MiseOverrides: values.MiseOverridesFile(s.valFile),
+		Getenv:        s.getenv,
 	})
 	if err != nil {
 		return s.logAll(err)
@@ -554,6 +586,7 @@ func (s *state) toolValues() fail.Code {
 		return fail.Usage
 	}
 	s.all = m.All()
+	s.picks = m.Picks
 	s.ctx = map[string]any{}
 	return fail.OK
 }
@@ -755,12 +788,18 @@ func (s *state) showPath(p string) string {
 
 // recordCommit is `_ss_record_commit`. A sync that changed no file keeps a
 // commit that is set, so it adds no commit to the repository of macos.toml.
+// A failure is a failed outcome of macos.toml, so a write command that sees
+// it puts its values file back, also next to a feature-script error (D18 c).
 func (s *state) recordCommit(commit string) fail.Code {
 	file := s.config + "/" + valuesName
 	if s.r.Changes() == 0 && !s.e.Edited && target.HasValue(file, "bootstrap_commit") {
 		return fail.OK
 	}
-	return s.e.RecordCommit(file, "bootstrap_commit", commit, "", newValues)
+	code := s.e.RecordCommit(file, "bootstrap_commit", commit, "", newValues)
+	if code != fail.OK && s.r.ObserveOutcome != nil {
+		s.r.ObserveOutcome(report.Result{Kind: report.Failed, Path: s.e.Show(file), Text: "cannot write bootstrap_commit"})
+	}
+	return code
 }
 
 // newValues is the start of a macos.toml that a sync creates: the header and

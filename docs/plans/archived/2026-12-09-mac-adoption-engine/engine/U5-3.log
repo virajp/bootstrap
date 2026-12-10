@@ -1,0 +1,39 @@
+```json
+[
+  {
+    "file": "cli/internal/core/answers.go",
+    "line": 146,
+    "summary": "When an answer is given and a derive script fails, writePicks now stops the plan with the merge error, but the user never sees the script's stderr. pickMerge.picks runs macos.Derive / repo.Derive with io.Discard, and writePicks (plan.go:482-484, 528-530) now returns that error where it used to drop it. Fix: pass the plan's stderr (Options.Stderr) to the derive in writePicks, or add the stderr to the returned problem.",
+    "failure_scenario": "On a terminal, `mac add tool pb` asks a pick question and the user answers pb. The plan that runs after the answer runs the derive script, the script exits non-zero and prints the reason on stderr, and the command stops with only the derive problem line. The output never shows the stderr that explains the failure.",
+    "severity": "nit"
+  },
+  {
+    "file": "cli/internal/core/plan.go",
+    "line": 156,
+    "summary": "The doc comment of PlanResult.Overridden still says it holds 'the wrong picks of Picks that the overrides file sets'. writePicks now also puts in it a pick that the overrides file leaves empty with 2 or more candidates. Fix: change the comment to 'the picks of Picks that the overrides file sets and that need an answer (a wrong pick, or no pick with 2 or more candidates)'.",
+    "failure_scenario": "A caller (a TUI, or a later refactor of finish) trusts the field doc and treats every Overridden entry as Wrong(), for example by printing 'X is not one of the tools that give …'. For an empty overridden pick, pk.Tool is \"\", so the message comes out wrong.",
+    "severity": "nit"
+  },
+  {
+    "file": "cli/internal/cli/select.go",
+    "line": 245,
+    "summary": "`detect --add` throws away the merge error from PicksOf and returns OK with 'No tool to add'. The new comment says 'the sync reports its problems', but no sync runs on this path. Fix: when err != nil and o.add is set, go on to a.finish (whose dry run reports the problems) or log the error, instead of returning fail.OK.",
+    "failure_scenario": "A values file sets a parent of a { from } key to a string (the non-table-parent problem), or a derive script fails. `bootstrap mac detect --add` finds no tool to add, PicksOf returns (nil, err), and the command prints 'No tool to add' and exits 0. The broken values are never reported, and the pick needing an answer is never asked.",
+    "severity": "pre_existing"
+  },
+  {
+    "file": "cli/internal/cli/select.go",
+    "line": 247,
+    "summary": "`detect --add` still treats a pick that the overrides file sets as one that needs an answer. finish then asks nothing for it. PicksOf returns every Missing pick, including the empty overridden picks that writePicks now puts in p.Overridden. Fix: drop the picks whose key the overrides file sets (sel.Over) before the ContainsFunc check, or check them against the plan's Overridden list.",
+    "failure_scenario": "macos.overrides.toml has `[tools.o.defaults.features] f = \"\"` and the candidates are pa and pb. `mac detect --add` has no tool to add, so it runs a full plan (derive scripts and a dry-run sync), asks no question, prints the warning and then 'nothing to change'. The plan was run for a question it can never ask.",
+    "severity": "nit"
+  },
+  {
+    "file": "e2e/mac/pick_test.go",
+    "line": 239,
+    "summary": "The comment says the Setpgid process group means 'a kill at the deadline ends the command under script too'. That is not so. `script` runs its child through login_tty/setsid, so bootstrap is in another session and process group, and SIGKILL to -pid reaches only script. Fix: correct the comment (bootstrap ends from the SIGHUP or EOF when the pty closes), or kill the child too.",
+    "failure_scenario": "A prompt never shows, and at the 60 s deadline the case kills the script process group. bootstrap survives the SIGKILL and ends only because the pty closes. If it ever ignored SIGHUP or kept busy without reading the pty, it would outlive the case and keep writing under the case folder.",
+    "severity": "nit"
+  }
+]
+```

@@ -1,0 +1,13 @@
+# Security Review: mac-adoption-engine (delta against main at 288614c)
+
+No high-confidence vulnerabilities found.
+
+## What was checked
+
+- **The `default-<feature>` script runs** (`cli/internal/macos/scripts.go`, `features()`): the script name is `"default-" + source.LastSegment(p.Key)`, where the key comes from a `{ from }` choice in a `tools.toml` of the owner-controlled bootstrap clone. The source checker limits the segment to `[a-z0-9][a-z0-9-]*`, and `scriptOK`/`featureRe` check the file name (`cli/internal/source/check.go`, `inventory.go`), so it can hold no `/` or `..`. The picked tool comes from the user's own values file, and `features()` skips any pick that is not in `p.Candidates` (selected tools with names that pass `NameOK`). The script runs through the existing runner (`bash <path>` under `mise x`), with the values as JSON on stdin, not as arguments, so nothing is interpolated into a shell. Its stdout is parsed as JSON strings and never run. No `sudo` was added.
+- **Contribution rendering** (`cli/internal/values/contrib.go`, `cli/internal/misegen/generate.go`): the templates are clone-owned `[contributes.*]` strings and `[mise.bootstrap.packages]` keys. The context holds the values, the packages and `HOME`/`USER` as data. A rendered value is merged as data and never rendered again. `[overrides.mise]` comes from the user's own values files. The environment is trusted.
+- **Reporting bad paths and recording failed outcomes** (`report.Result`, the `recordCommit` failure): these add messages and outcomes only. `misegen` reads rendered copies in its own temporary work folder, and no write goes to a path that a value controls.
+- **`--no-pick-check` and `onlyFeatureErrors`**: these change when a values file is restored after a failed sync. They are not a trust boundary.
+- **The other files** (`init.go`, `select.go`, `values.go`, `answers.go`, `apply.go`, `plan.go`, `packages.go`, `merge.go`, `schema.go`, `repo/context.go`, `repo/repo.go`): pick selection, merging and schema typing happen in memory. They reach no new shell, file-system or privilege sink.
+
+Every input that reaches a script run, a template render or a file path comes from the owner, the owner's bootstrap clone or the environment. So no finding meets the confidence threshold of 8, and the false-positive filter had no candidates to examine.

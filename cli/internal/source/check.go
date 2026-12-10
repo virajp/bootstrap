@@ -605,8 +605,9 @@ func RuntimePathOK(p string) bool {
 }
 
 // Choices gives the [choices] table of the manifest <raw>: the permitted
-// values of each value key, by key. A key whose entry is not a list of
-// strings is left out: ChoicesMessages reports it.
+// values of each value key, by its full dotted key. A key whose entry is not
+// a list of strings is left out: ChoicesMessages reports it, and ChoicesFrom
+// gives a { from } entry.
 func Choices(raw *Obj) map[string][]string {
 	out := map[string][]string{}
 	if raw == nil {
@@ -637,9 +638,65 @@ func Choices(raw *Obj) map[string][]string {
 	return out
 }
 
+// ChoicesFrom gives the { from = "<path>" } entries of the [choices] table of
+// the manifest <raw>: the from path of each value key, by its full dotted
+// key. An entry that is not a valid { from } table is left out:
+// ChoicesMessages reports it.
+func ChoicesFrom(raw *Obj) map[string]string {
+	out := map[string]string{}
+	if raw == nil {
+		return out
+	}
+	t, ok := raw.Get("choices").(*Obj)
+	if !ok {
+		return out
+	}
+	for _, k := range t.Keys() {
+		if from, ok := fromOf(t.Get(k)); ok && DottedOK(k) {
+			out[k] = from
+		}
+	}
+	return out
+}
+
+// fromOf gives the from path of the [choices] entry <v> when it is a table
+// with only the key from, a dotted path.
+func fromOf(v any) (string, bool) {
+	o, ok := v.(*Obj)
+	if !ok || o.Len() != 1 {
+		return "", false
+	}
+	from, ok := o.Get("from").(string)
+	if !ok || !DottedOK(from) {
+		return "", false
+	}
+	return from, true
+}
+
+// DottedOK tells if <p> is a dotted path: one or more segments, separated
+// by dots, none of them empty.
+func DottedOK(p string) bool {
+	if p == "" {
+		return false
+	}
+	for _, s := range strings.Split(p, ".") {
+		if s == "" {
+			return false
+		}
+	}
+	return true
+}
+
+// featureRe is the form of the last segment of the key of a { from } choice.
+var featureRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
+
+// LastSegment gives the last segment of the dotted key <k>.
+func LastSegment(k string) string { return k[strings.LastIndex(k, ".")+1:] }
+
 // ChoicesMessages gives a message for each problem of the [choices] value
-// <v>: it must be a table, and each entry a list of distinct strings that is
-// not empty.
+// <v>: it must be a table, each key a dotted path, and each entry a list of
+// distinct strings that is not empty, or a table { from = "<path>" } whose
+// key ends in a segment of the form [a-z0-9][a-z0-9-]*.
 func ChoicesMessages(v any) []string {
 	t, ok := v.(*Obj)
 	if !ok {
@@ -647,6 +704,20 @@ func ChoicesMessages(v any) []string {
 	}
 	var out []string
 	for _, k := range t.Keys() {
+		if !DottedOK(k) {
+			out = append(out, fmt.Sprintf("[choices] %s: each segment of a dotted key must not be empty", JSON(k)))
+			continue
+		}
+		if _, isTable := t.Get(k).(*Obj); isTable {
+			if _, ok := fromOf(t.Get(k)); !ok {
+				out = append(out, fmt.Sprintf("[choices] %s: a table must have only the key from, a dotted path", k))
+				continue
+			}
+			if !featureRe.MatchString(LastSegment(k)) {
+				out = append(out, fmt.Sprintf("[choices] %s: the last segment of the key of a { from } choice must match [a-z0-9][a-z0-9-]*", k))
+			}
+			continue
+		}
 		l, ok := t.Get(k).([]any)
 		if !ok || len(l) == 0 {
 			out = append(out, fmt.Sprintf("[choices] %s must be a list of strings that is not empty", k))

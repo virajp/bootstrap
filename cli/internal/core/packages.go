@@ -255,18 +255,47 @@ func toolKeys(raw *source.Obj, home string) []choiceKey {
 		}
 		sort.Strings(names)
 		for _, n := range names {
+			path := strings.Split(n, ".")
 			for _, c := range choices[n] {
-				if d, ok := defs[n].(string); ok && d == c {
+				if d, ok := mapPath(defs, path).(string); ok && d == c {
 					continue
 				}
-				cfg := maps.Clone(defs)
-				cfg[n] = c
+				cfg := withPath(defs, path, c)
 				if k, ok := renderKey(p.Key, cfg, home); ok {
 					out = append(out, choiceKey{Package: Package{p.Kind, k}, choice: Choice{n, c}})
 				}
 			}
 		}
 	}
+	return out
+}
+
+// mapPath gives the value at the dotted key path <path> of <m>, or nil.
+func mapPath(m map[string]any, path []string) any {
+	var v any = m
+	for _, k := range path {
+		o, ok := v.(map[string]any)
+		if !ok {
+			return nil
+		}
+		v = o[k]
+	}
+	return v
+}
+
+// withPath gives a copy of <m> with <val> at the dotted key path <path>:
+// each map of the path is a copy, and a missing one is a new map.
+func withPath(m map[string]any, path []string, val any) map[string]any {
+	out := maps.Clone(m)
+	if out == nil {
+		out = map[string]any{}
+	}
+	if len(path) == 1 {
+		out[path[0]] = val
+		return out
+	}
+	next, _ := out[path[0]].(map[string]any)
+	out[path[0]] = withPath(next, path[1:], val)
 	return out
 }
 

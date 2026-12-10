@@ -23,16 +23,24 @@ const (
 )
 
 // ScriptNames are the file names of the scripts of a tool. A tool can also
-// have a script migrate-<tool> for each tool that it replaces.
+// have a script migrate-<tool> for each tool that it replaces, and a script
+// default-<feature> for each { from } choice that can pick it.
 var ScriptNames = []string{"derive", "check", "after", "detect"}
 
 // MigratePrefix starts the name of a migrate script: migrate-<old tool>.
 const MigratePrefix = "migrate-"
 
+// DefaultPrefix starts the name of a feature script: default-<feature>, where
+// <feature> is the last segment of the key of a { from } choice.
+const DefaultPrefix = "default-"
+
 // scriptOK tells if <name> is the name of a script of a tool.
 func scriptOK(name string) bool {
 	if old, ok := strings.CutPrefix(name, MigratePrefix); ok {
 		return NameOK(old)
+	}
+	if feature, ok := strings.CutPrefix(name, DefaultPrefix); ok {
+		return featureRe.MatchString(feature)
 	}
 	return oneOf(name, ScriptNames)
 }
@@ -442,7 +450,7 @@ func (s Source) entries(shown, dir string, raw *Obj) ([]FileEntry, []*fail.Error
 		case f == "tools.toml":
 		case top == ScriptsDir:
 			if !scriptOK(strings.TrimPrefix(f, ScriptsDir+"/")) {
-				add("%s is not a script of a tool - the scripts are %s/%s and %s/%s<tool>", f, ScriptsDir, strings.Join(ScriptNames, ", "+ScriptsDir+"/"), ScriptsDir, MigratePrefix)
+				add("%s is not a script of a tool - the scripts are %s/%s, %s/%s<tool> and %s/%s<feature>", f, ScriptsDir, strings.Join(ScriptNames, ", "+ScriptsDir+"/"), ScriptsDir, MigratePrefix, ScriptsDir, DefaultPrefix)
 			}
 		case top == FilesDir || top == TasksDir:
 			if !covered[f] {
