@@ -522,6 +522,15 @@
         "U1",
         "U6"
       ]
+    },
+    {
+      "id": "D23",
+      "decision": "Q4: UPDATE_GOLDEN=1 rewrote toml-yq.golden (26+/18-) from main commits after f8a7d58, not from this branch. Commit it in U7, or discard it?",
+      "ruling": "Commit the regenerated golden as the U7 commit. User, 2026-12-10.",
+      "rejected": "Discard it and regenerate on main later",
+      "units": [
+        "U7"
+      ]
     }
   ],
   "stages": {
