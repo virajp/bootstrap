@@ -9,8 +9,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "RUNNING",
-    "detail": "RUNNING since 2026-12-09T19:33:23Z in /Users/virajpatel/Projects/github.com/virajp/bootstrap/.worktrees/mac-adoption-engine"
+    "state": "COMPLETE",
+    "detail": "COMPLETE 2026-12-10 — 73ffdbb..394cb8a on mac-adoption-engine (U1 39832fd, U2 d6e8013, U3 c49d7a0, U4 c4e5b3b, U6 d2c9fb3, U7 394cb8a)"
   },
   "consent": {
     "merge": true,
@@ -231,7 +231,7 @@
       "started": "2026-12-09T22:50:53.576Z",
       "ended": "2026-12-09T23:01:11.191Z",
       "commit": "d2c9fb3",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U7",
@@ -247,10 +247,10 @@
         "U6"
       ],
       "waits": "",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-09T23:01:11.357Z",
-      "ended": "",
-      "commit": "",
+      "ended": "2026-12-10T04:13:40.222Z",
+      "commit": "394cb8a",
       "rounds": 0
     }
   ],
@@ -287,9 +287,9 @@
     },
     {
       "id": "W6",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-09T23:01:11.321Z",
-      "ended": ""
+      "ended": "2026-12-10T04:13:40.259Z"
     }
   ],
   "shared_files": [
