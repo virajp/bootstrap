@@ -608,5 +608,8 @@
   },
   "gaps": [],
   "overrides": [],
-  "run": {}
+  "run": {
+    "worktree": ".worktrees/workspace-readers",
+    "log": "~/Library/Caches/vwf/bootstrap/2026-12-12-workspace-readers.jsonl"
+  }
 }
