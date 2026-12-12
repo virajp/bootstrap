@@ -20,7 +20,7 @@
 # As a script: one JSON object on stdin ({"tool", "values", "repo": {"root",
 # ...}} and an optional "folders" list, else ["."]), one JSON object
 # {"workspaces": [...]} on stdout and exit 0; exit 2 with one stderr line on
-# an error.
+# a manifest or input error; a git failure exits with the code of git.
 
 import json
 import os
@@ -60,7 +60,7 @@ def _read_yaml(root, name):
   An empty document is an empty mapping."""
   command = ["yq", "-o", "json", os.path.join(root, name)]
   try:
-    result = helpers.tool(*command, stdin=subprocess.DEVNULL, capture_output=True)
+    result = helpers.tool(*command, cwd=root, stdin=subprocess.DEVNULL, capture_output=True)
   except OSError as error:
     raise ValueError(f"{name}: mise x -- yq -o json did not start: {error}") from error
   if result.returncode != 0:
