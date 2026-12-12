@@ -1739,7 +1739,12 @@ When a value of the table changes, the task writes the whole table again, and
 it writes through the link of `macos.toml` into the backup clone. It compares
 the values, not the text, so it keeps the format that dprint gives the table. It
 prints each new, changed and removed
-key. When the app has no settings, the task changes nothing. After the first
+key. The two comment lines of the table are inside it, right after its header:
+the `yq` edit of `bootstrap mac migrate` moves a comment above a header to
+above the header of an empty table before it. When the comment is not right
+after the header, the task writes the table again, also with no change of a
+value, and removes each moved comment line. When the app has no settings, the
+task changes nothing. After the first
 weekly apply of the macOS defaults on a Mac, the weekly steps of `updateall`
 run the task before the render and before
 `mise bootstrap --only macos-defaults`, so that step does not write the old

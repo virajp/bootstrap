@@ -91,20 +91,20 @@ def same(a, b):
 
 
 def without_table(lines):
-  """The lines of macos.toml without the table of the domain and its
-  comment."""
+  """The lines of macos.toml without the table of the domain and without each
+  line of its comment. The comment is inside the table, after the header:
+  the yq edit of bootstrap moves a comment above a header to above the
+  header of the table before it when that table is empty."""
   out = []
   inside = False
   for line in lines:
     text = line.strip()
     if text == HEADER:
       inside = True
-      while out and out[-1].strip() in COMMENT:
-        out.pop()
       continue
     if inside and text.startswith("["):
       inside = False
-    if not inside:
+    if not inside and text not in COMMENT:
       out.append(line)
   while out and not out[-1].strip():
     out.pop()
@@ -164,7 +164,7 @@ def main():
 
   rest = without_table(lines)
   if own:
-    table = [*COMMENT, HEADER]
+    table = [HEADER, *COMMENT]
     for key, value in own.items():
       name = key if BARE_KEY.match(key) else json.dumps(key)
       table.append(f"{name} = {value}")
@@ -177,7 +177,12 @@ def main():
 
   # Compare the values, not the text: a formatter (dprint) can write the
   # table in another form.
-  if domain_table(tomllib.loads(new).get("mise", {})) == old:
+  # A comment that is not right after the header gets a write too.
+  in_place = [line.strip() for line in lines if line.strip() in COMMENT] == COMMENT and any(
+    line.strip() == HEADER and [x.strip() for x in lines[i + 1 : i + 1 + len(COMMENT)]] == COMMENT
+    for i, line in enumerate(lines)
+  )
+  if domain_table(tomllib.loads(new).get("mise", {})) == old and (in_place or not own):
     helpers.print_success(f"macos.toml has the {len(own)} own Vorssaint keys already.")
     return
 
