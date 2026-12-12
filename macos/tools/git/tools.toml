@@ -46,28 +46,31 @@ example = "12345-janedoe@users.noreply.gitlab.com"
 group = "email"
 question = "Which email do your GitLab commits use (your GitLab noreply address keeps your mail private)?"
 
+# Each key question lists the keys of the SSH agents and of ~/.ssh/*.pub, the
+# keys that the forge knows first: see scripts/question-ssh-key.
 [questions.github_auth_key]
-# The key of the agent, only when the agent has exactly one key. With no key,
-# more keys or no agent, the detect fails and the question shows the example.
-detect = 'k=$(ssh-add -L | grep -E "^(ssh-|ecdsa-|sk-)") && [ "$(grep -c . <<< "$k")" -eq 1 ] && echo "$k"'
+detect = '"$BOOTSTRAP_TOOL_DIR/scripts/question-ssh-key" github auth'
 example = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA..."
 note = "Necessary when GitHub is selected."
 optional = true
 question = "Which SSH public key logs in to GitHub (the full line: type, key, optional comment)?"
 
 [questions.gitlab_auth_key]
+detect = '"$BOOTSTRAP_TOOL_DIR/scripts/question-ssh-key" gitlab auth'
 example = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA..."
 note = "Necessary when GitLab is selected."
 optional = true
 question = "Which SSH public key logs in to GitLab (the full line: type, key, optional comment)?"
 
 [questions.github_signing_key]
+detect = '"$BOOTSTRAP_TOOL_DIR/scripts/question-ssh-key" github signing'
 example = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA..."
 note = "Leave it empty for no signing."
 optional = true
 question = "Which SSH public key signs your GitHub commits (the full line: type, key, optional comment)?"
 
 [questions.gitlab_signing_key]
+detect = '"$BOOTSTRAP_TOOL_DIR/scripts/question-ssh-key" gitlab signing'
 example = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA..."
 note = "Leave it empty for no signing."
 optional = true

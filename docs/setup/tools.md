@@ -205,7 +205,8 @@ the feature `ssh-agent` of the tool `mise`: the socket
 at each sync that the socket exists. If it does not, it gives an error: the
 agent is off, and the owner turns it on in 1Password, Settings > Developer >
 Use the SSH agent. The script changes nothing. Only the detect of the question
-`ssh_vault` runs `op`, the command of the tool `1password-cli`.
+`ssh_vault` runs `op`, the command of the tool `1password-cli`. It gives each
+vault as a candidate, and the owner selects one.
 
 - **Packs:** `1password-apps`
 - **Depends:** `ssh`, `git`
@@ -856,8 +857,14 @@ and the git alias `p` push only the current branch.
 code 2 and the message `the group git.email has no answer in macos.toml`. The
 detect of `github_email` builds the noreply address from `gh api user`, and
 the detect of `gitlab_email` reads `commit_email` of `glab api user` with
-`plutil`. Each needs a login of its command. The detect of `github_auth_key`
-gives the key of the SSH agent only when the agent has exactly one key. The
+`plutil`. Each needs a login of its command. The detect of each key question
+runs `scripts/question-ssh-key <forge> <use>` of the tool. The script lists
+each public key of `SSH_AUTH_SOCK`, of the 1Password and Bitwarden agent
+sockets and of `~/.ssh/*.pub`, one candidate for each key, with a label of
+its comment, its type and its sources. The keys that the forge knows for the
+use (`gh` or `glab` reads them) come first, with the mark `on GitHub` or
+`on GitLab`. A key file that no agent holds has the mark `not in an agent`.
+Without a key, the field is empty. The
 key questions are optional, and a public key is the full line (type, key,
 optional comment). The auth key of a selected forge is necessary: without it,
 the sync stops. An empty signing key turns off the signing of that forge. The
