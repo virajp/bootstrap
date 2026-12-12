@@ -627,5 +627,8 @@
   },
   "gaps": [],
   "overrides": [],
-  "run": {}
+  "run": {
+    "worktree": ".worktrees/mac-adoption-catalog",
+    "log": "~/Library/Caches/vwf/bootstrap/2026-12-09-mac-adoption-catalog.jsonl"
+  }
 }
