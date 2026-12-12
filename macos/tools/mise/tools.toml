@@ -9,7 +9,9 @@
 # It also ships the entry of the Mac sync: the task `updateall:configs`, which
 # runs `bootstrap mac sync`, the task `updateall` and the upgrade tasks, into
 # `~/.config/mise/tasks/`, and the Claude skill mac-setup into
-# .claude/skills/mac-setup/ of the backup clone.
+# .claude/skills/mac-setup/ of the backup clone. It owns the feature picks
+# ([defaults.defaults.features] and their [choices]) and CHROME_EXECUTABLE,
+# which its shell files export from the chromium pick.
 category = "system"
 depends = [ "cli", "python", "uv" ]
 description = "mise: its user-level config, its activation in bash, zsh and fish, ~/.zprofile, the entry tasks of the Mac sync and the Claude skill mac-setup of the backup clone"
@@ -20,6 +22,17 @@ tasks_root = ".config/mise/tasks"
 # The commands of the messages of the engine: next is the command after a sync.
 [hints]
 next = "mise run updateall:configs"
+
+# The feature picks. A tool contributes to a feature with
+# [contributes.mise.features.<feature>.<tool>], and a user picks one in
+# [tools.mise.defaults.features] of macos.toml.
+[defaults.defaults.features]
+chromium = "" # The Chromium browser: its executable becomes CHROME_EXECUTABLE
+ssh-agent = "" # The SSH agent: its socket and its signing program
+
+[choices]
+"defaults.features.chromium" = { from = "features.chromium" }
+"defaults.features.ssh-agent" = { from = "features.ssh-agent" }
 
 # The lines of the skill mac-setup. Another tool adds one line with
 # [contributes.mise.skill.lines] <tool> = "<line>", and SKILL.md shows one

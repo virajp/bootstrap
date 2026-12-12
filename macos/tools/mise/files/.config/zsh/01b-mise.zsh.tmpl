@@ -17,3 +17,8 @@ if [[ -x "${HOME}/.local/bin/mise" ]]; then
     eval "$("${HOME}/.local/bin/mise" activate zsh --shims)"
   fi
 fi
+<% $pick := "" %><% with index .config "defaults" %><% with index . "features" %><% $pick = index . "chromium" | default "" %><% end %><% end -%>
+<% with $pick %><% with index $.config "features" %><% with index . "chromium" %><% with index . $pick %>
+# The Chromium browser of the chromium pick (the mise tool)
+export CHROME_EXECUTABLE="<% index . "executable" | regexp.Replace `^(~|\$\{HOME\})` "$$HOME" %>"
+<% end %><% end %><% end %><% end -%>

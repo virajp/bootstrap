@@ -11,8 +11,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "APPROVED",
-    "detail": "APPROVED 2026-12-10 by the user"
+    "state": "RUNNING",
+    "detail": "RUNNING since 2026-12-12T04:56:50Z in .worktrees/mac-adoption-catalog"
   },
   "consent": {
     "merge": true,
@@ -77,11 +77,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-12T04:57:30.414Z",
+      "ended": "2026-12-12T05:04:15.316Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U2",
@@ -100,11 +100,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-12T04:57:30.451Z",
+      "ended": "2026-12-12T05:04:15.433Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U3",
@@ -118,11 +118,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-12T04:57:30.489Z",
+      "ended": "2026-12-12T05:04:15.551Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U4",
@@ -136,11 +136,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-12T04:57:30.527Z",
+      "ended": "2026-12-12T05:04:15.667Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U5",
@@ -154,11 +154,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-12T04:57:30.565Z",
+      "ended": "2026-12-12T05:04:15.793Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U6",
@@ -168,15 +168,16 @@
       "kind": "edit",
       "model": "opus",
       "owns": [
-        "macos/tools/bitwarden/"
+        "macos/tools/bitwarden/",
+        ".gitignore"
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-12T04:57:30.604Z",
+      "ended": "2026-12-12T05:04:15.918Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U7",
@@ -193,11 +194,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-12T04:57:30.643Z",
+      "ended": "2026-12-12T05:04:16.038Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U8",
@@ -315,8 +316,8 @@
   "waves": [
     {
       "id": "W1",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-12T04:57:30.340Z",
       "ended": ""
     },
     {
@@ -597,6 +598,15 @@
         "U8",
         "U10"
       ]
+    },
+    {
+      "id": "D25",
+      "decision": "Q1: The .gitignore line bin/ ignores macos/tools/bitwarden/files/.local/bin/bitwarden-ssh-sign.tmpl. How does the wrapper source get into git?",
+      "ruling": "Unignore the path: add !macos/tools/*/files/.local/bin/ after bin/ in .gitignore. U6 owns .gitignore for this one line.",
+      "rejected": "git add -f; move the source to macos/tools/bitwarden/files/bitwarden-ssh-sign.tmpl",
+      "units": [
+        "U6"
+      ]
     }
   ],
   "stages": {
@@ -625,7 +635,15 @@
       "ended": ""
     }
   },
-  "gaps": [],
+  "gaps": [
+    {
+      "id": "G1",
+      "unit": "U6",
+      "stage": "",
+      "text": "The plan did not say that .gitignore bin/ ignores the bitwarden wrapper source · D25 (Q1): U6 Owns widened to .gitignore for one unignore line",
+      "state": "closed"
+    }
+  ],
   "overrides": [],
   "run": {
     "worktree": ".worktrees/mac-adoption-catalog",

@@ -21,3 +21,8 @@ if type -q mise
         mise activate fish --shims | source
     end
 end
+<% $pick := "" %><% with index .config "defaults" %><% with index . "features" %><% $pick = index . "chromium" | default "" %><% end %><% end -%>
+<% with $pick %><% with index $.config "features" %><% with index . "chromium" %><% with index . $pick %>
+# The Chromium browser of the chromium pick (the mise tool)
+set --global --export CHROME_EXECUTABLE "<% index . "executable" | regexp.Replace `^(~|\$\{HOME\})` "$$HOME" %>"
+<% end %><% end %><% end %><% end -%>
