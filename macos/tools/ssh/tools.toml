@@ -1,11 +1,13 @@
-# The ssh tool: ~/.ssh/config and its identity include. Other tools contribute
-# to the config: `includes` (a list of paths, placed at the top before every
-# Host block, for example OrbStack's) and `identity_agent` (the agent socket,
-# placed inside `Host *`, for example 1Password's). The ssh user is a question.
-# This tool has no [mise.*] tables.
+# The ssh tool: ~/.ssh/config, its identity include and a public key file for
+# each forge. Other tools contribute `includes` (a list of paths, placed at the
+# top before every Host block, for example OrbStack's). The tool reads the
+# forge values of the git tool (<forge>_email, <forge>_auth_key and
+# <forge>_agent): a selected forge gets a Host block and its key file. It reads
+# the ssh-agent pick of the mise tool for the IdentityAgent of `Host *`. The
+# ssh user is a question. This tool has no [mise.*] tables.
 
 category = "system"
-description = "the ssh client config: Host * defaults, the default user, the includes and the agent that other tools contribute"
+description = "the ssh client config: Host * defaults, the default user, the includes that other tools contribute, a Host block and a public key file for each forge"
 # ssh writes the known hosts here, so the backup clone links the synced files
 # of ~/.ssh one by one.
 runtime = [ ".ssh/known_hosts", ".ssh/known_hosts.old" ]
@@ -33,3 +35,17 @@ source = ".ssh/config.tmpl"
 dir_perm = "700"
 mode = "template"
 source = ".ssh/config.identity.tmpl"
+
+# The public auth key of each forge, always shipped: the key line of a
+# selected forge, else only the header. No private key file.
+[files.".ssh/github.com.pub"]
+dir_perm = "700"
+mode = "template"
+perm = "644"
+source = ".ssh/github.com.pub.tmpl"
+
+[files.".ssh/gitlab.com.pub"]
+dir_perm = "700"
+mode = "template"
+perm = "644"
+source = ".ssh/gitlab.com.pub.tmpl"
