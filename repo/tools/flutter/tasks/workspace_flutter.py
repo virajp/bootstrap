@@ -115,7 +115,7 @@ def workspaces(root, folders):
 def main():
   try:
     data = json.loads(sys.stdin.read())
-  except json.JSONDecodeError:
+  except (json.JSONDecodeError, UnicodeDecodeError):
     data = None
   if (
     not isinstance(data, dict)
