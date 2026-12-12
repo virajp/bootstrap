@@ -31,6 +31,7 @@ func TestPick(t *testing.T) {
 		{"pick: remove tool keeps the wrong pick of the overrides file", casePickRemoveOverride},
 		{"pick: add tool keeps the empty pick of the overrides file", casePickAddOverrideEmpty},
 		{"pick: add tool on a terminal writes the answer", casePickAnswer},
+		{"pick: a dirty macos.toml stops add tool before the question", casePickDirtyBeforeQuestion},
 		{"pick: a plain detect runs no derive script", casePickDetectPlain},
 		{"pick: detect --add with each pick set runs the derive scripts 1 time", casePickDetectSetRuns},
 		{"pick: detect --add with a missing pick runs the derive scripts 1 time", casePickDetectMissingRuns},
@@ -220,6 +221,24 @@ func casePickAnswer(c *mcase) {
 	c.exit(0)
 	c.check(`macos.toml has the pick f = "pb"`, hasStr(c.values, `f = "pb"`))
 	c.check("the rendered file shows the pick", hasStr(filepath.Join(c.home, ".config", "pickowner", "pick.txt"), "pick=pb\n"))
+}
+
+// On a terminal, a macos.toml with changes that are not committed stops
+// add tool before the question of the pick, so that no answer is lost.
+func casePickDirtyBeforeQuestion(c *mcase) {
+	if _, err := exec.LookPath("script"); err != nil {
+		c.t.Skip("no script command: the terminal case needs a pseudo-terminal")
+	}
+	c.useConfig("ok")
+	c.caseTree(pickTools)
+	c.pickValues([]string{"pa"})
+	harness.AppendFile(c.t, c.values, "# a change that is not committed\n")
+	c.macTerm([][2]string{{"? Which tool is the default", "pb\n"}, {"[y/N]", "y\n"}},
+		"add", "tool", "--no-bootstrap", "pb")
+	c.exit(2)
+	c.has("macos.toml has changes that are not committed")
+	c.lacks("? Which tool is the default")
+	c.check("macos.toml has no [tools.pb]", !hasStr(c.values, "[tools.pb]"))
 }
 
 // macTerm is mac under `script -q /dev/null`, which gives the command a

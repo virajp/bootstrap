@@ -200,6 +200,7 @@ func TestMac(t *testing.T) {
 		{"init: sync migrates the old form first", caseSyncOldForm},
 		{"init: migrates [tools.macos-setup], then sync", caseInitMigrate},
 		{"init: a macos.toml with changes that are not committed", caseInitDirtyValues},
+		{"init: sync migrates a macos.toml with changes that are not committed", caseSyncDirtyValues},
 		{"init: a new macos.toml", caseInitNew},
 		{"init: tool names", caseInitNames},
 		{"init: from another git repository", caseInitOtherRepo},

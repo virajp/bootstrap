@@ -311,12 +311,20 @@ func detectText(d core.Detected) string {
 	return text + ": " + d.Message
 }
 
+// pickTerminal tells if askPicks asks its questions in the terminal.
+func (a *app) pickTerminal(o opts) bool { return !o.yes && !o.auto && a.interactive() }
+
+// asksPick tells if askPicks asks a question for one of <picks>.
+func (a *app) asksPick(picks []values.Pick, o opts) bool {
+	return a.pickTerminal(o) && slices.ContainsFunc(picks, func(pk values.Pick) bool { return len(pk.Candidates) > 1 })
+}
+
 // askPicks gives the answers of the picks <picks> that need one (D3, D17):
 // on a terminal with no --yes, one question for each pick with 2 or more
 // candidates, asked again for an answer that is not a candidate; an empty
 // answer picks none. A wrong pick with no new answer is removed (D19 f).
 func (a *app) askPicks(picks []values.Pick, o opts) ([]core.PickAnswer, fail.Code) {
-	terminal := !o.yes && !o.auto && a.interactive()
+	terminal := a.pickTerminal(o)
 	var out []core.PickAnswer
 	for _, pk := range picks {
 		answer := ""
