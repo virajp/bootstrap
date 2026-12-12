@@ -11,16 +11,18 @@
 // exits 2. The init case: `bootstrap mac migrate` migrates the old form of the
 // example, then `bootstrap mac sync` runs. The git cases: a forge is
 // selected when its email is set, the group email needs one, a selected forge
-// needs its auth key, <forge>_match and the signing key give its lines. The
-// ssh-agent case: each ssh-agent contribution gives a socket and a
-// sign_program. The ssh forge case: a Host block for each forge, which ssh -G
-// reads. The CHROME_EXECUTABLE cases: the mise shell files export the
-// executable of the chromium pick, and nothing with no pick. A real sync of
-// the example exits 0, or 1 with only the error of the 1Password agent
-// script, because a scratch HOME has no agent socket. The drift cases: a
-// mise tool on both sides of repo/tools/ and macos/tools/ has one version and
-// one `depends`, a mise setting on both sides has one value, and a fixture
-// proves that the check finds a difference.
+// needs its auth key, <forge>_match and the signing key give its lines, and a
+// <forge>_agent that no tool gives stops the sync. The ssh-agent case: each
+// ssh-agent contribution gives a socket and a sign_program. The ssh forge
+// cases: a Host block for each forge, which ssh -G reads, with the
+// IdentityAgent of <forge>_agent, else of the pick. The CHROME_EXECUTABLE
+// cases: the mise shell files export the executable of the chromium pick, and
+// nothing with no pick. A real sync of the example exits 0, or 1 with only
+// the error of the 1Password agent script, because a scratch HOME has no
+// agent socket. The drift cases: a mise tool on both sides of repo/tools/ and
+// macos/tools/ has one version and one `depends`, a mise setting on both
+// sides has one value, and a fixture proves that the check finds a
+// difference.
 package macostools
 
 import (
@@ -244,6 +246,7 @@ func TestMacosTools(t *testing.T) {
 		t.Run("git email", testGitEmail)
 		t.Run("ssh-agent contributions", testAgentContributions)
 		t.Run("ssh forge", testSSHForge)
+		t.Run("ssh forge agent", testSSHForgeAgent)
 		t.Run("chrome executable", testChromeExecutable)
 		t.Run("drift", testDrift)
 		t.Run("drift fixture", testDriftFixture)
@@ -574,6 +577,18 @@ func testGitEmail(t *testing.T) {
 		c.check(strings.Contains(c.logText(), "set github_auth_key in [tools.git] of macos.toml"),
 			"the message names github_auth_key", "the message does not name 'github_auth_key'")
 	})
+	t.Run("unknown agent", func(t *testing.T) {
+		t.Parallel()
+		c := newCase(t, "git: github_agent names no ssh-agent tool")
+		c.setGit("github_agent=nosuch")
+		c.runReal()
+		c.checkExit(2)
+		c.check(strings.Contains(c.logText(), "git: github_agent is nosuch, but no selected tool gives the ssh-agent feature with that name - the candidates are 1password, bitwarden"),
+			"the message of git names nosuch and the candidates", "no message of git with nosuch and the candidates")
+		// The log escapes the quotes around nosuch, so the check skips them.
+		c.check(regexp.MustCompile(`ssh: github_agent is \W*nosuch\W* - set one of these tools that give ssh-agent: 1password, bitwarden`).MatchString(c.logText()),
+			"the message of ssh names nosuch and the candidates", "no message of ssh with nosuch and the candidates")
+	})
 	t.Run("match folder", func(t *testing.T) {
 		t.Parallel()
 		c := newCase(t, "git: github_match folder")
@@ -660,11 +675,19 @@ func testSSHForge(t *testing.T) {
 	}
 	block := ""
 	if host >= 0 && all > host {
-		block = strings.Join(lines[host:all], "\n")
+		end := host + 1
+		for end < all && !strings.HasPrefix(lines[end], "Host ") {
+			end++
+		}
+		block = strings.Join(lines[host:end], "\n")
 	}
 	c.checkFile("~/.ssh/config has Host github.com before Host *", host >= 0 && all > host)
 	c.checkFile("the Host github.com block has IdentityFile ~/.ssh/github.com.pub and IdentitiesOnly yes",
 		hasLine(block, "  IdentityFile ~/.ssh/github.com.pub") && hasLine(block, "  IdentitiesOnly yes"))
+	agent := `IdentityAgent "` + c.home + `/` + opSocket + `"`
+	c.checkFile("the Host github.com block has the IdentityAgent of the pick 1password", countLines(block, agent) == 1)
+	c.checkFile("Host * has the IdentityAgent of the pick 1password", all >= 0 &&
+		countLines(strings.Join(lines[all:], "\n"), agent) == 1)
 	ssh, err := exec.LookPath("ssh")
 	if err != nil {
 		t.Skip("ssh is not on PATH: the ssh -G check needs it")
@@ -690,6 +713,45 @@ func testSSHForge(t *testing.T) {
 	}
 	c.check(code == 0 && file && only, "ssh -G github.com shows the IdentityFile and IdentitiesOnly yes",
 		fmt.Sprintf("ssh -G github.com: exit %d, identityfile %v, identitiesonly %v\n%s", code, file, only, out))
+}
+
+// opSocket and bwSocket are the agent sockets of 1password and of bitwarden
+// (build cask) below HOME.
+const (
+	opSocket = "Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
+	bwSocket = ".bitwarden-ssh-agent.sock"
+)
+
+// testSSHForgeAgent is D6 and D9: github_agent bitwarden gives the Host
+// github.com block the socket of bitwarden, and Host * and Host gitlab.com
+// keep the socket of the pick 1password.
+func testSSHForgeAgent(t *testing.T) {
+	t.Parallel()
+	c := newCase(t, "ssh forge agent")
+	c.setGit("github_agent=bitwarden")
+	c.runReal()
+	c.checkSyncExit()
+	text := harness.ReadFile(filepath.Join(c.home, ".ssh/config"))
+	blocks := map[string]string{}
+	name := ""
+	for _, l := range strings.Split(text, "\n") {
+		if strings.HasPrefix(l, "Host ") {
+			name = strings.TrimPrefix(l, "Host ")
+		}
+		if name != "" {
+			blocks[name] += l + "\n"
+		}
+	}
+	op := `IdentityAgent "` + c.home + `/` + opSocket + `"`
+	bw := `IdentityAgent "` + c.home + `/` + bwSocket + `"`
+	c.checkFile("the Host github.com block has the IdentityAgent of bitwarden",
+		countLines(blocks["github.com"], bw) == 1 && countLines(blocks["github.com"], op) == 0)
+	c.checkFile("the Host gitlab.com block keeps the IdentityAgent of the pick 1password",
+		countLines(blocks["gitlab.com"], op) == 1)
+	c.checkFile("Host * keeps the IdentityAgent of the pick 1password", countLines(blocks["*"], op) == 1)
+	c.checkFile("github.config signs with the program of bitwarden",
+		hasLine(harness.ReadFile(filepath.Join(c.home, ".config/git/github.config")),
+			"\tprogram = \""+c.home+"/.local/bin/bitwarden-ssh-sign\""))
 }
 
 // chromeFiles are the three mise shell files that export CHROME_EXECUTABLE.
