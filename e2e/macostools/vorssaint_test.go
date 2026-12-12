@@ -94,13 +94,29 @@ func TestVorssaintBackup(t *testing.T) {
 	after, _ := os.Lstat(values)
 	c.checkFile("macos.toml keeps its file type", before != nil && after != nil && before.Mode().Type() == after.Mode().Type())
 
+	// The comment is inside the table, right after its header.
+	header := `[mise.bootstrap.macos.defaults."com.vorssaint.utils"]`
+	comment := "# The own Vorssaint settings: the keys that differ from the vorssaint tool.\n" +
+		"# The task vorssaint:backup writes this table again on each run.\n"
+	c.check(strings.Contains(text, header+"\n"+comment) && strings.Count(text, comment) == 1,
+		"the comment is right after the header", "the comment is not right after the header\n"+text)
+
 	// A second run with the same settings changes nothing.
 	code, out = run()
 	c.check(code == 0 && harness.ReadFile(values) == text, "a second run changes nothing", "a second run changed macos.toml\n"+out)
 
+	// The yq edit of bootstrap moves a comment above a header to above the
+	// header of an empty table before it: the task puts the comment back.
+	moved := strings.Replace(text, header+"\n"+comment, header+"\n", 1)
+	moved = strings.Replace(moved, "[tools.vorssaint]\n", comment+"[tools.vorssaint]\n", 1)
+	harness.WriteFile(t, values, moved)
+	code, out = run()
+	c.check(moved != text, "the comment moves", "the comment did not move")
+	c.check(code == 0 && harness.ReadFile(values) == text, "the task puts a moved comment back", "the comment stays moved\n"+out+"\n"+harness.ReadFile(values))
+
 	// A formatter (dprint) removes the blank line before the table and adds a
 	// comment: the values stay the same, so the task changes nothing.
-	formatted := strings.Replace(text, "\n\n# The own Vorssaint", "\n# The own Vorssaint", 1)
+	formatted := strings.Replace(text, "\n\n"+header, "\n"+header, 1)
 	formatted = strings.Replace(formatted, `"featureAvailable.dockPreview" = true`, "\"featureAvailable.dockPreview\" = true # own", 1)
 	harness.WriteFile(t, values, formatted)
 	code, out = run()
