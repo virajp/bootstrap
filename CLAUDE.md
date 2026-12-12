@@ -70,6 +70,36 @@ and the task `test` runs them (see "Tests").
 Other repositories copy files from it with their own `setup:configs` task. Read
 `docs/design/index.md` for the contract of the sync.
 
+## The engine is a platform: it knows no tool except mise and git
+
+The engine `bootstrap` (`cli/`) is a platform. It knows no tool, except its
+two frame tools:
+
+- mise: bootstrap does not operate without mise, so the engine can generate
+  the mise config, run `mise x` and read the mise paths.
+- git: each consumer is a git repository, so the engine can run `git` for its
+  own needs: the clone of bootstrap, the state of the repository, its members
+  and its branches. The `git` tool of the catalog is not a frame tool: the
+  engine does not write its values or its config, and it names no branch,
+  for example `main` or `develop`.
+
+All other knowledge of a tool is in the catalog, in the folder of that tool
+(`tools.toml`, `files/`, `tasks/` and `scripts/`). This knowledge includes:
+
+- The names of tools, apps, forges and agents, for example git, GitHub,
+  1Password or Homebrew.
+- Their paths, sockets, commands, keys and values.
+- Task groups, ports, env names, branch names, pack names and tool history.
+
+Before you change `cli/`, find a solution in the catalog. Change the engine
+only for a generic capability that names no tool and no domain, that each
+tool can use, and that the catalog cannot give. For example, a list of the
+SSH keys of a user is a detect script of the `git` tool that prints the keys;
+the engine only shows the lines of a detect. `TestEngineNamesNoTool` examines
+a part of this rule. See `docs/design/cli.md` ("The engine knows features, not
+tools") and
+`docs/memory/decisions/2026-11-28-engine-names-no-domain-knowledge.md`.
+
 ## Layout rule
 
 The shared files of a repository are in `repo/tools/<tool>/`, one folder for
