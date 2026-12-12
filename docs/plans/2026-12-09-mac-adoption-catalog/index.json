@@ -246,14 +246,14 @@
         "U8"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-12T05:19:26.272Z",
       "ended": "",
       "commit": "",
-      "rounds": 0,
+      "rounds": 1,
       "range": {
-        "from": "",
-        "to": ""
+        "from": "5f8a050",
+        "to": "6aab4df"
       }
     },
     {
@@ -328,8 +328,8 @@
     },
     {
       "id": "W3",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-12T05:19:26.199Z",
       "ended": ""
     },
     {

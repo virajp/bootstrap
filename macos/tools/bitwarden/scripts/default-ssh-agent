@@ -4,7 +4,16 @@
 # examines that the Bitwarden SSH agent socket of that build exists, and prints
 # an error object when it does not. It changes nothing and always exits 0.
 
-build="$(jq -r '.values.build // "cask"' 2>/dev/null)"
+# jq of the PATH, else the jq of mise.
+jq_() {
+  if command -v jq > /dev/null 2>&1; then
+    jq "$@"
+  else
+    mise x jq@latest -- jq "$@"
+  fi
+}
+
+build="$(jq_ -r '.values.build // "cask"')"
 
 if [[ "$build" == "app-store" ]]; then
   socket="$HOME/Library/Containers/com.bitwarden.desktop/Data/.bitwarden-ssh-agent.sock"
