@@ -102,8 +102,10 @@ old Mac sync still runs, or when the list cannot move. A failure here does not
 fail the sync.
 
 `updateall` runs `updateall:configs`. On exit 4, it prints a
-message and stops at once with exit 4. It runs its other upgrade steps only when
-`updateall:configs` returns 0.
+message and stops at once with exit 4. On exit 1 (the sync reported errors,
+for example of a `default-<feature>` script), it prints an error line, runs its
+other upgrade steps, and exits 1 at the end. On another code that is not 0, it
+stops with that code.
 
 A new Mac has no mise and no clone. The script `macos/setup` of bootstrap
 prepares it:

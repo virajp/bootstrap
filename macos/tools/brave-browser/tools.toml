@@ -14,5 +14,8 @@ channel = [ "", "beta", "nightly" ]
 [mise.bootstrap.packages]
 "brew-cask:brave-browser<% with .config.channel %>@<% . %><% end %>" = "latest" # Brave Browser
 
-[mise.env]
-CHROME_EXECUTABLE = "<% $app := index (dict `` `Brave Browser` `beta` `Brave Browser Beta` `nightly` `Brave Browser Nightly`) .config.channel %>${HOME}/Applications/<% $app %>.app/Contents/MacOS/<% $app %>"
+# The tool contributes its executable to the chromium feature of the mise tool.
+# The folder is the appdir of the cask package (with the overrides of
+# macos.toml), else ${HOME}/Applications.
+[contributes.mise.features.chromium.brave-browser]
+executable = '<% $key := "brew-cask:brave-browser" %><% with .config.channel %><% $key = printf "%s@%s" $key . %><% end %><% $p := index .packages $key %><% $dir := "${HOME}/Applications" %><% if test.IsKind "map" $p %><% with index $p "appdir" %><% $dir = . %><% end %><% end %><% $app := index (dict `` `Brave Browser` `beta` `Brave Browser Beta` `nightly` `Brave Browser Nightly`) .config.channel %><% $dir %>/<% $app %>.app/Contents/MacOS/<% $app %>'

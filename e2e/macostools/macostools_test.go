@@ -9,9 +9,18 @@
 // .json, .yaml/.yml and .toml file of the temporary HOME parses. The missing
 // question case: the example without the answer `ssh_vault` of 1password
 // exits 2. The init case: `bootstrap mac migrate` migrates the old form of the
-// example, then `bootstrap mac sync` runs. The git cases: the git tool needs
-// one email only. The drift cases: a mise tool on both sides of repo/tools/
-// and macos/tools/ has one version and one `depends`, a mise setting on both
+// example, then `bootstrap mac sync` runs. The git cases: a forge is
+// selected when its email is set, the group email needs one, a selected forge
+// needs its auth key, <forge>_match and the signing key give its lines, and a
+// <forge>_agent that no tool gives stops the sync. The ssh-agent case: each
+// ssh-agent contribution gives a socket and a sign_program. The ssh forge
+// cases: a Host block for each forge, which ssh -G reads, with the
+// IdentityAgent of <forge>_agent, else of the pick. The CHROME_EXECUTABLE
+// cases: the mise shell files export the executable of the chromium pick, and
+// nothing with no pick. A real sync of the example exits 0, or 1 with only
+// the error of the 1Password agent script, because a scratch HOME has no
+// agent socket. The drift cases: a mise tool on both sides of repo/tools/ and
+// macos/tools/ has one version and one `depends`, a mise setting on both
 // sides has one value, and a fixture proves that the check finds a
 // difference.
 package macostools
@@ -19,6 +28,7 @@ package macostools
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -176,6 +186,31 @@ func (c *macCase) checkExit(want int) {
 	c.check(c.code == want, fmt.Sprintf("exit %d", c.code), fmt.Sprintf("exit %d, expected %d", c.code, want))
 }
 
+// agentError is the error line of the default-ssh-agent script of 1password,
+// the ssh-agent pick of the example: a scratch HOME has no agent socket.
+const agentError = "[ERROR] 1password: the 1Password SSH agent is off: in 1Password, open Settings > Developer and turn on Use the SSH agent"
+
+// checkSyncExit passes a real sync of the example: exit 0, or exit 1 when the
+// one error line of the run is agentError. The last line of a failed sync
+// ("[ERROR] The sync failed with code 1 ...") is no error of its own.
+func (c *macCase) checkSyncExit() {
+	c.t.Helper()
+	var errs []string
+	for _, l := range strings.Split(c.logText(), "\n") {
+		if strings.HasPrefix(l, "[ERROR] ") && !strings.HasPrefix(l, "[ERROR] The sync failed with code ") {
+			errs = append(errs, l)
+		}
+	}
+	switch {
+	case c.code == 0:
+		c.pass("exit 0")
+	case c.code == 1 && len(errs) == 1 && errs[0] == agentError:
+		c.pass("exit 1, with the one error of the 1Password agent script")
+	default:
+		c.fail(fmt.Sprintf("exit %d, expected 0, or 1 with only the error of the 1Password agent script; errors: %q", c.code, errs))
+	}
+}
+
 // tool runs a tool through `mise x <tool>@latest --` from `/`, and gives its
 // exit code and output.
 func tool(name string, args ...string) (int, string) {
@@ -209,6 +244,10 @@ func TestMacosTools(t *testing.T) {
 		t.Run("missing question", testMissingQuestion)
 		t.Run("init", testInit)
 		t.Run("git email", testGitEmail)
+		t.Run("ssh-agent contributions", testAgentContributions)
+		t.Run("ssh forge", testSSHForge)
+		t.Run("ssh forge agent", testSSHForgeAgent)
+		t.Run("chrome executable", testChromeExecutable)
 		t.Run("drift", testDrift)
 		t.Run("drift fixture", testDriftFixture)
 	})
@@ -280,7 +319,7 @@ func testRender(t *testing.T) {
 	t.Parallel()
 	c := newCase(t, "render")
 	c.runReal()
-	c.checkExit(0)
+	c.checkSyncExit()
 
 	selected := ""
 	if m := toolsLine.FindStringSubmatch(c.logText()); m != nil {
@@ -304,7 +343,7 @@ func testRender(t *testing.T) {
 		"the sync writes a table of a required member into macos/examples/macos.toml")
 
 	c.runReal()
-	c.checkExit(0)
+	c.checkSyncExit()
 
 	var files []string
 	err = filepath.WalkDir(c.home, func(p string, e os.DirEntry, err error) error {
@@ -383,26 +422,34 @@ func testInit(t *testing.T) {
 	var out []string
 	for _, l := range strings.SplitAfter(harness.ReadFile(example), "\n") {
 		switch strings.TrimSuffix(l, "\n") {
-		case "[tools.mise]":
-			l = strings.Replace(l, "[tools.mise]", "[tools.macos-setup]", 1)
+		case "[tools.mise]", "[tools.mise.defaults.features]":
+			l = strings.Replace(l, "[tools.mise", "[tools.macos-setup", 1)
 		case "format = 2":
 			continue
 		}
 		out = append(out, l)
 	}
 	values := filepath.Join(c.config, "macos.toml")
-	harness.WriteFile(t, values, strings.Join(out, ""))
+	old := strings.Join(out, "")
+	misePart := regexp.MustCompile(`(?m)^\[tools\.mise[.\]]`)
+	if misePart.MatchString(old) {
+		t.Fatal("the old form still has a [tools.mise] table")
+	}
+	harness.WriteFile(t, values, old)
 	c.commitConfig()
 	c.engine(c.config, "mac", "migrate", "--yes", "--no-bootstrap")
 	c.checkExit(0)
 	text := harness.ReadFile(values)
-	c.check(hasLine(text, "[tools.mise]") && !strings.Contains(text, "macos-setup]"),
+	// The old form has no [tools.mise] table. The migration can write
+	// [tools.mise] as the parent of [tools.mise.defaults.features] only.
+	c.check(misePart.MatchString(text) && !strings.Contains(text, "macos-setup]") &&
+		!strings.Contains(text, "macos-setup."),
 		"[tools.macos-setup] becomes [tools.mise]", "macos.toml still has the old form")
 	c.check(hasLine(text, "format = 2"),
 		"the migration writes format = 2", "macos.toml has no format = 2 after mac migrate")
 	c.commitConfig()
 	c.runReal()
-	c.checkExit(0)
+	c.checkSyncExit()
 }
 
 // answer gives the answer of <key> in the example, as sed -n
@@ -415,12 +462,20 @@ func answer(t *testing.T, key string) string {
 	return m[1]
 }
 
-// emptyEmail writes the copy of the example, with "" as the answer of each
-// <key> of [tools.git], and commits it.
-func (c *macCase) emptyEmail(keys ...string) {
+// setGit writes the copy of the example with each "<key>=<value>" of <kv> in
+// [tools.git]: the line of <key> gets the value, else a new line follows
+// [tools.git]. Then it commits the copy.
+func (c *macCase) setGit(kv ...string) {
 	text := harness.ReadFile(example)
-	for _, k := range keys {
-		text = regexp.MustCompile(`(?m)^`+k+` = .*$`).ReplaceAllString(text, k+` = ""`)
+	for _, p := range kv {
+		k, v, _ := strings.Cut(p, "=")
+		line := k + " = " + strconv.Quote(v)
+		re := regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(k) + ` = .*$`)
+		if re.MatchString(text) {
+			text = re.ReplaceAllLiteralString(text, line)
+		} else {
+			text = strings.Replace(text, "[tools.git]\n", "[tools.git]\n"+line+"\n", 1)
+		}
 	}
 	harness.WriteFile(c.t, filepath.Join(c.config, "macos.toml"), text)
 	c.commitConfig()
@@ -431,54 +486,329 @@ func (c *macCase) checkFile(message string, ok bool) {
 	c.check(ok, message, "not: "+message)
 }
 
-var emailLine = regexp.MustCompile(`(?m)^[[:space:]]*email[[:space:]]*=`)
-
-// oneSigner tells whether <text> has one signer line. The header comment
+// signers gives the count of the signer lines of <text>. The header comment
 // lines and the empty lines do not count.
-func oneSigner(text string) bool {
+func signers(text string) int {
 	n := 0
-	for _, l := range strings.Split(strings.TrimSuffix(text, "\n"), "\n") {
+	for _, l := range strings.Split(text, "\n") {
 		if l != "" && !strings.HasPrefix(l, "#") {
 			n++
 		}
 	}
-	return n == 1
+	return n
 }
 
-// testGitEmail is case 5: the git tool needs one email only.
+// countLines gives the count of the lines of <text> that contain <part>.
+func countLines(text, part string) int {
+	n := 0
+	for _, l := range strings.Split(text, "\n") {
+		if strings.Contains(l, part) {
+			n++
+		}
+	}
+	return n
+}
+
+// gitFiles gives the text of each file of ~/.config/git/ that the git cases
+// examine, by name.
+func (c *macCase) gitFiles() map[string]string {
+	out := map[string]string{}
+	for _, f := range []string{"identity", "github.config", "gitlab.config", "allowed_signers"} {
+		out[f] = harness.ReadFile(filepath.Join(c.home, ".config/git", f))
+	}
+	return out
+}
+
+// opSign is the sign_program of 1password, the ssh-agent pick of the example.
+const opSign = `program = "/Applications/1Password.app/Contents/MacOS/op-ssh-sign"`
+
+// testGitEmail is case 5: the forges of the git tool. A forge is selected
+// when its email is set, and the group email needs one.
 func testGitEmail(t *testing.T) {
 	t.Parallel()
-	github, gitlab := answer(t, "email_github"), answer(t, "email_gitlab")
-	for _, tc := range []struct{ name, key, email, config string }{
-		{"git: email_gitlab empty", "email_gitlab", github, "gitlab.config"},
-		{"git: email_github empty", "email_github", gitlab, "github.config"},
-	} {
-		t.Run(tc.key, func(t *testing.T) {
-			t.Parallel()
-			c := newCase(t, tc.name)
-			c.emptyEmail(tc.key)
-			c.runReal()
-			c.checkExit(0)
-			c.runReal()
-			c.checkExit(0)
-			git := filepath.Join(c.home, ".config/git")
-			c.checkFile("identity has the email "+tc.email,
-				hasLine(harness.ReadFile(filepath.Join(git, "identity")), "\temail = "+tc.email))
-			c.checkFile(tc.config+" has no email line",
-				!emailLine.MatchString(harness.ReadFile(filepath.Join(git, tc.config))))
-			c.checkFile("allowed_signers has one signer line",
-				oneSigner(harness.ReadFile(filepath.Join(git, "allowed_signers"))))
-		})
-	}
-	t.Run("both", func(t *testing.T) {
+	github, gitlab := answer(t, "github_email"), answer(t, "gitlab_email")
+	t.Run("github only", func(t *testing.T) {
+		t.Parallel()
+		c := newCase(t, "git: only github_email")
+		c.setGit("gitlab_email=")
+		c.runReal()
+		c.checkSyncExit()
+		c.runReal()
+		c.checkSyncExit()
+		f := c.gitFiles()
+		c.checkFile("identity has the email "+github, hasLine(f["identity"], "\temail = "+github))
+		c.checkFile("identity has the three GitHub includeIf lines", countLines(f["identity"], "[includeIf ") == 3 &&
+			countLines(f["identity"], "path = ~/.config/git/github.config") == 3)
+		c.checkFile("identity has no GitLab line", !strings.Contains(f["identity"], "gitlab"))
+		c.checkFile("gitlab.config is the header only", signers(f["gitlab.config"]) == 0)
+		c.checkFile("github.config signs with the 1Password program", hasLine(f["github.config"], "\tgpgsign = true") &&
+			hasLine(f["github.config"], "\t"+opSign))
+		c.checkFile("allowed_signers has one signer line, of GitHub", signers(f["allowed_signers"]) == 1 &&
+			countLines(f["allowed_signers"], github+` namespaces="git" `) == 1)
+	})
+	t.Run("gitlab only", func(t *testing.T) {
+		t.Parallel()
+		c := newCase(t, "git: only gitlab_email")
+		c.setGit("github_email=")
+		c.runReal()
+		c.checkSyncExit()
+		f := c.gitFiles()
+		c.checkFile("identity has the email "+gitlab, hasLine(f["identity"], "\temail = "+gitlab))
+		c.checkFile("identity has the three GitLab includeIf lines", countLines(f["identity"], "path = ~/.config/git/gitlab.config") == 3)
+		c.checkFile("identity has no GitHub line", !strings.Contains(f["identity"], "github"))
+		c.checkFile("github.config is the header only", signers(f["github.config"]) == 0)
+		c.checkFile("allowed_signers has no signer line (GitLab has no signing key)", signers(f["allowed_signers"]) == 0)
+	})
+	t.Run("no email", func(t *testing.T) {
 		t.Parallel()
 		c := newCase(t, "git: both emails empty")
-		c.emptyEmail("email_github", "email_gitlab")
+		c.setGit("github_email=", "gitlab_email=")
 		c.runReal()
 		c.checkExit(2)
 		c.check(strings.Contains(c.logText(), "the group git.email has no answer in macos.toml"),
 			"the message names the group", "the message does not name the group 'git.email'")
 	})
+	t.Run("no auth key", func(t *testing.T) {
+		t.Parallel()
+		c := newCase(t, "git: github_email with no github_auth_key")
+		c.setGit("github_auth_key=")
+		c.runReal()
+		c.checkExit(2)
+		c.check(strings.Contains(c.logText(), "set github_auth_key in [tools.git] of macos.toml"),
+			"the message names github_auth_key", "the message does not name 'github_auth_key'")
+	})
+	t.Run("unknown agent", func(t *testing.T) {
+		t.Parallel()
+		c := newCase(t, "git: github_agent names no ssh-agent tool")
+		c.setGit("github_agent=nosuch")
+		c.runReal()
+		c.checkExit(2)
+		c.check(strings.Contains(c.logText(), "git: github_agent is nosuch, but no selected tool gives the ssh-agent feature with that name - the candidates are 1password, bitwarden"),
+			"the message of git names nosuch and the candidates", "no message of git with nosuch and the candidates")
+		// The log escapes the quotes around nosuch, so the check skips them.
+		c.check(regexp.MustCompile(`ssh: github_agent is \W*nosuch\W* - set one of these tools that give ssh-agent: 1password, bitwarden`).MatchString(c.logText()),
+			"the message of ssh names nosuch and the candidates", "no message of ssh with nosuch and the candidates")
+	})
+	t.Run("match folder", func(t *testing.T) {
+		t.Parallel()
+		c := newCase(t, "git: github_match folder")
+		c.setGit("github_match=folder")
+		c.runReal()
+		c.checkSyncExit()
+		f := c.gitFiles()
+		c.checkFile("identity has only the gitdir line of GitHub", countLines(f["identity"], "path = ~/.config/git/github.config") == 1 &&
+			countLines(f["identity"], `[includeIf "gitdir:`) == 2 && !strings.Contains(f["identity"], "url:https://github.com") &&
+			!strings.Contains(f["identity"], "url:git@github.com"))
+		c.checkFile("identity keeps the three GitLab includeIf lines", countLines(f["identity"], "path = ~/.config/git/gitlab.config") == 3)
+	})
+	t.Run("no signing key", func(t *testing.T) {
+		t.Parallel()
+		c := newCase(t, "git: github with no github_signing_key")
+		c.setGit("github_signing_key=")
+		c.runReal()
+		c.checkSyncExit()
+		f := c.gitFiles()
+		c.checkFile("github.config has the email "+github, hasLine(f["github.config"], "\temail = \""+github+"\""))
+		c.checkFile("github.config has no gpgsign, signingkey or program", !strings.Contains(f["github.config"], "gpgsign") &&
+			!strings.Contains(f["github.config"], "signingkey") && !strings.Contains(f["github.config"], "program"))
+		c.checkFile("allowed_signers has no signer line", signers(f["allowed_signers"]) == 0)
+	})
+}
+
+// testAgentContributions is D7: each ssh-agent contribution of each tool of
+// macos/tools/ gives a socket and a sign_program.
+func testAgentContributions(t *testing.T) {
+	t.Parallel()
+	tools, err := filepath.Glob(filepath.Join(harness.Root, "macos", "tools", "*", "tools.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := parallelMap(tools, func(f string) seedRows {
+		code, out := tool("yq", "-p", "toml", "-o", "tsv",
+			`.contributes.mise.features."ssh-agent" // {} | to_entries | .[] | [.key, (.value.socket // ""), (.value.sign_program // "")]`, f)
+		return seedRows{code, out}
+	})
+	agents, bad := 0, 0
+	for i, r := range rows {
+		rel := strings.TrimPrefix(tools[i], harness.Root+"/")
+		if r.code != 0 {
+			t.Fatalf("yq %s: exit %d\n%s", rel, r.code, r.out)
+		}
+		for _, line := range strings.Split(r.out, "\n") {
+			if line == "" {
+				continue
+			}
+			agents++
+			parts := strings.Split(line, "\t")
+			if len(parts) != 3 || parts[1] == "" || parts[2] == "" {
+				bad++
+				harness.Fail(t, fmt.Sprintf("ssh-agent: %s: the contribution %s needs a socket and a sign_program", rel, parts[0]), line)
+			}
+		}
+	}
+	if agents == 0 {
+		harness.Fail(t, "ssh-agent: no tool of macos/tools/ gives the ssh-agent feature", "")
+	} else if bad == 0 {
+		harness.Pass(t, fmt.Sprintf("ssh-agent: each of the %d contributions has a socket and a sign_program", agents))
+	}
+}
+
+// testSSHForge: the ssh config of the example has a Host block for GitHub
+// before Host *, and ssh -G reads it. The Host github.com block and Host *
+// both have the IdentityAgent of the pick 1password. ssh -G reads ~ from the
+// user account, not from HOME, so it reads a copy with no Include line, and
+// IdentityFile matches by its suffix.
+func testSSHForge(t *testing.T) {
+	t.Parallel()
+	c := newCase(t, "ssh forge")
+	c.runReal()
+	c.checkSyncExit()
+	text := harness.ReadFile(filepath.Join(c.home, ".ssh/config"))
+	lines := strings.Split(text, "\n")
+	host, all := -1, -1
+	for i, l := range lines {
+		switch l {
+		case "Host github.com":
+			host = i
+		case "Host *":
+			all = i
+		}
+	}
+	block := ""
+	if host >= 0 && all > host {
+		end := host + 1
+		for end < all && !strings.HasPrefix(lines[end], "Host ") {
+			end++
+		}
+		block = strings.Join(lines[host:end], "\n")
+	}
+	c.checkFile("~/.ssh/config has Host github.com before Host *", host >= 0 && all > host)
+	c.checkFile("the Host github.com block has IdentityFile ~/.ssh/github.com.pub and IdentitiesOnly yes",
+		hasLine(block, "  IdentityFile ~/.ssh/github.com.pub") && hasLine(block, "  IdentitiesOnly yes"))
+	agent := `IdentityAgent "` + c.home + `/` + opSocket + `"`
+	c.checkFile("the Host github.com block has the IdentityAgent of the pick 1password", countLines(block, agent) == 1)
+	c.checkFile("Host * has the IdentityAgent of the pick 1password", all >= 0 &&
+		countLines(strings.Join(lines[all:], "\n"), agent) == 1)
+	ssh, err := exec.LookPath("ssh")
+	if err != nil {
+		t.Skip("ssh is not on PATH: the ssh -G check needs it")
+	}
+	var keep []string
+	for _, l := range lines {
+		if !strings.HasPrefix(strings.TrimSpace(l), "Include ") {
+			keep = append(keep, l)
+		}
+	}
+	copied := filepath.Join(c.dir, "ssh_config")
+	harness.WriteFile(t, copied, strings.Join(keep, "\n"))
+	cmd := harness.Cmd{Dir: c.dir, Env: c.env, Args: []string{ssh, "-G", "-F", copied, "github.com"}}
+	code, out := cmd.Run()
+	file, only := false, false
+	for _, l := range strings.Split(out, "\n") {
+		if strings.HasPrefix(l, "identityfile ") && strings.HasSuffix(l, "/.ssh/github.com.pub") {
+			file = true
+		}
+		if l == "identitiesonly yes" {
+			only = true
+		}
+	}
+	c.check(code == 0 && file && only, "ssh -G github.com shows the IdentityFile and IdentitiesOnly yes",
+		fmt.Sprintf("ssh -G github.com: exit %d, identityfile %v, identitiesonly %v\n%s", code, file, only, out))
+}
+
+// opSocket and bwSocket are the agent sockets of 1password and of bitwarden
+// (build cask) below HOME.
+const (
+	opSocket = "Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
+	bwSocket = ".bitwarden-ssh-agent.sock"
+)
+
+// testSSHForgeAgent is D6 and D9: github_agent bitwarden gives the Host
+// github.com block the socket of bitwarden, and Host * and Host gitlab.com
+// keep the socket of the pick 1password.
+func testSSHForgeAgent(t *testing.T) {
+	t.Parallel()
+	c := newCase(t, "ssh forge agent")
+	c.setGit("github_agent=bitwarden")
+	c.runReal()
+	c.checkSyncExit()
+	text := harness.ReadFile(filepath.Join(c.home, ".ssh/config"))
+	blocks := map[string]string{}
+	name := ""
+	for _, l := range strings.Split(text, "\n") {
+		if strings.HasPrefix(l, "Host ") {
+			name = strings.TrimPrefix(l, "Host ")
+		}
+		if name != "" {
+			blocks[name] += l + "\n"
+		}
+	}
+	op := `IdentityAgent "` + c.home + `/` + opSocket + `"`
+	bw := `IdentityAgent "` + c.home + `/` + bwSocket + `"`
+	c.checkFile("the Host github.com block has the IdentityAgent of bitwarden",
+		countLines(blocks["github.com"], bw) == 1 && countLines(blocks["github.com"], op) == 0)
+	c.checkFile("the Host gitlab.com block keeps the IdentityAgent of the pick 1password",
+		countLines(blocks["gitlab.com"], op) == 1)
+	c.checkFile("Host * keeps the IdentityAgent of the pick 1password", countLines(blocks["*"], op) == 1)
+	c.checkFile("github.config signs with the program of bitwarden",
+		hasLine(harness.ReadFile(filepath.Join(c.home, ".config/git/github.config")),
+			"\tprogram = \""+c.home+"/.local/bin/bitwarden-ssh-sign\""))
+}
+
+// chromeFiles are the three mise shell files that export CHROME_EXECUTABLE.
+var chromeFiles = []string{".config/bash/01b-mise.bash", ".config/zsh/01b-mise.zsh", ".config/fish/conf.d/06-mise.fish"}
+
+// chromiumTools are the tools that give the chromium feature.
+var chromiumTools = []string{"brave-browser", "comet", "google-chrome", "microsoft-edge", "opera", "thebrowsercompany-dia"}
+
+// chromeValue gives the value of CHROME_EXECUTABLE in <text>, and whether
+// <text> sets it.
+func chromeValue(text string) (string, bool) {
+	m := regexp.MustCompile(`(?m)^(?:export CHROME_EXECUTABLE=|set --global --export CHROME_EXECUTABLE )"(.*)"$`).FindStringSubmatch(text)
+	if m == nil {
+		return "", strings.Contains(text, "CHROME_EXECUTABLE")
+	}
+	return m[1], true
+}
+
+// testChromeExecutable is D3: the mise shell files export CHROME_EXECUTABLE
+// from the chromium pick, and only when a pick exists.
+func testChromeExecutable(t *testing.T) {
+	t.Parallel()
+	const exe = "Google Chrome.app/Contents/MacOS/Google Chrome"
+	for _, tc := range []struct {
+		name, prefix string
+		edit         func(string) string
+	}{
+		{"pick", "$HOME/Applications/", func(s string) string { return s }},
+		{"appdir", "/Applications/", func(s string) string {
+			return s + "\n[overrides.mise.bootstrap.packages.\"brew-cask:google-chrome\"]\nappdir = \"/Applications\"\n"
+		}},
+		{"none", "", func(s string) string {
+			s = regexp.MustCompile(`(?m)^chromium = .*\n`).ReplaceAllString(s, "")
+			for _, tl := range chromiumTools {
+				s = strings.Replace(s, "[tools."+tl+"]\n\n", "", 1)
+			}
+			return s
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			c := newCase(t, "chrome executable: "+tc.name)
+			harness.WriteFile(t, filepath.Join(c.config, "macos.toml"), tc.edit(harness.ReadFile(example)))
+			c.commitConfig()
+			c.runReal()
+			c.checkSyncExit()
+			for _, f := range chromeFiles {
+				v, set := chromeValue(harness.ReadFile(filepath.Join(c.home, f)))
+				if tc.prefix == "" {
+					c.checkFile(f+" has no CHROME_EXECUTABLE line", !set)
+				} else {
+					c.checkFile(f+" exports CHROME_EXECUTABLE "+tc.prefix+exe, set && v == tc.prefix+exe)
+				}
+			}
+		})
+	}
 }
 
 // driftAllowed are the keys that can differ between the two sides, for

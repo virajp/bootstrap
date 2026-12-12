@@ -105,14 +105,20 @@ editor = "vim"
 [tools.ghostty]
 
 [tools.git]
-# The answer to the question email_github of git.
-email_github = "1234567+sampleuser@users.noreply.github.com"
-# The answer to the question email_gitlab of git.
-email_gitlab = "12345-sampleuser@users.noreply.gitlab.com"
+# The answer to the question github_auth_key of git.
+github_auth_key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINx0mJNFNbvCFw8Hnv2PKaBfHTBh0ZRQoTwuPbzOTQaA example"
+# The answer to the question github_email of git.
+github_email = "1234567+sampleuser@users.noreply.github.com"
+# The answer to the question github_signing_key of git.
+github_signing_key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINx0mJNFNbvCFw8Hnv2PKaBfHTBh0ZRQoTwuPbzOTQaA example"
+# The answer to the question gitlab_auth_key of git.
+gitlab_auth_key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJBrfu74gx4m91BOkBNHv/DTDYO/01iizigh+6IPpUgS example"
+# The answer to the question gitlab_email of git.
+gitlab_email = "12345-sampleuser@users.noreply.gitlab.com"
+# The answer to the question gitlab_signing_key of git: empty, no signing.
+gitlab_signing_key = ""
 # The answer to the question name of git.
 name = "Sample User"
-# The answer to the question signing_key of git.
-signing_key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAISampleKeyForTestsOnly sample@example.com"
 
 [tools.git-tools]
 
@@ -161,6 +167,12 @@ dock_orientation = "right"
 [tools.microsoft-word]
 
 [tools.mise]
+
+[tools.mise.defaults.features]
+# The pick of the feature chromium of mise.
+chromium = "google-chrome"
+# The pick of the feature ssh-agent of mise.
+ssh-agent = "1password"
 
 [tools.network]
 

@@ -60,20 +60,36 @@ finds an installed channel cask, and writes its `channel`. When the stable
 cask is installed too, the stable channel wins. When two other channels are
 installed, the first one in the order of `[choices]` wins.
 
-Each Chromium browser tool sets `CHROME_EXECUTABLE` in its `[mise.env]` to the
-executable of its app, for its channel. Firefox and Zen do not set it. When two
-of these tools are selected, mise loads `~/.config/mise/conf.d/` in the order
-of the folder names, and the last one wins. For example, with `brave-browser`
-and `google-chrome`, Chrome wins. To pick the browser, override the value in
-`macos.toml`:
+A tool can give a feature of the tool `mise`: `chromium` (a Chromium browser)
+or `ssh-agent` (an SSH agent). It adds a table
+`[contributes.mise.features.<feature>.<tool>]`. The tool `mise` owns the pick
+of each feature, `[tools.mise.defaults.features]` of `macos.toml`:
 
 ```toml
-[overrides.mise.env]
-CHROME_EXECUTABLE = "${HOME}/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"
+[tools.mise.defaults.features]
+chromium = "brave-browser"
+ssh-agent = "1password"
 ```
 
-The override applies to each selected tool that sets the variable. It is not
-rendered, so it gives the full path.
+With no selected tool that gives a feature, the pick is `""`. With one, the
+sync picks it. With two or more and no pick, the sync stops with code 2 and
+names the candidates. A pick that is not a candidate also stops the sync with
+code 2. When the pick is a tool with a script `default-<feature>`, the sync
+runs that script at each sync (see [`1password`](#1password) and
+[`bitwarden`](#bitwarden)).
+
+Each Chromium browser tool gives `chromium`: its `executable` is the
+executable of its app, for its channel. The folder is the `appdir` of the cask
+package, with the `[overrides.mise.bootstrap.packages]` of `macos.toml`, else
+`${HOME}/Applications`. Firefox and Zen do not give it. The shell files of the
+tool `mise` export `CHROME_EXECUTABLE` as the `executable` of the `chromium`
+pick. With no pick, they do not set the variable.
+
+`1password` and `bitwarden` give `ssh-agent`: its `socket` is the agent socket,
+and its `sign_program` is the program that signs a git commit with that agent.
+`ssh-keygen -Y sign` gets the agent only from `SSH_AUTH_SOCK`, so each agent
+gives its own `sign_program`. The tools `git` and `ssh` read the pick (see
+[`git`](#git) and [`ssh`](#ssh)).
 
 `[mise.bootstrap.packages]` of a `tools.toml` lists the Homebrew formulae
 (`brew:<name>`), the casks (`brew-cask:<name>`) and the Mac App Store apps
@@ -181,18 +197,25 @@ in more than one pack, or in no pack. Only a member of `base` can be required.
 
 1Password (the app) as SSH agent and git commit signer. The SSH agent offers
 the keys of the vault `ssh_vault`. The cask goes to `/Applications` (`appdir`
-of its package), not to `~/Applications` like the other casks, and the git
-signer `gpg.ssh.program` is
-`/Applications/1Password.app/Contents/MacOS/op-ssh-sign`. Only the detect of
-the question `ssh_vault` runs `op`, the command of the tool `1password-cli`.
+of its package), not to `~/Applications` like the other casks. The tool gives
+the feature `ssh-agent` of the tool `mise`: the socket
+`~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock` and the
+`sign_program` `/Applications/1Password.app/Contents/MacOS/op-ssh-sign`. When
+`1password` is the `ssh-agent` pick, the script `default-ssh-agent` examines
+at each sync that the socket exists. If it does not, it gives an error: the
+agent is off, and the owner turns it on in 1Password, Settings > Developer >
+Use the SSH agent. The script changes nothing. Only the detect of the question
+`ssh_vault` runs `op`, the command of the tool `1password-cli`.
 
 - **Packs:** `1password-apps`
 - **Depends:** `ssh`, `git`
 - **Files:**
   - `~/.config/1Password/ssh/agent.toml` — template
-- **Contributes to `ssh`:** `identity_agent`
-- **Contributes to `git`:** `gpg.ssh.program`, and the line `1password` of
-  `skill.lines` (the skill `git-identity`)
+- **Scripts:** `default-ssh-agent`
+- **Contributes to `mise`:** `features.ssh-agent.1password` (`socket`,
+  `sign_program`)
+- **Contributes to `git`:** the line `1password` of `skill.lines` (the skill
+  `git-identity`)
 - **Mise sections:** `[mise.bootstrap.packages]`
 - **Question `ssh_vault`:**
   [`macos/tools/1password/tools.toml`](../../macos/tools/1password/tools.toml)
@@ -252,8 +275,8 @@ bash from Homebrew, its rc files and its drop-in folder ~/.config/bash/.
 `00-bootstrap.bash` sets the XDG folders, `GPG_TTY` (mise cannot set it,
 because it needs the live terminal) and `FNOX_CONFIG_DIR`. It adds
 `~/.local/bin` at the end of `PATH`, in the shell config and not in
-`[env] _.path` of mise. `/etc/shells` is outside `$HOME`, so the line of
-Homebrew's bash in it stays a `[mise.dotfiles]` declaration.
+`[env] _.path` of mise. The path `/opt/homebrew/bin/bash` goes to the
+`/etc/shells` block of the tool `homebrew`.
 
 - **Packs:** `base` (required)
 - **Stage:** `migrate`
@@ -262,8 +285,9 @@ Homebrew's bash in it stays a `[mise.dotfiles]` declaration.
   - `~/.bash_profile` — copy
   - `~/.bashrc` — copy
   - `~/.config/bash/00-bootstrap.bash` — copy
+- **Contributes to `homebrew`:** `shells`
 - **Contributes to `visual-studio-code`:** `extensions`
-- **Mise sections:** `[mise.bootstrap.packages]`, `[mise.dotfiles]`
+- **Mise sections:** `[mise.bootstrap.packages]`
 
 ### `bat`
 
@@ -284,23 +308,50 @@ Battery Health 2, from the Mac App Store.
 
 ### `bitwarden`
 
-Bitwarden, the password manager.
+Bitwarden, the password manager, and its SSH agent. The value `build` is the
+build on the Mac: `cask` (the `.dmg` build, the cask `brew-cask:bitwarden`) or
+`app-store` (the package `mas:1352778147`). The tool gives the feature
+`ssh-agent` of the tool `mise`. The socket is `~/.bitwarden-ssh-agent.sock`
+(`cask`) or
+`~/Library/Containers/com.bitwarden.desktop/Data/.bitwarden-ssh-agent.sock`
+(`app-store`). Bitwarden ships no signing program, so the tool ships
+`~/.local/bin/bitwarden-ssh-sign`, the `sign_program`: it sets `SSH_AUTH_SOCK`
+to the socket of the build and runs `ssh-keygen` with the same arguments.
+When `bitwarden` is the `ssh-agent` pick, the script `default-ssh-agent`
+examines at each sync that the socket of the build exists. If it does not, it
+gives an error: the agent is off, and the owner turns it on in Bitwarden,
+Settings > App settings > Enable SSH agent. The script reads the build with
+`jq` of `PATH`, else with `mise x jq@latest -- jq`. When jq fails, it gives
+the error `cannot read the build of bitwarden: jq failed`. It changes nothing
+but the tool cache of mise.
 
 - **Packs:** none
-- **Files:** none
+- **Depends:** `ssh`, `git`
+- **Files:**
+  - `~/.local/bin/bitwarden-ssh-sign` — template, `perm = "755"`
+- **Scripts:** `default-ssh-agent`
+- **Contributes to `mise`:** `features.ssh-agent.bitwarden` (`socket`,
+  `sign_program`)
+- **Contributes to `git`:** the line `bitwarden` of `skill.lines` (the skill
+  `git-identity`)
+- **Defaults:** `build = "cask"`
+- **Choices:** `build`: `"cask"`, `"app-store"`
 - **Mise sections:** `[mise.bootstrap.packages]`
 
 ### `brave-browser`
 
-Brave Browser. Its `[mise.env]` sets `CHROME_EXECUTABLE` to the Brave app of
-its channel in `~/Applications`, so a tool that reads that variable starts
+Brave Browser. It gives the feature `chromium` of the tool `mise`: the
+executable of the Brave app of its channel, in the `appdir` of its cask, else
+in `~/Applications`. When it is the `chromium` pick, `CHROME_EXECUTABLE` starts
 Brave.
 
 - **Packs:** `essentials`
 - **Files:** none
+- **Contributes to `mise`:** `features.chromium.brave-browser`
+  (`executable`)
 - **Defaults:** `channel = ""`, the stable channel
 - **Choices:** `channel`: `""`, `"beta"`, `"nightly"`
-- **Mise sections:** `[mise.bootstrap.packages]`, `[mise.env]`
+- **Mise sections:** `[mise.bootstrap.packages]`
 
 ### `btop`
 
@@ -455,13 +506,14 @@ codeburn, the usage and cost report of the AI tools, and its aistats alias.
 
 ### `comet`
 
-Comet, the web browser of Perplexity. Its `[mise.env]` sets
-`CHROME_EXECUTABLE` to the Comet app in `~/Applications`. Homebrew has no other
-channel of Comet.
+Comet, the web browser of Perplexity. It gives the feature `chromium` of the
+tool `mise`: the executable of the Comet app, in the `appdir` of its cask,
+else in `~/Applications`. Homebrew has no other channel of Comet.
 
 - **Packs:** none
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`, `[mise.env]`
+- **Contributes to `mise`:** `features.chromium.comet` (`executable`)
+- **Mise sections:** `[mise.bootstrap.packages]`
 
 ### `coreutils`
 
@@ -599,8 +651,8 @@ Final Cut Pro, from the Mac App Store.
 
 ### `firefox`
 
-Mozilla Firefox. It does not set `CHROME_EXECUTABLE`, because Firefox is not
-based on Chromium.
+Mozilla Firefox. It does not give the feature `chromium`, because Firefox is
+not based on Chromium.
 
 - **Packs:** none
 - **Files:** none
@@ -620,8 +672,8 @@ before its own tool paths, so with `_.path` the standalone copies in
 `~/.local/bin` (`uv` and `uvx`) come before the tools of mise. `02-path.fish`
 uses `fish_add_path --global`. A universal path stays in `fish_variables`
 after its line is removed, and the global scope is built again at each start.
-`/etc/shells` is outside `$HOME`, so the line of Homebrew's fish is a
-`[mise.dotfiles]` entry, as the lines of `bash` and `zsh`. The login shell is
+The path `/opt/homebrew/bin/fish` goes to the `/etc/shells` block of the tool
+`homebrew`, as the paths of `bash` and `zsh`. The login shell is
 `login_shell` of `[mise.bootstrap.user]`. `mise bootstrap` applies both.
 
 - **Packs:** `base` (required)
@@ -634,10 +686,10 @@ after its line is removed, and the global scope is built again at each start.
   - `~/.config/fish/conf.d/fish_frozen_theme.fish` — seed
   - `~/.config/fish/config.fish` — copy
   - `~/.config/fish/functions/fish_title.fish` — seed
+- **Contributes to `homebrew`:** `shells`
 - **Contributes to `visual-studio-code`:** `extensions`
 - **Defaults:** `login_shell`
-- **Mise sections:** `[mise.bootstrap.packages]`, `[mise.bootstrap.user]`,
-  `[mise.dotfiles]`
+- **Mise sections:** `[mise.bootstrap.packages]`, `[mise.bootstrap.user]`
 - **Runtime:** `~/.config/fish/fish_variables`. Thus the backup clone links
   `conf.d/`, `functions/` and `config.fish`, not `~/.config/fish`.
 
@@ -732,17 +784,27 @@ MesloLGS Nerd Font, so the tool depends on `fonts`.
 ### `git`
 
 git, its global config, the commit identity per forge (GitHub, GitLab), the
-git aliases and the Claude skill `git-identity` of the backup clone. `config`
-includes `identity`. `identity` holds `[user]`, and includes `github.config` or
-`gitlab.config` by the URL of a remote (`hasconfig:remote.*.url:`) and by the
-folder of the repository (`gitdir:`): a GitHub remote or a folder below
-`<projects_dir>/github.com/` gets `github.config`, and a GitLab remote or a
-folder below `<projects_dir>/gitlab.com/` gets `gitlab.config`. `projects_dir`
-is a value of the `cli` tool, so `git` depends on `cli`. The config signs each
-commit and each annotated tag with SSH, and the `program` line of
-`[gpg "ssh"]` renders only when `1password` gives `gpg.ssh.program`.
-`push.default` is `current`, so the alias `gp` and the git alias `p` push only
-the current branch.
+git aliases and the Claude skill `git-identity` of the backup clone. Each forge
+(`github`, `gitlab`) has one set of flat values: `<forge>_email`,
+`<forge>_auth_key`, `<forge>_signing_key`, `<forge>_match` and
+`<forge>_agent`. A forge is selected when its email is set. `config` includes
+`identity`. `identity` holds `[user]`, and includes `<forge>.config` only for
+a selected forge: `<forge>_match` `remote` gives the lines of the URL of a
+remote (`hasconfig:remote.*.url:`), `folder` the line of the folder of the
+repository (`gitdir:<projects_dir>/<forge>.com/`), and `both` (the default)
+the three lines. `projects_dir` is a value of the `cli` tool, so `git` depends
+on `cli`. The tool `ssh` reads the forge values too (see [`ssh`](#ssh)).
+
+The global config has `gpg.format = ssh` and the `allowedSignersFile`. A
+selected forge with a signing key gets, in `<forge>.config`,
+`user.signingkey = "key::<signing key>"`, `commit.gpgsign = true`,
+`tag.gpgsign = true` and `tag.forceSignAnnotated = true`. The agent of a forge
+is `<forge>_agent`, else the `ssh-agent` pick of the tool `mise`, else none.
+With an agent, `<forge>.config` also sets `gpg.ssh.program` to the
+`sign_program` of that agent. With none, git signs with `ssh-keygen`. A
+`<forge>_agent` that is not a selected tool that gives `ssh-agent` stops the
+sync and names the candidates. `push.default` is `current`, so the alias `gp`
+and the git alias `p` push only the current branch.
 
 - **Packs:** `base` (required)
 - **Depends:** `cli`, `diff-so-fancy`
@@ -760,36 +822,54 @@ the current branch.
     `root = "backup"`, `when = "claude.skills"`
   - `<backup>/.claude/skills/git-identity/references/local.md` — seed,
     `root = "backup"`, `when = "claude.skills"`
-- **Defaults:** `core_editor`, and `skill.lines`, an empty table. `1password`,
-  `ssh`, `gh` and `glab` add their lines.
+- **Defaults:** `core_editor`, `github_agent = ""`, `gitlab_agent = ""`,
+  `github_match = "both"`, `gitlab_match = "both"`, and `skill.lines`, an
+  empty table. `1password`, `bitwarden`, `ssh`, `gh` and `glab` add their
+  lines.
+- **Choices:** `github_match` and `gitlab_match`: `"remote"`, `"folder"`,
+  `"both"`
 - **Mise sections:** `[mise.bootstrap.packages]`, `[mise.shell_alias]`
 - **Skill `git-identity`:** the identity for each forge comes from `includeIf`,
-  never a local `user.email`. The 1Password SSH signer signs the commits. If a
-  signature fails, tell the user to unlock 1Password, and never turn off
-  signing. Use `gh auth status` and `glab auth status`, and never print a
-  token. `<backup>` is the backup clone (`macos-setup`), the key `backup` of
-  `macos.toml`. Without `backup`, the sync skips the skill.
+  never a local `user.email`. The commits of a forge with a signing key are
+  signed with SSH, by the signing program of the agent of that forge, else by
+  `ssh-keygen`. If a signature fails, tell the user to unlock the SSH agent,
+  and never turn off signing. Use `gh auth status` and `glab auth status`, and
+  never print a token. `<backup>` is the backup clone (`macos-setup`), the key
+  `backup` of `macos.toml`. Without `backup`, the sync skips the skill.
 - **Question `name`:**
   [`macos/tools/git/tools.toml`](../../macos/tools/git/tools.toml)
-- **Question `email_github`:**
+- **Question `github_email`:**
   [`macos/tools/git/tools.toml`](../../macos/tools/git/tools.toml)
-- **Question `email_gitlab`:**
+- **Question `gitlab_email`:**
   [`macos/tools/git/tools.toml`](../../macos/tools/git/tools.toml)
-- **Question `signing_key`:**
+- **Question `github_auth_key`:**
+  [`macos/tools/git/tools.toml`](../../macos/tools/git/tools.toml)
+- **Question `gitlab_auth_key`:**
+  [`macos/tools/git/tools.toml`](../../macos/tools/git/tools.toml)
+- **Question `github_signing_key`:**
+  [`macos/tools/git/tools.toml`](../../macos/tools/git/tools.toml)
+- **Question `gitlab_signing_key`:**
   [`macos/tools/git/tools.toml`](../../macos/tools/git/tools.toml)
 
-`name` and `signing_key` need an answer. `email_github` and `email_gitlab` are
-in the group `email`: give at least one email. The note of `email_github` tells
-the owner that the SSH key that signs the commits is the same for GitHub and
-GitLab. With both emails empty, the sync stops with code 2 and the message
-`the group git.email has no answer in macos.toml`. An empty email changes these
-files:
+`name` needs an answer. `github_email` and `gitlab_email` are in the group
+`email`: give at least one email. With both emails empty, the sync stops with
+code 2 and the message `the group git.email has no answer in macos.toml`. The
+key questions are optional, and a public key is the full line (type, key,
+optional comment). The auth key of a selected forge is necessary: without it,
+the sync stops. An empty signing key turns off the signing of that forge. The
+selected forges change these files:
 
-- `~/.config/git/identity`: `email` is `email_github` when it is not empty,
-  else `email_gitlab`.
-- `~/.config/git/github.config`: no `email` line when `email_github` is empty.
-- `~/.config/git/gitlab.config`: no `email` line when `email_gitlab` is empty.
-- `~/.config/git/allowed_signers`: no signer line for an empty email.
+- `~/.config/git/identity`: `email` is `github_email` when it is not empty,
+  else `gitlab_email`. It includes the `<forge>.config` of each selected
+  forge.
+- `~/.config/git/github.config` and `~/.config/git/gitlab.config`: only the
+  header when the forge is not selected.
+- `~/.config/git/allowed_signers`: one signer line for each selected forge
+  with a signing key.
+
+The Mac side has no check of an unknown key, so an old git key stays in
+`macos.toml` and does nothing. M72 of
+[`docs/sync/migrate.md`](../sync/migrate.md) moves the old keys.
 
 ### `git-tools`
 
@@ -819,14 +899,17 @@ glab, the GitLab CLI.
 
 ### `google-chrome`
 
-Google Chrome. Its `[mise.env]` sets `CHROME_EXECUTABLE` to the Chrome app of
-its channel in `~/Applications`.
+Google Chrome. It gives the feature `chromium` of the tool `mise`: the
+executable of the Chrome app of its channel, in the `appdir` of its cask, else
+in `~/Applications`.
 
 - **Packs:** `essentials`
 - **Files:** none
+- **Contributes to `mise`:** `features.chromium.google-chrome`
+  (`executable`)
 - **Defaults:** `channel = ""`, the stable channel
 - **Choices:** `channel`: `""`, `"beta"`, `"dev"`, `"canary"`
-- **Mise sections:** `[mise.bootstrap.packages]`, `[mise.env]`
+- **Mise sections:** `[mise.bootstrap.packages]`
 
 ### `gping`
 
@@ -856,6 +939,15 @@ the GitHub token of the profile `brew` of fnox. Thus the tool depends on
 VS Code extensions of `visual-studio-code`, with no line when that tool is not
 selected.
 
+The tool owns the block `bootstrap` of `/etc/shells`: one line for each path in
+`shells`, which `bash`, `zsh` and `fish` contribute, in the order of the
+contributions. It is a `[mise.bootstrap.files."/etc/shells"]` entry with
+`owner = "root"`, `group = "wheel"` and `mode = "0644"`. mise keeps the other
+lines of the file, and uses `sudo` for the change, so the owner runs
+`mise bootstrap` (`updateall`) in a terminal. Only this tool declares
+`/etc/shells`, because mise uses the most local declaration of a path as a
+whole.
+
 `upgrade:brew` updates Homebrew and runs `upgrade:tailscale` when that task
 exists. Then it runs `mise bootstrap packages prune`, which removes each
 package that no tool and no `[mise.bootstrap.packages]` of `macos.toml`
@@ -877,7 +969,9 @@ removes each cask and VS Code extension that the Brewfile does not hold.
   - `~/.config/mise/tasks/upgrade/brew.py`
 - **Contributes to `mise`:** the line `homebrew` of `skill.lines` (the skill
   `mac-setup`)
-- **Mise sections:** `[mise.env]`, `[mise.shell_alias]`
+- **Defaults:** `shells = []`. `bash`, `zsh` and `fish` add their paths.
+- **Mise sections:** `[mise.env]`, `[mise.shell_alias]`,
+  `[mise.bootstrap.files]`
 
 ### `httping`
 
@@ -987,14 +1081,17 @@ Mac App Store command-line interface.
 
 ### `microsoft-edge`
 
-Microsoft Edge. Its `[mise.env]` sets `CHROME_EXECUTABLE` to the Edge app of
-its channel in `~/Applications`.
+Microsoft Edge. It gives the feature `chromium` of the tool `mise`: the
+executable of the Edge app of its channel, in the `appdir` of its cask, else
+in `~/Applications`.
 
 - **Packs:** none
 - **Files:** none
+- **Contributes to `mise`:** `features.chromium.microsoft-edge`
+  (`executable`)
 - **Defaults:** `channel = ""`, the stable channel
 - **Choices:** `channel`: `""`, `"beta"`, `"dev"`, `"canary"`
-- **Mise sections:** `[mise.bootstrap.packages]`, `[mise.env]`
+- **Mise sections:** `[mise.bootstrap.packages]`
 
 ### `microsoft-excel`
 
@@ -1043,7 +1140,12 @@ place back. The fish file sets `MISE_FISH_AUTO_ACTIVATE` to `0`, because the
 Homebrew formula of mise ships `vendor_conf.d/mise-activate.fish`, which sorts
 after it and runs a full `mise activate` again.
 `MISE_BREW_CASK_OPT_APPDIR` of `~/.config/mise/config.toml` puts each cask that
-mise installs into `~/Applications`. The place of `macos.toml` is fixed, at
+mise installs into `~/Applications`. The tool owns the feature picks
+`defaults.features.chromium` and `defaults.features.ssh-agent`, which a user
+sets in `[tools.mise.defaults.features]` of `macos.toml` (see
+[How a tool works](#how-a-tool-works)). The three activation files export
+`CHROME_EXECUTABLE` as the `executable` of the `chromium` pick, only when a
+pick exists. The place of `macos.toml` is fixed, at
 `~/.config/bootstrap/macos.toml`, so the tool has no question `config_path`:
 `mac migrate` moves an old answer to the key `backup`. See
 [mac.md](../design/mac.md#the-place-of-macostoml).
@@ -1085,8 +1187,14 @@ mise installs into `~/Applications`. The place of `macos.toml` is fixed, at
   `conf.d/` that gets the `[mise.*]` tables of `macos.toml`. See
   [tools.md](../design/tools.md#the-mise-keys).
 - **Contributes to `visual-studio-code`:** `extensions`
-- **Defaults:** `skill.lines`, an empty table. `homebrew`, `mas`, `setapp`
-  and `macos-defaults` add their lines.
+- **Defaults:** `defaults.features.chromium = ""` and
+  `defaults.features.ssh-agent = ""`, the feature picks, and `skill.lines`,
+  an empty table. `homebrew`, `mas`, `setapp` and `macos-defaults` add their
+  lines. The Chromium browsers, `1password` and `bitwarden` add to
+  `features`.
+- **Choices:** `defaults.features.chromium`: a tool of `features.chromium`;
+  `defaults.features.ssh-agent`: a tool of `features.ssh-agent`
+  (`{ from = "features.<feature>" }`)
 - **Mise sections:** `[mise.tools]`, `[mise.bootstrap.packages]`,
   `[mise.shell_alias]`
 - **Skill `mac-setup`:** to install or remove a tool or an app, or to change a
@@ -1114,7 +1222,8 @@ mise installs into `~/Applications`. The place of `macos.toml` is fixed, at
   1. `mise self-update`.
   2. Once a week, after the first weekly step 8 of this Mac:
      `vorssaint:backup`. Then `updateall:configs`. On exit 4 it
-     stops with exit 4, and on another
+     stops with exit 4. On exit 1, the sync reported errors: it prints an
+     error line, runs the later steps, and exits 1 at the end. On another
      failure it stops with that code. After an exit 4, open a new terminal,
      then run `updateall` again.
   3. `mise install --include-task-tools`, `mise upgrade` and `mise prune`.
@@ -1255,14 +1364,16 @@ from it, on a new install.
 
 ### `opera`
 
-Opera. Its `[mise.env]` sets `CHROME_EXECUTABLE` to the executable `Opera` of
-the Opera app of its channel in `~/Applications`.
+Opera. It gives the feature `chromium` of the tool `mise`: the executable
+`Opera` of the Opera app of its channel, in the `appdir` of its cask, else in
+`~/Applications`.
 
 - **Packs:** none
 - **Files:** none
+- **Contributes to `mise`:** `features.chromium.opera` (`executable`)
 - **Defaults:** `channel = ""`, the stable channel
 - **Choices:** `channel`: `""`, `"beta"`, `"developer"`
-- **Mise sections:** `[mise.bootstrap.packages]`, `[mise.env]`
+- **Mise sections:** `[mise.bootstrap.packages]`
 
 ### `orbstack`
 
@@ -1394,14 +1505,26 @@ Sill menu bar app.
 
 ### `ssh`
 
-the ssh client config: Host * defaults, the default user, the includes and the
-agent that other tools contribute. An Include works only at the top of
+the ssh client config: Host * defaults, the default user, the includes that
+other tools contribute, a Host block and a public key file for each forge. An
+Include works only at the top of
 `~/.ssh/config`, before each Host block, so the template puts the `includes` of
 other tools there, for example the one of `orbstack`. `~/.ssh/config` also
 includes `~/.ssh/config.local`, the hosts and keys of this Mac only, which no
 tool syncs. ssh ignores the Include when that file is missing. In `Host *`, it
-includes `~/.ssh/config.identity`, which holds `User`. The `identity_agent` of
-another tool, for example `1password`, goes inside `Host *`.
+includes `~/.ssh/config.identity`, which holds `User`. When the tool `mise` has
+an `ssh-agent` pick, `Host *` gets `IdentityAgent`, the socket of that agent.
+
+The tool reads the forge values of the tool `git`. Before `Host *`, each
+selected forge (`github`, `gitlab`, see [`git`](#git)) gets a block
+`Host <forge>.com` with `IdentityFile ~/.ssh/<forge>.com.pub` and
+`IdentitiesOnly yes`, and with `IdentityAgent`, the socket of the agent of the
+forge: `<forge>_agent`, else the `ssh-agent` pick, else none. A `<forge>_agent`
+that is not a selected tool that gives `ssh-agent` stops the sync and names
+the candidates. `~/.ssh/github.com.pub` and `~/.ssh/gitlab.com.pub` always
+ship: the `<forge>_auth_key` line of a selected forge, else only the header.
+ssh reads the public key, and the agent holds the private key. No tool writes
+a private key file.
 `StrictHostKeyChecking` is `accept-new`. ssh refuses a `~/.ssh` folder that
 other users can read, so `dir_perm` keeps it at mode 700.
 
@@ -1409,6 +1532,8 @@ other users can read, so `dir_perm` keeps it at mode 700.
 - **Files:**
   - `~/.ssh/config` — template, format `text`, `dir_perm` `700`
   - `~/.ssh/config.identity` — template, `dir_perm` `700`
+  - `~/.ssh/github.com.pub` — template, `perm` `644`, `dir_perm` `700`
+  - `~/.ssh/gitlab.com.pub` — template, `perm` `644`, `dir_perm` `700`
 - **Contributes to `git`:** the line `ssh` of `skill.lines` (the skill
   `git-identity`)
 - **Runtime:** `~/.ssh/known_hosts`, `~/.ssh/known_hosts.old`. Thus the backup
@@ -1514,13 +1639,15 @@ The Unarchiver, from the Mac App Store.
 
 ### `thebrowsercompany-dia`
 
-Dia, the web browser of The Browser Company. Its `[mise.env]` sets
-`CHROME_EXECUTABLE` to the Dia app in `~/Applications`. Homebrew has no other
-channel of Dia.
+Dia, the web browser of The Browser Company. It gives the feature `chromium`
+of the tool `mise`: the executable of the Dia app, in the `appdir` of its
+cask, else in `~/Applications`. Homebrew has no other channel of Dia.
 
 - **Packs:** none
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`, `[mise.env]`
+- **Contributes to `mise`:** `features.chromium.thebrowsercompany-dia`
+  (`executable`)
+- **Mise sections:** `[mise.bootstrap.packages]`
 
 ### `touchid-sudo`
 
@@ -1714,8 +1841,8 @@ Multiplayer environment for coding with agents.
 
 ### `zen`
 
-Zen Browser. It does not set `CHROME_EXECUTABLE`, because Zen is not based on
-Chromium.
+Zen Browser. It does not give the feature `chromium`, because Zen is not
+based on Chromium.
 
 - **Packs:** none
 - **Files:** none
@@ -1747,8 +1874,8 @@ each other variable is in the `[env]` of mise; `GPG_TTY` is here because mise
 evaluates its `[env]` in a subprocess, which has no terminal.
 `00-bootstrap.zsh` adds `~/.local/bin` at the end of `PATH`, in the shell
 config and not in `[env] _.path` of mise. The fzf-tab plugin of `98-zinit.zsh`
-needs fzf, so the tool depends on `fzf`. `/etc/shells` is outside `$HOME`, so
-`[mise.dotfiles]` adds `/opt/homebrew/bin/zsh` to it.
+needs fzf, so the tool depends on `fzf`. The path `/opt/homebrew/bin/zsh` goes
+to the `/etc/shells` block of the tool `homebrew`.
 
 - **Packs:** `base` (required)
 - **Stage:** `migrate`
@@ -1759,4 +1886,5 @@ needs fzf, so the tool depends on `fzf`. `/etc/shells` is outside `$HOME`, so
   - `~/.config/zsh/99-zsh.zsh` — copy
   - `~/.zshenv` — copy
   - `~/.zshrc` — copy
-- **Mise sections:** `[mise.bootstrap.packages]`, `[mise.dotfiles]`
+- **Contributes to `homebrew`:** `shells`
+- **Mise sections:** `[mise.bootstrap.packages]`

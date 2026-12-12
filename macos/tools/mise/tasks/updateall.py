@@ -94,11 +94,17 @@ def main():
 
   # Render the Mac tools into $HOME. The sync installs nothing: the
   # `mise bootstrap` steps follow below. Exit 4: the rest needs a new terminal.
+  # Exit 1: the sync reported errors; the later steps still run, and the task
+  # exits 1 at the end.
   helpers.print_subheader("Rendering the Mac tools ...")
   configs_rc = exit_code(subprocess.run(["mise", "run", "updateall:configs"], check=False).returncode)
+  configs_failed = False
   if configs_rc == 4:
     helpers.print_warn("open a new terminal, then run: mise run updateall")
     sys.exit(4)
+  elif configs_rc == 1:
+    helpers.print_error("updateall:configs reported errors (exit 1): see its output above")
+    configs_failed = True
   elif configs_rc != 0:
     helpers.print_error(f"updateall:configs failed (exit {configs_rc})")
     sys.exit(configs_rc)
@@ -180,6 +186,9 @@ def main():
 
   # Start tailscale daemon
   run_task_if_exists("tailscale:daemon")
+
+  if configs_failed:
+    sys.exit(1)
 
   helpers.print_header("Setup complete!")
 

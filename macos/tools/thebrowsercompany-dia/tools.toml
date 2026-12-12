@@ -8,5 +8,8 @@ summary = "The Dia web browser"
 [mise.bootstrap.packages]
 "brew-cask:thebrowsercompany-dia" = "latest" # Dia
 
-[mise.env]
-CHROME_EXECUTABLE = "${HOME}/Applications/Dia.app/Contents/MacOS/Dia"
+# The tool contributes its executable to the chromium feature of the mise tool.
+# The folder is the appdir of the cask package (with the overrides of
+# macos.toml), else ${HOME}/Applications.
+[contributes.mise.features.chromium.thebrowsercompany-dia]
+executable = '<% $key := "brew-cask:thebrowsercompany-dia" %><% $p := index .packages $key %><% $dir := "${HOME}/Applications" %><% if test.IsKind "map" $p %><% with index $p "appdir" %><% $dir = . %><% end %><% end %><% $dir %>/Dia.app/Contents/MacOS/Dia'

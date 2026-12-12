@@ -1,7 +1,9 @@
 # The 1password tool: the 1Password app and its SSH agent config. The CLI (op)
 # is the tool 1password-cli; only the detect of ssh_vault runs op. It
-# contributes its agent socket to the ssh config and its signing program to
-# the git config. The vault that holds the SSH keys is a question.
+# contributes to the ssh-agent feature of the mise tool: its agent socket and
+# its signing program. scripts/default-ssh-agent examines the socket at each
+# sync when 1password is the ssh-agent pick. The vault that holds the SSH keys
+# is a question.
 
 category = "passwords"
 depends = [ "ssh", "git" ]
@@ -13,11 +15,10 @@ detect = "op vault list --format json | jq -r '.[0].name'"
 example = "Personal"
 question = "Which 1Password vault holds your SSH keys?"
 
-[contributes.ssh]
-identity_agent = "~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
-
-[contributes.git]
-gpg.ssh.program = "/Applications/1Password.app/Contents/MacOS/op-ssh-sign"
+# The ssh-agent feature: the agent socket and the signing program of git.
+[contributes.mise.features.ssh-agent.1password]
+sign_program = "/Applications/1Password.app/Contents/MacOS/op-ssh-sign"
+socket = "~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
 
 # The line of the 1password tool in the Claude skill of git.
 [contributes.git.skill.lines]

@@ -609,7 +609,9 @@ tool can also add `code_files` patterns of `mise` there.
 Mac tools such as
 `fish`, `git`, `ssh`, `gh` and `macos-defaults` use `[defaults]` or
 `[questions]`. The
-Mac tools `1password` and `orbstack` use `[contributes]`, and the contributors
+Mac tools `1password`, `bitwarden`, `orbstack`, `bash`, `zsh`, `fish` and the
+Chromium browsers (`google-chrome`, `brave-browser`, `microsoft-edge`, `opera`,
+`thebrowsercompany-dia`, `comet`) use `[contributes]`, and the contributors
 of a Mac skill add their lines in `[contributes.<owner>.skill.lines]` (see
 [Skills](#skills)). The merge of these
 values is
@@ -856,7 +858,7 @@ bootstrap section of `CLAUDE.md`.
 | Repo | `swift`        | `swift`  | None                                          | The repository                       |
 | Mac  | `secrets`      | `fnox`   | `1password-cli`, `age`                        | `~/.claude/skills/`                  |
 | Mac  | `mac-setup`    | `mise`   | `homebrew`, `mas`, `setapp`, `macos-defaults` | The backup clone (`root = "backup"`) |
-| Mac  | `git-identity` | `git`    | `1password`, `ssh`, `gh`, `glab`              | The backup clone (`root = "backup"`) |
+| Mac  | `git-identity` | `git`    | `1password`, `bitwarden`, `ssh`, `gh`, `glab` | The backup clone (`root = "backup"`) |
 
 A skill has only the opinions of the owner, the ties to `bootstrap` (tasks,
 mise, seeds) and the traps that the docs of the tool do not warn about. A rule

@@ -14,5 +14,8 @@ channel = [ "", "beta", "dev", "canary" ]
 [mise.bootstrap.packages]
 "brew-cask:microsoft-edge<% with .config.channel %>@<% . %><% end %>" = "latest" # Microsoft Edge
 
-[mise.env]
-CHROME_EXECUTABLE = "<% $app := index (dict `` `Microsoft Edge` `beta` `Microsoft Edge Beta` `dev` `Microsoft Edge Dev` `canary` `Microsoft Edge Canary`) .config.channel %>${HOME}/Applications/<% $app %>.app/Contents/MacOS/<% $app %>"
+# The tool contributes its executable to the chromium feature of the mise tool.
+# The folder is the appdir of the cask package (with the overrides of
+# macos.toml), else ${HOME}/Applications.
+[contributes.mise.features.chromium.microsoft-edge]
+executable = '<% $key := "brew-cask:microsoft-edge" %><% with .config.channel %><% $key = printf "%s@%s" $key . %><% end %><% $p := index .packages $key %><% $dir := "${HOME}/Applications" %><% if test.IsKind "map" $p %><% with index $p "appdir" %><% $dir = . %><% end %><% end %><% $app := index (dict `` `Microsoft Edge` `beta` `Microsoft Edge Beta` `dev` `Microsoft Edge Dev` `canary` `Microsoft Edge Canary`) .config.channel %><% $dir %>/<% $app %>.app/Contents/MacOS/<% $app %>'

@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# The ssh-agent feature script of 1password: the Mac sync runs it when
+# 1password is the ssh-agent pick. It examines that the 1Password SSH agent
+# socket exists, and prints an error object when it does not. It changes
+# nothing and always exits 0.
+
+cat >/dev/null
+
+if [[ ! -S "$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock" ]]; then
+  printf '%s\n' '{"errors": ["the 1Password SSH agent is off: in 1Password, open Settings > Developer and turn on Use the SSH agent"]}'
+fi
+
+exit 0

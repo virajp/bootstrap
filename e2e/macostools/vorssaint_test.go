@@ -24,7 +24,7 @@ func TestVorssaintBackup(t *testing.T) {
 		c.git("-C", clone, "commit", "--quiet", "--no-verify", "--allow-empty", "-m", "backup")
 	}
 	c.runReal()
-	c.checkExit(0)
+	c.checkSyncExit()
 
 	task := filepath.Join(c.home, ".config/mise/tasks/vorssaint/backup.py")
 	fi, err := os.Stat(task)
@@ -111,7 +111,7 @@ func TestVorssaintBackup(t *testing.T) {
 	// The sync writes the own table into conf.d/zz-macos/.
 	commitClone()
 	c.runReal()
-	c.checkExit(0)
+	c.checkSyncExit()
 	own := harness.ReadFile(filepath.Join(c.home, ".config/mise/conf.d/zz-macos/mise.toml"))
 	c.check(strings.Contains(own, "dockPreviewEnabled = true"), "zz-macos has the own key", "zz-macos has no own key\n"+own)
 
@@ -119,7 +119,7 @@ func TestVorssaintBackup(t *testing.T) {
 	harness.WriteFile(t, values, strings.Replace(text, "[tools.vorssaint]\n", "[tools.vorssaint]\nbackup_skip = [ \"myState\" ]\n", 1))
 	commitClone()
 	c.runReal()
-	c.checkExit(0)
+	c.checkSyncExit()
 	code, out = run()
 	text = harness.ReadFile(values)
 	c.check(code == 0 && !strings.Contains(text, "myState =") && strings.Contains(out, "removed myState"),

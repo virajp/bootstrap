@@ -102,8 +102,19 @@ has a change to make.
   `macos.toml`.
 - Let `bootstrap mac migrate`, `bootstrap mac add` and `bootstrap mac remove`
   write the `[tools.<name>]` tables and the answers. Write by hand only
-  `[overrides.mise.*]` and `[mise.*]`. `macos.toml` keeps no record of a pack:
-  do not write a `[packs.<name>]` table.
+  `[overrides.mise.*]`, `[mise.*]`, and a value of a tool that is not a
+  question: a feature pick in `[tools.mise.defaults.features]`,
+  `<forge>_match` and `<forge>_agent` of `[tools.git]`, and `build` of
+  `[tools.bitwarden]`. `macos.toml` keeps no record of a pack: do not write a
+  `[packs.<name>]` table.
+- The owner runs each command that runs `mise bootstrap` in a terminal, and
+  types the password: `bootstrap mac migrate --yes` of a first setup, and
+  `mise run updateall`. `mise bootstrap` writes files outside `$HOME` (for
+  example `/etc/shells` and `/etc/pam.d/sudo_local`) and changes the login
+  shell, and these steps need `sudo`. Each other step that needs `sudo` or a
+  password is also a command or a Finder step for the owner. Do not run it
+  yourself. You ask the questions, write `macos.toml`, and examine the
+  result.
 - Do not write a secret in `macos.toml`. It holds names, public keys and paths,
   and the owner commits it.
 - A command that writes stops when a file that it changes has changes that are
@@ -118,6 +129,14 @@ Examine each item, in this sequence. If an item fails, tell the owner, and stop.
    `readlink -f "$(command -v mise)"`. Pass: the output ends with
    `/.local/bin/mise`. For any other path, for example a Homebrew copy, the sync
    stops. The install command is `curl https://mise.run | sh`.
+
+   On a used Mac, Homebrew can have mise too. Command:
+   `brew list --formula mise`. When it exits 0, bootstrap does not remove that
+   copy, because it removes nothing that it did not install. Ask the owner to
+   run `curl https://mise.run | sh` when `~/.local/bin/mise` is missing. When
+   `~/.local/bin/mise --version` works, ask the owner to run
+   `brew uninstall mise` in a terminal, before the first sync command. Then
+   do this item again.
 3. `gh` has a login. Command: `mise x gh@latest -- gh auth status`. Pass:
    exit 0. If it fails, ask the owner to run
    `mise x gh@latest -- gh auth login`.
@@ -218,6 +237,44 @@ row is answered. For each row with no answer, do these items:
 
 Pass: each other row has an answer that is not empty.
 
+The rows of `git` are one set for each forge (`github`, `gitlab`). Ask them in
+this order:
+
+1. Which forges the owner uses: GitHub, GitLab, or both. A forge is selected
+   when its email is set, and at least one forge is necessary.
+2. For each selected forge: `<forge>_email`, then `<forge>_auth_key`, the
+   public key that logs in to the forge, then `<forge>_signing_key`, the
+   public key that signs the commits. The two keys are often the same key. A
+   key is the full public key line, for example of `ssh-add -L`. Do not ask
+   for a private key: no tool writes one. An empty signing key turns off the
+   signing of that forge.
+3. For a forge that the owner does not use, give its three rows empty, for
+   example `--answer git.gitlab_email= --answer git.gitlab_auth_key=
+   --answer git.gitlab_signing_key=`. With `--yes`, each optional question
+   needs a key, also an empty one, else the command stops with code 2.
+4. Two values of each selected forge are not questions, and have a default:
+   `<forge>_match`, the rule that selects the identity of the forge (`remote`:
+   the URL of a remote; `folder`: a folder below
+   `<projects_dir>/<forge>.com/`; `both`, the default), and `<forge>_agent`,
+   the tool that gives the SSH agent of the forge (`""`, the default, is the
+   `ssh-agent` pick of step 6). Ask whether the owner wants another value.
+   Write it in `[tools.git]` of `macos.toml` in step 6.
+
+When the keys are known, offer to add each key to its forge. Run the command
+only after the owner approves it:
+
+```text
+mise x gh@latest -- gh ssh-key add <file> --title <title> --type authentication
+mise x gh@latest -- gh ssh-key add <file> --title <title> --type signing
+mise x glab@latest -- glab ssh-key add <file> --title <title> --usage-type auth
+mise x glab@latest -- glab ssh-key add <file> --title <title> --usage-type signing
+```
+
+`<file>` holds the public key line. For one key that logs in and signs on
+GitLab, use `--usage-type auth_and_signing`. If `gh` refuses for a missing
+scope, ask the owner to run
+`mise x gh@latest -- gh auth refresh -s admin:public_key,admin:ssh_signing_key`.
+
 ### Step 3: Do a dry run of `bootstrap mac migrate`
 
 Give one `--answer` for each answer of step 2 of a tool of `base`:
@@ -247,19 +304,28 @@ exit 4.
 
 ### Step 4: Do the real run of `bootstrap mac migrate`
 
-Ask the owner whether to write the changes. Then run the same command with
+Ask the owner whether to write the changes. Then the same command runs with
 `--yes` in place of `--dry-run`:
 
 ```text
 bootstrap mac migrate --backup <clone> --answer <tool>.<key>=<value> … --yes
 ```
 
-On a Mac where no sync finished, the command does the first setup, and exit 4
-is usual: `mise bootstrap` installed Homebrew, the shells and mise, and the
-login shell changed. Ask the owner to open a new terminal. Other exit codes are
-in [Exit codes](#exit-codes).
+On a Mac where no sync finished, the command does the first setup, and runs
+`mise bootstrap`, which needs `sudo`. Thus give the owner the full command, and
+ask the owner to run it in a terminal (see [Rules](#rules)). On a Mac with a
+manifest, the command writes only `macos.toml`, and you can run it.
 
-Then sync the Mac. Run this command in the new terminal:
+After a first setup, exit 4 is usual: `mise bootstrap` installed Homebrew, the
+shells and mise, and the login shell changed. Ask the owner to open a new
+terminal. Other exit codes are in [Exit codes](#exit-codes). Your shell does
+not get the new `PATH`, so run this in your shell:
+
+```bash
+export PATH="$HOME/.local/share/mise/shims:$HOME/.local/bin:$PATH"
+```
+
+Then sync the Mac:
 
 ```text
 bootstrap mac sync
@@ -268,7 +334,7 @@ bootstrap mac sync
 The first setup wrote the task `updateall:configs` into the mise config, so
 `mise run updateall:configs` also works. bootstrap never commits: ask the owner
 to examine the clone with `git status` and to commit the files. Then ask the
-owner to run `updateall`, which installs the tools of
+owner to run `mise run updateall` in a terminal, which installs the tools of
 the sync.
 
 Pass: `bootstrap mac sync` exits 0, and `bootstrap_commit` of `macos.toml` is
@@ -294,17 +360,72 @@ Pass: each command exits 0.
 
 ### Step 6: Write the tables that the CLI does not write
 
-Do this step only when the owner wants a different default of a tool, or an
-own mise config. Add these tables to `macos.toml`:
+Add these tables to `macos.toml` when the owner needs them:
 
-| Table                     | Write                                                                             |
-| ------------------------- | --------------------------------------------------------------------------------- |
-| `[overrides.mise.<path>]` | A different default of a tool, if the owner asks for it. It cannot add a key.     |
-| `[mise.*]`                | The own mise config of the owner, if any. It goes to `conf.d/zz-macos/mise.toml`. |
+| Table                                 | Write                                                                                                    |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `[tools.mise.defaults.features]`      | The feature picks `chromium` and `ssh-agent`, when two or more selected tools give a feature. See below. |
+| `[tools.git]`                         | `<forge>_match` and `<forge>_agent`, when the owner wants another value than the default (see step 2).   |
+| `[overrides.mise.bootstrap.packages]` | `appdir = "/Applications"` for each app that the owner adopts. See below.                                |
+| `[overrides.mise.<path>]`             | Another different default of a tool, if the owner asks for it. It cannot add a key.                      |
+| `[mise.*]`                            | The own mise config of the owner, if any. It goes to `conf.d/zz-macos/mise.toml`.                        |
+
+**The feature picks.** A Chromium browser gives the feature `chromium`, and
+`1password` and `bitwarden` give `ssh-agent`. With two or more selected tools
+that give a feature and no pick, the sync stops with code 2 and names the
+candidates. Ask the owner which tool to pick: `chromium` gives
+`CHROME_EXECUTABLE`, and `ssh-agent` gives the agent of `Host *` of
+`~/.ssh/config` and of each forge with no `<forge>_agent`. Write the pick:
+
+```toml
+[tools.mise.defaults.features]
+chromium = "google-chrome"
+ssh-agent = "1password"
+```
+
+**The SSH agent.** For each selected tool that gives `ssh-agent` and that a
+forge or the pick uses, ask the owner to turn on its agent in the app:
+1Password, Settings > Developer > Use the SSH agent; Bitwarden, Settings > App
+settings > Enable SSH agent. With the agent off, the sync of the pick gives an
+error and exits 1.
+
+**The apps in `/Applications`.** mise installs each cask into
+`~/Applications`, and the Mac App Store installs into `/Applications`. A used
+Mac can already have an app of a selected tool in `/Applications`. Find them
+with these commands, and with `brew info --cask <cask>`, which names the app of
+a cask:
+
+```text
+ls /Applications
+brew list --cask
+mas list
+```
+
+For each app of a selected `brew-cask:` or `mas:` package that is in
+`/Applications`, ask the owner one question: adopt or migrate.
+
+- Adopt: the app stays in `/Applications`. For a cask, write its `appdir`:
+
+  ```toml
+  [overrides.mise.bootstrap.packages."brew-cask:google-chrome"]
+  appdir = "/Applications"
+  ```
+
+  An app of the Mac App Store can only be adopted. It keeps its `mas:`
+  package. For Bitwarden from the Mac App Store, write `build = "app-store"`
+  in `[tools.bitwarden]`.
+- Migrate: the next `mise bootstrap` installs the app into `~/Applications`.
+  When `brew list --cask` shows the cask, give the owner
+  `brew uninstall --cask <cask>` to run in a terminal before
+  `mise run updateall`. The data of the app in `~/Library` stays. When the
+  owner installed the app by hand, the owner removes the old copy in Finder
+  (drag it from `/Applications` to the Trash) after `mise run updateall`.
 
 Do not write a value for `bootstrap_commit`, or a key that
 [`docs/design/mac.md`](../design/mac.md) does not give. Show the file to the
-owner, then run `mise run updateall:configs`.
+owner, then run `mise run updateall:configs`. Then ask the owner to run
+`mise run updateall` in a terminal, which installs the packages and writes
+`/etc/shells`.
 
 Pass: `mise x yq@latest -- yq -p toml '.' macos.toml` exits 0, and the sync
 exits 0.
@@ -349,11 +470,29 @@ Do each command of these items in the clone.
    `[tools.claude]`. If `[tools.claude-cli]` has them, do M55 of
    `docs/sync/migrate.md` before the dry run.
 
-   Each Chromium browser tool now sets `CHROME_EXECUTABLE`, not only
-   `brave-browser`. With `brave-browser` and `google-chrome`, Chrome now wins.
-   If the owner selects two of these tools, ask which browser the variable
-   must start, and write that path in `[overrides.mise.env]` (see
-   [`tools.md`](tools.md#how-a-tool-works)).
+   `CHROME_EXECUTABLE` now comes from the `chromium` pick of the tool `mise`,
+   and the agent of `~/.ssh/config` from its `ssh-agent` pick. If
+   `[overrides.mise.env]` has `CHROME_EXECUTABLE`, remove it. When two or more
+   selected tools give a feature, write the pick as in step 6 of the first
+   adoption (see [`tools.md`](tools.md#how-a-tool-works)).
+
+   The `git` values are now one set for each forge. If `[tools.git]` has
+   `email_github`, `email_gitlab` or `signing_key`, do M72 of
+   `docs/sync/migrate.md` before the dry run: `email_github` becomes
+   `github_email`, `email_gitlab` becomes `gitlab_email`, `signing_key`
+   becomes `<forge>_signing_key` of each selected forge, and ask for
+   `<forge>_auth_key` (often the same key). Give each optional key question an
+   answer, also an empty one, for example `--answer git.gitlab_signing_key=`.
+   The sync does not refuse the old keys: only an empty email group stops it.
+   Remove the old keys. Ask the forge questions and offer the key commands as
+   in step 2 of the first adoption, and ask about the SSH agent and the apps in
+   `/Applications` as in step 6.
+
+   The tool `homebrew` now writes the Homebrew shells in a block of
+   `/etc/shells`. After the sync of item 6, show the owner the lines
+   `/opt/homebrew/bin/<shell>` outside that block (M72): they are harmless
+   duplicates. If the owner wants them removed, give the owner one `sudo`
+   command to run in a terminal.
 5. Do a dry run: `bootstrap mac migrate --answer … --dry-run`. It also moves an
    old form, for example a file without `format = 2`, the `[packs.*]` tables,
    or the table of the old Mac entry tool to `[tools.mise]` (see
@@ -363,7 +502,8 @@ Do each command of these items in the clone.
    does not sync, so then run `bootstrap mac sync`. Pass: exit 0. Then add the
    new tools of item 3 with
    `bootstrap mac add tool <tool…> --answer … --dry-run`, and the same command
-   with `--yes`.
+   with `--yes`. Then ask the owner to run `mise run updateall` in a terminal,
+   which installs the packages and needs `sudo`.
 7. Each sync with a new commit changes `macos.toml`. On a Mac that
    [`migrate-dotfiles.md`](migrate-dotfiles.md) moved, the links stay, so each
    sync also writes through them into `dotfiles/` of the clone. That folder is
@@ -377,14 +517,14 @@ Do each command of these items in the clone.
 
 ## Exit codes
 
-| Code | Cause                                                                             | Action                                                                                                                                  |
-| ---- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| 0    | Done, or nothing to change.                                                       | Continue.                                                                                                                               |
-| 1    | Another failure, for example a file error.                                        | Read the lines on stderr.                                                                                                               |
-| 2    | A usage error, or a config that breaks a rule.                                    | Read the message. Correct `macos.toml`, or tell the `bootstrap` owner about a bad tool. For `run bootstrap mac migrate`, do the update. |
-| 3    | A tool or a pack that `macos/` does not have.                                     | Correct the `[tools.*]` tables, or the names of the command.                                                                            |
-| 4    | A new terminal is necessary: after the first setup, or when a script asks for it. | Open a new terminal, then run the next command that the message names.                                                                  |
-| 5    | The clone or the fetch failed.                                                    | Examine the network and the access.                                                                                                     |
+| Code | Cause                                                                                                               | Action                                                                                                                                  |
+| ---- | ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | Done, or nothing to change.                                                                                         | Continue.                                                                                                                               |
+| 1    | Another failure, for example a file error, or an SSH agent that is off (the error of a `default-ssh-agent` script). | Read the lines on stderr. For an agent that is off, ask the owner to turn it on in the app (step 6).                                    |
+| 2    | A usage error, or a config that breaks a rule.                                                                      | Read the message. Correct `macos.toml`, or tell the `bootstrap` owner about a bad tool. For `run bootstrap mac migrate`, do the update. |
+| 3    | A tool or a pack that `macos/` does not have.                                                                       | Correct the `[tools.*]` tables, or the names of the command.                                                                            |
+| 4    | A new terminal is necessary: after the first setup, or when a script asks for it.                                   | Open a new terminal, then run the next command that the message names.                                                                  |
+| 5    | The clone or the fetch failed.                                                                                      | Examine the network and the access.                                                                                                     |
 
 A failure of one file does not stop the other files. After a failure, the
 manifest and `bootstrap_commit` stay as they are. A first setup with a failure

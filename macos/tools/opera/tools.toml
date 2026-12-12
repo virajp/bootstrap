@@ -14,6 +14,9 @@ channel = [ "", "beta", "developer" ]
 [mise.bootstrap.packages]
 "brew-cask:opera<% with .config.channel %>@<% . %><% end %>" = "latest" # Opera
 
+# The tool contributes its executable to the chromium feature of the mise tool.
+# The folder is the appdir of the cask package (with the overrides of
+# macos.toml), else ${HOME}/Applications.
 # The executable of each channel is Opera.
-[mise.env]
-CHROME_EXECUTABLE = "${HOME}/Applications/<% index (dict `` `Opera` `beta` `Opera Beta` `developer` `Opera Developer`) .config.channel %>.app/Contents/MacOS/Opera"
+[contributes.mise.features.chromium.opera]
+executable = '<% $key := "brew-cask:opera" %><% with .config.channel %><% $key = printf "%s@%s" $key . %><% end %><% $p := index .packages $key %><% $dir := "${HOME}/Applications" %><% if test.IsKind "map" $p %><% with index $p "appdir" %><% $dir = . %><% end %><% end %><% $dir %>/<% index (dict `` `Opera` `beta` `Opera Beta` `developer` `Opera Developer`) .config.channel %>.app/Contents/MacOS/Opera'
