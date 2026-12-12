@@ -70,13 +70,21 @@ and the task `test` runs them (see "Tests").
 Other repositories copy files from it with their own `setup:configs` task. Read
 `docs/design/index.md` for the contract of the sync.
 
-## The engine is a platform: it knows no tool except mise
+## The engine is a platform: it knows no tool except mise and git
 
-The engine `bootstrap` (`cli/`) is a platform. It knows no tool, except
-mise: bootstrap does not operate without mise, so the engine can generate
-the mise config, run `mise x` and read the mise paths. All other knowledge of
-a tool is in the catalog, in the folder of that tool (`tools.toml`, `files/`,
-`tasks/` and `scripts/`). This knowledge includes:
+The engine `bootstrap` (`cli/`) is a platform. It knows no tool, except its
+two frame tools:
+
+- mise: bootstrap does not operate without mise, so the engine can generate
+  the mise config, run `mise x` and read the mise paths.
+- git: each consumer is a git repository, so the engine can run `git` for its
+  own needs: the clone of bootstrap, the state of the repository, its members
+  and its branches. The `git` tool of the catalog is not a frame tool: the
+  engine does not write its values or its config, and it names no branch,
+  for example `main` or `develop`.
+
+All other knowledge of a tool is in the catalog, in the folder of that tool
+(`tools.toml`, `files/`, `tasks/` and `scripts/`). This knowledge includes:
 
 - The names of tools, apps, forges and agents, for example git, GitHub,
   1Password or Homebrew.
