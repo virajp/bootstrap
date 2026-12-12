@@ -7,6 +7,9 @@ description = "pnpm, the package manager of a repository that selects it. Select
 parent = "node"
 root_only = false
 summary = "The pnpm package manager for Node"
+# The [tasks] key of the workspace reader of the tool. The engine (from plan 3
+# of the workspace readers) and the tasks read it.
+workspace_reader = "_scripts/workspace_pnpm.py"
 
 # The dependency line of the bootstrap section of CLAUDE.md.
 [contributes.claude.claude_md.deps]
@@ -42,3 +45,9 @@ when = "claude.skills"
 mode = "seed"
 source = ".claude/skills/pnpm/references/local.md"
 when = "claude.skills"
+
+# The task files of the tool, below tasks/. The key is the path below
+# .config/mise/tasks/.
+[tasks."_scripts/workspace_pnpm.py"]
+library = true
+source = "workspace_pnpm.py"

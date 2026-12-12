@@ -93,11 +93,11 @@
         "U1"
       ],
       "waits": "The reader calls the helpers that U1 adds to helpers.py.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-12T18:06:02.367Z",
+      "ended": "2026-12-12T18:11:25.527Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 3
     },
     {
       "id": "U3",
@@ -115,11 +115,11 @@
         "U1"
       ],
       "waits": "The reader calls the helpers that U1 adds to helpers.py.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-12T18:06:02.485Z",
+      "ended": "2026-12-12T18:11:25.646Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U4",
@@ -137,11 +137,11 @@
         "U1"
       ],
       "waits": "The reader calls the helpers that U1 adds to helpers.py.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-12T18:06:02.597Z",
+      "ended": "2026-12-12T18:11:25.762Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U5",
@@ -159,11 +159,11 @@
         "U1"
       ],
       "waits": "The reader calls the helpers that U1 adds to helpers.py.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-12T18:06:02.715Z",
+      "ended": "2026-12-12T18:11:25.877Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U6",
@@ -181,11 +181,11 @@
         "U1"
       ],
       "waits": "The reader calls the helpers that U1 adds to helpers.py.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-12T18:06:02.835Z",
+      "ended": "2026-12-12T18:11:25.989Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U7",
@@ -282,8 +282,8 @@
     },
     {
       "id": "W2",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-12T18:06:02.326Z",
       "ended": ""
     },
     {
@@ -572,6 +572,45 @@
       "rejected": "An os.path check of the marker.",
       "units": [
         "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U6"
+      ]
+    },
+    {
+      "id": "D22",
+      "decision": "Q1: Does a reader check the workspace manifest of a candidate folder (Cargo.toml, pnpm-workspace.yaml, ...) on the file system with os.path.isfile, or only when the git file list has it, as D21 (b) does for the marker of a member? (asked by U4; U2 asked the same)",
+      "ruling": "User, 2026-12-12: File-system check (Recommended). Keep os.path.isfile: a tracked candidate folder whose manifest git ignores is still read, as the Go reader does. The go reader keeps its own D19 (g) git check of go.work.",
+      "rejected": "Git file list: an ignored or nested manifest never makes a workspace root; one more git ls-files call in each reader",
+      "units": [
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U6"
+      ]
+    },
+    {
+      "id": "D23",
+      "decision": "Q2: Which form is the one stderr line of a reader error (D9 c, D19 f): helpers.print_error, a plain print to stderr, or print_error with a workspace_<tool> prefix? (asked by the wave 2 review)",
+      "ruling": "User, 2026-12-12: print_error, no prefix (Recommended). Every reader writes its one stderr line with helpers.print_error and no prefix; U3 and U4 change their print calls, U5 drops its prefix.",
+      "rejected": "Plain print to stderr; print_error with a workspace_<tool> prefix",
+      "units": [
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U6"
+      ]
+    },
+    {
+      "id": "D24",
+      "decision": "Q3: Does a reader error line name the bad file by the path relative to the repository root, or by its absolute path? (asked by the wave 2 review)",
+      "ruling": "User, 2026-12-12: Relative path (Recommended). Every reader names the file by its path relative to the repository root; U4 changes its messages.",
+      "rejected": "Absolute path in every reader",
+      "units": [
         "U2",
         "U3",
         "U4",
