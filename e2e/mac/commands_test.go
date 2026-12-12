@@ -164,6 +164,20 @@ func caseInitDirtyValues(c *mcase) {
 	c.check("the old form stays", hasStr(c.values, "[tools.macos-setup]"))
 }
 
+// caseSyncDirtyValues: the migrate that sync starts edits only keys of
+// macos.toml, as the sync does, so a change that is not committed there does
+// not stop it, and the change stays.
+func caseSyncDirtyValues(c *mcase) {
+	c.oldMacValues()
+	harness.AppendFile(c.t, c.values, "# a change that is not committed\n")
+	c.runReal()
+	c.exit(0)
+	c.lacks("has changes that are not committed")
+	c.check("migrate removes [tools.macos-setup]", !hasStr(c.values, "macos-setup]"))
+	c.check("the change that is not committed stays", hasLine(c.values, "# a change that is not committed"))
+	c.check("the sync writes the files", isFile(c.home+"/.config/opt/opt.txt"))
+}
+
 // caseInitNew: a new macos.toml has format = 2 and a table for each member
 // of the pack base.
 func caseInitNew(c *mcase) {

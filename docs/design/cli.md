@@ -326,7 +326,13 @@ writes nothing.
   `bootstrap_commit`, `[home]`, the manifest, the missing tables of the
   required members of `base` and the `mise` template
   `.config/bootstrap/config-files.toml` there. `migrate` applies the rule to the
-  values.
+  values. Exception: the `mac migrate` that `mac sync` starts edits only keys
+  of `macos.toml`, as the sync does, so it does not apply the rule to
+  `macos.toml`. A task of `updateall`, for example `vorssaint:backup`, can
+  write `macos.toml` before that sync.
+- A command that asks a question or a pick applies the rule before the first
+  question, also to the file that gets the answers, so that no answer is lost.
+  It applies the rule again before it writes.
 - `replace` needs a clean work tree, because its migrate script can change any
   file.
 

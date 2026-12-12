@@ -123,6 +123,15 @@ func (a *app) finish(sd core.Side, o opts, l core.List) fail.Code {
 	if err != nil {
 		return a.logErr(err)
 	}
+	// The clean-target rule. The migrate that the Mac sync starts edits only
+	// keys of macos.toml, as the sync does, so it does not examine that file.
+	var skip map[string]bool
+	if o.auto && sd.Mac {
+		skip = core.ValuesSkip(sd.Values)
+	}
+	dirty := func(p *core.PlanResult, more ...string) []string {
+		return core.DirtyTargets(append(p.Paths(), more...), skip)
+	}
 	// A pick that the overrides file sets needs no answer here.
 	overridden := func(p *core.PlanResult) func(values.Pick) bool {
 		return func(pk values.Pick) bool {
@@ -136,6 +145,13 @@ func (a *app) finish(sd core.Side, o opts, l core.List) fail.Code {
 		a.data = writeData{Plan: planDataOf(p), Outcomes: outcomesOf(nil)}
 		if len(p.Pending) > 0 {
 			return a.pendingJSON(p, o)
+		}
+	}
+	// The rule applies before the first question, so that no answer is lost.
+	// An answer goes to the file of the selection commands.
+	if !o.dryRun && (len(p.Pending) > 0 || a.asksPick(slices.DeleteFunc(slices.Clone(p.Picks), overridden(p)), o)) {
+		if code := a.stopDirty(dirty(p, sd.EditFile())); code != fail.OK {
+			return code
 		}
 	}
 	if len(p.Pending) > 0 {
@@ -210,12 +226,12 @@ func (a *app) finish(sd core.Side, o opts, l core.List) fail.Code {
 	}
 	a.printChanges(entries)
 	if o.dryRun {
-		a.warnDirty(p.Dirty())
+		a.warnDirty(dirty(p))
 		a.keptSeeds(p.Seeds)
 		a.printer().Success("Dry run: " + count(len(entries), "change") + ", nothing written")
 		return fail.OK
 	}
-	if code := a.stopDirty(p.Dirty()); code != fail.OK {
+	if code := a.stopDirty(dirty(p)); code != fail.OK {
 		return code
 	}
 	if done, code := a.consent(o.yes || o.auto, len(entries)); done {
