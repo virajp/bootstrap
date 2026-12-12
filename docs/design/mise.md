@@ -823,15 +823,21 @@ for an editor, on a macOS dev host.
 
 Each library is a Python module.
 
-| Library             | Contents                                                                                                                                                          |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `helpers.py`        | The print functions, `has_own_task`, `own_tasks`, `bootstrap_get`, `members`, `gate_files`, `usage_files`, `tool`, `has_tool` and `gate_tool`, of the `mise` tool |
-| `gate_files.py`     | The file list of one `code:format` or `code:lint` gate, of the `mise` tool                                                                                        |
-| `checks.py`         | git predicates. They return a bool only. Of the `mise` tool                                                                                                       |
-| `merge.py`          | `merge_to_destination_branch`, for the `git:merge:<branch>` tasks, of the `git` tool                                                                              |
-| `placeholder.py`    | For a task that no stack fills yet. It always exits 0. Of the `mise` tool                                                                                         |
-| `xcode.py`          | `require_xcode`, `find_xcodeproj` and the simulator functions, of the `swift` tool                                                                                |
-| `worktrees_page.py` | `write_worktrees_page`, the HTML page of `git:worktree:list`, of the `mise` tool                                                                                  |
+| Library                | Contents                                                                                                                                                                                                              |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `helpers.py`           | The print functions, `has_own_task`, `own_tasks`, `bootstrap_get`, `members`, `gate_files`, `usage_files`, `tool`, `has_tool`, `gate_tool`, `tool_projects`, `tracked_folders` and `glob_members`, of the `mise` tool |
+| `gate_files.py`        | The file list of one `code:format` or `code:lint` gate, of the `mise` tool                                                                                                                                            |
+| `checks.py`            | git predicates. They return a bool only. Of the `mise` tool                                                                                                                                                           |
+| `merge.py`             | `merge_to_destination_branch`, for the `git:merge:<branch>` tasks, of the `git` tool                                                                                                                                  |
+| `placeholder.py`       | For a task that no stack fills yet. It always exits 0. Of the `mise` tool                                                                                                                                             |
+| `xcode.py`             | `require_xcode`, `find_xcodeproj` and the simulator functions, of the `swift` tool                                                                                                                                    |
+| `worktrees_page.py`    | `write_worktrees_page`, the HTML page of `git:worktree:list`, of the `mise` tool                                                                                                                                      |
+| `workspace_pnpm.py`    | The workspace reader of the `pnpm` tool: `workspaces(root, folders)`. See [tools.md](tools.md#workspace-readers)                                                                                                      |
+| `workspace_aube.py`    | The workspace reader of the `aube` tool: `workspaces(root, folders)`. See [tools.md](tools.md#workspace-readers)                                                                                                      |
+| `workspace_python.py`  | The workspace reader of the `python` tool: `workspaces(root, folders)`. See [tools.md](tools.md#workspace-readers)                                                                                                    |
+| `workspace_rust.py`    | The workspace reader of the `rust` tool: `workspaces(root, folders)`. See [tools.md](tools.md#workspace-readers)                                                                                                      |
+| `workspace_flutter.py` | The workspace reader of the `flutter` tool: `workspaces(root, folders)`. See [tools.md](tools.md#workspace-readers)                                                                                                   |
+| `workspace_go.py`      | The workspace reader of the `go` tool: `workspaces(root, folders)`. See [tools.md](tools.md#workspace-readers)                                                                                                        |
 
 ### The rules for task scripts
 

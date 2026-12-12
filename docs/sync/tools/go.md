@@ -21,12 +21,28 @@ the root has a `go.mod` (see "Scripts").
 
 ## What the tool ships
 
-| Path in the repository                     | Kind      | Use                                                |
-| ------------------------------------------ | --------- | -------------------------------------------------- |
-| `.config/mise/tasks/code/lint/40-go.py`    | Synced    | The task `code:lint:40-go`. Only with a `go.mod`.  |
-| `.config/mise/tasks/code/lint/45-gomod.py` | Synced    | The task `code:lint:45-gomod`.                     |
-| `.config/mise/tasks/setup/deps/25-go.py`   | Synced    | The task `setup:deps:25-go`. Only with a `go.mod`. |
-| `.config/mise/conf.d/go/mise.<env>.toml`   | Generated | The mise config of this tool.                      |
+| Path in the repository                        | Kind      | Use                                                  |
+| --------------------------------------------- | --------- | ---------------------------------------------------- |
+| `.config/mise/tasks/code/lint/40-go.py`       | Synced    | The task `code:lint:40-go`. Only with a `go.mod`.    |
+| `.config/mise/tasks/code/lint/45-gomod.py`    | Synced    | The task `code:lint:45-gomod`.                       |
+| `.config/mise/tasks/setup/deps/25-go.py`      | Synced    | The task `setup:deps:25-go`. Only with a `go.mod`.   |
+| `.config/mise/conf.d/go/mise.<env>.toml`      | Generated | The mise config of this tool.                        |
+| `.config/mise/tasks/_scripts/workspace_go.py` | Library   | The workspace reader: the members of each `go.work`. |
+
+## The workspace reader
+
+The library `_scripts/workspace_go.py` gives the workspace roots of the tool and
+their members, from the native manifest. The key `workspace_reader` of the tool
+names its `[tasks]` key. A workspace root is a candidate folder with a `go.work`
+that git tracks or does not ignore. The `git` tool ignores `go.work`, so the
+reader reads it only when the repository commits it or removes that ignore line.
+Its members are the folders of the `use` directives that have a `go.mod` in the
+git file list. `use .` is the root, and the root is never a member.
+
+The library writes no manifest. Today no task and no engine command uses
+it. A later change makes the tasks and `bootstrap detect` and
+`bootstrap check` use it. The contract of a reader is in
+[`docs/design/tools.md`](../../design/tools.md) ("Workspace readers").
 
 ## mise tools
 

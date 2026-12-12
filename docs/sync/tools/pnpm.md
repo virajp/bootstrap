@@ -28,6 +28,7 @@ pnpm, the package manager of a repository that selects it. A repository with a
 | `.claude/skills/pnpm/SKILL.md`                  | Template  | The Claude Code skill `pnpm`. Only with `claude` skills.                         |
 | `.claude/skills/pnpm/references/conventions.md` | Synced    | The conventions of the skill `pnpm`. Only with `claude` skills.                  |
 | `.claude/skills/pnpm/references/local.md`       | Seed      | The own rules of the repository for the skill `pnpm`. Only with `claude` skills. |
+| `.config/mise/tasks/_scripts/workspace_pnpm.py` | Library   | The workspace reader: the members of each `pnpm-workspace.yaml`.                 |
 
 The skill files have `when = "claude.skills"`: the sync writes them only
 when the repository selects the `claude` tool and its value `skills` is
@@ -37,6 +38,21 @@ when the repository selects the `claude` tool and its value `skills` is
 The seed has strict settings: `strictDepBuilds`, a minimum release age of 24
 hours, `blockExoticSubdeps`, `trustPolicy: no-downgrade` and
 `verifyDepsBeforeRun: error`.
+
+## The workspace reader
+
+The library `_scripts/workspace_pnpm.py` gives the workspace roots of the tool
+and their members, from the native manifest. The key `workspace_reader` of the
+tool names its `[tasks]` key. A workspace root is a candidate folder with a
+`pnpm-workspace.yaml`. Its members are the folders that the `packages` list
+names and that have a `package.json` in the git file list. A pattern that starts
+with `!` removes the folders that it names. The reader reads the YAML with `mise
+x -- yq -o json`.
+
+The library writes no manifest. Today no task and no engine command uses
+it. A later change makes the tasks and `bootstrap detect` and
+`bootstrap check` use it. The contract of a reader is in
+[`docs/design/tools.md`](../../design/tools.md) ("Workspace readers").
 
 ## mise tools
 

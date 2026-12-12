@@ -19,12 +19,28 @@ Flutter and Dart. The tool adds the `android` tool for the Android build.
 
 ## What the tool ships
 
-| Path in the repository                        | Kind      | Use                               |
-| --------------------------------------------- | --------- | --------------------------------- |
-| `.config/mise/tasks/setup/deps/20-flutter.py` | Synced    | The task `setup:deps:20-flutter`. |
-| `.config/mise/tasks/code/format/10-dart.py`   | Synced    | The task `code:format:10-dart`.   |
-| `.config/mise/tasks/code/lint/20-dart.py`     | Synced    | The task `code:lint:20-dart`.     |
-| `.config/mise/conf.d/flutter/mise.<env>.toml` | Generated | The mise config of this tool.     |
+| Path in the repository                             | Kind      | Use                                                      |
+| -------------------------------------------------- | --------- | -------------------------------------------------------- |
+| `.config/mise/tasks/setup/deps/20-flutter.py`      | Synced    | The task `setup:deps:20-flutter`.                        |
+| `.config/mise/tasks/code/format/10-dart.py`        | Synced    | The task `code:format:10-dart`.                          |
+| `.config/mise/tasks/code/lint/20-dart.py`          | Synced    | The task `code:lint:20-dart`.                            |
+| `.config/mise/conf.d/flutter/mise.<env>.toml`      | Generated | The mise config of this tool.                            |
+| `.config/mise/tasks/_scripts/workspace_flutter.py` | Library   | The workspace reader: the members of each pub workspace. |
+
+## The workspace reader
+
+The library `_scripts/workspace_flutter.py` gives the workspace roots of the
+tool and their members, from the native manifest. The key `workspace_reader` of
+the tool names its `[tasks]` key. A workspace root is a candidate folder with a
+`pubspec.yaml` that has a `workspace:` list (a pub workspace, Dart 3.6 or
+newer). Its members are the folders that the list names and that have a
+`pubspec.yaml` in the git file list. The reader reads the YAML with `mise x --
+yq -o json`.
+
+The library writes no manifest. Today no task and no engine command uses
+it. A later change makes the tasks and `bootstrap detect` and
+`bootstrap check` use it. The contract of a reader is in
+[`docs/design/tools.md`](../../design/tools.md) ("Workspace readers").
 
 ## mise tools
 

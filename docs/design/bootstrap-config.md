@@ -490,7 +490,8 @@ folder = "services/api"
 - `bootstrap config unset repo.projects.<name>` stops with code 2 while a tool
   lists the name.
 
-No synced file uses the projects.
+The library `helpers.py` of the `mise` tool reads the projects of a tool with
+`helpers.tool_projects(tool)`. Today no synced task calls it.
 
 ### `[release.<project>.<kind>]`
 
@@ -592,8 +593,14 @@ tool in the folder of a project. A `root_only` tool has no `projects`. See
 [cli.md](cli.md#the-projects-of-detect).
 
 `env` and `projects` are the engine keys of a tool: the values merge does not
-merge them, and the `values` of a script of the tool do not have them. No synced
-file uses `projects`.
+merge them, and the `values` of a script of the tool do not have them.
+`helpers.tool_projects(tool)` of the `mise` tool returns the projects of a tool
+as a sorted list of `(name, folder)` tuples, with the folder of each
+`[projects.<name>]` of `repo.toml`. It reads `[tools.<tool>].projects` only,
+not `[overrides.tools.<tool>].projects`. A missing file, a file that is not
+valid TOML, a `projects` value that is not a list of strings, and a name with
+no `[projects.<name>]` table with a `folder` string stop the task with
+`sys.exit(2)`. Today no synced task calls it.
 
 ### `[tools.<folder>].<key>`
 

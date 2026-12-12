@@ -246,11 +246,11 @@
         "U7"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-12T19:27:09.000Z",
       "ended": "",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U9",
@@ -294,8 +294,8 @@
     },
     {
       "id": "W4",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-12T19:27:09.000Z",
       "ended": ""
     },
     {
@@ -639,28 +639,28 @@
   ],
   "stages": {
     "renders": {
-      "state": "pending",
-      "detail": "",
-      "started": "",
-      "ended": ""
+      "state": "skipped",
+      "detail": "the plan has no covers",
+      "started": "2026-12-12T19:27:00.000Z",
+      "ended": "2026-12-12T19:27:00.000Z"
     },
     "acceptance": {
-      "state": "pending",
-      "detail": "",
-      "started": "",
-      "ended": ""
+      "state": "skipped",
+      "detail": "the plan has no covers",
+      "started": "2026-12-12T19:27:00.000Z",
+      "ended": "2026-12-12T19:27:00.000Z"
     },
     "ux": {
-      "state": "pending",
-      "detail": "",
-      "started": "",
-      "ended": ""
+      "state": "skipped",
+      "detail": "the plan has no covers",
+      "started": "2026-12-12T19:27:00.000Z",
+      "ended": "2026-12-12T19:27:00.000Z"
     },
     "reconcile": {
-      "state": "pending",
-      "detail": "",
-      "started": "",
-      "ended": ""
+      "state": "skipped",
+      "detail": "no covers (step 1 skipped) and no code unit (nothing to persist); no Reconcile commit",
+      "started": "2026-12-12T19:27:00.000Z",
+      "ended": "2026-12-12T19:27:00.000Z"
     }
   },
   "gaps": [

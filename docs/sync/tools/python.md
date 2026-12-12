@@ -30,14 +30,29 @@ environments of a dependency are in
 
 ## What the tool ships
 
-| Path in the repository                       | Kind      | Use                                                                                                 |
-| -------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------- |
-| `.config/mise/tasks/setup/deps/50-python.py` | Synced    | The task `setup:deps:50-python`.                                                                    |
-| `.config/mise/tasks/code/lint/50-pyrefly.py` | Synced    | The task `code:lint:50-pyrefly`. Only with a `pyproject.toml` (`requires_found`).                   |
-| `.config/pyrefly.toml`                       | Seed      | The pyrefly config of the gate and of the editors. Only with a `pyproject.toml` (`requires_found`). |
-| `.config/mise/tasks/code/lint/70-ruff.py`    | Synced    | The task `code:lint:70-ruff`. Only with a `pyproject.toml` (`requires_found`).                      |
-| `.config/mise/tasks/code/lint/90-uv.py`      | Synced    | The task `code:lint:90-uv`.                                                                         |
-| `.config/mise/conf.d/python/mise.<env>.toml` | Generated | The mise config of this tool.                                                                       |
+| Path in the repository                            | Kind      | Use                                                                                                 |
+| ------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------- |
+| `.config/mise/tasks/setup/deps/50-python.py`      | Synced    | The task `setup:deps:50-python`.                                                                    |
+| `.config/mise/tasks/code/lint/50-pyrefly.py`      | Synced    | The task `code:lint:50-pyrefly`. Only with a `pyproject.toml` (`requires_found`).                   |
+| `.config/pyrefly.toml`                            | Seed      | The pyrefly config of the gate and of the editors. Only with a `pyproject.toml` (`requires_found`). |
+| `.config/mise/tasks/code/lint/70-ruff.py`         | Synced    | The task `code:lint:70-ruff`. Only with a `pyproject.toml` (`requires_found`).                      |
+| `.config/mise/tasks/code/lint/90-uv.py`           | Synced    | The task `code:lint:90-uv`.                                                                         |
+| `.config/mise/conf.d/python/mise.<env>.toml`      | Generated | The mise config of this tool.                                                                       |
+| `.config/mise/tasks/_scripts/workspace_python.py` | Library   | The workspace reader: the members of each `[tool.uv.workspace]`.                                    |
+
+## The workspace reader
+
+The library `_scripts/workspace_python.py` gives the workspace roots of the tool
+and their members, from the native manifest. The key `workspace_reader` of the
+tool names its `[tasks]` key. A workspace root is a candidate folder with a
+`pyproject.toml` that has a `[tool.uv.workspace]` table. Its members are the
+folders that the `members` globs name and that have a `pyproject.toml` in the
+git file list. The folders that the `exclude` globs name are not members.
+
+The library writes no manifest. Today no task and no engine command uses
+it. A later change makes the tasks and `bootstrap detect` and
+`bootstrap check` use it. The contract of a reader is in
+[`docs/design/tools.md`](../../design/tools.md) ("Workspace readers").
 
 ## mise tools
 
@@ -79,7 +94,9 @@ The Python of the repository:
   a string.
 - Each Python library of `_scripts/`: `helpers.py`, `gate_files.py`,
   `checks.py`, `placeholder.py` and `worktrees_page.py` (the `mise` tool),
-  `merge.py` (the `git` tool) and `xcode.py` (the `swift` tool), and each task
+  `merge.py` (the `git` tool), `xcode.py` (the `swift` tool) and the
+  `workspace_<tool>.py` reader of the `pnpm`, `aube`, `python`, `rust`,
+  `flutter` and `go` tools, and each task
   file of `repo/tools/`, has no `python` in its `# MISE tools={...}` line, and
   `requires-python = ">=3.11"`, the lowest Python that the tasks accept, not a
   pin. A tool of that line replaces the tool of the mise config for the task,

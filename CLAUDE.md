@@ -269,10 +269,10 @@ differs in these points:
   A task imports a module (see "Python tasks" below).
   - `helpers.py`: the print functions (`print_header`, `print_success`,
     `print_wait`, and others), `bootstrap_get`, `tool_value`, `members`,
-    `gate_files`, `usage_files`, `tool`, `has_tool`, `gate_tool`, `has_own_task`
-    and
-    `own_tasks`. Use these functions for all task output. `bold=True` makes a
-    status line bold, and `file=sys.stderr` writes it on stderr. Each print
+    `gate_files`, `usage_files`, `tool`, `has_tool`, `gate_tool`,
+    `has_own_task`, `own_tasks`, `tool_projects`, `tracked_folders` and
+    `glob_members`. Use these functions for all task output. `bold=True` makes
+    a status line bold, and `file=sys.stderr` writes it on stderr. Each print
     function flushes its stream. A value of `.config/bootstrap/` has two
     readers. `bootstrap` is for a developer machine only, and CI does not
     install it (`disable_tools` of the `ci` layer of the `mise` tool), so a
@@ -303,6 +303,21 @@ differs in these points:
     `usage_files()` returns the variadic `[files]` argument as a list
     (`shlex.split`). `tool(*args, **kwargs)` and `has_tool(name)` are the
     `mise x --` rule (see below).
+    `tool_projects(tool)` returns the declared projects of a tool as a sorted
+    list of `(name, folder)` tuples: each name of `[tools.<tool>].projects` of
+    `tools.toml`, with the folder of `[projects.<name>]` of `repo.toml`, read
+    with `tomllib` as `tool_value` reads; a bad file, list or name stops the
+    task with `sys.exit(2)`.
+    `tracked_folders(folders, root=None)` returns the folders of the list that
+    hold a file that `git ls-files -z --cached --others --exclude-standard`
+    lists in `root`, else in `MISE_PROJECT_ROOT`, with no part `.git`,
+    `.config`, `node_modules` or `vendor`, in the order of the list; a git
+    failure stops the task with the code of git.
+    `glob_members(root, folder, patterns, marker)` returns the members of a
+    workspace: the folders below `folder` of that git file list that the
+    patterns name (a pattern that starts with `!` excludes; the glob rules of
+    `projects.Glob` of the engine) and that have `<member>/<marker>` in the
+    list, sorted and relative to `root`. It never walks the file system.
   - `gate_files.py`: the file list of one `code:format` or `code:lint` gate.
     See the gate rules below.
   - `checks.py`: git predicates. They return a bool only and print nothing.
@@ -326,11 +341,16 @@ differs in these points:
     with the glyphs of that task. `rows` is a list of dicts, one for each
     row; `attention` is a list of dicts in rank order; `now` is the time text
     of the page. It returns the path of the page, or `None` on a failure.
+  - `workspace_<tool>.py`: the workspace reader of a language tool, which the
+    key `workspace_reader` of the tool names. `workspaces(root, folders)`
+    returns the workspace roots and their members from the native manifest.
+    See `docs/design/tools.md` ("Workspace readers").
 
   The `mise` tool ships `helpers.py`, `gate_files.py`, `checks.py`,
   `placeholder.py` and `worktrees_page.py`, the `git` tool ships `merge.py` and
   `release.py`,
-  and the `swift` tool ships `xcode.py`.
+  the `swift` tool ships `xcode.py`, and the `pnpm`, `aube`, `python`,
+  `rust`, `flutter` and `go` tools each ship their `workspace_<tool>.py`.
 - Prefix each tool call with `mise x --`, for example `mise x -- dprint check`.
   To find whether a tool is available, use `mise x -- which <tool>`, not
   `command -v`. System commands (`git`, `awk`, `sed`) and `mise` itself do not
@@ -408,8 +428,23 @@ differs in these points:
     `.config/mise/tasks/`. A hand check imports with `python -B`. ruff
     reports the `# noqa: E402` of the preamble as RUF100, so a hand ruff
     check of a task runs with `--extend-ignore RUF100`.
-  - `bootstrap_get`, `tool_value` and `members` stop the task with
-    `sys.exit` (code 1 or 2), so a task does not catch their exit.
+  - A file that mise runs as a task in the consumer uses the preamble above.
+    A file that the engine runs from its clone (today only the six workspace
+    readers, from a later change of the engine) uses this preamble line in
+    place of the `MISE_PROJECT_ROOT` line, because mise did not start it and
+    the consumer can have no `_scripts/` yet:
+
+    ```python
+    sys.path.insert(0, os.environ.get("BOOTSTRAP_HELPERS") or os.path.dirname(os.path.abspath(__file__)))
+    ```
+
+    The engine sets `BOOTSTRAP_HELPERS` to the folder of `helpers.py` in the
+    clone. In a consumer, the folder of the file is `_scripts/`.
+  - `bootstrap_get`, `tool_value`, `members`, `tool_projects` and
+    `tracked_folders` stop the task with `sys.exit` (code 1 or 2, or the code
+    of git), so a task does not catch their exit. `workspaces()` of a
+    workspace reader raises `ValueError` for a manifest or input error, and a
+    git failure in it stops the task with the code of git.
   - dprint (its ruff plugin) is the one formatter of a `.py` file. The ruff
     and pyrefly gates run only in a repository with a `pyproject.toml`, and
     skip `.config/mise/tasks/`.
@@ -595,7 +630,19 @@ the module of the test (see "The test cache" below).
   `usage_debug` the log of a found secret shows no part of it; the orchestrator
   case runs `code:lint` with `--all` and files, and expects exit 2; the Python
   part cases run `own_tasks`, `has_own_task` and the `--all` search with `.py`
-  parts.
+  parts; the workspace helper cases (`TestWorkspaceHelpers`) run
+  `tool_projects` (two projects, none, an unknown name, no `repo.toml`,
+  `BOOTSTRAP_VALUES`, a bad list and a name two times), `tracked_folders`
+  (with `MISE_PROJECT_ROOT`, with `root` and outside git) and `glob_members`
+  (in the root and in a subfolder); the workspace reader cases
+  (`TestWorkspaceNode` for pnpm and aube, `TestWorkspacePython`,
+  `TestWorkspaceRust`, `TestWorkspaceFlutter` and `TestWorkspaceGo`) run each
+  reader as a script in a scratch repository: the members of its manifest
+  (with the `!` patterns of pnpm and aube, the `exclude` of uv and Cargo, a
+  plain Cargo member below an `exclude` path, and the `use` forms of
+  `go.work`), a member with no marker, an ignored member, a manifest with no
+  workspace, an ignored `go.work`, a folder 5 levels down and a manifest that
+  does not parse (exit 2).
 - `e2e/repo/pylib`: the Python libraries against fixed results. Each case
   copies the libraries of the working tree's `repo/` into a scratch
   `_scripts/`, runs a Python probe that imports a module, and compares the
