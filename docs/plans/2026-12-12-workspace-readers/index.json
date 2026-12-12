@@ -204,14 +204,14 @@
         "U6"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-12T18:31:07.690Z",
       "ended": "",
       "commit": "",
-      "rounds": 0,
+      "rounds": 1,
       "range": {
-        "from": "",
-        "to": ""
+        "from": "84ae4c8",
+        "to": "daeee33"
       }
     },
     {
@@ -288,8 +288,8 @@
     },
     {
       "id": "W3",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-12T18:31:07.646Z",
       "ended": ""
     },
     {
@@ -616,6 +616,15 @@
         "U4",
         "U5",
         "U6"
+      ]
+    },
+    {
+      "id": "D25",
+      "decision": "Q4: Must the docs unit U8 add the D15 reader import preamble as an exception in CLAUDE.md \"Python tasks\"? (asked by the U7 code reviewer)",
+      "ruling": "User, 2026-12-13: A, keep D15 and document it. U8 adds an item after the preamble rule of CLAUDE.md \"Python tasks\": a file that mise runs as a task in the consumer uses the MISE_PROJECT_ROOT preamble; a file that the bootstrap engine runs from its own clone (today only the six workspace readers, from plan 3) uses the BOOTSTRAP_HELPERS preamble, else its own folder, because mise did not start it and the consumer can have no _scripts/ yet.",
+      "rejected": "B: one import line for all tasks (a later plan); C: the task preamble in the readers, with a temporary _scripts/ folder from the plan 3 engine; leave CLAUDE.md as is",
+      "units": [
+        "U8"
       ]
     }
   ],

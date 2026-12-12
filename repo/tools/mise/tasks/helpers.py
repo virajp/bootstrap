@@ -689,7 +689,12 @@ def tracked_folders(folders, root=None):
   stops the task with the code of git.
   """
   root = root or os.environ.get("MISE_PROJECT_ROOT", "")
-  files = _git_files(root)
+  return _tracked(folders, _git_files(root))
+
+
+def _tracked(folders, files):
+  """The folders of the list that hold at least one of the files (the result
+  of _git_files), in the order of the list: the filter of tracked_folders."""
   known = _git_folders(files)
   if files:
     known.add(".")
@@ -835,7 +840,7 @@ def glob_members(root, folder, patterns, marker):
     else:
       include |= _glob(pattern, inside)
   found = sorted(f"{prefix}{name}" for name in include - exclude if f"{prefix}{name}/{marker}" in listed)
-  return sorted(tracked_folders(found, root))
+  return sorted(_tracked(found, files))
 
 
 def gate_files(gate, *args):

@@ -1,0 +1,26 @@
+# Security Review: workspace-readers (84ae4c8..HEAD)
+
+No high-confidence vulnerabilities were found. Because there were no findings, no false-positive filtering was needed.
+
+## Scope
+
+The review covered:
+
+- the new workspace helpers in `repo/tools/mise/tasks/helpers.py`;
+- the six `workspace_*.py` readers (pnpm, aube, python, rust, flutter, go);
+- their `tools.toml` entries.
+
+The e2e tests and the plan `index.json` were left out, under the test-file and documentation exclusions.
+
+## What was checked
+
+- **Command injection:** every subprocess call passes an argument list, and none uses `shell=True`. That covers `git ls-files`, `git --literal-pathspecs ... -- path` and yq through `helpers.tool`. Manifest content never reaches a command line. yq gets only a path built from a folder that git already lists, and it converts the file with `-o json` without evaluating any expression taken from the manifest.
+- **Path traversal from manifest globs:** `_glob` rejects an empty pattern, `.`, an absolute pattern, any `..` part and any pattern that doesn't compile. Patterns are matched only against folders built from git's file list, and a match counts only when git lists `<match>/<marker>`. The code never walks the file system outside the repo.
+- **Path traversal from caller-supplied folders:** each reader normalises the folders and rejects absolute paths and `..` parts, then keeps only folders that git lists.
+- **Symlinks:** git lists a symlinked directory as a single file, so a glob can't find members through one. A tracked manifest that is itself a symlink would be read, but that file belongs to the repo owner, so no trust boundary is crossed.
+- **Deserialization:** only `tomllib`, `json` and yq-to-JSON are used. There is no `yaml.load`, `eval`, `pickle` or template rendering.
+- **Secrets and data exposure:** nothing new is read or logged beyond manifest paths and parse-error text.
+
+## Findings
+
+None.
