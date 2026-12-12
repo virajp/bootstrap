@@ -835,8 +835,7 @@ def glob_members(root, folder, patterns, marker):
       exclude |= _glob(pattern[1:], inside)
     else:
       include |= _glob(pattern, inside)
-  found = sorted(f"{prefix}{name}" for name in include - exclude if f"{prefix}{name}/{marker}" in listed)
-  return found
+  return sorted(f"{prefix}{name}" for name in include - exclude if f"{prefix}{name}/{marker}" in listed)
 
 
 def gate_files(gate, *args):

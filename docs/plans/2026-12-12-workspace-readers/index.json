@@ -72,8 +72,8 @@
       "status": "green",
       "started": "2026-12-12T17:59:08.335Z",
       "ended": "2026-12-12T18:02:46.064Z",
-      "commit": "5243ffa",
-      "rounds": 3
+      "commit": "f77d4e7",
+      "rounds": 4
     },
     {
       "id": "U2",
@@ -208,10 +208,10 @@
       "started": "2026-12-12T18:31:07.690Z",
       "ended": "",
       "commit": "",
-      "rounds": 2,
+      "rounds": 3,
       "range": {
-        "from": "daeee33",
-        "to": "40e988a"
+        "from": "40e988a",
+        "to": "f77d4e7"
       }
     },
     {
