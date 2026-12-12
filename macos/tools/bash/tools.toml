@@ -1,12 +1,17 @@
 # The bash tool: ~/.bash_profile, ~/.bashrc and its own drop-in
 # ~/.config/bash/00-bootstrap.bash. Other tools add their drop-ins to
-# ~/.config/bash/ (homebrew, mise). The [mise.*] tables install Homebrew's bash
-# and add it to /etc/shells. They become ~/.config/mise/conf.d/bash/mise.toml.
+# ~/.config/bash/ (homebrew, mise). The [mise.*] tables install Homebrew's bash.
+# They become ~/.config/mise/conf.d/bash/mise.toml. The path of bash goes to the
+# /etc/shells block of the homebrew tool.
 category = "shell"
 depends = [ "homebrew", "mise" ]
 description = "bash from Homebrew, its rc files and its drop-in folder ~/.config/bash/"
 stage = "init"
 summary = "bash, with its rc files"
+
+# The path of the shell in the /etc/shells block of the homebrew tool.
+[contributes.homebrew]
+shells = [ "/opt/homebrew/bin/bash" ]
 
 # The VS Code extensions of the tool, when visual-studio-code is selected.
 [contributes.visual-studio-code]
@@ -14,10 +19,6 @@ extensions = [ "foxundermoon.shell-format" ]
 
 [mise.bootstrap.packages]
 "brew:bash" = "latest"
-
-# /etc/shells is outside $HOME, so it stays a mise declaration.
-[mise.dotfiles]
-"/etc/shells/brew-bash" = { line = "/opt/homebrew/bin/bash" }
 
 # The files of the tool, below files/.
 [files.".bash_profile"]

@@ -1,12 +1,18 @@
 # The homebrew tool: the Brewfile of VS Code extensions, the tasks brew:casks
-# and upgrade:brew, and the `brew shellenv` files of bash, zsh and fish. The
-# `brew` alias runs brew through fnox, so this tool depends on fnox. The
-# [mise.*] tables (the HOMEBREW_* environment and the alias) become
-# ~/.config/mise/conf.d/homebrew/mise.toml.
+# and upgrade:brew, the `brew shellenv` files of bash, zsh and fish, and the
+# block of /etc/shells with the Homebrew shells that bash, zsh and fish
+# contribute. The `brew` alias runs brew through fnox, so this tool depends on
+# fnox. The [mise.*] tables (the HOMEBREW_* environment, the alias and the
+# /etc/shells block) become ~/.config/mise/conf.d/homebrew/mise.toml.
 category = "system"
 depends = [ "fnox" ]
 description = "Homebrew: its environment, the brew alias, the Brewfile, its upgrade task and its shellenv in bash, zsh and fish"
 summary = "Homebrew, the Brewfile and its upgrade task"
+
+[defaults]
+# The paths of the Homebrew shells for /etc/shells. Each shell tool adds its
+# path in [contributes.homebrew].
+shells = []
 
 # The line of the homebrew tool in the Claude skill of mise.
 [contributes.mise.skill.lines]
@@ -29,6 +35,22 @@ HOMEBREW_NO_ENV_HINTS = "1"
 
 [mise.shell_alias]
 brew = "fnox -c $HOME/.config/fnox/config.toml exec -P brew -- brew"
+
+# The Homebrew shells that the shell tools contribute, one line each, in the
+# order of the contributions. Only this tool declares /etc/shells: mise uses
+# the most local declaration of a path as a whole. The block keeps the other
+# lines of the file. The change needs sudo, so the user runs `mise bootstrap`
+# in a terminal.
+[mise.bootstrap.files."/etc/shells"]
+block = """
+<% range .config.shells -%>
+<% . %>
+<% end -%>
+"""
+group = "wheel"
+id = "bootstrap"
+mode = "0644"
+owner = "root"
 
 # The files of the tool, below files/.
 [files.".config/bash/01a-homebrew.bash"]
