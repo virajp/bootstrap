@@ -654,9 +654,10 @@ func testAgentContributions(t *testing.T) {
 }
 
 // testSSHForge: the ssh config of the example has a Host block for GitHub
-// before Host *, and ssh -G reads it. ssh -G reads ~ from the user account,
-// not from HOME, so it reads a copy with no Include line, and IdentityFile
-// matches by its suffix.
+// before Host *, and ssh -G reads it. The Host github.com block and Host *
+// both have the IdentityAgent of the pick 1password. ssh -G reads ~ from the
+// user account, not from HOME, so it reads a copy with no Include line, and
+// IdentityFile matches by its suffix.
 func testSSHForge(t *testing.T) {
 	t.Parallel()
 	c := newCase(t, "ssh forge")
