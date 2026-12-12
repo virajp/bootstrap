@@ -11,7 +11,7 @@ description = "1Password (the app) as SSH agent and git commit signer"
 summary = "1Password, the SSH agent and the commit signer"
 
 [questions.ssh_vault]
-detect = "op vault list --format json | jq -r '.[0].name'"
+detect = "op vault list --format json | jq -r '.[].name'" # each vault is a candidate
 example = "Personal"
 question = "Which 1Password vault holds your SSH keys?"
 

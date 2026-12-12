@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+# The question script of git for an SSH key: the detect of each key question
+# runs it as `question-ssh-key <forge> <use>`, where <forge> is github or
+# gitlab and <use> is auth or signing. It prints one line for each public key
+# that it finds, `<key line><tab><label>`, and nothing when it finds no key.
+# The engine shows the labels as a list. It changes nothing and always exits
+# 0.
+#
+# The sources, in this order:
+# - The agent of SSH_AUTH_SOCK, and the agent socket of each SSH agent tool of
+#   the catalog (1password, bitwarden) that exists.
+# - The public key files ~/.ssh/*.pub.
+# A key that the forge knows for <use> comes first, with the mark
+# "on GitHub" or "on GitLab". gh and glab read the keys of the forge; without
+# them, or without a login, the keys have no mark. A key file that no agent
+# holds has the mark "not in an agent": the synced SSH config needs an agent
+# for each forge.
+
+forge=$1 use=$2
+case "$forge/$use" in
+  github/auth | github/signing | gitlab/auth | gitlab/signing) ;;
+  *)
+    echo "usage: question-ssh-key github|gitlab auth|signing" >&2
+    exit 0
+    ;;
+esac
+
+# agent prints a record for each key of the agent at socket <2>, named <1>.
+agent() {
+  [[ -S $2 ]] || return 0
+  SSH_AUTH_SOCK=$2 ssh-add -L 2>/dev/null | grep -E '^(ssh-|ecdsa-|sk-)' | sed "s|^|$1	|"
+}
+
+# collect prints the records: <source><tab><key line>, one for each key of
+# each source.
+collect() {
+  local op bw bw_store name f
+  op="$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
+  bw="$HOME/.bitwarden-ssh-agent.sock"
+  bw_store="$HOME/Library/Containers/com.bitwarden.desktop/Data/.bitwarden-ssh-agent.sock"
+  name=SSH_AUTH_SOCK
+  if [[ ${SSH_AUTH_SOCK:-} == "$op" ]]; then
+    name=1password
+  elif [[ ${SSH_AUTH_SOCK:-} == "$bw" || ${SSH_AUTH_SOCK:-} == "$bw_store" ]]; then
+    name=bitwarden
+  fi
+  [[ -n ${SSH_AUTH_SOCK:-} ]] && agent "$name" "$SSH_AUTH_SOCK"
+  agent 1password "$op"
+  agent bitwarden "$bw"
+  agent bitwarden "$bw_store"
+  for f in "$HOME"/.ssh/*.pub; do
+    [[ -f $f ]] || continue
+    grep -E '^(ssh-|ecdsa-|sk-)' "$f" | head -n 1 | sed "s|^|file:~/.ssh/${f##*/}	|"
+  done
+}
+
+records=$(collect)
+[[ -n $records ]] || exit 0
+
+# The keys that the forge knows for <use>, one key line for each line.
+known=
+mark=
+if [[ $forge == github ]] && command -v gh >/dev/null; then
+  mark="on GitHub"
+  if login=$(gh api user --jq .login 2>/dev/null); then
+    path=keys
+    [[ $use == signing ]] && path=ssh_signing_keys
+    known=$(gh api "users/$login/$path" --jq '.[].key' 2>/dev/null)
+  fi
+elif [[ $forge == gitlab ]] && command -v glab >/dev/null; then
+  mark="on GitLab"
+  if json=$(glab api user/keys 2>/dev/null); then
+    i=0
+    while k=$(plutil -extract "$i.key" raw -o - - <<<"$json" 2>/dev/null); do
+      t=$(plutil -extract "$i.usage_type" raw -o - - <<<"$json" 2>/dev/null)
+      if [[ $t == "$use" || $t == auth_and_signing ]]; then
+        known+="$k"$'\n'
+      fi
+      i=$((i + 1))
+    done
+  fi
+fi
+
+# One line for each key, by the key data: the first key line, the sources,
+# and the marks. The keys that the forge knows come first.
+{
+  printf '%s\n' "$known" | sed '/^$/d; s/^/known	/'
+  printf '%s\n' "$records"
+} | awk -F '\t' -v mark="$mark" '
+  $1 == "known" { split($2, p, " "); known[p[2]] = 1; next }
+  {
+    n = split($2, p, " ")
+    k = p[2]
+    if (!(k in line)) {
+      order[++count] = k
+      line[k] = $2
+      type[k] = p[1]
+      comment = ""
+      for (i = 3; i <= n; i++) comment = comment (i > 3 ? " " : "") p[i]
+      name[k] = comment
+    }
+    if (index(", " src[k] ", ", ", " $1 ", ") == 0) src[k] = src[k] (src[k] == "" ? "" : ", ") $1
+    if ($1 !~ /^file:/) agent[k] = 1
+  }
+  END {
+    for (pass = 1; pass <= 2; pass++) {
+      for (j = 1; j <= count; j++) {
+        k = order[j]
+        if ((pass == 1) != (k in known)) continue
+        label = name[k]
+        if (label == "") label = substr(k, 1, 12) "…" substr(k, length(k) - 7)
+        label = label " · " type[k] " · " src[k]
+        gsub(/file:/, "", label)
+        if (k in known) label = label " · " mark
+        if (!(k in agent)) label = label " · not in an agent"
+        print line[k] "\t" label
+      }
+    }
+  }'
+exit 0

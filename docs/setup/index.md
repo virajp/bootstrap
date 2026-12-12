@@ -220,13 +220,15 @@ bootstrap mac questions <tool…> --json
 ```
 
 Each command prints one JSON envelope, and `data` is the list of the rows.
-Each row has `tool`, `key`, `question`, `proposal`, `source`, `answer`,
-`group`, `note` and `optional`. An `answer` of `""` means no answer, and the
-row is answered. For each row with no answer, do these items:
+Each row has `tool`, `key`, `question`, `proposal`, `source`, `candidates`,
+`answer`, `group`, `note` and `optional`. An `answer` of `""` means no
+answer, and the row is answered. For each row with no answer, do these items:
 
-1. If `source` is `detect`, show `proposal` as the proposal. If `source` is
-   `example`, show it only as the form of the answer. Do not use it as an
-   answer.
+1. If `candidates` has 2 or more items, show the `label` of each candidate,
+   in their order, and ask the owner to select one or to type another value.
+   Give the `value` of the selected candidate, in full. Else, if `source` is
+   `detect`, show `proposal` as the proposal. If `source` is `example`, show
+   it only as the form of the answer. Do not use it as an answer.
 2. Ask the `question`. Show the `note`, when it is not empty, under the
    question.
 3. The owner can leave a row with `optional` = `true` empty. Give it as
@@ -254,7 +256,9 @@ this order:
    public key that signs the commits. The two keys are often the same key. A
    key is the full public key line, for example of `ssh-add -L`. Do not ask
    for a private key: no tool writes one. An empty signing key turns off the
-   signing of that forge.
+   signing of that forge. The detect of each key question lists the keys of
+   the SSH agents and of `~/.ssh/*.pub` as candidates, the keys that the
+   forge knows first: show their labels, not the key lines.
 3. For a forge that the owner does not use, give its three rows empty, for
    example `--answer git.gitlab_email= --answer git.gitlab_auth_key=
    --answer git.gitlab_signing_key=`. With `--yes`, each optional question

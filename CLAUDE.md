@@ -676,7 +676,10 @@ the module of the test (see "The test cache" below).
   `backup`, the two skills of the clone are skipped; the hook cases run the
   synced hook. The vorssaint backup case runs the synced task
   `vorssaint:backup` with a fake `defaults`, and a sync then writes its table
-  of `macos.toml` into `conf.d/zz-macos/`.
+  of `macos.toml` into `conf.d/zz-macos/`. The question key case runs the
+  script `question-ssh-key` of `git` with a scratch `ssh-agent`, key files in
+  a scratch `HOME` and a fake `gh`: the forge key comes first, an agent key
+  shows each source, and no key prints nothing.
 
 Each check of a case logs one line `CHECK <name>`, and each step of a case one
 line `TIMING <step> <seconds>s`. The cases run in parallel (`t.Parallel`), and
