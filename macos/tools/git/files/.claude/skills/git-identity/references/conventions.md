@@ -5,14 +5,22 @@ The next sync writes it again, and each change in this file is lost.
 
 # Git identity: conventions
 
-- `~/.config/git/identity` selects `github.config` for a GitHub remote, or for
-  a folder below `<projects_dir>/github.com/`. It selects `gitlab.config` for a
-  GitLab remote, or for a folder below `<projects_dir>/gitlab.com/`.
-- The values come from `[tools.git]` of `macos.toml`: `name`, `email_github`,
-  `email_gitlab` and `signing_key`. Use the noreply address of each forge.
-- `gpg.format` is `ssh` and `commit.gpgsign` is `true`. `tag.forceSignAnnotated`
-  is `true`, so git also signs each annotated tag.
-- `~/.config/git/allowed_signers` holds the signing key for each email, so
-  `git log --show-signature` can verify a local commit.
+- The values come from `[tools.git]` of `macos.toml`: `name`, and for each
+  forge (`github`, `gitlab`) `<forge>_email`, `<forge>_auth_key`,
+  `<forge>_signing_key`, `<forge>_match` and `<forge>_agent`. A forge is
+  selected when its email is set. Use the noreply address of each forge.
+- `~/.config/git/identity` includes `<forge>.config` only for a selected
+  forge. `<forge>_match` `remote` selects it for a remote of the forge,
+  `folder` for a folder below `<projects_dir>/<forge>.com/`, and `both` (the
+  default) for both.
+- `gpg.format` is `ssh`. With a signing key, `<forge>.config` sets
+  `user.signingkey`, `commit.gpgsign` and `tag.gpgsign` to `true` and
+  `tag.forceSignAnnotated` to `true`, so git also signs each annotated tag.
+- The agent of a forge is `<forge>_agent`, else the `ssh-agent` pick of the
+  `mise` tool, else none. With an agent, `gpg.ssh.program` is the signing
+  program of that agent; with none, git uses `ssh-keygen`.
+- `~/.config/git/allowed_signers` holds the signing key for each email of a
+  forge with a signing key, so `git log --show-signature` can verify a local
+  commit.
 - The `git` tool of bootstrap syncs these files. Change them in bootstrap, not
   on the Mac.
