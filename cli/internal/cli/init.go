@@ -453,8 +453,16 @@ func (a *app) ask(mac bool, sel *core.Selected, o opts, only map[string]bool) ([
 // askField asks <qq> in a field that starts with its proposal. An interrupt
 // gives code 2.
 func (a *app) askField(qq questions.Question, dir string) (string, fail.Code) {
-	proposal, _ := questions.Proposal(qq, dir)
-	spec := field.Spec{Question: qq.Text + " (" + qq.Name() + ")", Note: qq.Note, Proposal: proposal, Necessary: qq.Necessary()}
+	// The field starts with the detected value only, else it is empty. The
+	// example is a part of the question line, never a start text: Enter on
+	// an example writes a value that is not real.
+	spec := field.Spec{Question: qq.Text + " (" + qq.Name() + ")", Note: qq.Note, Necessary: qq.Necessary()}
+	if v, from := questions.Proposal(qq, dir); from == "detect" {
+		spec.Proposal = v
+	}
+	if qq.Example != "" {
+		spec.Question += " Example: " + qq.Example
+	}
 	ask := a.prompt
 	if ask == nil {
 		ask = func(s field.Spec) (string, error) { return field.Ask(a.stdin, a.stdout, s) }

@@ -25,7 +25,7 @@ const Necessary = "an answer is necessary"
 type Spec struct {
 	Question  string // The question line.
 	Note      string // A line under the question, or empty.
-	Proposal  string // The start text of the field.
+	Proposal  string // The start text of the field: the detected value, or empty.
 	Necessary bool   // An empty text keeps the field open.
 }
 

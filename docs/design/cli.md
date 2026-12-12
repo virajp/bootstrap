@@ -57,7 +57,7 @@ Go module `github.com/virajp/bootstrap/cli`.
 | `internal/config`    | The user config file of the engine: its path, its keys and its checks. See [The config file](#the-config-file).                                                                                                                                                                                                         |
 | `internal/oldform`   | The old forms of a values file, and their migration. It is the one place of the old names.                                                                                                                                                                                                                              |
 | `internal/questions` | The questions of the selected tools, their proposals and their answers.                                                                                                                                                                                                                                                 |
-| `internal/field`     | The text field of a question: the question, its note, and a field that starts with the proposal. It uses Bubble Tea v2 and the `textinput` of Bubbles v2.                                                                                                                                                               |
+| `internal/field`     | The text field of a question: the question, its note, and a field that starts with the detected value. It uses Bubble Tea v2 and the `textinput` of Bubbles v2.                                                                                                                                                         |
 | `internal/scripts`   | The run of the scripts of a tool. See [The scripts of a tool](#the-scripts-of-a-tool).                                                                                                                                                                                                                                  |
 | `internal/fail`      | The typed errors of the exit codes, and a collector where the highest code wins. See [The exit codes](#the-exit-codes).                                                                                                                                                                                                 |
 | `internal/report`    | The output of a run. See [The output of a run](#the-output-of-a-run).                                                                                                                                                                                                                                                   |
@@ -557,10 +557,14 @@ it adds.
 - In a terminal, the command asks only the questions that have no key in the
   files and no `--answer`. It also asks an optional question. If `--answer`
   gives 3 of 4 answers, it asks the fourth.
-- The prompt shows `? <question> (<tool>.<key>)`, the `note` of the question on
-  the next line, and a text field. The field starts with the proposal: the
-  output of the `detect` command of the question, else its `example`. The user
-  can edit or delete the text, and Enter accepts it. An empty text is accepted
+- The prompt shows `? <question> (<tool>.<key>)`, followed by
+  ` Example: <example>` when the question has an `example`, the `note` of the
+  question on the next line, and a text field. The field starts with the
+  detected value: the first line of the output of the `detect` command of the
+  question, in full. Without a detected value, the field is empty. The field
+  never starts with the `example`, because Enter on it writes a value that is
+  not real. The user can edit or delete the text, and Enter accepts it. An empty
+  text is accepted
   for an optional or a group question, and the command writes `""`. For
   another question, the field stays open and shows `an answer is necessary`.
   ctrl+c stops the command with code 2, and it writes nothing. The field uses
@@ -571,7 +575,8 @@ it adds.
   missing. After the last question of a group, if all its answers are empty,
   the command shows `Give at least one answer: <key>, <key>` and asks again
   each question of the group, also the questions that an `--answer` gave, each
-  field started with its proposal. It asks again until the group has an answer
+  field started with its detected value. It asks again until the group has an
+  answer
   that is not empty.
 - With `--yes`, or without a terminal, the command does not accept a proposal:
   a question without a key in the files and without an `--answer` stops the
