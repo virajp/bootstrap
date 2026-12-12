@@ -455,10 +455,17 @@ func (a *app) ask(mac bool, sel *core.Selected, o opts, only map[string]bool) ([
 func (a *app) askField(qq questions.Question, dir string) (string, fail.Code) {
 	// The field starts with the detected value only, else it is empty. The
 	// example is a part of the question line, never a start text: Enter on
-	// an example writes a value that is not real.
+	// an example writes a value that is not real. A detect with 2 or more
+	// candidates gives a list.
 	spec := field.Spec{Question: qq.Text + " (" + qq.Name() + ")", Note: qq.Note, Necessary: qq.Necessary()}
-	if v, from := questions.Proposal(qq, dir); from == "detect" {
+	cs := questions.Candidates(qq, dir)
+	if v, from := questions.Proposal(qq, cs); from == "detect" {
 		spec.Proposal = v
+	}
+	if len(cs) >= 2 {
+		for _, c := range cs {
+			spec.Choices = append(spec.Choices, field.Choice{Value: c.Value, Label: c.Label})
+		}
 	}
 	if qq.Example != "" {
 		spec.Question += " Example: " + qq.Example
@@ -524,10 +531,13 @@ func (a *app) printQuestions(mac bool, sel *core.Selected, o opts) fail.Code {
 		Question string  `json:"question"`
 		Proposal *string `json:"proposal"`
 		Source   *string `json:"source"`
-		Answer   any     `json:"answer"`
-		Group    string  `json:"group"`
-		Note     string  `json:"note"`
-		Optional bool    `json:"optional"`
+		// Candidates are the lines of the detect, in their order; empty
+		// without a detect or with a detect that fails.
+		Candidates []questions.Candidate `json:"candidates"`
+		Answer     any                   `json:"answer"`
+		Group      string                `json:"group"`
+		Note       string                `json:"note"`
+		Optional   bool                  `json:"optional"`
 		// state is the text state of a question without an answer that is
 		// not an error: "optional" or "group".
 		state string
@@ -538,7 +548,7 @@ func (a *app) printQuestions(mac bool, sel *core.Selected, o opts) fail.Code {
 	dir := a.home(mac)
 	all := questions.Of(sel.Idx, tools)
 	for _, qq := range all {
-		r := row{Tool: qq.Tool, Key: qq.Key, Question: qq.Text, Group: qq.Group, Note: qq.Note, Optional: qq.Optional}
+		r := row{Tool: qq.Tool, Key: qq.Key, Question: qq.Text, Group: qq.Group, Note: qq.Note, Optional: qq.Optional, Candidates: []questions.Candidate{}}
 		if qq.Group != "" {
 			r.gone = !questions.GroupAnswered(all, qq, sel.User, sel.Over)
 			if !r.gone {
@@ -547,7 +557,10 @@ func (a *app) printQuestions(mac bool, sel *core.Selected, o opts) fail.Code {
 		} else if qq.Optional {
 			r.state = "optional"
 		}
-		if v, from := questions.Proposal(qq, dir); from != "" {
+		if cs := questions.Candidates(qq, dir); len(cs) > 0 {
+			r.Candidates = cs
+		}
+		if v, from := questions.Proposal(qq, r.Candidates); from != "" {
 			r.Proposal, r.Source = &v, &from
 		}
 		if v, ok := questions.Answer(sel.User, sel.Over, qq); ok {
@@ -599,7 +612,11 @@ func (a *app) printQuestions(mac bool, sel *core.Selected, o opts) fail.Code {
 		default:
 			_, _ = fmt.Fprintf(a.stdout, "%s%s no answer\n", pad, report.Glyph("error", a.styled))
 		}
-		if r.Proposal != nil && *r.Proposal != answer {
+		if len(r.Candidates) >= 2 {
+			for _, c := range r.Candidates {
+				_, _ = fmt.Fprintf(a.stdout, "%s%s candidate: %s\n", pad, report.Glyph("info", a.styled), c.Label)
+			}
+		} else if r.Proposal != nil && *r.Proposal != answer {
 			_, _ = fmt.Fprintf(a.stdout, "%s%s proposal (%s): %s\n", pad, report.Glyph("info", a.styled), *r.Source, shortValue(*r.Proposal))
 		}
 	}

@@ -27,7 +27,7 @@ repo/tools/<tool>/
 ├── tools.toml   necessary
 ├── files/       optional: the config files and merge specs, one entry each in [files]
 ├── tasks/       optional: the task files, one entry each in [tasks]
-└── scripts/     optional: derive, check, after, detect, migrate-<tool>, default-<feature>
+└── scripts/     optional: derive, check, after, detect, migrate-<tool>, default-<feature>, question-<name>
 ```
 
 Each file below `files/` and `tasks/` has an entry. The entry gives its target.
@@ -308,10 +308,13 @@ The sync never copies the categories file.
   `files/`, `tasks/` or `scripts/`. A file outside these folders is the old
   form of a tool folder, and it stops the sync.
 - A file of `scripts/` must be `derive`, `check`, `after`, `detect`,
-  `migrate-<tool>` or `default-<feature>`, where `<feature>` matches
-  `[a-z0-9][a-z0-9-]*`. Any other file there stops the sync. The Mac side runs
-  no `detect` script, and only the Mac side runs a `default-<feature>` script
-  (see [The `from` choices](#the-from-choices)).
+  `migrate-<tool>`, `default-<feature>` or `question-<name>`, where
+  `<feature>` and `<name>` match `[a-z0-9][a-z0-9-]*`. Any other file there
+  stops the sync. The Mac side runs no `detect` script, and only the Mac side
+  runs a `default-<feature>` script (see
+  [The `from` choices](#the-from-choices)).
+  The sync never runs a `question-<name>` script: the `detect` of a question
+  runs it as `"$BOOTSTRAP_TOOL_DIR/scripts/question-<name>"`, on both sides.
 - Each file below `files/` and `tasks/` has an entry: the entry names it in
   `source`, or a folder entry names a folder above it. A file without an entry
   stops the sync.
@@ -812,8 +815,10 @@ sync and `bootstrap check` with code 2:
   so a later `migrate` does not ask it again.
 
 `bootstrap migrate` and `bootstrap add` ask the questions, and `detect` of a
-question gives the proposal. See
-[cli.md](cli.md#the-questions). `sync` and `check` stop with
+question gives the candidates: one for each line of its output,
+`<value>` or `<value><tab><label>`. One candidate starts the field, and 2 or
+more give a list. See
+[cli.md](cli.md#the-candidates-of-a-detect). `sync` and `check` stop with
 code 2 for a question of a selected tool without an answer: run
 `bootstrap migrate`. A question with no `group` and no `optional = true` needs a
 key, and `""` is an answer. An optional question can have no key or `""`. A

@@ -57,7 +57,7 @@ Go module `github.com/virajp/bootstrap/cli`.
 | `internal/config`    | The user config file of the engine: its path, its keys and its checks. See [The config file](#the-config-file).                                                                                                                                                                                                         |
 | `internal/oldform`   | The old forms of a values file, and their migration. It is the one place of the old names.                                                                                                                                                                                                                              |
 | `internal/questions` | The questions of the selected tools, their proposals and their answers.                                                                                                                                                                                                                                                 |
-| `internal/field`     | The text field of a question: the question, its note, and a field that starts with the detected value. It uses Bubble Tea v2 and the `textinput` of Bubbles v2.                                                                                                                                                         |
+| `internal/field`     | The text field of a question: the question, its note, and a field that starts with the detected value, or the list of the candidates of a detect. It uses Bubble Tea v2 and the `textinput` of Bubbles v2.                                                                                                              |
 | `internal/scripts`   | The run of the scripts of a tool. See [The scripts of a tool](#the-scripts-of-a-tool).                                                                                                                                                                                                                                  |
 | `internal/fail`      | The typed errors of the exit codes, and a collector where the highest code wins. See [The exit codes](#the-exit-codes).                                                                                                                                                                                                 |
 | `internal/report`    | The output of a run. See [The output of a run](#the-output-of-a-run).                                                                                                                                                                                                                                                   |
@@ -560,8 +560,15 @@ it adds.
 - The prompt shows `? <question> (<tool>.<key>)`, followed by
   ` Example: <example>` when the question has an `example`, the `note` of the
   question on the next line, and a text field. The field starts with the
-  detected value: the first line of the output of the `detect` command of the
-  question, in full. Without a detected value, the field is empty. The field
+  detected value: the value of the one candidate of the `detect` command of
+  the question, in full (see
+  [The candidates of a detect](#the-candidates-of-a-detect)). Without a
+  candidate, the field is empty. With 2 or more candidates, the prompt shows
+  a list of their labels and a last row `Type a value`: the arrow keys,
+  ctrl+n and ctrl+p move the cursor, round the list. Enter on a candidate
+  accepts its full value, and the prompt then shows its label. Enter on
+  `Type a value` opens the empty text field, and esc goes back to the list.
+  The field
   never starts with the `example`, because Enter on it writes a value that is
   not real. The user can edit or delete the text, and Enter accepts it. An empty
   text is accepted
@@ -594,18 +601,45 @@ it adds.
   that has an answer, shows `· no answer (group <group> has an answer)`. Each
   question of a group without an answer that is not empty shows `✗ no answer`.
   A line `· proposal (<source>): <proposal>` follows only when the question has
-  a proposal that is not the answer. The source is `detect` or `example`. A
+  a proposal that is not the answer. The proposal is the value of the first
+  candidate, else the example, and the source is `detect` or `example`. A
   value longer than 40 characters shows its first 20 characters, `…` and its
-  last 4 characters. The last line counts the questions:
+  last 4 characters. A question with 2 or more candidates shows one line
+  `· candidate: <label>` for each candidate, with the full label, and no
+  proposal line. The last line counts the questions:
   `· 6 questions · 5 answered · 1 without an answer` (a zero part is absent). A
   question with `· no answer` is not in the count of `without an answer`.
   Without a question, the output is `✔ No questions`. `--json`, also of
   `mac questions`, prints the envelope of
   [The JSON contract](#the-json-contract). Its `data` is a list with one item
   for each question: `tool`, `key`, `question`, `proposal` and `source` (`null`
-  without a proposal), `answer` (`null` without an answer), `group` (a string,
-  `""` without a group), `note` (a string) and `optional` (a boolean). The
-  `detect` command runs in the repository, or in `$HOME` on the Mac.
+  without a proposal), `candidates` (a list of `{value, label}` in the order
+  of the detect, `[]` without a candidate), `answer` (`null` without an
+  answer), `group` (a string, `""` without a group), `note` (a string) and
+  `optional` (a boolean). An AI agent shows each candidate by its label, and
+  gives the value of the one that the user selects.
+
+#### The candidates of a detect
+
+The `detect` command of a question runs with bash in the repository, or in
+`$HOME` on the Mac. `BOOTSTRAP_TOOL_DIR` holds the folder of its tool in the
+clone, so the command can run a script of its tool:
+`"$BOOTSTRAP_TOOL_DIR/scripts/question-<name>"` (see
+[tools.md](tools.md#the-folder-rules)). Each line of its output is one
+candidate: `<value>`, or `<value><tab><label>`. The label is the text that a
+list shows; without a label, the list shows the value. The engine removes the
+spaces at the ends of the value and of the label, skips a line with an empty
+value, and skips a value that an earlier line gave. The order of the lines is
+the order of the list, so the tool puts the best candidate first. A command
+that exits with a code other than 0 gives no candidate, also when it printed
+lines. The engine knows nothing about a value: the tool decides what a
+candidate is.
+
+| Candidates | Terminal prompt                        | TUI form                                    | `questions --json`        |
+| ---------- | -------------------------------------- | ------------------------------------------- | ------------------------- |
+| 0          | An empty field                         | An empty field, with the example dim        | `proposal` is the example |
+| 1          | The field starts with the value        | The field starts with the value             | One candidate             |
+| 2 or more  | The list of the labels, `Type a value` | The first value and its label; ctrl+n moves | Each candidate            |
 
 ```text
 git

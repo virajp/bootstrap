@@ -24,7 +24,8 @@ const (
 
 // ScriptNames are the file names of the scripts of a tool. A tool can also
 // have a script migrate-<tool> for each tool that it replaces, and a script
-// default-<feature> for each { from } choice that can pick it.
+// default-<feature> for each { from } choice that can pick it, and a script
+// question-<name> that the detect of a question runs.
 var ScriptNames = []string{"derive", "check", "after", "detect"}
 
 // MigratePrefix starts the name of a migrate script: migrate-<old tool>.
@@ -34,6 +35,11 @@ const MigratePrefix = "migrate-"
 // <feature> is the last segment of the key of a { from } choice.
 const DefaultPrefix = "default-"
 
+// QuestionPrefix starts the name of a question script: question-<name>. The
+// sync never runs it; the detect of a question runs it from the folder of its
+// tool, which it reads as BOOTSTRAP_TOOL_DIR.
+const QuestionPrefix = "question-"
+
 // scriptOK tells if <name> is the name of a script of a tool.
 func scriptOK(name string) bool {
 	if old, ok := strings.CutPrefix(name, MigratePrefix); ok {
@@ -41,6 +47,9 @@ func scriptOK(name string) bool {
 	}
 	if feature, ok := strings.CutPrefix(name, DefaultPrefix); ok {
 		return featureRe.MatchString(feature)
+	}
+	if q, ok := strings.CutPrefix(name, QuestionPrefix); ok {
+		return featureRe.MatchString(q)
 	}
 	return oneOf(name, ScriptNames)
 }
@@ -450,7 +459,7 @@ func (s Source) entries(shown, dir string, raw *Obj) ([]FileEntry, []*fail.Error
 		case f == "tools.toml":
 		case top == ScriptsDir:
 			if !scriptOK(strings.TrimPrefix(f, ScriptsDir+"/")) {
-				add("%s is not a script of a tool - the scripts are %s/%s, %s/%s<tool> and %s/%s<feature>", f, ScriptsDir, strings.Join(ScriptNames, ", "+ScriptsDir+"/"), ScriptsDir, MigratePrefix, ScriptsDir, DefaultPrefix)
+				add("%s is not a script of a tool - the scripts are %s/%s, %s/%s<tool>, %s/%s<feature> and %s/%s<name>", f, ScriptsDir, strings.Join(ScriptNames, ", "+ScriptsDir+"/"), ScriptsDir, MigratePrefix, ScriptsDir, DefaultPrefix, ScriptsDir, QuestionPrefix)
 			}
 		case top == FilesDir || top == TasksDir:
 			if !covered[f] {
