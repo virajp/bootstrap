@@ -46,7 +46,9 @@ group = "email"
 question = "Which email do your GitLab commits use (your GitLab noreply address keeps your mail private)?"
 
 [questions.github_auth_key]
-detect = "ssh-add -L | head -n 1"
+# The key of the agent, only when the agent has exactly one key. With no key,
+# more keys or no agent, the detect fails and the question shows the example.
+detect = 'k=$(ssh-add -L | grep -E "^(ssh-|ecdsa-|sk-)") && [ "$(grep -c . <<< "$k")" -eq 1 ] && echo "$k"'
 example = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA..."
 note = "Necessary when GitHub is selected."
 optional = true
