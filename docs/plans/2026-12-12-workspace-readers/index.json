@@ -73,7 +73,7 @@
       "started": "2026-12-12T17:59:08.335Z",
       "ended": "2026-12-12T18:02:46.064Z",
       "commit": "5243ffa",
-      "rounds": 2
+      "rounds": 3
     },
     {
       "id": "U2",
@@ -97,7 +97,7 @@
       "started": "2026-12-12T18:06:02.367Z",
       "ended": "2026-12-12T18:11:25.527Z",
       "commit": "da3bc44",
-      "rounds": 3
+      "rounds": 4
     },
     {
       "id": "U3",
@@ -141,7 +141,7 @@
       "started": "2026-12-12T18:06:02.597Z",
       "ended": "2026-12-12T18:11:25.762Z",
       "commit": "f2f291a",
-      "rounds": 2
+      "rounds": 3
     },
     {
       "id": "U5",
@@ -162,8 +162,8 @@
       "status": "green",
       "started": "2026-12-12T18:06:02.715Z",
       "ended": "2026-12-12T18:11:25.877Z",
-      "commit": "df184f4",
-      "rounds": 2
+      "commit": "40e988a",
+      "rounds": 3
     },
     {
       "id": "U6",
@@ -208,10 +208,10 @@
       "started": "2026-12-12T18:31:07.690Z",
       "ended": "",
       "commit": "",
-      "rounds": 1,
+      "rounds": 2,
       "range": {
-        "from": "84ae4c8",
-        "to": "daeee33"
+        "from": "daeee33",
+        "to": "40e988a"
       }
     },
     {
@@ -663,7 +663,15 @@
       "ended": ""
     }
   },
-  "gaps": [],
+  "gaps": [
+    {
+      "id": "G1",
+      "unit": "U1",
+      "stage": "",
+      "text": "D12 (c) says glob_members passes its result through tracked_folders · settled at U7 round 2: the filter was a no-op over the same git list (git paths are normalised, _git_folders drops the .git/.config/node_modules/vendor parts, _git_files leaves out nested repositories), so glob_members returns the result directly; the result is unchanged",
+      "state": "closed"
+    }
+  ],
   "overrides": [],
   "run": {
     "worktree": ".worktrees/workspace-readers",
