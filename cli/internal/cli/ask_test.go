@@ -14,6 +14,7 @@ import (
 	"github.com/virajp/bootstrap/cli/internal/core"
 	"github.com/virajp/bootstrap/cli/internal/fail"
 	"github.com/virajp/bootstrap/cli/internal/field"
+	"github.com/virajp/bootstrap/cli/internal/questions"
 	"github.com/virajp/bootstrap/cli/internal/source"
 )
 
@@ -146,21 +147,29 @@ func TestAskField(t *testing.T) {
 
 // The field starts with the full detected value, and the example is only in
 // the question line. A detect that fails gives an empty field, not the
-// example.
+// example. A detect with 2 or more lines gives a list: a tab splits a value
+// from its label, and a value that an earlier line gave is skipped. A
+// detect reads the folder of its tool as BOOTSTRAP_TOOL_DIR.
 func TestAskFieldDetect(t *testing.T) {
 	const toml = `
 [questions.e]
 question = "E?"
-detect = "echo 'ssh-ed25519 AAAAfull key comment'; echo second"
+detect = "echo 'ssh-ed25519 AAAAfull key comment'"
 example = "ssh-ed25519 AAAA..."
 [questions.f]
 question = "F?"
 detect = "echo no key; exit 1"
 example = "ssh-ed25519 AAAA..."
+[questions.g]
+question = "G?"
+detect = "printf 'k1\\tKey one\\nk2\\n\\nk1\\tagain\\n'"
+[questions.h]
+question = "H?"
+detect = "basename \"$BOOTSTRAP_TOOL_DIR\""
 `
 	sel := &core.Selected{Idx: askIndex(t, map[string]string{"t": toml}), Tools: []string{"t"}, User: userOf(nil)}
 	var stdout, stderr bytes.Buffer
-	k := &asker{texts: []string{"x", "y"}}
+	k := &asker{texts: []string{"x", "y", "k1", "t"}}
 	a := &app{stdout: &stdout, stderr: &stderr, getenv: func(string) string { return "" }, terminal: true, prompt: k.prompt}
 	if _, code := a.ask(true, sel, opts{}, nil); code != fail.OK {
 		t.Fatalf("code %d, stderr %q", code, stderr.String())
@@ -168,6 +177,8 @@ example = "ssh-ed25519 AAAA..."
 	want := []field.Spec{
 		{Question: "E? (t.e) Example: ssh-ed25519 AAAA...", Proposal: "ssh-ed25519 AAAAfull key comment", Necessary: true},
 		{Question: "F? (t.f) Example: ssh-ed25519 AAAA...", Necessary: true},
+		{Question: "G? (t.g)", Proposal: "k1", Necessary: true, Choices: []field.Choice{{Value: "k1", Label: "Key one"}, {Value: "k2", Label: "k2"}}},
+		{Question: "H? (t.h)", Proposal: "t", Necessary: true},
 	}
 	if !reflect.DeepEqual(k.specs, want) {
 		t.Errorf("specs = %+v, want %+v", k.specs, want)
@@ -360,5 +371,53 @@ func TestWarnNotSelectable(t *testing.T) {
 	want := "[WARN] base is not selectable - remove [tools.base] from macos.toml; a tool that needs it selects it\n"
 	if stderr.String() != want {
 		t.Errorf("stderr = %q, want %q", stderr.String(), want)
+	}
+}
+
+// A detect with 2 or more lines gives each candidate in the JSON, with the
+// first value as the proposal, and a text line for each label. A question
+// without a detect has an empty list.
+func TestQuestionsCandidates(t *testing.T) {
+	const toml = `
+[questions.k]
+question = "K?"
+detect = "printf 'v1\\tKey one\\nv2\\tKey two\\n'"
+[questions.n]
+question = "N?"
+`
+	sel := &core.Selected{Idx: askIndex(t, map[string]string{"t": toml}), Tools: []string{"t"}, User: userOf(nil)}
+	run := func(asJSON bool) string {
+		var stdout, stderr bytes.Buffer
+		a := &app{stdout: &stdout, stderr: &stderr, getenv: func(string) string { return "" }, json: asJSON}
+		if code := a.printQuestions(true, sel, opts{json: asJSON}); code != fail.OK {
+			t.Fatalf("code %d stderr %q", code, stderr.String())
+		}
+		if asJSON {
+			contract.Write(&stdout, contract.Envelope{Command: "mac questions", Data: a.data})
+		}
+		return stdout.String()
+	}
+	var env struct {
+		Data []struct {
+			Key        string                `json:"key"`
+			Proposal   *string               `json:"proposal"`
+			Source     *string               `json:"source"`
+			Candidates []questions.Candidate `json:"candidates"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(run(true)), &env); err != nil {
+		t.Fatal(err)
+	}
+	k, n := env.Data[0], env.Data[1]
+	want := []questions.Candidate{{Value: "v1", Label: "Key one"}, {Value: "v2", Label: "Key two"}}
+	if !reflect.DeepEqual(k.Candidates, want) || k.Proposal == nil || *k.Proposal != "v1" || *k.Source != "detect" {
+		t.Errorf("k = %+v", k)
+	}
+	if n.Candidates == nil || len(n.Candidates) != 0 || n.Proposal != nil {
+		t.Errorf("n = %+v", n)
+	}
+	out := run(false)
+	if !strings.Contains(out, "      [INFO] candidate: Key one\n      [INFO] candidate: Key two\n") || strings.Contains(out, "proposal (detect)") {
+		t.Errorf("output:\n%s", out)
 	}
 }

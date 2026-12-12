@@ -1,14 +1,15 @@
 // Package questions reads the `[questions.<key>]` tables of the selected
 // tools, finds their answers in a values file and its overrides file, and
-// gives the proposal of a question: the output of its `detect` command, else
-// its `example`.
+// gives the candidates of a question: the lines of its `detect` command.
 //
 // Contract: docs/design/tools.md ("The defaults, questions and contributes
 // tables").
 package questions
 
 import (
+	"os"
 	"os/exec"
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -24,6 +25,9 @@ type Question struct {
 	Group     string // The `group`, or empty: a group needs one answer that is not empty.
 	Note      string // The `note`, or empty.
 	Optional  bool   // `optional = true`: the question can have no answer.
+	// Dir is the folder of the tool in the clone. A detect reads it as
+	// BOOTSTRAP_TOOL_DIR, so it can run a script of its tool.
+	Dir string
 }
 
 // Necessary tells if <q> needs an answer that is not empty: it is not
@@ -55,7 +59,7 @@ func Of(idx *source.Index, tools []string) []Question {
 			if !ok {
 				continue
 			}
-			q := Question{Tool: tool, Key: k}
+			q := Question{Tool: tool, Key: k, Dir: filepath.Join(idx.Source.ToolsDir(), tool)}
 			q.Text, _ = e.Get("question").(string)
 			q.Detect, _ = e.Get("detect").(string)
 			q.Example, _ = e.Get("example").(string)
@@ -159,20 +163,55 @@ func Missing(idx *source.Index, tools []string, user, over *source.Obj) []Gap {
 	return out
 }
 
-// Proposal gives the proposal of <q> and its source: the first line of the
-// output of `detect`, run with bash in <dir>, else the example. A detect that
-// fails or gives nothing falls back to the example. With neither, both are
-// empty.
-func Proposal(q Question, dir string) (value, from string) {
-	if q.Detect != "" {
-		cmd := exec.Command("bash", "-c", q.Detect)
-		cmd.Dir = dir
-		if out, err := cmd.Output(); err == nil {
-			line, _, _ := strings.Cut(strings.TrimSpace(string(out)), "\n")
-			if line = strings.TrimSpace(line); line != "" {
-				return line, "detect"
-			}
+// ToolDirEnv is the variable of a detect that holds the folder of its tool.
+const ToolDirEnv = "BOOTSTRAP_TOOL_DIR"
+
+// Candidate is one line of the output of a detect: the value, and the label
+// that a list shows. A line without a label has its value as its label.
+type Candidate struct {
+	Value string `json:"value"`
+	Label string `json:"label"`
+}
+
+// Candidates runs the `detect` of <q> with bash in <dir>, with
+// BOOTSTRAP_TOOL_DIR set to the folder of the tool, and gives one candidate
+// for each line of its output: `<value>` or `<value><tab><label>`. It skips
+// a line with an empty value and a value that an earlier line gave. A detect
+// that fails gives no candidates, also when it printed lines.
+func Candidates(q Question, dir string) []Candidate {
+	if q.Detect == "" {
+		return nil
+	}
+	cmd := exec.Command("bash", "-c", q.Detect)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), ToolDirEnv+"="+q.Dir)
+	out, err := cmd.Output()
+	if err != nil {
+		return nil
+	}
+	var cs []Candidate
+	seen := map[string]bool{}
+	for _, line := range strings.Split(string(out), "\n") {
+		value, label, _ := strings.Cut(line, "\t")
+		value, label = strings.TrimSpace(value), strings.TrimSpace(label)
+		if value == "" || seen[value] {
+			continue
 		}
+		seen[value] = true
+		if label == "" {
+			label = value
+		}
+		cs = append(cs, Candidate{Value: value, Label: label})
+	}
+	return cs
+}
+
+// Proposal gives the proposal of a question with the candidates <cs> of its
+// detect, and its source: the value of the first candidate, else the
+// example. With neither, both are empty.
+func Proposal(q Question, cs []Candidate) (value, from string) {
+	if len(cs) > 0 {
+		return cs[0].Value, "detect"
 	}
 	if q.Example != "" {
 		return q.Example, "example"

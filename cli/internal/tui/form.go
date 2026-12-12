@@ -17,7 +17,9 @@ import (
 // to an optional field, the line of a group, and the buttons Accept and
 // Cancel. A field starts with the current answer, else with the output of
 // the detect command of its question; an example shows dim in an empty
-// field. Accept puts the answers on the change list; nothing is written
+// field. A detect with 2 or more candidates shows the label of the
+// candidate under the field: ctrl+n and ctrl+p put the next and the
+// previous candidate in the field. Accept puts the answers on the change list; nothing is written
 // before Apply (ruling 36).
 
 // The widths of the form.
@@ -35,8 +37,12 @@ type formField struct {
 	q      questions.Question
 	in     textinput.Model
 	tag    string // The tag next to the field: optional, detected or empty.
-	detect string // The output of the detect command, or empty.
-	need   bool   // Accept refused the field: it shows needText.
+	detect string // The first candidate of the detect command, or empty.
+	// cands are the candidates of the detect; cand is the one in the field,
+	// or -1 after an edit.
+	cands []questions.Candidate
+	cand  int
+	need  bool // Accept refused the field: it shows needText.
 }
 
 // form is the questions form of one tool. focus is a field, or the button
@@ -60,9 +66,16 @@ func (m *Model) newForm(title, tool string, qs []questions.Question, current fun
 		in := textinput.New()
 		in.Prompt = ""
 		in.SetWidth(fieldW)
-		fd := formField{q: q}
+		fd := formField{q: q, cand: -1}
 		v, ok := current(q)
-		if p, from := questions.Proposal(q, dir); from == "detect" {
+		cs := questions.Candidates(q, dir)
+		if len(cs) >= 2 {
+			fd.cands = cs
+			if !ok {
+				fd.cand = 0
+			}
+		}
+		if p, from := questions.Proposal(q, cs); from == "detect" {
 			fd.detect = p
 			if !ok {
 				v = p
@@ -125,6 +138,13 @@ func (f *form) body() ([]line, []int) {
 			out = append(out, line{text(l)})
 		}
 		out = append(out, f.fieldLine(i))
+		if len(fd.cands) >= 2 {
+			label := fmt.Sprintf("%d candidates · ctrl+n next", len(fd.cands))
+			if fd.cand >= 0 {
+				label = fmt.Sprintf("%d/%d · %s", fd.cand+1, len(fd.cands), fd.cands[fd.cand].Label)
+			}
+			out = append(out, line{styled(fit(label, formW-5), stDim)})
+		}
 		if fd.need {
 			out = append(out, line{styled(needText, stRemove)})
 		}
@@ -251,7 +271,7 @@ func (m *Model) showForm(f *form) {
 		width:   formW,
 		body:    body,
 		buttons: f.buttons(),
-		keys:    "tab next field  shift ↑↓ scroll  enter accept  esc cancel",
+		keys:    "tab next field  ctrl+n candidate  shift ↑↓ scroll  enter accept  esc cancel",
 		onKey:   func(m *Model, k tea.KeyPressMsg) tea.Cmd { return m.formKey(f, k) },
 	}
 	d.top = top
@@ -299,6 +319,10 @@ func (m *Model) formKey(f *form, k tea.KeyPressMsg) tea.Cmd {
 		}
 		m.form, m.modal = nil, nil
 		return f.done(m, f.answers())
+	case "ctrl+n", "ctrl+p":
+		if f.focus < n && len(f.fields[f.focus].cands) >= 2 {
+			f.nextCandidate(f.focus, k.String() == "ctrl+n")
+		}
 	case "left", "right":
 		if f.focus >= n {
 			f.setFocus(n + (f.focus-n+1)%2)
@@ -314,14 +338,39 @@ func (m *Model) formKey(f *form, k tea.KeyPressMsg) tea.Cmd {
 	return nil
 }
 
+// nextCandidate puts the next (or, with <forward> false, the previous)
+// candidate of field <i> in the field.
+func (f *form) nextCandidate(i int, forward bool) {
+	fd := &f.fields[i]
+	n := len(fd.cands)
+	switch {
+	case fd.cand < 0 && forward:
+		fd.cand = 0
+	case fd.cand < 0:
+		fd.cand = n - 1
+	case forward:
+		fd.cand = (fd.cand + 1) % n
+	default:
+		fd.cand = (fd.cand - 1 + n) % n
+	}
+	fd.in.SetValue(fd.cands[fd.cand].Value)
+	fd.in.CursorEnd()
+	fd.need = false
+	fd.tag = "detected"
+}
+
 // formInput gives the message <msg> to the field with the focus.
 func (m *Model) formInput(f *form, msg tea.Msg) tea.Cmd {
 	if f.focus >= len(f.fields) {
 		return nil
 	}
 	fd := &f.fields[f.focus]
+	before := fd.in.Value()
 	var cmd tea.Cmd
 	fd.in, cmd = fd.in.Update(msg)
+	if fd.cand >= 0 && fd.in.Value() != before {
+		fd.cand = -1
+	}
 	if f.value(f.focus) != "" {
 		fd.need = false
 	}

@@ -87,3 +87,64 @@ func TestViewHasNote(t *testing.T) {
 		t.Fatalf("view %q", v)
 	}
 }
+
+var (
+	down = tea.KeyPressMsg{Code: tea.KeyDown}
+	up   = tea.KeyPressMsg{Code: tea.KeyUp}
+	esc  = tea.KeyPressMsg{Code: tea.KeyEscape}
+)
+
+var listSpec = Spec{Question: "Which key?", Proposal: "v1", Necessary: true,
+	Choices: []Choice{{Value: "v1", Label: "Key one"}, {Value: "v2", Label: "Key two"}}}
+
+// A spec with 2 or more choices shows a list of the labels and TypeRow.
+// Enter on a row accepts the full value, and the view shows the label.
+func TestListChoice(t *testing.T) {
+	m := New(listSpec)
+	v := m.View().Content
+	if !strings.Contains(v, "  > Key one\n    Key two\n    "+TypeRow+"\n") {
+		t.Fatalf("view %q", v)
+	}
+	m = press(m, down, enter)
+	if !m.Done() || m.Value() != "v2" {
+		t.Fatalf("done %v value %q, want v2", m.Done(), m.Value())
+	}
+	if v := m.View().Content; !strings.HasSuffix(v, "  Key two\n") {
+		t.Fatalf("view %q", v)
+	}
+}
+
+// The cursor moves round the list, up from the first row to TypeRow.
+func TestListWraps(t *testing.T) {
+	m := press(New(listSpec), up, up, enter)
+	if !m.Done() || m.Value() != "v2" {
+		t.Fatalf("done %v value %q, want v2", m.Done(), m.Value())
+	}
+}
+
+// Enter on TypeRow opens the empty text field; esc goes back to the list,
+// with the cursor on TypeRow.
+func TestListTypeRow(t *testing.T) {
+	m := press(New(listSpec), up, enter)
+	if m.Done() || m.Value() != "" {
+		t.Fatalf("done %v value %q, want an empty open field", m.Done(), m.Value())
+	}
+	m = press(m, esc, down, enter)
+	if !m.Done() || m.Value() != "v1" {
+		t.Fatalf("done %v value %q, want v1 after esc", m.Done(), m.Value())
+	}
+	m = press(New(listSpec), up, enter)
+	m = press(m, text("own")...)
+	m = press(m, enter)
+	if !m.Done() || m.Value() != "own" {
+		t.Fatalf("done %v value %q, want own", m.Done(), m.Value())
+	}
+}
+
+// One choice gives no list: the field starts with the proposal.
+func TestOneChoiceNoList(t *testing.T) {
+	m := New(Spec{Question: "Which key?", Proposal: "v1", Choices: []Choice{{Value: "v1", Label: "Key one"}}})
+	if strings.Contains(m.View().Content, TypeRow) || m.Value() != "v1" {
+		t.Fatalf("view %q value %q", m.View().Content, m.Value())
+	}
+}
