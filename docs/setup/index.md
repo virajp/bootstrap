@@ -241,7 +241,14 @@ The rows of `git` are one set for each forge (`github`, `gitlab`). Ask them in
 this order:
 
 1. Which forges the owner uses: GitHub, GitLab, or both. A forge is selected
-   when its email is set, and at least one forge is necessary.
+   when its email is set, and at least one forge is necessary. For GitLab,
+   `glab` must have a login before the questions, because the detect of
+   `gitlab_email` reads the commit email of the account with `glab api user`.
+   Command: `mise x glab@latest -- glab auth status`. Pass: exit 0. If it
+   fails, ask the owner to run `mise x glab@latest -- glab auth login`. The
+   detect of `github_email` reads the account with `gh api user` (the `gh`
+   login of the preflight). Show each detected email to the owner, and use it
+   only after a yes.
 2. For each selected forge: `<forge>_email`, then `<forge>_auth_key`, the
    public key that logs in to the forge, then `<forge>_signing_key`, the
    public key that signs the commits. The two keys are often the same key. A

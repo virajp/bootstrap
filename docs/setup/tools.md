@@ -854,6 +854,10 @@ and the git alias `p` push only the current branch.
 `name` needs an answer. `github_email` and `gitlab_email` are in the group
 `email`: give at least one email. With both emails empty, the sync stops with
 code 2 and the message `the group git.email has no answer in macos.toml`. The
+detect of `github_email` builds the noreply address from `gh api user`, and
+the detect of `gitlab_email` reads `commit_email` of `glab api user` with
+`plutil`. Each needs a login of its command. The detect of `github_auth_key`
+gives the key of the SSH agent only when the agent has exactly one key. The
 key questions are optional, and a public key is the full line (type, key,
 optional comment). The auth key of a selected forge is necessary: without it,
 the sync stops. An empty signing key turns off the signing of that forge. The
