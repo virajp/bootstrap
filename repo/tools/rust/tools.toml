@@ -6,6 +6,9 @@ depends = []
 description = "Rust and the zola site generator. In a repository with a Cargo.toml, also cargo-edit and setup:deps:55-rust."
 root_only = false
 summary = "Rust and the zola site generator"
+# The [tasks] key of the workspace reader of the tool. The engine (from plan 3)
+# and the tasks read it.
+workspace_reader = "_scripts/workspace_rust.py"
 
 # The dprint block and plugin of Rust (rustfmt through exec), in dprint.jsonc.
 [contributes.dprint]
@@ -53,3 +56,8 @@ source = "aqua:rust-lang/rust-analyzer"
 [tasks."setup/deps/55-rust.py"]
 requires_found = [ "Cargo.toml" ]
 source = "setup-deps-rust.py"
+
+# The workspace reader: the [workspace] of each Cargo.toml.
+[tasks."_scripts/workspace_rust.py"]
+library = true
+source = "workspace_rust.py"
