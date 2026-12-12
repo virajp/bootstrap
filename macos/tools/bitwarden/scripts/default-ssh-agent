@@ -2,7 +2,9 @@
 # The ssh-agent feature script of bitwarden: the Mac sync runs it when
 # bitwarden is the ssh-agent pick. It reads the build from the values on stdin,
 # examines that the Bitwarden SSH agent socket of that build exists, and prints
-# an error object when it does not. It changes nothing and always exits 0.
+# an error object when it does not, or when jq cannot read the build. It
+# changes nothing on the Mac, except that mise can install jq when jq is not on
+# the PATH, and it always exits 0.
 
 # jq of the PATH, else the jq of mise.
 jq_() {
@@ -13,7 +15,10 @@ jq_() {
   fi
 }
 
-build="$(jq_ -r '.values.build // "cask"')"
+if ! build="$(jq_ -r '.values.build // "cask"')" || [[ -z "$build" ]]; then
+  printf '%s\n' '{"errors": ["cannot read the build of bitwarden: jq failed"]}'
+  exit 0
+fi
 
 if [[ "$build" == "app-store" ]]; then
   socket="$HOME/Library/Containers/com.bitwarden.desktop/Data/.bitwarden-ssh-agent.sock"
