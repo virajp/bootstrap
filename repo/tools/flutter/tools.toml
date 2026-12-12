@@ -5,6 +5,9 @@ depends = [ "android" ]
 description = "Flutter and Dart. It needs the android tool for the Android SDK."
 root_only = false
 summary = "Flutter and Dart"
+# The workspace reader of the tool: the [tasks] key of its library. The tasks
+# and the engine (from plan 3) read it.
+workspace_reader = "_scripts/workspace_flutter.py"
 
 # The VS Code extensions of the tool, in .vscode/extensions.json.
 [contributes.vscode]
@@ -36,6 +39,10 @@ startup_timeout = 60000
 
 # The task files of the tool, below tasks/. The key is the path below
 # .config/mise/tasks/.
+[tasks."_scripts/workspace_flutter.py"]
+library = true
+source = "workspace_flutter.py"
+
 [tasks."code/format/10-dart.py"]
 source = "code-format-dart.py"
 
