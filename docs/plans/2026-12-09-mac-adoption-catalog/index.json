@@ -224,7 +224,7 @@
       "status": "green",
       "started": "2026-12-12T05:10:25.513Z",
       "ended": "2026-12-12T05:15:24.299Z",
-      "commit": "f5c1135",
+      "commit": "8e72719",
       "rounds": 1
     },
     {
@@ -246,9 +246,9 @@
         "U8"
       ],
       "waits": "",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-12T05:19:26.272Z",
-      "ended": "",
+      "ended": "2026-12-12T05:38:28.185Z",
       "commit": "",
       "rounds": 2,
       "range": {
@@ -328,9 +328,9 @@
     },
     {
       "id": "W3",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-12T05:19:26.199Z",
-      "ended": ""
+      "ended": "2026-12-12T05:47:55.418Z"
     },
     {
       "id": "W4",
@@ -604,6 +604,15 @@
       "decision": "Q1: The .gitignore line bin/ ignores macos/tools/bitwarden/files/.local/bin/bitwarden-ssh-sign.tmpl. How does the wrapper source get into git?",
       "ruling": "Unignore the path: add !macos/tools/*/files/.local/bin/ after bin/ in .gitignore. U6 owns .gitignore for this one line.",
       "rejected": "git add -f; move the source to macos/tools/bitwarden/files/bitwarden-ssh-sign.tmpl",
+      "units": [
+        "U6"
+      ]
+    },
+    {
+      "id": "D26",
+      "decision": "Q2: When jq is not on the PATH, may a default-<feature> script install jq through mise (mise x jq@latest), or must it stay read-only and only report an error?",
+      "ruling": "Accept the mise fallback and the jq-failure error object. D10 widens to: the script changes nothing but the mise tool cache. The docs unit words the bitwarden script to match.",
+      "rejected": "Drop the fallback and keep only the jq-failure error object",
       "units": [
         "U6"
       ]
