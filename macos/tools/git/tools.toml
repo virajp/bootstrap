@@ -41,6 +41,7 @@ note = "Give at least one email. A forge with an email is selected."
 question = "Which email do your GitHub commits use (your GitHub noreply address keeps your mail private)?"
 
 [questions.gitlab_email]
+detect = "glab api user | plutil -extract commit_email raw -o - -" # the commit email of the GitLab account; plutil reads JSON
 example = "12345-janedoe@users.noreply.gitlab.com"
 group = "email"
 question = "Which email do your GitLab commits use (your GitLab noreply address keeps your mail private)?"
