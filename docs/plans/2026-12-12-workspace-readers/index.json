@@ -72,7 +72,7 @@
       "status": "green",
       "started": "2026-12-12T17:59:08.335Z",
       "ended": "2026-12-12T18:02:46.064Z",
-      "commit": "f77d4e7",
+      "commit": "eab6f78",
       "rounds": 4
     },
     {
@@ -204,14 +204,14 @@
         "U6"
       ],
       "waits": "",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-12T18:31:07.690Z",
-      "ended": "",
+      "ended": "2026-12-12T19:26:05.000Z",
       "commit": "",
       "rounds": 3,
       "range": {
-        "from": "40e988a",
-        "to": "f77d4e7"
+        "from": "84ae4c8",
+        "to": "eab6f78"
       }
     },
     {
