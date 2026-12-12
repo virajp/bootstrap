@@ -221,11 +221,11 @@
         "U7"
       ],
       "waits": "The example must give the new values of U1, U3 and U6, and the tests examine the files that U1 to U7 render.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-12T05:10:25.513Z",
+      "ended": "2026-12-12T05:15:24.299Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U9",
@@ -322,8 +322,8 @@
     },
     {
       "id": "W2",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-12T05:10:25.435Z",
       "ended": ""
     },
     {

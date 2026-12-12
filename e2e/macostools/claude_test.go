@@ -94,7 +94,7 @@ func testClaudeBackup(t *testing.T) {
 	foreign := filepath.Join(c.home, ".claude/skills/foreign")
 	harness.WriteFile(t, filepath.Join(foreign, "SKILL.md"), "foreign\n")
 	c.runReal()
-	c.checkExit(0)
+	c.checkSyncExit()
 	c.checkHomeFiles()
 	for _, skill := range []string{"mac-setup", "git-identity"} {
 		c.checkFile(".claude/skills/"+skill+"/SKILL.md is a real file in the clone",
@@ -107,7 +107,7 @@ func testClaudeBackup(t *testing.T) {
 		isRegular(filepath.Join(foreign, "SKILL.md")))
 	c.checkFile("the foreign item is not moved into the clone", !statOK(filepath.Join(clone, "dotfiles/.claude/skills/foreign")))
 	c.runReal()
-	c.checkExit(0)
+	c.checkSyncExit()
 }
 
 // testClaudeNoBackup: without backup, the two backup skills are skipped.
@@ -115,7 +115,7 @@ func testClaudeNoBackup(t *testing.T) {
 	t.Parallel()
 	c := newCase(t, "claude no backup")
 	c.runReal()
-	c.checkExit(0)
+	c.checkSyncExit()
 	c.checkHomeFiles()
 	for _, skill := range []string{"mac-setup", "git-identity"} {
 		c.check(strings.Contains(c.logText(), "skip file  @backup/.claude/skills/"+skill+"/SKILL.md (no backup in macos.toml)"),
@@ -168,7 +168,7 @@ func testClaudeHook(t *testing.T) {
 	t.Parallel()
 	c := newCase(t, "claude hook")
 	c.runReal()
-	c.checkExit(0)
+	c.checkSyncExit()
 	hook := filepath.Join(c.home, ".claude/hooks/npm-normalize.sh")
 	fi, err := os.Stat(hook)
 	c.checkFile("the hook has mode 755", err == nil && fi.Mode().Perm() == 0o755)
