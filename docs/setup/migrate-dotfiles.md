@@ -173,19 +173,24 @@ hand, because step 6 needs it before the first `bootstrap mac migrate`. Move the
 values of `[vars]` of
 `dotfiles/.config/mise/conf.d/identity.toml` to these keys:
 
-| `[vars]` key               | `macos.toml` key                                             |
-| -------------------------- | ------------------------------------------------------------ |
-| `name`                     | `name` of `[tools.git]`                                      |
-| `github_email`             | `email_github` of `[tools.git]`                              |
-| `gitlab_email`             | `email_gitlab` of `[tools.git]`                              |
-| `signing_key`              | `signing_key` of `[tools.git]`                               |
-| `editor`                   | `editor` of `[tools.gh]`                                     |
-| `op_ssh_vault`             | `ssh_vault` of `[tools.1password]`                           |
-| `ssh_user`                 | `user` of `[tools.ssh]`                                      |
-| `projects_dir`             | `projects_dir` of `[tools.cli]`. The default is `~/Projects` |
-| `pnpm_release_age_exclude` | None. The Mac has no pnpm config. A repository sets it       |
+| `[vars]` key               | `macos.toml` key                                                     |
+| -------------------------- | -------------------------------------------------------------------- |
+| `name`                     | `name` of `[tools.git]`                                              |
+| `github_email`             | `github_email` of `[tools.git]`                                      |
+| `gitlab_email`             | `gitlab_email` of `[tools.git]`                                      |
+| `signing_key`              | `<forge>_signing_key` of `[tools.git]`, for each forge with an email |
+| `editor`                   | `editor` of `[tools.gh]`                                             |
+| `op_ssh_vault`             | `ssh_vault` of `[tools.1password]`                                   |
+| `ssh_user`                 | `user` of `[tools.ssh]`                                              |
+| `projects_dir`             | `projects_dir` of `[tools.cli]`. The default is `~/Projects`         |
+| `pnpm_release_age_exclude` | None. The Mac has no pnpm config. A repository sets it               |
 
-`identity.toml` has no value for two more answers:
+`identity.toml` has no value for these more answers:
+
+- `<forge>_auth_key` of `[tools.git]`, the public key that logs in to the
+  forge, for each forge with an email. It is often the same key as
+  `signing_key`. Ask the owner. Write `""` for each key question of a forge
+  with no email.
 
 - `backup`, the top-level key: the path of `<clone>`. The sync links the
   synced files into `<clone>/dotfiles/`, and writes the targets of the
@@ -294,10 +299,22 @@ done
 **4. Compare the identity files.** The live files render from `[vars]` of
 `identity.toml`, so compare with the live file in `$HOME`, not with the file in
 `dotfiles/`. With the same answers, these must be equal:
-`.config/git/identity`, `.config/git/github.config`,
-`.config/git/gitlab.config`, `.config/git/allowed_signers`,
 `.ssh/config.identity`, `.config/1Password/ssh/agent.toml` and
 `.config/gh/config.yml`.
+
+The git files differ on purpose: `.config/git/config`, `.config/git/identity`,
+`.config/git/github.config`, `.config/git/gitlab.config` and
+`.config/git/allowed_signers`. The `git` tool has one set of values for each
+forge (`<forge>_email`, `<forge>_auth_key`, `<forge>_signing_key`,
+`<forge>_match`, `<forge>_agent`). The signing key moves from `identity`, and
+`commit.gpgsign`, `tag.forceSignAnnotated` and `gpg.ssh.program` move from the
+global config, into `<forge>.config`. `identity` includes `<forge>.config` only
+for a forge with an email, with the lines of `<forge>_match`. `allowed_signers`
+has one line for each forge with a signing key. Also `.ssh/config` gets a
+`Host <forge>.com` block for each forge with an email, and the new files
+`.ssh/github.com.pub` and `.ssh/gitlab.com.pub` hold the auth keys. See the
+sections `git` and `ssh` of [`tools.md`](tools.md). Examine that the values in
+these files are the answers of step 4.
 
 The Mac sync does not write `Library/Preferences/pnpm/config.yaml`, does not set
 `PNPM_HOME` and does not install pnpm. A repository selects its own package
@@ -383,7 +400,14 @@ bootstrap mac migrate --dry-run
 
 **Pass:** The dry run exits 0, and its last line has `Dry run:`.
 
-After the yes of the owner, do the real run:
+Before the real run, do the steps of [`index.md`](index.md) for a used Mac:
+requirement 2 (a Homebrew mise), step 2 (the questions of the forges of `git`
+and the keys of each forge), and step 6. From step 6, take only the feature
+picks, the SSH agent and the apps in `/Applications`. Skip its last commands
+(`mise run updateall:configs` and `mise run updateall`): the symlink model has
+no `updateall:configs` yet, and the real run of this step does the sync.
+
+After the yes of the owner, the real run:
 
 ```text
 bootstrap mac migrate --yes
@@ -391,9 +415,18 @@ bootstrap mac migrate --yes
 
 It writes `macos.toml` and does not sync. On a Mac where no sync finished, it
 does the first setup: it writes the shells, Homebrew and mise, with the task
-`updateall:configs`, runs `mise bootstrap`, and
-stops with exit 4. Then open a new terminal. In each case, then run
-`bootstrap mac sync`. For the other exit codes, see
+`updateall:configs`, runs `mise bootstrap`, and stops with exit 4. `mise
+bootstrap` needs `sudo`, so on such a Mac give the command to the owner, and
+ask the owner to run it in a terminal (see [`index.md`](index.md#rules)). On a
+Mac with a manifest, the command writes only `macos.toml`, and you can run it.
+After the exit 4, the owner opens a new terminal, and you run this in your
+shell:
+
+```bash
+export PATH="$HOME/.local/share/mise/shims:$HOME/.local/bin:$PATH"
+```
+
+In each case, then run `bootstrap mac sync`. For the other exit codes, see
 [`index.md`](index.md#exit-codes).
 
 **Pass:** The last run exits 0, `bootstrap_commit` of `macos.toml` is not empty,

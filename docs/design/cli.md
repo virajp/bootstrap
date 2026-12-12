@@ -598,16 +598,16 @@ it adds.
 
 ```text
 git
-  email_github   Which email do your GitHub commits use?
-                 ✔ me@users.noreply.github.com
-  signing_key    Which SSH public key signs your commits?
-                 ✔ ssh-ed25519 AAAAC3Nz…ICGo
-                 · proposal (detect): ssh-ed25519 AAAAC3Nz…CBSM ssh-digitalocean
+  github_email     Which email do your GitHub commits use?
+                   ✔ me@users.noreply.github.com
+  github_auth_key  Which SSH public key logs in to GitHub?
+                   ✔ ssh-ed25519 AAAAC3Nz…ICGo
+                   · proposal (detect): ssh-ed25519 AAAAC3Nz…CBSM ssh-digitalocean
 
 1password
-  ssh_vault      Which 1Password vault holds your SSH keys?
-                 ✗ no answer
-                 · proposal (example): Personal
+  ssh_vault        Which 1Password vault holds your SSH keys?
+                   ✗ no answer
+                   · proposal (example): Personal
 
 · 3 questions · 2 answered · 1 without an answer
 ```

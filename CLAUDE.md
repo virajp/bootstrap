@@ -626,15 +626,27 @@ the module of the test (see "The test cache" below).
   answer `ssh_vault` of `1password` stops the sync with code 2; a mise tool on
   both sides of `repo/tools/` and `macos/tools/` has one version and one
   `depends`, and a mise setting on both sides has one value (an intended
-  difference goes in `driftAllowed`, with a reason); the git tool needs one
-  email only. The claude cases: with `backup`, `~/.claude/skills/secrets/`,
-  the npm hook and its `PreToolUse` item are in `$HOME`, `mac-setup/` and
-  `git-identity/` are real files in the clone, and a foreign item of
-  `~/.claude/skills/` stays a real item in `$HOME`; without `backup`, the two
-  skills of the clone are skipped; the hook cases run the synced hook. The
-  vorssaint backup case runs the synced task `vorssaint:backup` with a fake
-  `defaults`, and a sync then writes its table of `macos.toml` into
-  `conf.d/zz-macos/`.
+  difference goes in `driftAllowed`, with a reason); the git cases: a forge
+  is selected when its email is set, the group `email` needs one, a selected
+  forge needs its auth key, `<forge>_match` and the signing key give its
+  lines, and a `<forge>_agent` that no tool gives stops the sync; each
+  `ssh-agent` contribution of each tool gives a `socket` and a
+  `sign_program`; the ssh forge cases: a Host block for each forge, which
+  `ssh -G` reads, with the `IdentityAgent` of `<forge>_agent`, else of the
+  pick (`ssh -G` reads a copy with no Include line, and matches
+  `IdentityFile` by its suffix, because it reads `~` from the user account);
+  the `CHROME_EXECUTABLE` cases: the mise shell files export the executable of
+  the `chromium` pick, and nothing with no pick. A real sync of the example
+  exits 0, or 1 with only the error of the `default-ssh-agent` script of
+  `1password`, the `ssh-agent` pick of the example, because a scratch `HOME`
+  has no agent socket. The claude cases: with `backup`,
+  `~/.claude/skills/secrets/`, the npm hook and its `PreToolUse` item are in
+  `$HOME`, `mac-setup/` and `git-identity/` are real files in the clone, and a
+  foreign item of `~/.claude/skills/` stays a real item in `$HOME`; without
+  `backup`, the two skills of the clone are skipped; the hook cases run the
+  synced hook. The vorssaint backup case runs the synced task
+  `vorssaint:backup` with a fake `defaults`, and a sync then writes its table
+  of `macos.toml` into `conf.d/zz-macos/`.
 
 Each check of a case logs one line `CHECK <name>`, and each step of a case one
 line `TIMING <step> <seconds>s`. The cases run in parallel (`t.Parallel`), and
