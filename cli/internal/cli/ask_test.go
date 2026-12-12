@@ -135,9 +135,39 @@ func TestAskField(t *testing.T) {
 		t.Fatalf("code %d", code)
 	}
 	want := []field.Spec{
-		{Question: "A? (t.a)", Note: "a note", Proposal: "pa"},
+		{Question: "A? (t.a) Example: pa", Note: "a note"},
 		{Question: "C? (t.c)"},
-		{Question: "D? (t.d)", Proposal: "pd", Necessary: true},
+		{Question: "D? (t.d) Example: pd", Necessary: true},
+	}
+	if !reflect.DeepEqual(k.specs, want) {
+		t.Errorf("specs = %+v, want %+v", k.specs, want)
+	}
+}
+
+// The field starts with the full detected value, and the example is only in
+// the question line. A detect that fails gives an empty field, not the
+// example.
+func TestAskFieldDetect(t *testing.T) {
+	const toml = `
+[questions.e]
+question = "E?"
+detect = "echo 'ssh-ed25519 AAAAfull key comment'; echo second"
+example = "ssh-ed25519 AAAA..."
+[questions.f]
+question = "F?"
+detect = "echo no key; exit 1"
+example = "ssh-ed25519 AAAA..."
+`
+	sel := &core.Selected{Idx: askIndex(t, map[string]string{"t": toml}), Tools: []string{"t"}, User: userOf(nil)}
+	var stdout, stderr bytes.Buffer
+	k := &asker{texts: []string{"x", "y"}}
+	a := &app{stdout: &stdout, stderr: &stderr, getenv: func(string) string { return "" }, terminal: true, prompt: k.prompt}
+	if _, code := a.ask(true, sel, opts{}, nil); code != fail.OK {
+		t.Fatalf("code %d, stderr %q", code, stderr.String())
+	}
+	want := []field.Spec{
+		{Question: "E? (t.e) Example: ssh-ed25519 AAAA...", Proposal: "ssh-ed25519 AAAAfull key comment", Necessary: true},
+		{Question: "F? (t.f) Example: ssh-ed25519 AAAA...", Necessary: true},
 	}
 	if !reflect.DeepEqual(k.specs, want) {
 		t.Errorf("specs = %+v, want %+v", k.specs, want)
