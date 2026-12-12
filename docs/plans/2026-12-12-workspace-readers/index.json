@@ -1,0 +1,612 @@
+{
+  "format": 1,
+  "type": "vwf-change-plan",
+  "title": "The language tools ship a workspace reader",
+  "requires": [],
+  "source": [
+    "B21"
+  ],
+  "backlog": [],
+  "backlog_pieces": [
+    "B21"
+  ],
+  "gaps_of": [],
+  "execution": "teams",
+  "status": {
+    "state": "APPROVED",
+    "detail": "APPROVED 2026-12-12 by the user"
+  },
+  "consent": {
+    "merge": true,
+    "end_all_run": false
+  },
+  "gates": {
+    "unit": [
+      "mise x -- mise run code:format --all"
+    ],
+    "wave": [
+      "mise x -- mise run code:lint --all"
+    ],
+    "plan": [
+      "mise x -- mise run code:precommit --all",
+      "env CLAUDE_PLUGINS_CLONE=$HOME/Projects/github.com/virajp/claude-plugins mise x -- mise run test"
+    ],
+    "keeps": []
+  },
+  "after_landing": [
+    {
+      "id": "A1",
+      "step": "In the main checkout, on a clean main after the landing: mise run setup:configs",
+      "mode": "run",
+      "notes": "The self-sync of CLAUDE.md step 4 (standing consent). It writes the new helpers.py into .config/mise/tasks/_scripts/ of this repository, and the reader of each selected tool (python, go)."
+    },
+    {
+      "id": "A2",
+      "step": "plan-management archive docs/plans/2026-12-12-workspace-readers, only when the gaps list of this folder has no open entry",
+      "mode": "run",
+      "notes": "The standing consent: archive only with no open gap."
+    }
+  ],
+  "release_levels": [
+    {
+      "id": "bootstrap",
+      "level": "NONE",
+      "reason": "Only shipped files of repo/tools/, the e2e tests and the docs change. Consumers get them from the clone at bootstrap_commit; the engine in cli/ does not change."
+    }
+  ],
+  "dependencies": [],
+  "units": [
+    {
+      "id": "U1",
+      "title": "The shared helpers of the readers",
+      "wave": 1,
+      "file": "01-helpers.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "repo/tools/mise/tasks/helpers.py",
+        "e2e/repo/tasks/workspace_helpers_test.go"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U2",
+      "title": "The readers of pnpm and aube",
+      "wave": 2,
+      "file": "02-pnpm-aube.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "repo/tools/pnpm/tasks/",
+        "repo/tools/pnpm/tools.toml",
+        "repo/tools/aube/tasks/",
+        "repo/tools/aube/tools.toml",
+        "e2e/repo/tasks/workspace_node_test.go"
+      ],
+      "depends_on": [
+        "U1"
+      ],
+      "waits": "The reader calls the helpers that U1 adds to helpers.py.",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U3",
+      "title": "The reader of python (uv)",
+      "wave": 2,
+      "file": "03-python.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "repo/tools/python/tasks/workspace_python.py",
+        "repo/tools/python/tools.toml",
+        "e2e/repo/tasks/workspace_python_test.go"
+      ],
+      "depends_on": [
+        "U1"
+      ],
+      "waits": "The reader calls the helpers that U1 adds to helpers.py.",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U4",
+      "title": "The reader of rust (cargo)",
+      "wave": 2,
+      "file": "04-rust.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "repo/tools/rust/tasks/workspace_rust.py",
+        "repo/tools/rust/tools.toml",
+        "e2e/repo/tasks/workspace_rust_test.go"
+      ],
+      "depends_on": [
+        "U1"
+      ],
+      "waits": "The reader calls the helpers that U1 adds to helpers.py.",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U5",
+      "title": "The reader of flutter (pub)",
+      "wave": 2,
+      "file": "05-flutter.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "repo/tools/flutter/tasks/workspace_flutter.py",
+        "repo/tools/flutter/tools.toml",
+        "e2e/repo/tasks/workspace_flutter_test.go"
+      ],
+      "depends_on": [
+        "U1"
+      ],
+      "waits": "The reader calls the helpers that U1 adds to helpers.py.",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U6",
+      "title": "The reader of go (go.work)",
+      "wave": 2,
+      "file": "06-go.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "repo/tools/go/tasks/workspace_go.py",
+        "repo/tools/go/tools.toml",
+        "e2e/repo/tasks/workspace_go_test.go"
+      ],
+      "depends_on": [
+        "U1"
+      ],
+      "waits": "The reader calls the helpers that U1 adds to helpers.py.",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U7",
+      "title": "Review: the helpers, the readers and their tests",
+      "wave": 3,
+      "file": "07-review.md",
+      "kind": "review",
+      "model": "opus",
+      "owns": [],
+      "depends_on": [
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U6"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0,
+      "range": {
+        "from": "",
+        "to": ""
+      }
+    },
+    {
+      "id": "U8",
+      "title": "Docs",
+      "wave": 4,
+      "file": "08-docs.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "docs/sync/tools/pnpm.md",
+        "docs/sync/tools/aube.md",
+        "docs/sync/tools/python.md",
+        "docs/sync/tools/rust.md",
+        "docs/sync/tools/flutter.md",
+        "docs/sync/tools/go.md",
+        "docs/sync/tools/mise.md",
+        "docs/design/tools.md",
+        "docs/design/mise.md",
+        "docs/design/bootstrap-config.md",
+        "docs/memory/decisions/2026-12-12-workspace-readers.md",
+        "CLAUDE.md",
+        "README.md"
+      ],
+      "depends_on": [
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U6",
+        "U7"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U9",
+      "title": "Gates",
+      "wave": 5,
+      "file": "09-gates.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "cli/internal/source/testdata/toml-yq.golden"
+      ],
+      "depends_on": [
+        "U8"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    }
+  ],
+  "waves": [
+    {
+      "id": "W1",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W2",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W3",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W4",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W5",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    }
+  ],
+  "shared_files": [
+    {
+      "id": "S1",
+      "file": "docs/sync/tools/*.md, docs/design/tools.md, docs/memory/decisions/, CLAUDE.md, README.md",
+      "why": "the docs of the tools and of the helpers, which each reader unit falsifies",
+      "owner": "U8"
+    },
+    {
+      "id": "S2",
+      "file": "repo/tools/mise/tasks/helpers.py",
+      "why": "each reader calls the helpers; only U1 edits the file, and a missing feature is a QUESTION of the reader unit",
+      "owner": "U1"
+    },
+    {
+      "id": "S3",
+      "file": "cli/internal/source/testdata/toml-yq.golden",
+      "why": "the golden hashes each TOML file of repo/; each reader unit changes a tools.toml, so U9 runs the generator once over the finished tree",
+      "owner": "U9"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "decision": "Which tasks does the B21 work cover?",
+      "ruling": "User, 2026-12-12: 'all languages, and respective tasks'.",
+      "rejected": "Only the six tasks that B21 names.",
+      "units": [
+        "U8"
+      ]
+    },
+    {
+      "id": "D2",
+      "decision": "The split of the work.",
+      "ruling": "User, 2026-12-12: five chained plans, in the order 'Readers, tasks, engine': (1) this plan, the workspace readers of the catalog; (2) the tasks use the declared projects and the readers (finishes B21); (3) the engine runs the readers in detect and check, and the Go reader goes away, then a release by hand; (4) the consistency of the setup:deps tasks; (5) the consistency of the gate and test tasks.",
+      "rejected": "Engine first (detect then finds no workspace members until the catalog plan lands); one plan.",
+      "units": [
+        "U8"
+      ]
+    },
+    {
+      "id": "D3",
+      "decision": "Where does a task get its project folders?",
+      "ruling": "User, 2026-12-12: 'Declared projects'. The [projects.<name>] tables of repo.toml and the [tools.<tool>].projects list of tools.toml. This reverses the outermost rule and the file search of the earlier draft of this session, which was not committed.",
+      "rejected": "A file search of 4 folders in each task, with the outermost folder taking precedence.",
+      "units": [
+        "U1",
+        "U8"
+      ]
+    },
+    {
+      "id": "D4",
+      "decision": "Who owns the members of a workspace?",
+      "ruling": "User, 2026-12-12: 'Native manifests'. pnpm-workspace.yaml, aube-workspace.yaml, [tool.uv.workspace] of pyproject.toml, [workspace] of Cargo.toml, the workspace: list of pubspec.yaml and go.work stay the only lists of members. bootstrap never writes them. repo.toml lists only the projects.",
+      "rejected": "Workspace tables with members in repo.toml, written into the native manifests by the sync.",
+      "units": [
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U6",
+        "U8"
+      ]
+    },
+    {
+      "id": "D5",
+      "decision": "Where does the member reader live?",
+      "ruling": "User, 2026-12-12: 'One Python file'. Each language tool with a native workspace ships one Python reader. The tasks import it from _scripts/, and the engine (plan 3) runs the same file from the clone.",
+      "rejected": "The Go reader in the engine for detect, and a second Python reader for the tasks.",
+      "units": [
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U6",
+        "U8"
+      ]
+    },
+    {
+      "id": "D6",
+      "decision": "How does the engine run a Python reader?",
+      "ruling": "User, 2026-12-12: 'Shebang with main env'. The engine runs <exec> <path>; the shebang #!/usr/bin/env -S uv run --script starts uv, and the engine sets MISE_ENV to the main_env of the catalog for the run. Plan 3 builds it; this plan writes each reader so that it runs that way.",
+      "rejected": "The shebang with no MISE_ENV (a global uv).",
+      "units": [
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U6"
+      ]
+    },
+    {
+      "id": "D7",
+      "decision": "How does a tool declare its reader?",
+      "ruling": "User, 2026-12-12: 'Key to a library'. The reader is a [tasks] entry with library = true, shipped to _scripts/. A new top-level key of the tool, workspace_reader = \"_scripts/workspace_<tool>.py\", names that [tasks] key. The repo side of the engine of today has no unknown-key check, so the key does no harm before plan 3 reads it.",
+      "rejected": "A new fixed script name scripts/workspace, with a second entry that copies it into _scripts/.",
+      "units": [
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U6",
+        "U8"
+      ]
+    },
+    {
+      "id": "D8",
+      "decision": "Where can a workspace manifest be?",
+      "ruling": "User, 2026-12-12: 'Any folder, depth 4', and 'I hope that excludes the git ignored folders' (yes). A manifest can be in each candidate folder down to 4 levels. A folder that git ignores, a folder in a submodule, and a folder with a part .git, .config, node_modules or vendor is never a candidate, a workspace root or a member. The reader drops such a member itself with helpers.tracked_folders, because a task runs it without the engine.",
+      "rejected": "The repository root only.",
+      "units": [
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U6"
+      ]
+    },
+    {
+      "id": "D9",
+      "decision": "The contract of a reader.",
+      "ruling": "Stated at the gate, approved 2026-12-12. (a) A function workspaces(root, folders) -> list of {\"root\": str, \"members\": [str]}: root is the absolute path of the repository; folders are the candidate folders, POSIX paths relative to root ('.' is the root). For each candidate folder that holds the manifest of the tool with a workspace declaration, one entry: root is that folder, members are the member folders, sorted, relative to the repository root, the root itself never a member. A folder with the manifest and no workspace declaration gives no entry. (b) A __main__ block reads one JSON object on stdin, the input of the engine scripts ({\"tool\", \"values\", \"repo\": {\"root\", ...}}) plus a key \"folders\" (a list); without \"folders\" it uses [\".\"]. It prints one JSON object {\"workspaces\": [...]} on stdout and exits 0. (c) A manifest that cannot be read or parsed exits 2 with one line on stderr that names the file; the library function raises ValueError with the same text. (d) The reader owns the native rules: the globs, the excludes and the marker file of a member. (e) Standard library only, plus mise x -- yq for YAML (D11).",
+      "rejected": "The engine applies the globs and the marker file.",
+      "units": [
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U6"
+      ]
+    },
+    {
+      "id": "D10",
+      "decision": "Which tools get a reader?",
+      "ruling": "Stated at the gate, approved 2026-12-12. pnpm (packages of pnpm-workspace.yaml, marker package.json), aube (packages of aube-workspace.yaml, marker package.json), python ([tool.uv.workspace] members and exclude of pyproject.toml, marker pyproject.toml), rust ([workspace] members and exclude of Cargo.toml, marker Cargo.toml), flutter (the workspace: list of pubspec.yaml, marker pubspec.yaml), go (the use directives of a go.work that git tracks or does not ignore, marker go.mod). Gradle and swift get no reader. npm and yarn workspaces (the workspaces field of package.json) are not supported: bootstrap selects pnpm or aube.",
+      "rejected": "A reader for Gradle (settings.gradle is code).",
+      "units": [
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U6"
+      ]
+    },
+    {
+      "id": "D11",
+      "decision": "How does a reader parse YAML and TOML?",
+      "ruling": "Stated at the gate, approved 2026-12-12. YAML with mise x -- yq -o json (through helpers.tool), then the json module: the mise tool installs yq in dev and ci (repo/tools/mise/tools.toml:63-65). TOML with tomllib.",
+      "rejected": "PyYAML (a third-party dependency); an own YAML parser.",
+      "units": [
+        "U1",
+        "U2",
+        "U5"
+      ]
+    },
+    {
+      "id": "D12",
+      "decision": "Which shared helpers does helpers.py get?",
+      "ruling": "Stated at the gate, approved 2026-12-12. (a) tool_projects(tool) returns the declared projects of the tool as a sorted list of (name, folder) tuples: the names of [tools.<tool>].projects of tools.toml, each with the folder of [projects.<name>] of repo.toml, read with tomllib from BOOTSTRAP_VALUES, else .config/bootstrap/ (as tool_value). A missing file, a file that is not valid TOML, or a name with no [projects.<name>] stops the task with sys.exit(2). No projects gives []. (b) tracked_folders(folders) returns the folders of the list that hold at least one file that git ls-files -z --cached --others --exclude-standard lists in MISE_PROJECT_ROOT, with no part .git, .config, node_modules or vendor, in the order of the list; a git failure stops the task with the code of git. (c) glob_members(root, folder, patterns, marker) expands the patterns of a workspace in folder (relative to it; a pattern that starts with ! excludes), with the glob rules of the engine (projects.Glob: * and ? within one path part, ** across parts), keeps a match that is a folder with the file marker, drops folder itself, passes the result through tracked_folders, and returns a sorted list of POSIX paths relative to root.",
+      "rejected": "A copy of the same code in each reader.",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D13",
+      "decision": "Where are the reader files?",
+      "ruling": "Stated at the gate, approved 2026-12-12. The source is repo/tools/<tool>/tasks/workspace_<tool>.py, with a [tasks.\"_scripts/workspace_<tool>.py\"] entry, library = true, source = \"workspace_<tool>.py\". The file has the form of a Python task library (shebang, Synced from bootstrap header, the script block, # MISE description, # MISE hide=true, # MISE tools={uv=\"latest\"}), mode 755.",
+      "rejected": "One file for all languages in the mise tool.",
+      "units": [
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U6"
+      ]
+    },
+    {
+      "id": "D14",
+      "decision": "Review, execution mode and model.",
+      "ruling": "One review unit U7 covers U1 to U6, because the readers and the helpers are runnable code. Execution teams: the five reader units share one contract and one set of helpers. Model opus for each unit.",
+      "rejected": "No review unit; solo.",
+      "units": [
+        "U7",
+        "U8"
+      ]
+    },
+    {
+      "id": "D15",
+      "decision": "How does a reader import helpers.py when the engine runs it from the clone?",
+      "ruling": "The import preamble of a reader puts the folder of BOOTSTRAP_HELPERS first on sys.path when that variable is set, else the folder of its own file (in a consumer, _scripts/ holds both files). Plan 3 makes the engine set BOOTSTRAP_HELPERS to the clone folder of helpers.py. A reader does not read MISE_PROJECT_ROOT for the import.",
+      "rejected": "The task preamble with MISE_PROJECT_ROOT (a consumer before its first sync has no _scripts/).",
+      "units": [
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U6"
+      ]
+    },
+    {
+      "id": "D16",
+      "decision": "Release level.",
+      "ruling": "NONE: only shipped files of repo/, the e2e tests and the docs change (standing consent of the plan consents).",
+      "rejected": "An engine release.",
+      "units": [
+        "U9"
+      ]
+    },
+    {
+      "id": "D17",
+      "decision": "Rulings review, round 1: the open cases of the helpers and the reader contract.",
+      "ruling": "(a) G2: tracked_folders(folders, root=None) runs git in root, else in MISE_PROJECT_ROOT; glob_members and workspaces pass their root on. The __main__ block of a reader uses repo.root of the stdin JSON. (b) G3: workspaces() itself drops each candidate folder deeper than 4: the depth is the number of path parts, \".\" is 0, \"a/b/c/d\" is 4 and inside the limit, \"a/b/c/d/e\" is 5 and dropped. The callers may pass deeper folders. (c) G4: workspaces() also drops each candidate folder that tracked_folders drops (ignored, in a submodule, or with a part .git, .config, node_modules or vendor), \".\" included, before it reads a manifest. (d) G5: glob_members expands the patterns over the folder set of git, as projects.Folders does: the folders of the files that git ls-files -z --cached --others --exclude-standard lists in root, without a folder with a part .git, .config, node_modules or vendor. It never walks the file system and never follows a symlink. (e) G6: a pattern that is absolute or that has a .. part is dropped, as projects.Glob drops it; a member is always inside its workspace folder. (f) G7: a workspace declaration with no members (an empty or missing packages list of pnpm or aube, a [workspace] or [tool.uv.workspace] with no members, an empty workspace: list of pubspec.yaml, a go.work with no use) gives an entry with members []. A manifest with no workspace declaration gives no entry. (g) G8: tool_projects reads only [tools.<tool>].projects: projects is an engine key, and the values merge does not merge it (docs/design/bootstrap-config.md:594-596), so [overrides.tools.<tool>].projects is not read. A [projects.<name>] table with no folder string stops the task with sys.exit(2).",
+      "rejected": "Leave each case to the unit.",
+      "units": [
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U6"
+      ]
+    },
+    {
+      "id": "D18",
+      "decision": "Rulings review, round 1: passages that the helpers make false (G9, G10).",
+      "ruling": "U8 owns docs/design/bootstrap-config.md and docs/design/mise.md. It changes \"No synced file uses the projects.\" (bootstrap-config.md:493) and \"No synced file uses projects.\" (:595-596) to name helpers.tool_projects, and adds tool_projects, tracked_folders and glob_members to the list of the helpers.py functions (mise.md:828).",
+      "rejected": "Leave the passages stale.",
+      "units": [
+        "U8"
+      ]
+    },
+    {
+      "id": "D19",
+      "decision": "Rulings review, round 2: the remaining open cases.",
+      "ruling": "(a) G1: no hand ruff check (ruff is not installed in this repository, which has no pyproject.toml); each unit with a .py file runs mise x -- python -B -m py_compile <file> on it, and dprint (its ruff plugin) formats it through the unit gate. (b) G2: BOOTSTRAP_HELPERS is the path of the folder that holds helpers.py, not of the file. (c) G3: a pattern with a .. part, or an absolute pattern, is dropped; this wins over the path.Clean of projects.Glob, which plan 3 removes. In all other points glob_members matches projects.Glob. (d) G4: an empty YAML document (yq prints null) counts as a mapping with no keys; a key whose value is null counts as missing; a top level that is not a mapping, a list key that is not a list, an item that is not a string, and a YAML file with more than one document exit 2 with one stderr line that names the file and the key. (e) G5: a yq or mise call that fails exits 2 with one stderr line that names the command and its exit code. (f) G6: a __main__ block whose stdin is not one JSON object, or has no repo.root string, exits 2 with one stderr line. (g) G7: the go reader checks the go.work file itself with a direct git ls-files -z --cached --others --exclude-standard -- <path> call in root (no new helper); a failed git call stops the reader with the code of git, as tracked_folders does.",
+      "rejected": "Leave each case to the unit.",
+      "units": [
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U6"
+      ]
+    },
+    {
+      "id": "D20",
+      "decision": "Rulings review, round 3: the last open cases.",
+      "ruling": "(a) G1: the syntax check of a .py file is mise x -- python -c \"import ast,sys; ast.parse(open(sys.argv[1]).read())\" <file>, which writes no __pycache__; this replaces py_compile of D19 (a). (b) G2: the stderr line of a YAML file that yq cannot parse names the file and the exit code of yq; D19 (e) is for a yq or mise call that fails for each other reason, and its line names the command and its exit code. (c) G3: the library function workspaces() raises ValueError for each error of D9 (c), D19 (d) and (e), with the text of the stderr line; only the __main__ block turns a ValueError, and bad stdin (D19 f), into one stderr line and exit 2. tool_projects and tracked_folders keep sys.exit (D12, D19 g). (d) G4: in pyproject.toml and Cargo.toml, a workspace table that is not a table, a members or exclude that is not a list, or an item that is not a string raises ValueError (exit 2), the same as YAML. (e) G5: the entries come in the order of folders, and a folder given twice gives one entry (the first). (f) G6: each item of folders is normalised with posixpath.normpath (\"./a\" and \"a/\" become \"a\"); an absolute item, an item with a .. part after normpath, an item that is not a string, and a folders value that is not a list raise ValueError. (g) G7: a folder \"holds\" a file when the file is at any depth below it; \".\" holds each file of the repository, so tracked_folders drops \".\" only outside a git work tree (where git fails, D19 g). (h) G8: glob_members matches each path part with the rules of Go path.Match: *, ?, [...] classes with ^ negation and ranges, and \\ escapes; a pattern that does not compile matches nothing. It is an own matcher, not fnmatch. (i) G9: in tool_projects, a projects value that is not a list, or an item that is not a string, stops the task with sys.exit(2); a name given twice gives one tuple. (j) G10: the signature is tracked_folders(folders, root=None), as D17 (a); U1 tests it with root set and with MISE_PROJECT_ROOT. (k) G11: the D11 citation is repo/tools/mise/tools.toml:63-65. (l) G12: mise run passes the arguments after the task name to the task, as 15 landed plans use code:lint --all; no -- is needed. (m) G13: the plan gate runs code:precommit --all, because each unit commits before it.",
+      "rejected": "Leave each case to the unit.",
+      "units": [
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U6"
+      ]
+    },
+    {
+      "id": "D21",
+      "decision": "Rulings review, round 4: nested repositories and the marker file.",
+      "ruling": "(a) G3: a nested git repository that is not a submodule (git ls-files --others lists it as \"<folder>/\" with nothing below it, for example a sibling of the repo-siblings shape) is dropped as a submodule is, as gate_files drops it: it is never a candidate, a workspace root or a member. (b) G4: the marker file of a member is checked in the git file list of D17 (d), never on the file system: a member counts only when the git list has <member>/<marker>. This follows D17 (d) (no symlink is followed) and differs on purpose from os.Stat of projects.go:287, which plan 3 removes.",
+      "rejected": "An os.path check of the marker.",
+      "units": [
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U6"
+      ]
+    }
+  ],
+  "stages": {
+    "renders": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "acceptance": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "ux": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "reconcile": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    }
+  },
+  "gaps": [],
+  "overrides": [],
+  "run": {}
+}
