@@ -23,6 +23,7 @@
 
 import json
 import os
+import posixpath
 import re
 import shlex
 import subprocess
@@ -593,6 +594,248 @@ def members(repo=None):
       )
     )
   return result
+
+
+def _values_toml(name):
+  """The TOML file name (`tools.toml`, `repo.toml`) of the values folder as a
+  dict: BOOTSTRAP_VALUES, else .config/bootstrap/ of the repository. A file
+  that is missing or is not valid TOML stops the task with code 2."""
+  folder = os.environ.get("BOOTSTRAP_VALUES", "") or f"{os.environ.get('MISE_PROJECT_ROOT', '')}/.config/bootstrap"
+  path = f"{folder}/{name}"
+  try:
+    with open(path, "rb") as file:
+      return tomllib.load(file)
+  except (OSError, tomllib.TOMLDecodeError) as error:
+    print_error(f"{path} cannot be read: {error}")
+    print_warn("- run bootstrap migrate, then commit the values folder", file=sys.stderr)
+    sys.exit(2)
+
+
+def tool_projects(tool):
+  """The declared projects of the tool, as a sorted list of (name, folder)
+  tuples: each name of `[tools.<tool>].projects` of tools.toml, with the folder
+  of `[projects.<name>]` of repo.toml. Both files are read with tomllib from
+  BOOTSTRAP_VALUES, else .config/bootstrap/, as tool_value does. projects is an
+  engine key, which the values merge does not merge, so
+  `[overrides.tools.<tool>].projects` is not read. No projects gives [], and a
+  name given twice gives one tuple.
+
+  A missing file, a file that is not valid TOML, a projects value that is not a
+  list, an item that is not a string, and a name with no `[projects.<name>]`
+  table with a folder string stop the task with code 2.
+  """
+  tools = _values_toml("tools.toml")
+  repo = _values_toml("repo.toml")
+  table = tools.get("tools", {}).get(tool, {})
+  names = table.get("projects", []) if isinstance(table, dict) else []
+  if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
+    print_error(f"projects of [tools.{tool}] in tools.toml is not a list of names.")
+    sys.exit(2)
+  projects = repo.get("projects", {})
+  result = set()
+  for name in names:
+    project = projects.get(name) if isinstance(projects, dict) else None
+    folder = project.get("folder") if isinstance(project, dict) else None
+    if not isinstance(folder, str):
+      print_error(f"the project {name} of [tools.{tool}] has no [projects.{name}] table with a folder in repo.toml.")
+      sys.exit(2)
+    result.add((name, folder))
+  return sorted(result)
+
+
+# The folders that are never a project folder, a workspace root or a member: a
+# folder with one of these parts, as the walk of the engine skips them.
+_SKIPPED_PARTS = {".git", ".config", "node_modules", "vendor"}
+
+
+def _git_files(root):
+  """The files that `git ls-files -z --cached --others --exclude-standard`
+  lists in root, as POSIX paths relative to root. A nested repository (listed
+  as `<folder>/` with nothing below it) is left out. A git failure stops the
+  task with the code of git."""
+  result = subprocess.run(
+    ["git", "-C", root, "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+    check=False,
+    stdin=subprocess.DEVNULL,
+    stdout=subprocess.PIPE,
+  )
+  if result.returncode != 0:
+    print_error(f"git ls-files failed in {root} with code {result.returncode}.")
+    sys.exit(result.returncode)
+  names = result.stdout.decode("utf-8", "surrogateescape").split("\0")
+  return [name for name in names if name and not name.endswith("/")]
+
+
+def _git_folders(files):
+  """The folders that hold the files, at any depth, without "." and without a
+  folder with a part of _SKIPPED_PARTS."""
+  folders = set()
+  for name in files:
+    parts = name.split("/")
+    for i in range(1, len(parts)):
+      if parts[i - 1] in _SKIPPED_PARTS:
+        break
+      folders.add("/".join(parts[:i]))
+  return folders
+
+
+def tracked_folders(folders, root=None):
+  """The folders of the list that hold at least one file that `git ls-files -z
+  --cached --others --exclude-standard` lists in root, else in
+  MISE_PROJECT_ROOT, with no part .git, .config, node_modules or vendor, in the
+  order of the list. A folder holds a file at any depth below it, so "." holds
+  each file. A folder that git ignores, a submodule, a nested repository and a
+  folder in one of them hold no listed file, so they are dropped. A git failure
+  stops the task with the code of git.
+  """
+  root = root or os.environ.get("MISE_PROJECT_ROOT", "")
+  files = _git_files(root)
+  known = _git_folders(files)
+  if files:
+    known.add(".")
+  return [folder for folder in folders if posixpath.normpath(folder) in known]
+
+
+def _glob_part(pattern):
+  """The tokens of one path part of a glob, with the rules of Go path.Match:
+  `*`, `?`, `[...]` classes with `^` negation and ranges, and `\\` escapes.
+  None when the part does not compile."""
+  tokens = []
+  i = 0
+  n = len(pattern)
+
+  def escaped(i):
+    # One character of a class: (char, next index), or None.
+    if i >= n or pattern[i] in "-]":
+      return None
+    if pattern[i] == "\\":
+      i += 1
+      if i >= n:
+        return None
+    return pattern[i], i + 1
+
+  while i < n:
+    c = pattern[i]
+    if c == "*":
+      tokens.append(("star",))
+      i += 1
+    elif c == "?":
+      tokens.append(("any",))
+      i += 1
+    elif c == "\\":
+      if i + 1 >= n:
+        return None
+      tokens.append(("char", pattern[i + 1]))
+      i += 2
+    elif c == "[":
+      i += 1
+      negated = i < n and pattern[i] == "^"
+      if negated:
+        i += 1
+      ranges = []
+      while True:
+        if i < n and pattern[i] == "]" and ranges:
+          i += 1
+          break
+        got = escaped(i)
+        if got is None:
+          return None
+        lo, i = got
+        hi = lo
+        if i < n and pattern[i] == "-":
+          got = escaped(i + 1)
+          if got is None:
+            return None
+          hi, i = got
+        ranges.append((lo, hi))
+      tokens.append(("class", negated, ranges))
+    else:
+      tokens.append(("char", c))
+      i += 1
+  return tokens
+
+
+def _match_part(tokens, name):
+  """Whether the tokens of _glob_part match the whole path part name."""
+  if not tokens:
+    return not name
+  token = tokens[0]
+  if token[0] == "star":
+    return any(_match_part(tokens[1:], name[i:]) for i in range(len(name) + 1))
+  if not name:
+    return False
+  c = name[0]
+  if token[0] == "char":
+    ok = c == token[1]
+  elif token[0] == "any":
+    ok = True
+  else:
+    ok = any(lo <= c <= hi for lo, hi in token[2]) != token[1]
+  return ok and _match_part(tokens[1:], name[1:])
+
+
+def _glob_match(parts, names):
+  """Whether the compiled parts of a glob match the path parts names: a part
+  `**` matches zero or more path parts."""
+  if not parts:
+    return not names
+  if parts[0] == "**":
+    return any(_glob_match(parts[1:], names[i:]) for i in range(len(names) + 1))
+  if not names or not _match_part(parts[0], names[0]):
+    return False
+  return _glob_match(parts[1:], names[1:])
+
+
+def _glob(pattern, folders):
+  """The folders of the set that the glob pattern names, as projects.Glob of
+  the engine does. An empty pattern, ".", an absolute pattern, a pattern with a
+  `..` part and a pattern that does not compile name no folder."""
+  pattern = pattern.strip()
+  if pattern.startswith("./"):
+    pattern = pattern[2:]
+  if pattern.endswith("/"):
+    pattern = pattern[:-1]
+  if pattern in ("", ".") or pattern.startswith("/") or ".." in pattern.split("/"):
+    return set()
+  parts = []
+  for part in posixpath.normpath(pattern).split("/"):
+    if part == "**":
+      parts.append(part)
+      continue
+    tokens = _glob_part(part)
+    if tokens is None:
+      return set()
+    parts.append(tokens)
+  return {folder for folder in folders if _glob_match(parts, folder.split("/"))}
+
+
+def glob_members(root, folder, patterns, marker):
+  """The members of a workspace: the patterns of the workspace in folder
+  (relative to it; a pattern that starts with `!` excludes) expanded over the
+  folders of the files that `git ls-files -z --cached --others
+  --exclude-standard` lists in root, without a folder with a part .git,
+  .config, node_modules or vendor. It never walks the file system. The glob
+  rules are those of projects.Glob of the engine: `*`, `?`, `[...]` and `\\` of
+  Go path.Match within one path part, and `**` across parts; an absolute
+  pattern, a pattern with a `..` part and a pattern that does not compile match
+  nothing. A match counts only when the git list has `<match>/<marker>`; folder
+  itself is never a member. The result goes through tracked_folders and comes
+  as a sorted list of POSIX paths relative to root.
+  """
+  files = _git_files(root)
+  listed = set(files)
+  folder = posixpath.normpath(folder)
+  prefix = "" if folder == "." else f"{folder}/"
+  inside = {name[len(prefix) :] for name in _git_folders(files) if name.startswith(prefix) and name != folder}
+  include = set()
+  exclude = set()
+  for pattern in patterns:
+    if pattern.startswith("!"):
+      exclude |= _glob(pattern[1:], inside)
+    else:
+      include |= _glob(pattern, inside)
+  found = sorted(f"{prefix}{name}" for name in include - exclude if f"{prefix}{name}/{marker}" in listed)
+  return sorted(tracked_folders(found, root))
 
 
 def gate_files(gate, *args):
