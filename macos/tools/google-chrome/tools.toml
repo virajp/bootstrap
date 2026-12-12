@@ -14,5 +14,8 @@ channel = [ "", "beta", "dev", "canary" ]
 [mise.bootstrap.packages]
 "brew-cask:google-chrome<% with .config.channel %>@<% . %><% end %>" = "latest" # Google Chrome
 
-[mise.env]
-CHROME_EXECUTABLE = "<% $app := index (dict `` `Google Chrome` `beta` `Google Chrome Beta` `dev` `Google Chrome Dev` `canary` `Google Chrome Canary`) .config.channel %>${HOME}/Applications/<% $app %>.app/Contents/MacOS/<% $app %>"
+# The tool contributes its executable to the chromium feature of the mise tool.
+# The folder is the appdir of the cask package (with the overrides of
+# macos.toml), else ${HOME}/Applications.
+[contributes.mise.features.chromium.google-chrome]
+executable = '<% $key := "brew-cask:google-chrome" %><% with .config.channel %><% $key = printf "%s@%s" $key . %><% end %><% $p := index .packages $key %><% $dir := "${HOME}/Applications" %><% if test.IsKind "map" $p %><% with index $p "appdir" %><% $dir = . %><% end %><% end %><% $app := index (dict `` `Google Chrome` `beta` `Google Chrome Beta` `dev` `Google Chrome Dev` `canary` `Google Chrome Canary`) .config.channel %><% $dir %>/<% $app %>.app/Contents/MacOS/<% $app %>'

@@ -8,5 +8,8 @@ summary = "The Comet web browser of Perplexity"
 [mise.bootstrap.packages]
 "brew-cask:comet" = "latest" # Comet
 
-[mise.env]
-CHROME_EXECUTABLE = "${HOME}/Applications/Comet.app/Contents/MacOS/Comet"
+# The tool contributes its executable to the chromium feature of the mise tool.
+# The folder is the appdir of the cask package (with the overrides of
+# macos.toml), else ${HOME}/Applications.
+[contributes.mise.features.chromium.comet]
+executable = '<% $key := "brew-cask:comet" %><% $p := index .packages $key %><% $dir := "${HOME}/Applications" %><% if test.IsKind "map" $p %><% with index $p "appdir" %><% $dir = . %><% end %><% end %><% $dir %>/Comet.app/Contents/MacOS/Comet'
