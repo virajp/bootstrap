@@ -46,6 +46,30 @@ func TestWorkspaceRust(t *testing.T) {
 			want:    `[{"root": ".", "members": ["crates/a", "crates/b"]}]`,
 		},
 		{
+			name:  "nested exclude",
+			check: "workspace_rust: an exclude path drops each member at or below it (crates/** without crates/legacy)",
+			files: []string{
+				"Cargo.toml", "[workspace]\nmembers = [\"crates/**\"]\nexclude = [\"crates/legacy\"]\n",
+				"crates/a/Cargo.toml", "[package]\nname = \"a\"\n",
+				"crates/legacy/Cargo.toml", "[package]\nname = \"legacy\"\n",
+				"crates/legacy/sub/Cargo.toml", "[package]\nname = \"sub\"\n",
+				"crates/legacyx/Cargo.toml", "[package]\nname = \"legacyx\"\n",
+			},
+			folders: `["."]`,
+			want:    `[{"root": ".", "members": ["crates/a", "crates/legacyx"]}]`,
+		},
+		{
+			name:  "explicit member",
+			check: "workspace_rust: a plain members entry wins over an exclude path (crates/legacy/sub with exclude crates/legacy)",
+			files: []string{
+				"Cargo.toml", "[workspace]\nmembers = [\"crates/legacy/sub\"]\nexclude = [\"crates/legacy\"]\n",
+				"crates/legacy/Cargo.toml", "[package]\nname = \"legacy\"\n",
+				"crates/legacy/sub/Cargo.toml", "[package]\nname = \"sub\"\n",
+			},
+			folders: `["."]`,
+			want:    `[{"root": ".", "members": ["crates/legacy/sub"]}]`,
+		},
+		{
 			name:  "no marker",
 			check: "workspace_rust: a member folder with no Cargo.toml is not a member",
 			files: []string{

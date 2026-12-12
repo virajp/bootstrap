@@ -96,7 +96,7 @@
       "status": "green",
       "started": "2026-12-12T18:06:02.367Z",
       "ended": "2026-12-12T18:11:25.527Z",
-      "commit": "6f4a1db",
+      "commit": "da3bc44",
       "rounds": 3
     },
     {
@@ -625,6 +625,15 @@
       "rejected": "B: one import line for all tasks (a later plan); C: the task preamble in the readers, with a temporary _scripts/ folder from the plan 3 engine; leave CLAUDE.md as is",
       "units": [
         "U8"
+      ]
+    },
+    {
+      "id": "D26",
+      "decision": "Q5: Must the rust reader copy Cargo's rule that a member a plain (not glob) members entry names wins over an exclude path (is_excluded returns !explicit_member && excluded)? (asked by U4)",
+      "ruling": "User, 2026-12-13: Yes, copy Cargo's rule. A member at or below a plain members path stays a member even when an exclude path covers it; exclude entries are literal paths that cover every member at or below them (D9 d).",
+      "rejected": "An exclude path always wins",
+      "units": [
+        "U4"
       ]
     }
   ],

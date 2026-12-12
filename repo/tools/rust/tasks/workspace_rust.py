@@ -12,10 +12,11 @@
 # The workspace reader of the rust tool. workspaces(root, folders) gives, for
 # each candidate folder with a Cargo.toml that has a [workspace] table, one
 # entry {"root": <folder>, "members": [<member folder>...]}: the members are
-# the folders that the members globs name, without the exclude items, that hold
-# a Cargo.toml in the git file list. Run as a script, it reads one JSON object
-# on stdin ({"tool", "values", "repo": {"root", ...}, "folders": [...]}) and
-# prints {"workspaces": [...]} on stdout.
+# the folders that the members globs name and that hold a Cargo.toml in the git
+# file list, without a folder at or below an exclude path (a folder at or below
+# a plain members entry stays). Run as a script, it reads one JSON object on
+# stdin ({"tool", "values", "repo": {"root", ...}, "folders": [...]}) and prints
+# {"workspaces": [...]} on stdout.
 
 import json
 import os
@@ -58,6 +59,26 @@ def _strings(table, key, name):
   return value
 
 
+def _paths(items):
+  """The items as normalised paths relative to the workspace folder. Cargo
+  reads each exclude item as a path, not a glob; an absolute item and an item
+  with a .. part name no folder inside the workspace."""
+  result = []
+  for item in items:
+    if item.startswith("/") or ".." in item.split("/"):
+      continue
+    result.append(posixpath.normpath(item))
+  return result
+
+
+def _below(member, paths):
+  """True when member (relative to the workspace folder) is one of paths or
+  sits below one. Cargo drops each package at or below an exclude path, unless
+  it is at or below a plain (not glob) members entry: the explicit member wins,
+  as is_excluded of Cargo does."""
+  return any(path == "." or member == path or member.startswith(f"{path}/") for path in paths)
+
+
 def workspaces(root, folders):
   """The cargo workspaces of the candidate folders (POSIX paths relative to
   root, "." is root), as a list of {"root": <folder>, "members": [...]}, in the
@@ -80,8 +101,17 @@ def workspaces(root, folders):
     table = data["workspace"]
     if not isinstance(table, dict):
       raise ValueError(f"{name}: workspace is not a table.")
-    patterns = _strings(table, "members", name) + [f"!{item}" for item in _strings(table, "exclude", name)]
-    result.append({"root": folder, "members": helpers.glob_members(root, folder, patterns, MARKER)})
+    patterns = _strings(table, "members", name)
+    members = helpers.glob_members(root, folder, patterns, MARKER)
+    excludes = _paths(_strings(table, "exclude", name))
+    explicit = _paths(item for item in patterns if not any(char in item for char in "*?["))
+    prefix = "" if folder == "." else f"{folder}/"
+    members = [
+      member
+      for member in members
+      if _below(member[len(prefix) :], explicit) or not _below(member[len(prefix) :], excludes)
+    ]
+    result.append({"root": folder, "members": members})
   return result
 
 
