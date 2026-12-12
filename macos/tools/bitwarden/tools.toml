@@ -1,8 +1,39 @@
-# The bitwarden tool: Bitwarden, the password manager.
+# The bitwarden tool: Bitwarden, the password manager. The value build is the
+# build that is on the Mac: cask (the .dmg build of Homebrew) or app-store.
+# It contributes to the ssh-agent feature of the mise tool: the agent socket of
+# the build and the signing program ~/.local/bin/bitwarden-ssh-sign, a wrapper
+# that runs ssh-keygen with that socket, because Bitwarden ships no signing
+# program. The agent is the setting Settings > App settings > Enable SSH agent
+# of the app; scripts/default-ssh-agent examines the socket at each sync when
+# bitwarden is the ssh-agent pick.
 
 category = "passwords"
+depends = [ "ssh", "git" ]
 description = "Bitwarden, the password manager"
 summary = "Bitwarden, the password manager"
 
+# The build that is on the Mac.
+[defaults]
+build = "cask"
+
+[choices]
+build = [ "cask", "app-store" ]
+
 [mise.bootstrap.packages]
-"brew-cask:bitwarden" = "latest" # Password manager
+"<% if eq .config.build `app-store` %>mas:1352778147<% else %>brew-cask:bitwarden<% end %>" = "latest" # Password manager
+
+# The ssh-agent feature: the agent socket of the build and the signing program
+# of git.
+[contributes.mise.features.ssh-agent.bitwarden]
+sign_program = "<% .env.HOME %>/.local/bin/bitwarden-ssh-sign"
+socket = "<% if eq .config.build `app-store` %>~/Library/Containers/com.bitwarden.desktop/Data/.bitwarden-ssh-agent.sock<% else %>~/.bitwarden-ssh-agent.sock<% end %>"
+
+# The line of the bitwarden tool in the Claude skill of git.
+[contributes.git.skill.lines]
+bitwarden = "Bitwarden: its SSH agent holds the keys, and ~/.local/bin/bitwarden-ssh-sign signs."
+
+# The files of the tool, below files/.
+[files.".local/bin/bitwarden-ssh-sign"]
+mode = "template"
+perm = "755"
+source = ".local/bin/bitwarden-ssh-sign.tmpl"
