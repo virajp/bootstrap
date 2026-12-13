@@ -1,0 +1,55 @@
+The refactor itself looks correct. Dropping `_tracked` from `glob_members` changes no result: every member is `prefix + name`, where `name` already comes from `_git_folders(files)` over the same git list. Git paths are already normalised and never come out as ".", so the removed filter could never drop anything. Gap G1 records that this differs from the plan. Most findings below are things left over from round 2 or older problems in the code this change touches, not problems the commit adds.
+
+```json
+[
+  {
+    "file": "repo/tools/mise/tasks/helpers.py",
+    "line": 827,
+    "summary": "The extra git scans that round 2 found are still there. glob_members still runs its own `_git_files(root)`, and each reader's workspaces() first calls tracked_folders (one scan) and then glob_members once for each workspace. So one reader call still runs 1 + W full `git ls-files --cached --others` scans. This happens in pnpm, aube, flutter, go, python and rust. Fix: list the files once in workspaces() and pass the list to a variant of tracked_folders and glob_members that takes the list.",
+    "failure_scenario": "A large monorepo with 4 workspace roots: one reader call runs 5 full untracked-file scans, which can each take seconds, and the engine runs six readers.",
+    "severity": "pre_existing"
+  },
+  {
+    "file": "repo/tools/mise/tasks/helpers.py",
+    "line": 832,
+    "summary": "A pattern with a leading `!` always becomes an exclude, for every reader. Cargo `members`, flutter `workspace:` and go.work `use` entries have no `!` syntax, but rust (workspace_rust.py:104), flutter (workspace_flutter.py:111) and go (workspace_go.py:130) all pass their entries straight to glob_members. Fix: give glob_members a flag that turns off `!` (true only for pnpm/aube), or move the exclude split into the pnpm and aube readers.",
+    "failure_scenario": "Cargo.toml has members = [\"crates/*\", \"!crates/a\"]. Cargo reads `!crates/a` as a literal path, but the reader removes crates/a from the members, so the reader's list differs from Cargo's.",
+    "severity": "pre_existing"
+  },
+  {
+    "file": "repo/tools/go/tasks/workspace_go.py",
+    "line": 130,
+    "summary": "A go.work `use .` entry never yields the root module, and a literal `use` path with glob characters is read as a glob. glob_members returns nothing for \".\" or an empty pattern, and never counts `folder` itself as a member. It also reads `*`, `?` and `[` in a go.work `use` path as glob syntax, while Go treats the path literally. Fix: if the docs say the workspace root is never a member, state that for go; otherwise map `use .` to the folder when go.mod is listed there, and escape the glob characters of literal go.work paths.",
+    "failure_scenario": "go.work has `use .` and `use ./tools`, and go.mod is at the root. The reader returns only [\"tools\"], although Go builds the root module as part of the workspace.",
+    "severity": "pre_existing"
+  },
+  {
+    "file": "docs/plans/2026-12-12-workspace-readers/index.json",
+    "line": 666,
+    "summary": "Only one of the round-2 code-review findings is recorded. The round-2 log (U7-2-code-review.log) has 7 findings, but this range fixes only #5 (the stale docstring and the no-op `_tracked`), and the only new gap is G1 for that one. The open findings have no gap or override row: the header exit-code clauses that disagree, a missing git binary ending in a traceback, a relative `root` with yq `cwd=root`, the repeated scans, `!` in Cargo members, and the overwritten unit commits. Fix: fix them, or record each one as a gap or override before U7 closes.",
+    "failure_scenario": "U7 is later marked green and the folder is archived. The open round-2 findings are lost, because nothing in index.json points to them.",
+    "severity": "nit"
+  },
+  {
+    "file": "docs/plans/2026-12-12-workspace-readers/01-helpers.md",
+    "line": 45,
+    "summary": "The plan text no longer matches the code. The unit file (and the copy of the D12 ruling in the other unit files) still says glob_members passes its result through `tracked_folders`, but the code no longer does. Gap G1 records this, but the ruling text that later units and reviewers read is unchanged. Fix: change the D12 (c) clause to say the members come from the one git list, or add a note that points to G1.",
+    "failure_scenario": "A later reviewer or the docs unit (U8) checks glob_members against D12 (c), expects a tracked_folders call, and reports a missing filter or writes it into docs/sync.",
+    "severity": "nit"
+  },
+  {
+    "file": "docs/plans/2026-12-12-workspace-readers/engine/U7-2-security-review.log",
+    "line": 1,
+    "summary": "The round-2 security log states a different scope than the review row. Its title says `84ae4c8..HEAD`, but index.json records the U7 round-2 range as daeee33..40e988a. Fix: write the recorded range in the log title, or record the range that was actually reviewed in index.json.",
+    "failure_scenario": "Someone checking the audit trail cannot tell whether the security review covered the round-2 range or the whole branch.",
+    "severity": "nit"
+  },
+  {
+    "file": "repo/tools/mise/tasks/helpers.py",
+    "line": 838,
+    "summary": "A small leftover from the refactor: the result goes into `found` and is returned on the next line. Fix: `return sorted(...)` directly.",
+    "failure_scenario": "No runtime effect; it is only a needless local variable left by the change.",
+    "severity": "nit"
+  }
+]
+```

@@ -1,0 +1,72 @@
+[
+  {
+    "file": "repo/tools/pnpm/tasks/workspace_pnpm.py",
+    "line": 61,
+    "summary": "The pnpm and aube readers can fail to find yq when they are not started from the repository. `_read_yaml` runs `helpers.tool(\"yq\", ...)` (`mise x -- yq`) with no `cwd`, so mise looks up yq in the config of whatever folder the process is in. The flutter reader passes `cwd=root` to the same call; the aube copy at repo/tools/aube/tasks/workspace_aube.py:61 has the same gap. Fix: pass `cwd=root` to `helpers.tool` in both readers, as workspace_flutter.py does.",
+    "failure_scenario": "The engine (plan 3) or a task runs `workspace_pnpm.py` with `repo.root=/path/consumer` from another folder, such as the clone or `mise run --cd` from elsewhere. `mise x -- yq` there does not get the consumer's `[mise.tools.yq]` for dev/ci, so yq is missing or is the wrong one. `_read_yaml` raises 'mise x -- yq -o json failed' and the reader exits 2 for every repository with a pnpm-workspace.yaml.",
+    "severity": "important"
+  },
+  {
+    "file": "repo/tools/rust/tasks/workspace_rust.py",
+    "line": 79,
+    "summary": "The rust reader lists crates that Cargo itself leaves out of the workspace. Cargo's `[workspace].exclude` holds paths and drops every package at or below an excluded path. The reader turns each item into an exact-folder `!pattern` for glob_members, so only that one folder is removed. Fix: drop each member that equals an exclude item or sits below one (a prefix match on path parts), and do not reuse the glob-exclude path.",
+    "failure_scenario": "Cargo.toml has `[workspace] members = [\"crates/**\"]` and `exclude = [\"crates/legacy\"]`, and there is a tracked `crates/legacy/sub/Cargo.toml`. Cargo leaves out crates/legacy/sub, but the reader returns `crates/legacy/sub` as a member, so a later task sees a wrong member.",
+    "severity": "important"
+  },
+  {
+    "file": "repo/tools/pnpm/tasks/workspace_pnpm.py",
+    "line": 113,
+    "summary": "Most readers decide that a manifest exists by checking the disk, not the git file list. pnpm, aube, python (`_workspace`, line ~71), rust (line ~66) and flutter (line ~103) use `os.path.isfile`, which follows symlinks and accepts a gitignored file. The go reader checks the git list with `_listed`, and D17(d)/D21(b) say the readers never follow a symlink and use the git list. Fix: check `<folder>/<manifest>` in the git list (`_git_files` or a `_listed`-style call) before reading it, in every reader.",
+    "failure_scenario": "A tracked folder holds a gitignored, generated `Cargo.toml`, or a `pyproject.toml` that is a symlink to a file outside the repository. The reader reads it and returns a workspace entry, where the git-list rule (as the go reader applies it) would return nothing.",
+    "severity": "important"
+  },
+  {
+    "file": "repo/tools/flutter/tasks/workspace_flutter.py",
+    "line": 121,
+    "summary": "The flutter reader crashes on stdin that is not valid UTF-8. `main` catches only `json.JSONDecodeError`, but `sys.stdin.read()` raises `UnicodeDecodeError` for such bytes. The python reader catches it, and the pnpm, aube and rust readers catch `ValueError`, which covers it. Fix: also catch `UnicodeDecodeError` (or `ValueError`) around the stdin read.",
+    "failure_scenario": "Bytes that are not UTF-8 arrive on stdin. Python prints a traceback and exits 1, not the one stderr line and exit 2 that D19(f) asks for.",
+    "severity": "nit"
+  },
+  {
+    "file": "repo/tools/mise/tasks/helpers.py",
+    "line": 663,
+    "summary": "A reader that fails in git does not follow its own stated error contract. `_git_files` exits with git's code (128 outside a repository), and a missing `git` raises an uncaught `FileNotFoundError` (traceback, exit 1). Each reader's header says 'exit 2 with one stderr line on an error'. The go reader's `_listed` behaves the same way. Fix: make the header comments say a git failure exits with git's code (as D19 g rules), or map it to exit 2. Also catch `OSError` from `subprocess.run`.",
+    "failure_scenario": "The engine runs a reader with a `repo.root` that is not a git work tree. The reader exits 128, while the documented contract says 2, so a caller that treats only 2 as a reader error misreads it.",
+    "severity": "nit"
+  },
+  {
+    "file": "repo/tools/mise/tasks/helpers.py",
+    "line": 831,
+    "summary": "The readers run the same `git ls-files` scan many times. `glob_members` runs `_git_files(root)` and then `tracked_folders(found, root)`, which runs it again. Each reader's `workspaces()` also calls `tracked_folders` first, so a run with W workspaces makes 1 + 2W full scans (the go reader adds one `_listed` call per candidate). Fix: list the files once for each `workspaces()` call and pass them to `tracked_folders` and `glob_members`. The final `tracked_folders` filter in `glob_members` is redundant anyway, because `found` already comes from the same list.",
+    "failure_scenario": "In a large monorepo with many untracked or ignored folders, each `--others --exclude-standard` scan takes seconds. A root with 4 candidate workspaces runs 9 scans for each reader call.",
+    "severity": "nit"
+  },
+  {
+    "file": "repo/tools/go/tasks/workspace_go.py",
+    "line": 130,
+    "summary": "Literal paths are matched as globs. go.work `use` directives and pub `workspace:` entries (flutter) name folders, but both readers pass them to `glob_members`. A folder name that contains `*`, `?`, `[` or `\\\\` is then read as a pattern, or does not compile and matches nothing. Fix: for these two readers, escape glob characters in each path before calling `glob_members`, or match the normalised path directly.",
+    "failure_scenario": "go.work has `use ./mods/[legacy]`. The reader treats `[legacy]` as a character class, so the module mods/[legacy] is not reported as a member (and mods/l would match instead).",
+    "severity": "nit"
+  },
+  {
+    "file": "repo/tools/pnpm/tools.toml",
+    "line": 49,
+    "summary": "The six tools.toml files gain a task file and a new top-level key with no doc changes. pnpm, aube, python, rust, flutter and go each gain a `_scripts/workspace_<tool>.py` task file and a `workspace_reader` key. No `docs/sync/tools/<tool>.md` and no `docs/design/tools.md` changes in the range (U8 of the plan has not run). Fix: land the docs unit with these changes, or before main.",
+    "failure_scenario": "Rule broken (CLAUDE.md, 'Change a shared file' step 2): 'If the change adds, removes or changes a file, a mise tool, a task, a hook, a seed or a value of the tool, change `docs/sync/tools/<tool>.md` too'. Also 'Each rule of the sync has one place in `docs/design/`': `workspace_reader` is not documented anywhere in docs/design.",
+    "severity": "nit"
+  },
+  {
+    "file": "repo/tools/mise/tasks/helpers.py",
+    "line": 614,
+    "summary": "CLAUDE.md's description of helpers.py is now incomplete. The new public helpers `tool_projects`, `tracked_folders` and `glob_members` are not in its helpers.py list, and the new e2e cases (TestWorkspaceHelpers, TestWorkspace*) are not in its 'Tests' list for `e2e/repo/tasks`. Fix: add them to the 'Task scripts' list of helpers.py and to the 'Tests' list.",
+    "failure_scenario": "Rule broken (CLAUDE.md 'Task scripts'): the `helpers.py` bullet lists the library's functions ('the print functions ..., `bootstrap_get`, `tool_value`, `members`, `gate_files`, ...'), and the new public functions are missing from it.",
+    "severity": "nit"
+  },
+  {
+    "file": "repo/tools/pnpm/tasks/workspace_pnpm.py",
+    "line": 32,
+    "summary": "The reader files do not use the import preamble that CLAUDE.md requires. Each one imports helpers with `sys.path.insert(0, os.environ.get(\"BOOTSTRAP_HELPERS\") or os.path.dirname(...))`. Plan D15 rules this on purpose, but CLAUDE.md is not updated to allow the exception. The same applies to all six reader files. Fix: add the reader exception (BOOTSTRAP_HELPERS, else the file's own folder) to CLAUDE.md 'Python tasks'.",
+    "failure_scenario": "Rule broken (CLAUDE.md, 'Python tasks'): 'A task imports the libraries with this preamble, before the first import of a library: ... sys.path.insert(0, f\"{os.environ['MISE_PROJECT_ROOT']}/.config/mise/tasks/_scripts\")'.",
+    "severity": "nit"
+  }
+]
