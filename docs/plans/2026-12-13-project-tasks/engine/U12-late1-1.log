@@ -1,0 +1,24 @@
+# Security review: branch project-tasks (7fd962c..HEAD)
+
+No findings.
+
+I found no high-confidence vulnerability that this branch introduces. I only read the code and edited nothing. The diff covered `7fd962c..HEAD`, minus docs, plans, e2e and `*_test.go` files.
+
+**Command injection**
+- Every new subprocess call uses a list of arguments. None uses `shell=True`, `os.system`, `eval`/`exec`, or `bash -c`/`sh -c` with interpolated text. This covers `run_tool` in `repo/tools/mise/tasks/helpers.py`, `runReader` in `cli/internal/projects/readers.go`, and the setup, lint, format and test tasks.
+- The gates that pass file lists still take their files only from `gate_files`, which drops names that start with `-` or contain a line break. Each path is then rewritten relative to its run folder with a `./` prefix and sent through `xargs -0` or stdin. I checked ktlint, swiftlint, swift-format, dart, detekt, ruff and pyrefly. Config paths are absolute.
+- The new lockfile gates (`code-lint-node.py`, `code-lint-cargo.py`, `code-lint-pub.py`) use fixed argument lists and vary only `cwd`.
+- The engine runs each workspace reader from the clone as `exec.Command(prefix..., path)`. The reader path comes from the catalog's `workspace_reader` entry, not from the consumer. The consumer data reaches the reader only as JSON on stdin.
+
+**Path traversal and symlinks**
+- `tool_projects` now refuses a declared folder that is absolute or has a `..` part after `posixpath.normpath`.
+- The Go side checks every root and member a reader prints with `parseReader` and `CleanFolder`, which reject empty, absolute and `..` paths.
+- The Python readers (for example `workspace_go.py`) check their candidate folders with `_folders`. They take members only through `glob_members`, which matches against the `git ls-files` list and refuses absolute and `..` patterns. So a `use ../outside` line in `go.work` cannot name a folder outside the repository.
+- `project_folders` matches manifest names against the git file list, not the file system. Git does not list files through a symlinked folder, so a declared folder that is a symlink pointing outside the repo never gets a manifest and is skipped.
+
+**Unsafe parsing**
+- No YAML, pickle or eval. The tasks read `pubspec.yaml` only with regular expressions, read TOML with `tomllib`, and read JSON with `json`/`encoding/json`.
+
+**Arbitrary code from a hostile repo**
+- Running `./gradlew`, `pod install` and similar tools in project folders runs code from the repository. When no projects are declared, the fallback scan also finds nested `gradlew` files down to 4 levels.
+- I did not count this as a new boundary. `mise run setup` on a hostile repo already runs code that repo controls (its `gradlew`, its mise config, the package manager's lifecycle scripts), and it did so before this branch.
