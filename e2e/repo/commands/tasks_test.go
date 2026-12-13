@@ -401,8 +401,9 @@ func TestSetupAI(t *testing.T) {
 		}})
 }
 
-// setup passes --upgrade to setup:ai (D39): the case runs the synced task
-// file of setup, a plain run, then a run with --upgrade. A PATH shim for
+// setup runs setup:ai in each run, and passes --upgrade to it only with
+// --upgrade (D39, D8): the case runs the synced task file of setup, a plain
+// run, then a run with --upgrade. A PATH shim for
 // mise logs each `mise run` to runs<n> and does nothing else.
 func TestSetupUpgrade(t *testing.T) {
 	const setupMise = "#!/usr/bin/env bash\n[[ $1 != run ]] || printf '%s\\n' \"$*\" >> \"$SETUP_RUNS\"\n"
@@ -412,7 +413,7 @@ func TestSetupUpgrade(t *testing.T) {
 		env = prependPath(env, filepath.Join(c.Dir, "setup", "bin"))
 		return run{dir: c.Consumer, env: env}.do(c, c.Path(tasksPath+"/setup/_default.py"))
 	}
-	rc.Run(t, rc.Spec{Name: "setup: --upgrade passes --upgrade to setup:ai", Values: aiValues,
+	rc.Run(t, rc.Spec{Name: "setup: setup:ai in each run, --upgrade only with --upgrade", Values: aiValues,
 		Call: synced(func(c *rc.Case) int {
 			writeScript(c, filepath.Join(c.Dir, "setup", "bin", "mise"), setupMise)
 			if code := setupRun(c, 1, false); code != 0 {
@@ -423,8 +424,7 @@ func TestSetupUpgrade(t *testing.T) {
 		Message: "Setup complete!",
 		Check: func(c *rc.Case) {
 			c.CheckThat("setup: the synced setup:ai is there", isExec(c.Path(tasksPath+"/setup/ai.py")))
-			c.CheckThat("setup: a plain run does not run setup:ai (D4)",
-				!strings.Contains(harness.ReadFile(runs(c, 1)), "run setup:ai"))
+			c.CheckThat("setup: a plain run runs setup:ai without --upgrade (D8)", fileHasLine(runs(c, 1), "run setup:ai"))
 			c.CheckThat("setup: --upgrade runs setup:ai --upgrade (D39)", fileHasLine(runs(c, 2), "run setup:ai --upgrade"))
 		}})
 }
