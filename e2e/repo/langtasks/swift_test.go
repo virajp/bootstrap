@@ -255,8 +255,8 @@ func TestSwiftGates(t *testing.T) {
 		swiftCheck(t, "swiftlint: a file inside a run folder (also a Flutter ios/), not a file outside each one",
 			got, log, 0, harness.Lines("Linting with SwiftLint ...", "in mobile/ios ...", "in pkg ..."), c,
 			harness.Lines(
-				"mobile/ios: swiftlint lint --strict --quiet --config "+config+" Runner/C.swift",
-				"pkg: swiftlint lint --strict --quiet --config "+config+" Package.swift Sources/A.swift",
+				"mobile/ios: swiftlint lint --strict --quiet --config "+config+" ./Runner/C.swift",
+				"pkg: swiftlint lint --strict --quiet --config "+config+" ./Package.swift ./Sources/A.swift",
 			))
 	})
 
@@ -269,7 +269,7 @@ func TestSwiftGates(t *testing.T) {
 			harness.Lines("Linting with SwiftLint ...", "in pkg ...",
 				"[ERROR] swiftlint lint failed in pkg with exit code 1."), c,
 			harness.Lines("pkg: swiftlint lint --strict --quiet --config "+filepath.Join(c.Root, ".config",
-				"swiftlint.yml")+" Sources/A.swift"))
+				"swiftlint.yml")+" ./Sources/A.swift"))
 	})
 
 	t.Run("swiftlint outside", func(t *testing.T) {
@@ -292,6 +292,24 @@ func TestSwiftGates(t *testing.T) {
 		})
 	}
 
+	t.Run("leading dash", func(t *testing.T) {
+		t.Parallel()
+		c := NewConsumer(t, []string{"swift"}, append(files, "pkg/--x.swift", "let x = 1\n")...)
+		c.Fake("swift", "swiftlint")
+		lint, lintLog := c.Run("code:lint:80-swiftlint", "NO_COLOR=1", "usage_files=pkg/--x.swift")
+		format, formatLog := c.Run("code:format:50-swift-format", "NO_COLOR=1", "usage_files=pkg/--x.swift")
+		lintConfig := filepath.Join(c.Root, ".config", "swiftlint.yml")
+		formatConfig := filepath.Join(c.Root, ".config", "swift-format.json")
+		want := harness.Lines(
+			"pkg: swiftlint lint --strict --quiet --config "+lintConfig+" ./--x.swift",
+			".: swift format --version",
+			"pkg: swift format lint --strict --parallel --configuration "+formatConfig+" ./--x.swift",
+		)
+		harness.Check(t, "swift: the gates give a file of the run folder as ./<path>, so a name that starts with - is no option",
+			lint == 0 && format == 0 && c.CallLines() == want,
+			fmt.Sprintf("exit %d, %d\n%s%s--- calls\n%s--- want\n%s", lint, format, lintLog, formatLog, c.CallLines(), want))
+	})
+
 	for _, fix := range []bool{false, true} {
 		name := "swift-format check"
 		header := "Checking the format with swift-format ..."
@@ -311,8 +329,8 @@ func TestSwiftGates(t *testing.T) {
 			swiftCheck(t, name+": a file inside a run folder, not a file outside each one", got, log, 0,
 				harness.Lines(header, "in mobile/ios ...", "in pkg ..."), c, harness.Lines(
 					".: swift format --version",
-					"mobile/ios: "+command+config+" Runner/C.swift",
-					"pkg: "+command+config+" Package.swift Sources/A.swift",
+					"mobile/ios: "+command+config+" ./Runner/C.swift",
+					"pkg: "+command+config+" ./Package.swift ./Sources/A.swift",
 				))
 		})
 	}

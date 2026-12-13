@@ -34,7 +34,9 @@ os.chdir(root)
 # code:lint passes its flags and files to each code:lint:* task. The list
 # comes from gate_files (the # FILES header above). Each file goes to the
 # nearest run folder of the swift tool; a file outside each run folder is not
-# checked. No file: nothing to do.
+# checked. Each path relative to its run folder starts with ./, so the tool
+# never reads a file name that starts with - as an option. No file: nothing to
+# do.
 args = [f"--{flag}" for flag in ("all", "debug", "fix") if os.environ.get(f"usage_{flag}") == "true"]
 listing = helpers.gate_files(__file__, *args, *helpers.usage_files())
 try:
@@ -47,7 +49,7 @@ try:
     for file in files:
       folder = helpers.project_of(file, folders)
       if folder is not None:
-        groups.setdefault(folder, []).append(file if folder == "." else file[len(folder) + 1 :])
+        groups.setdefault(folder, []).append("./" + (file if folder == "." else file[len(folder) + 1 :]))
       elif os.environ.get("usage_debug") == "true":
         print(f"drop {file}: outside each run folder", file=sys.stderr, flush=True)
   if not groups:
