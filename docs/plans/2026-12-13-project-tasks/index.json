@@ -143,7 +143,7 @@
       "status": "green",
       "started": "2026-12-13T08:46:12.919Z",
       "ended": "2026-12-13T13:15:38.217Z",
-      "commit": "",
+      "commit": "e51163b",
       "rounds": 2,
       "id": "U4",
       "title": "The node, pnpm and aube tasks",

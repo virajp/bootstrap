@@ -8,10 +8,10 @@
 # MISE description="Fail when a uv.lock does not agree with its pyproject.toml"
 # MISE hide=true
 # MISE tools={uv="latest"}
-# USAGE flag "--all" help="lint every file of the repository, not only the uncommitted files"
-# USAGE flag "--debug" help="accepted for the code:lint contract"
-# USAGE flag "--fix" help="accepted for the code:lint contract; run mise run setup:deps:50-python --upgrade to write the lockfile"
-# USAGE arg "[files]" var=#true help="the files to lint; only a pyproject.toml or a uv.lock selects its project; the default is the uncommitted files"
+# USAGE flag "--all" help="check every file of the repository"
+# USAGE flag "--debug" help="print each file that the gate drops, on stderr"
+# USAGE flag "--fix" help="fix the problems that the tool can fix"
+# USAGE arg "[files]" var=#true help="the files to check"
 # FILES include="pyproject.toml uv.lock"
 
 import os
@@ -21,12 +21,14 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, f"{os.environ['MISE_PROJECT_ROOT']}/.config/mise/tasks/_scripts")
 import helpers  # noqa: E402
 
+root = os.environ["MISE_PROJECT_ROOT"]
+
 # Shipped with the python tool. When the mise config does not declare uv, the task
 # does not apply and prints nothing. gate_tool stops the task when uv is
 # declared but missing.
 if not helpers.gate_tool("uv", "uv"):
   sys.exit(0)
-os.chdir(os.environ["MISE_PROJECT_ROOT"])
+os.chdir(root)
 
 # code:lint passes its flags and files to each code:lint:* task. The list
 # comes from gate_files (the # FILES header above). An empty list: nothing
@@ -37,25 +39,36 @@ try:
   if os.path.getsize(listing) == 0:
     sys.exit(0)
 
-  # A pyproject.toml or a uv.lock of the list selects its project, when the
-  # project has both files. No project: nothing to do.
+  # Each file of the list selects the nearest run folder of the python tool
+  # that holds it (a declared project, the workspace root of a member, or a
+  # folder with a pyproject.toml), when that folder has a uv.lock. A file
+  # outside each run folder is not checked; with --debug, it gives one drop
+  # line on stderr. No folder: nothing to do. uv lock
+  # --check only reports, so --fix changes nothing: mise run
+  # setup:deps:50-python --upgrade writes the lockfile.
   with open(listing, encoding="utf-8", errors="surrogateescape") as f:
     files = f.read().split("\n")[:-1]
+  folders, warnings = helpers.project_folders("python", ("pyproject.toml",), reader="workspace_python")
+  debug = os.environ.get("usage_debug") == "true"
   projects = []
   for file in files:
-    folder = os.path.dirname(file) or "."
-    if not (os.path.isfile(f"{folder}/uv.lock") and os.path.isfile(f"{folder}/pyproject.toml")):
+    folder = helpers.project_of(file, folders)
+    if folder is None and debug:
+      print(f"drop {file}: outside each run folder", file=sys.stderr, flush=True)
+    if folder is None or folder in projects or not os.path.isfile(os.path.join(root, folder, "uv.lock")):
       continue
-    if folder not in projects:
-      projects.append(folder)
+    projects.append(folder)
   if not projects:
     sys.exit(0)
 
-  helpers.print_header("Checking the uv lockfiles ...")
-  for folder in projects:
-    helpers.print_subheader(f"Checking {folder}/uv.lock ...")
-    result = helpers.tool("uv", "lock", "--check", "--directory", folder)
-    if result.returncode != 0:
-      sys.exit(result.returncode)
+  helpers.print_header("Linting with uv ...")
+  for warning in warnings:
+    helpers.print_warn(warning)
+  for folder in sorted(projects):
+    where = "the root" if folder == "." else folder
+    helpers.print_subheader(f"Checking the uv.lock in {where} ...")
+    code = helpers.run_tool("uv", "lock", "--check", cwd=os.path.join(root, folder))
+    if code != 0:
+      sys.exit(code)
 finally:
   os.remove(listing)

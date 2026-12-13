@@ -5,10 +5,10 @@
 # requires-python = ">=3.11"
 # dependencies = []
 # ///
-# MISE description="Install the Python dependencies; --upgrade also upgrades them"
+# MISE description="Install the Python dependencies; --upgrade also upgrades them within their ranges"
 # MISE hide=true
 # MISE tools={uv="latest"}
-# USAGE flag "--upgrade" help="also upgrade the dependencies to their latest versions"
+# USAGE flag "--upgrade" help="also upgrade the dependencies to the newest versions that their ranges allow"
 
 import os
 import sys
@@ -19,17 +19,42 @@ import helpers  # noqa: E402
 
 root = os.environ["MISE_PROJECT_ROOT"]
 
-# Shipped with the python tool. Without a pyproject.toml, this is not a Python
-# project, so the task does not apply and prints nothing.
-if not os.path.isfile(f"{root}/pyproject.toml"):
+# Shipped with the python tool. The run folders are the declared projects of
+# the python tool, else each folder with a pyproject.toml; a member of a uv
+# workspace is replaced by its workspace root. Without a run folder, this is
+# not a Python project, so the task does not apply and prints nothing.
+folders, warnings = helpers.project_folders("python", ("pyproject.toml",), reader="workspace_python")
+if not folders:
+  sys.exit(0)
+# gate_tool stops the task with code 1 when uv is declared but missing.
+if not helpers.gate_tool("uv", "uv"):
   sys.exit(0)
 
-if os.environ.get("usage_upgrade") == "true":
-  helpers.print_header("Upgrading Python dependencies ...")
-  result = helpers.tool("uv", "sync", "--directory", root, "--upgrade")
+upgrade = os.environ.get("usage_upgrade") == "true"
+if upgrade:
+  helpers.print_header("Upgrading the Python dependencies ...")
+  # --upgrade writes the newest versions that the ranges of pyproject.toml
+  # allow into uv.lock.
+  command = ("uv", "sync", "--upgrade")
 else:
-  helpers.print_header("Installing Python dependencies ...")
-  # `--locked` installs from uv.lock and fails, rather than rewriting it, when
+  helpers.print_header("Installing the Python dependencies ...")
+  # --locked installs from uv.lock and fails, rather than rewriting it, when
   # the lockfile no longer matches pyproject.toml.
-  result = helpers.tool("uv", "sync", "--directory", root, "--locked")
-sys.exit(result.returncode)
+  command = ("uv", "sync", "--locked")
+for warning in warnings:
+  helpers.print_warn(warning)
+
+report = ("uv", "tree", "--outdated", "--depth", "1")
+for folder in folders:
+  where = "the root" if folder == "." else folder
+  cwd = os.path.join(root, folder)
+  helpers.print_subheader(f"in {where} ...")
+  code = helpers.run_tool(*command, cwd=cwd)
+  if code != 0:
+    sys.exit(code)
+  # The report of the outdated dependencies is a warning only: it never stops
+  # the task and never changes its exit code.
+  helpers.print_subheader(f"Checking for outdated Python dependencies in {where} ...")
+  result = helpers.tool(*report, cwd=cwd)
+  if result.returncode != 0:
+    helpers.print_warn(f"{' '.join(report)} failed in {where} with exit code {result.returncode}.")
