@@ -25,6 +25,14 @@
 - Ask the user before you add a dependency: name it and what it is for.
 - For a merge conflict in a lockfile, take one side, then install again with
   `mise run setup`.
+- Each go.mod folder is its own module: mise run setup downloads and verifies
+  the versions of go.sum, and mise run setup --upgrade takes the newest minor
+  and patch versions (a major is a new module path). Commit go.mod and go.sum
+  together.
+- mise run setup installs from the lockfile and fails when it does not agree
+  with its package.json; after an edit of a package.json, run mise run setup
+  --upgrade, which writes the lockfile inside the ranges and never edits a
+  range, and commit both files.
 - Python comes from mise: never run uv python install and never pin a Python
   version in uv; use uv sync --locked through mise run setup, never --frozen by
   hand.
@@ -46,6 +54,8 @@
 - `code:lint:70-ruff`: ruff lints the Python files, in a repository with a
   `pyproject.toml`.
 - `code:lint:90-uv`: each `uv.lock` must agree with its `pyproject.toml`.
+- `code:lint:91-node`: each pnpm or aube lockfile must agree with its
+  package.json; mise run setup --upgrade writes it.
 - `code:sec:10-gitleaks`: gitleaks finds secrets in the files and in the staged
   changes; its seed is `.config/gitleaks.toml`: fix the code, not the seed.
 - `code:sec:20-grype`: grype finds the known vulnerabilities of the

@@ -5,109 +5,68 @@
 # requires-python = ">=3.11"
 # dependencies = []
 # ///
-# MISE description="Download the Go modules, then report the outdated ones, and with audit = \"govulncheck\" the vulnerable ones; --upgrade upgrades them"
+# MISE description="Download the Go modules of each Go module folder, then report the outdated ones; --upgrade upgrades them"
 # MISE hide=true
 # MISE tools={uv="latest"}
 # USAGE flag "--upgrade" help="upgrade the dependencies to their latest minor and patch versions instead of downloading the versions of go.sum"
 
 import os
-import subprocess
 import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, f"{os.environ['MISE_PROJECT_ROOT']}/.config/mise/tasks/_scripts")
 import helpers  # noqa: E402
 
-
-def run(*args, cwd):
-  """Run the mise tool args in cwd. A failure stops the task with its code."""
-  result = helpers.tool(*args, cwd=cwd)
-  if result.returncode != 0:
-    sys.exit(result.returncode)
-
-
-# Shipped with the go tool. Without go or without a go.mod, this is not a Go
-# project, so the task does not apply and prints nothing.
-if not helpers.has_tool("go"):
-  sys.exit(0)
+# Shipped with the go tool. The run folders are the declared projects of
+# [tools.go], else each folder with a go.mod. Each go module is its own run
+# folder: the task does not collapse the modules of a go.work. No run folder:
+# this is not a Go project, so the task does not apply and prints nothing.
 os.chdir(os.environ["MISE_PROJECT_ROOT"])
-# A failed git stops the task, with the error of git.
-result = subprocess.run(
-  [
-    "git",
-    "-c",
-    "core.quotePath=off",
-    "ls-files",
-    "--cached",
-    "--others",
-    "--exclude-standard",
-    "--",
-    "go.mod",
-    "*/go.mod",
-  ],
-  check=False,
-  stdout=subprocess.PIPE,
-  text=True,
-  errors="surrogateescape",
-)
-if result.returncode != 0:
-  sys.exit(result.returncode)
-listed = sorted({line for line in result.stdout.split("\n") if line})
-if not listed:
+folders, warnings = helpers.project_folders("go", ("go.mod",))
+if not folders:
   sys.exit(0)
-modules = [os.path.dirname(file) or "." for file in listed]
+# When the mise config does not declare go, the task does not apply. gate_tool
+# stops the task with code 1 when go is declared but missing.
+if not helpers.gate_tool("go", "go"):
+  sys.exit(0)
 upgrade = os.environ.get("usage_upgrade") == "true"
+# The report only: each direct dependency that has a newer version.
+report = [
+  "go",
+  "list",
+  "-m",
+  "-u",
+  "-f",
+  "{{if and (not .Main) (not .Indirect) .Update}}{{.Path}} {{.Version}} -> {{.Update.Version}}{{end}}",
+  "all",
+]
 
 if upgrade:
-  helpers.print_header("Upgrading Go dependencies ...")
+  helpers.print_header("Upgrading the Go dependencies ...")
 else:
-  helpers.print_header("Downloading Go dependencies ...")
+  helpers.print_header("Installing the Go dependencies ...")
+for warning in warnings:
+  helpers.print_warn(warning)
 
-for folder in modules:
-  helpers.print_subheader(f"Preparing the module in {folder} ...")
+for folder in folders:
+  where = "the root" if folder == "." else folder
+  helpers.print_subheader(f"in {where} ...")
   if upgrade:
     # -u never changes a major version, because the major version is part of
     # the module path. Thus an upgrade stays inside the versions that the code
     # can import. tidy then removes the modules that are no longer needed.
-    run("go", "get", "-u", "./...", cwd=folder)
-    run("go", "mod", "tidy", cwd=folder)
+    steps = [("go", "get", "-u", "./..."), ("go", "mod", "tidy")]
   else:
     # go.sum decides the versions; a download never changes it. verify makes
     # sure that each module in the cache matches its hash.
-    run("go", "mod", "download", cwd=folder)
-    run("go", "mod", "verify", cwd=folder)
+    steps = [("go", "mod", "download"), ("go", "mod", "verify")]
+  for step in steps:
+    code = helpers.run_tool(*step, cwd=folder)
+    if code != 0:
+      sys.exit(code)
 
-for folder in modules:
-  helpers.print_subheader(f"Checking for outdated Go dependencies in {folder} ...")
-  # A report only: each dependency that has a newer version.
-  run(
-    "go",
-    "list",
-    "-m",
-    "-u",
-    "-f",
-    "{{if and (not .Main) (not .Indirect) .Update}}{{.Path}} {{.Version}} -> {{.Update.Version}}{{end}}",
-    "all",
-    cwd=folder,
-  )
-
-# The audit of the dependencies: `audit` of [tools.go]. With "osv-scanner" (the
-# default), code:sec:30-osv-scanner scans go.mod with the call analysis of
-# govulncheck, and this task does no audit. With "govulncheck", it audits here
-# too.
-audit = helpers.tool_value("go", "audit", "osv-scanner")
-if audit == "osv-scanner":
-  sys.exit(0)
-if audit != "govulncheck":
-  helpers.print_error(f"[tools.go] audit is {audit!r}, but it must be osv-scanner or govulncheck.")
-  sys.exit(2)
-
-# The sync installs govulncheck only when it finds a go.mod. Before the first
-# sync after that, it can be missing.
-if not helpers.has_tool("govulncheck"):
-  helpers.print_warn("govulncheck is not installed - run mise run setup:configs, then mise install")
-  sys.exit(0)
-for folder in modules:
-  helpers.print_subheader(f"Auditing Go dependencies in {folder} for known vulnerabilities ...")
-  # Exits 3 when the code calls a vulnerable function, and that stops the setup.
-  run("govulncheck", "./...", cwd=folder)
+  helpers.print_subheader(f"Checking for outdated Go dependencies in {where} ...")
+  # A failed report is a warning only: it never stops the task.
+  code = helpers.tool(*report, cwd=folder).returncode
+  if code != 0:
+    helpers.print_warn(f"go list -m -u all failed in {where} with exit code {code}.")

@@ -256,7 +256,7 @@ def main():
   parser.add_argument("--debug", action="store_true")
   parser.add_argument("--fix", action="store_true")  # accepted and ignored
   parser.add_argument("files", nargs="*")
-  args = parser.parse_args()
+  args = parser.parse_intermixed_args()
 
   if args.all and args.files:
     print("gate_files: use --all or files, not both", file=sys.stderr)

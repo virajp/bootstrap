@@ -140,7 +140,6 @@ mise	.config/mise/tasks/test/golden/_default.py
 node	.claude/skills/typescript/SKILL.md
 node	.claude/skills/typescript/references/conventions.md
 node	.config/mise/conf.d/node/mise.dev.toml
-node	.config/mise/tasks/setup/deps/40-node.py
 osv-scanner	.config/mise/conf.d/osv-scanner/mise.dev.toml
 osv-scanner	.config/mise/tasks/code/sec/30-osv-scanner.py
 pre-commit	.config/mise/conf.d/pre-commit/mise.dev.toml
@@ -148,8 +147,6 @@ pre-commit	.config/mise/tasks/code/precommit.py
 pre-commit	.config/mise/tasks/setup/precommit.py
 python	.config/mise/conf.d/python/mise.dev.toml
 python	.config/mise/tasks/_scripts/workspace_python.py
-python	.config/mise/tasks/code/lint/90-uv.py
-python	.config/mise/tasks/setup/deps/50-python.py
 vscode	.config/mise/conf.d/vscode/mise.dev.toml
 vscode	.config/mise/tasks/setup/vscode.py
 vscode	.vscode/settings.json	{"kind":"key","path":["python.pyrefly.configPath"]}
