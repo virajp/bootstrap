@@ -5,7 +5,7 @@
 # requires-python = ">=3.11"
 # dependencies = []
 # ///
-# MISE description="Resolve the SwiftPM and Xcode package dependencies from Package.resolved; --upgrade resolves them again to the newest allowed versions"
+# MISE description="Resolve the SwiftPM and Xcode package dependencies from Package.resolved in each Swift project; --upgrade resolves them again to the newest allowed versions"
 # MISE hide=true
 # MISE tools={uv="latest"}
 # USAGE flag "--upgrade" help="update Package.resolved to the newest versions that the manifests allow"
@@ -31,45 +31,52 @@ def succeeds(*command):
   return result.returncode == 0
 
 
-def run(*command):
-  """Run the system command. A failure stops the task with its code."""
-  result = subprocess.run(command, check=False)
-  if result.returncode != 0:
-    sys.exit(result.returncode)
+def run(*command, cwd):
+  """Run the system command in cwd. A failure prints the error line and stops
+  the task with its code."""
+  code = helpers.run_tool(*command, cwd=cwd, mise=False)
+  if code != 0:
+    sys.exit(code)
 
 
-# Shipped with the swift tool. It acts on the repository root only: the iOS
-# part of a Flutter app belongs to setup:deps:20-flutter. Without Package.swift
-# and without an *.xcodeproj, the task does not apply and prints nothing.
-os.chdir(os.environ["MISE_PROJECT_ROOT"])
+# Shipped with the swift tool. On a host that is not macOS, the task prints
+# nothing and exits 0, so setup on a Linux CI host continues.
+if os.uname().sysname != "Darwin":
+  sys.exit(0)
+root = os.environ["MISE_PROJECT_ROOT"]
+os.chdir(root)
 
-has_package = os.path.isfile("Package.swift")
-projects = [p for p in sorted(glob.glob("*.xcodeproj")) if os.path.isdir(p)]
-
-if not has_package and not projects:
+# The run folders: the declared projects of the swift tool, else each folder
+# with a Package.swift or an *.xcodeproj. The ios/ folder of a Flutter project
+# belongs to setup:deps:20-flutter, which runs pod install. No run folder: the
+# task does not apply and prints nothing.
+folders, warnings = helpers.project_folders("swift", ("Package.swift", "*.xcodeproj"), skip_flutter=True)
+if not folders:
   sys.exit(0)
 
 upgrade = os.environ.get("usage_upgrade") == "true"
 if upgrade:
-  helpers.print_header("Upgrading Swift dependencies ...")
+  helpers.print_header("Upgrading the Swift dependencies ...")
 else:
-  helpers.print_header("Installing Swift dependencies ...")
+  helpers.print_header("Installing the Swift dependencies ...")
+for warning in warnings:
+  helpers.print_warn(warning)
 
-# On a host that is not macOS, the task skips, so setup on a Linux CI host
-# continues.
-if os.uname().sysname != "Darwin":
-  helpers.print_warn("Swift dependencies are macOS only, skipped")
-  sys.exit(0)
-
-if len(projects) > 1:
-  helpers.print_error(f"The root has more than one *.xcodeproj: {' '.join(projects)}. Keep one.")
-  sys.exit(1)
+projects = {}
+for folder in folders:
+  projects[folder] = [
+    os.path.basename(p) for p in sorted(glob.glob(os.path.join(glob.escape(folder), "*.xcodeproj"))) if os.path.isdir(p)
+  ]
+  if len(projects[folder]) > 1:
+    where = "The root" if folder == "." else folder
+    helpers.print_error(f"{where} has more than one *.xcodeproj: {' '.join(projects[folder])}. Keep one.")
+    sys.exit(1)
 
 # swift and xcodebuild come from the developer folder that xcode-select
 # selects, not from mise. An *.xcodeproj needs a full Xcode: with only the
-# Command Line Tools, xcodebuild fails. A SwiftPM-only root needs only swift,
+# Command Line Tools, xcodebuild fails. A SwiftPM package needs only swift,
 # which the Command Line Tools supply.
-if projects:
+if any(projects.values()):
   if not succeeds("xcodebuild", "-version"):
     helpers.print_error("Xcode is not selected. Run: sudo xcode-select -s /Applications/Xcode.app")
     sys.exit(1)
@@ -77,56 +84,61 @@ elif not succeeds("swift", "--version"):
   helpers.print_error("swift is not available. Install the Command Line Tools: xcode-select --install")
   sys.exit(1)
 
-if has_package:
-  if upgrade:
-    helpers.print_subheader("Updating the SwiftPM packages ...")
-    run("swift", "package", "update")
-  else:
-    helpers.print_subheader("Resolving the SwiftPM packages ...")
-    # Package.resolved decides the versions; a resolve never changes them.
-    run("swift", "package", "resolve", "--force-resolved-versions")
+for folder in folders:
+  where = "the root" if folder == "." else folder
+  cwd = os.path.join(root, folder)
+  has_package = os.path.isfile(os.path.join(cwd, "Package.swift"))
+  helpers.print_subheader(f"in {where} ...")
 
-if len(projects) == 1:
-  project = projects[0]
-  resolved = f"{project}/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
-  if upgrade:
-    helpers.print_subheader("Updating the Xcode project packages ...")
-    # Without Package.resolved, xcodebuild resolves every package again. If
-    # the resolve fails, the old file goes back.
-    backup = ""
-    if os.path.isfile(resolved):
-      handle, backup = tempfile.mkstemp()
-      os.close(handle)
-      shutil.copy(resolved, backup)
-      os.remove(resolved)
-    code = None
-    try:
-      code = subprocess.run(
-        [
-          "xcodebuild",
-          "-resolvePackageDependencies",
-          "-project",
-          project,
-          "-clonedSourcePackagesDirPath",
-          ".build/SourcePackages",
-        ],
-        check=False,
-      ).returncode
-    finally:
-      if backup:
-        if code != 0:
-          shutil.copy(backup, resolved)
-        os.remove(backup)
-    if code != 0:
-      sys.exit(code)
-  else:
-    helpers.print_subheader("Resolving the Xcode project packages ...")
-    run(
+  if has_package:
+    if upgrade:
+      run("swift", "package", "update", cwd=cwd)
+    else:
+      # Package.resolved decides the versions; a resolve never changes them.
+      run("swift", "package", "resolve", "--force-resolved-versions", cwd=cwd)
+
+  if projects[folder]:
+    project = projects[folder][0]
+    command = [
       "xcodebuild",
       "-resolvePackageDependencies",
       "-project",
       project,
       "-clonedSourcePackagesDirPath",
       ".build/SourcePackages",
-      "-onlyUsePackageVersionsFromResolvedFile",
-    )
+    ]
+    if upgrade:
+      # xcodebuild has no update command: without Package.resolved, it
+      # resolves every package again within the ranges. If the resolve fails,
+      # the old file goes back.
+      resolved = os.path.join(cwd, project, "project.xcworkspace/xcshareddata/swiftpm/Package.resolved")
+      backup = ""
+      if os.path.isfile(resolved):
+        handle, backup = tempfile.mkstemp()
+        os.close(handle)
+        shutil.copy(resolved, backup)
+        os.remove(resolved)
+      code = None
+      try:
+        code = helpers.run_tool(*command, cwd=cwd, mise=False)
+      finally:
+        if backup:
+          if code != 0:
+            shutil.copy(backup, resolved)
+          os.remove(backup)
+      if code != 0:
+        sys.exit(code)
+    else:
+      run(*command, "-onlyUsePackageVersionsFromResolvedFile", cwd=cwd)
+
+  # The outdated report of a SwiftPM package. It is a warning only: a report
+  # that fails never stops the task. An Xcode project has no report command.
+  if has_package:
+    helpers.print_subheader(f"Checking for outdated Swift dependencies in {where} ...")
+    report = ["swift", "package", "update", "--dry-run"]
+    try:
+      code = subprocess.run(report, check=False, cwd=cwd).returncode
+    except OSError:
+      code = 127
+    if code != 0:
+      helpers.print_warn(f"{' '.join(report)} failed in {where} with exit code {code}.")

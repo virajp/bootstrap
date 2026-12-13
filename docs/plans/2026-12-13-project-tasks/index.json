@@ -197,7 +197,7 @@
       "status": "green",
       "started": "2026-12-13T08:46:13.259Z",
       "ended": "2026-12-13T13:15:38.296Z",
-      "commit": "",
+      "commit": "7c0b467",
       "rounds": 2,
       "id": "U6",
       "title": "The flutter tasks",

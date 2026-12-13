@@ -8,14 +8,13 @@
 # MISE description="Lint the Swift files with SwiftLint"
 # MISE hide=true
 # MISE tools={uv="latest"}
-# USAGE flag "--all" help="lint every file of the repository, not only the uncommitted files"
-# USAGE flag "--debug" help="accepted for the code:lint contract"
-# USAGE flag "--fix" help="accepted for the code:lint contract; swift-format decides the layout"
-# USAGE arg "[files]" var=#true help="the files to lint; only the .swift files are used; the default is the uncommitted files"
+# USAGE flag "--all" help="check every file of the repository"
+# USAGE flag "--debug" help="print each file that the gate drops, on stderr"
+# USAGE flag "--fix" help="fix the problems that the tool can fix"
+# USAGE arg "[files]" var=#true help="the files to check"
 # FILES include="*.swift" exclude="*.generated.swift .build/** .swiftpm/** **/Derived/** **/DerivedData/**"
 
 import os
-import subprocess
 import sys
 
 sys.dont_write_bytecode = True
@@ -24,30 +23,62 @@ import helpers  # noqa: E402
 
 # Shipped with the swift tool. When the mise config does not declare SwiftLint
 # (swift not in this environment), the task does not apply and prints nothing.
-# gate_tool stops the task when SwiftLint is declared but missing.
+# gate_tool stops the task when SwiftLint is declared but missing. --fix
+# changes nothing: swift-format owns the layout, so the gate never runs
+# swiftlint --fix.
 if not helpers.gate_tool("swiftlint", "swiftlint"):
   sys.exit(0)
-os.chdir(os.environ["MISE_PROJECT_ROOT"])
+root = os.environ["MISE_PROJECT_ROOT"]
+os.chdir(root)
 
 # code:lint passes its flags and files to each code:lint:* task. The list
-# comes from gate_files (the # FILES header above). An empty list: nothing
-# to do.
+# comes from gate_files (the # FILES header above). Each file goes to the
+# nearest run folder of the swift tool; a file outside each run folder is not
+# checked. No file: nothing to do.
 args = [f"--{flag}" for flag in ("all", "debug", "fix") if os.environ.get(f"usage_{flag}") == "true"]
 listing = helpers.gate_files(__file__, *args, *helpers.usage_files())
 try:
-  if os.path.getsize(listing) == 0:
+  with open(listing, encoding="utf-8", errors="surrogateescape") as f:
+    files = f.read().split("\n")[:-1]
+  groups = {}
+  warnings = []
+  if files:
+    folders, warnings = helpers.project_folders("swift", ("Package.swift", "*.xcodeproj"))
+    for file in files:
+      folder = helpers.project_of(file, folders)
+      if folder is not None:
+        groups.setdefault(folder, []).append(file if folder == "." else file[len(folder) + 1 :])
+      elif os.environ.get("usage_debug") == "true":
+        print(f"drop {file}: outside each run folder", file=sys.stderr, flush=True)
+  if not groups:
     sys.exit(0)
 
-  helpers.print_header("Linting the Swift files with SwiftLint ...")
-  # --strict: a warning is a failure. xargs gives the list to the tool, as each
-  # gate does.
-  with open(listing, "rb") as f:
-    files = f.read().replace(b"\n", b"\0")
-  result = subprocess.run(
-    ["xargs", "-0", "mise", "x", "--", "swiftlint", "lint", "--strict", "--quiet", "--config", ".config/swiftlint.yml"],
-    input=files,
-    check=False,
-  )
-  sys.exit(result.returncode)
+  helpers.print_header("Linting with SwiftLint ...")
+  for warning in warnings:
+    helpers.print_warn(warning)
+  # --strict: a warning is a failure. The gate runs in the run folder of each
+  # file, and xargs gives the list to the tool, as each gate does.
+  config = os.path.join(root, ".config", "swiftlint.yml")
+  for folder in sorted(groups):
+    helpers.print_subheader(f"in {'the root' if folder == '.' else folder} ...")
+    code = helpers.run_tool(
+      "xargs",
+      "-0",
+      "mise",
+      "x",
+      "--",
+      "swiftlint",
+      "lint",
+      "--strict",
+      "--quiet",
+      "--config",
+      config,
+      cwd=os.path.join(root, folder),
+      label="swiftlint lint",
+      mise=False,
+      input="\0".join(groups[folder]).encode("utf-8", "surrogateescape"),
+    )
+    if code != 0:
+      sys.exit(code)
 finally:
   os.remove(listing)

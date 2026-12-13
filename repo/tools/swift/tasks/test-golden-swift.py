@@ -5,12 +5,11 @@
 # requires-python = ">=3.11"
 # dependencies = []
 # ///
-# MISE description="Compare the views of the Xcode app against their golden images; --record records them again"
+# MISE description="Compare the views of the Xcode apps against their golden images; --record records them again"
 # MISE hide=true
 # MISE tools={uv="latest"}
 # USAGE flag "--record" help="record every golden again, then compare against the new ones"
 
-import glob
 import os
 import re
 import shutil
@@ -22,7 +21,8 @@ sys.path.insert(0, f"{os.environ['MISE_PROJECT_ROOT']}/.config/mise/tasks/_scrip
 import helpers  # noqa: E402
 import xcode  # noqa: E402
 
-os.chdir(os.environ["MISE_PROJECT_ROOT"])
+root = os.environ["MISE_PROJECT_ROOT"]
+os.chdir(root)
 
 # Shipped with the swift tool. Its one flag is --record, because test:golden
 # passes the same arguments to each part. It reads these values, with a
@@ -34,45 +34,64 @@ os.chdir(os.environ["MISE_PROJECT_ROOT"])
 #   SIMULATOR_PLATFORM, SIMULATOR_DEVICE, SIMULATOR_OS
 #                          the simulator to render on; see _scripts/xcode.py
 #
-# Without an *.xcodeproj at the root, the part does not apply and prints
-# nothing. With one, it applies: more than one *.xcodeproj or no Xcode stops
-# it with code 1, and a project without the target XCODE_SNAPSHOT_TARGET
-# prints nothing.
-if not any(os.path.isdir(p) for p in glob.glob("*.xcodeproj")):
+# The run folders are the declared projects of the swift tool, else each
+# folder with a Package.swift or an *.xcodeproj; the ios/ folder of a Flutter
+# project belongs to that project and is skipped. The part applies to each run
+# folder with an *.xcodeproj; without one, it prints nothing. More than one
+# *.xcodeproj in a folder or no Xcode stops it with code 1, and a project
+# without the target XCODE_SNAPSHOT_TARGET is skipped.
+folders, warnings = helpers.project_folders("swift", ("Package.swift", "*.xcodeproj"), skip_flutter=True)
+folders = [
+  folder
+  for folder in folders
+  if any(name.endswith(".xcodeproj") and os.path.isdir(os.path.join(folder, name)) for name in os.listdir(folder))
+]
+if not folders:
   sys.exit(0)
 
-project = xcode.find_xcodeproj("test:golden")
+projects = [(folder, os.path.basename(xcode.find_xcodeproj("test:golden", folder))) for folder in folders]
 xcode.require_xcode("test:golden")
 target = os.environ.get("XCODE_SNAPSHOT_TARGET") or "SnapshotTests"
 
-# The targets are the lines below "Targets:" of xcodebuild -list, up to the
-# first empty line. A failed xcodebuild stops the part with its code.
-listed = subprocess.run(
-  ["xcodebuild", "-list", "-project", project], check=False, stdout=subprocess.PIPE, text=True, errors="replace"
-)
-if listed.returncode != 0:
-  sys.exit(listed.returncode)
-found = False
-in_targets = False
-for line in listed.stdout.split("\n"):
-  if re.match(r" *Targets:", line):
-    in_targets = True
-    continue
-  if in_targets and re.fullmatch(r" *", line):
-    in_targets = False
-  if in_targets and line.strip(" ") == target:
-    found = True
-    break
-if not found:
+
+def has_target(folder, project):
+  """Whether the project has the target. The targets are the lines below
+  "Targets:" of xcodebuild -list, up to the first empty line. A failed
+  xcodebuild stops the part with its code."""
+  listed = subprocess.run(
+    ["xcodebuild", "-list", "-project", project],
+    check=False,
+    stdout=subprocess.PIPE,
+    text=True,
+    errors="replace",
+    cwd=os.path.join(root, folder),
+  )
+  if listed.returncode != 0:
+    sys.exit(listed.returncode)
+  in_targets = False
+  for line in listed.stdout.split("\n"):
+    if re.match(r" *Targets:", line):
+      in_targets = True
+      continue
+    if in_targets and re.fullmatch(r" *", line):
+      in_targets = False
+    if in_targets and line.strip(" ") == target:
+      return True
+  return False
+
+
+projects = [(folder, project) for folder, project in projects if has_target(folder, project)]
+if not projects:
   sys.exit(0)
 
-scheme = os.environ.get("XCODE_SCHEME") or os.path.basename(project).removesuffix(".xcodeproj")
 record = os.environ.get("usage_record") == "true"
 
 if record:
   helpers.print_header("Recording and comparing the Swift goldens ...")
 else:
   helpers.print_header("Comparing the Swift goldens ...")
+for warning in warnings:
+  helpers.print_warn(warning)
 
 platform = os.environ["SIMULATOR_PLATFORM"]
 if platform == "macOS":
@@ -93,13 +112,18 @@ else:
   destination = f"platform={destination_platform},name={os.environ['SIMULATOR_DEVICE']},OS={os.environ['SIMULATOR_OS']}"
 helpers.print_info(f"Destination: {destination}")
 
-artifacts = f"{os.path.abspath(os.environ['MISE_PROJECT_ROOT'])}/.build/snapshot-artifacts"
-result_bundle = ".build/golden.xcresult"
 
-
-def run_goldens(mode):
-  """Run the snapshot target once with the record mode mode; return its code."""
-  shutil.rmtree(result_bundle, ignore_errors=True)
+def run_goldens(folder, project, mode):
+  """Run the snapshot target of the project in folder once with the record
+  mode mode; return its code."""
+  cwd = os.path.join(root, folder)
+  scheme = os.environ.get("XCODE_SCHEME") or project.removesuffix(".xcodeproj")
+  artifacts = os.path.join(os.path.abspath(cwd), ".build", "snapshot-artifacts")
+  result_bundle = ".build/golden.xcresult"
+  shutil.rmtree(os.path.join(cwd, result_bundle), ignore_errors=True)
+  if mode == "never":
+    shutil.rmtree(artifacts, ignore_errors=True)
+    os.makedirs(artifacts, exist_ok=True)
   # xcodebuild strips TEST_RUNNER_ and hands the rest to the tests.
   env = dict(os.environ, TEST_RUNNER_SNAPSHOT_TESTING_RECORD=mode, TEST_RUNNER_SNAPSHOT_ARTIFACTS=artifacts)
   return subprocess.run(
@@ -125,16 +149,20 @@ def run_goldens(mode):
     ],
     check=False,
     env=env,
+    cwd=cwd,
   ).returncode
 
 
-if record:
-  helpers.print_subheader("Recording the goldens ...")
-  # Recording fails every assertion by design; the comparison below is the
-  # verdict.
-  run_goldens("all")
-  helpers.print_subheader("Comparing the goldens ...")
-
-shutil.rmtree(artifacts, ignore_errors=True)
-os.makedirs(artifacts, exist_ok=True)
-sys.exit(run_goldens("never"))
+# Each project runs once. A failed comparison stops the part with its code; a
+# negative code (a signal) becomes 1.
+for folder, project in projects:
+  where = "the root" if folder == "." else folder
+  if record:
+    helpers.print_subheader(f"Recording the goldens in {where} ...")
+    # Recording fails every assertion by design; the comparison below is the
+    # verdict.
+    run_goldens(folder, project, "all")
+  helpers.print_subheader(f"Comparing the goldens in {where} ...")
+  code = run_goldens(folder, project, "never")
+  if code != 0:
+    sys.exit(1 if code < 0 else code)
