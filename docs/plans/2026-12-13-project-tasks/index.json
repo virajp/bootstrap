@@ -67,7 +67,7 @@
       "started": "2026-12-13T08:36:21.154Z",
       "ended": "2026-12-13T08:43:03.663Z",
       "commit": "5ad93ef",
-      "rounds": 1,
+      "rounds": 2,
       "id": "U1",
       "title": "The project helpers of the tasks",
       "wave": 1,
@@ -92,11 +92,11 @@
         "U1"
       ],
       "waits": "The e2e detect cases run the real readers from the clone, whose preamble U1 fixes (D19 a).",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-13T08:46:12.755Z",
+      "ended": "2026-12-13T13:15:38.174Z",
       "commit": "",
-      "rounds": 0,
+      "rounds": 1,
       "id": "U2",
       "title": "The engine runs the readers",
       "wave": 2,
@@ -107,7 +107,8 @@
         "e2e/macostools/",
         ".config/mise/tasks/test/60-python.py",
         "e2e/repo/detect/detect_test.go",
-        "e2e/repo/detect/readers_test.go"
+        "e2e/repo/detect/readers_test.go",
+        "e2e/repo/detect/selection_test.go"
       ]
     },
     {
@@ -139,11 +140,11 @@
         "U1"
       ],
       "waits": "The tasks call project_folders, project_of and run_tool, which U1 adds to helpers.py, and the e2e harness of e2e/repo/langtasks, which U1 adds.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-13T08:46:12.919Z",
+      "ended": "2026-12-13T13:15:38.217Z",
       "commit": "",
-      "rounds": 0,
+      "rounds": 2,
       "id": "U4",
       "title": "The node, pnpm and aube tasks",
       "wave": 2,
@@ -154,7 +155,10 @@
         "repo/tools/pnpm/tools.toml",
         "repo/tools/aube/tools.toml",
         "e2e/repo/langtasks/node_test.go",
-        "e2e/repo/selection/selection_test.go"
+        "e2e/repo/selection/selection_test.go",
+        "repo/tools/node/scripts/detect",
+        "repo/tools/pnpm/scripts/detect",
+        "repo/tools/aube/scripts/detect"
       ]
     },
     {
@@ -164,11 +168,11 @@
         "U1"
       ],
       "waits": "The tasks call project_folders, project_of and run_tool, which U1 adds to helpers.py, and the e2e harness of e2e/repo/langtasks, which U1 adds.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-13T08:46:13.092Z",
+      "ended": "2026-12-13T13:15:38.257Z",
       "commit": "",
-      "rounds": 0,
+      "rounds": 2,
       "id": "U5",
       "title": "The python tasks",
       "wave": 2,
@@ -179,7 +183,8 @@
         "repo/tools/python/tasks/code-lint-ruff.py",
         "repo/tools/python/tasks/code-lint-pyrefly.py",
         "repo/tools/python/tools.toml",
-        "e2e/repo/langtasks/python_test.go"
+        "e2e/repo/langtasks/python_test.go",
+        "repo/tools/python/scripts/detect"
       ]
     },
     {
@@ -189,11 +194,11 @@
         "U1"
       ],
       "waits": "The tasks call project_folders, project_of and run_tool, which U1 adds to helpers.py, and the e2e harness of e2e/repo/langtasks, which U1 adds.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-13T08:46:13.259Z",
+      "ended": "2026-12-13T13:15:38.296Z",
       "commit": "",
-      "rounds": 0,
+      "rounds": 2,
       "id": "U6",
       "title": "The flutter tasks",
       "wave": 2,
@@ -204,7 +209,8 @@
         "repo/tools/flutter/tasks/code-lint-dart.py",
         "repo/tools/flutter/tasks/code-lint-pub.py",
         "repo/tools/flutter/tools.toml",
-        "e2e/repo/langtasks/flutter_test.go"
+        "e2e/repo/langtasks/flutter_test.go",
+        "repo/tools/flutter/scripts/detect"
       ]
     },
     {
@@ -214,11 +220,11 @@
         "U1"
       ],
       "waits": "The tasks call project_folders, project_of and run_tool, which U1 adds to helpers.py, and the e2e harness of e2e/repo/langtasks, which U1 adds.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-13T08:46:13.428Z",
+      "ended": "2026-12-13T13:15:38.337Z",
       "commit": "",
-      "rounds": 0,
+      "rounds": 2,
       "id": "U7",
       "title": "The swift tasks",
       "wave": 2,
@@ -236,11 +242,11 @@
         "U1"
       ],
       "waits": "The tasks call project_folders, project_of and run_tool, which U1 adds to helpers.py, and the e2e harness of e2e/repo/langtasks, which U1 adds.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-13T08:46:13.596Z",
+      "ended": "2026-12-13T13:15:38.377Z",
       "commit": "",
-      "rounds": 0,
+      "rounds": 2,
       "id": "U8",
       "title": "The kotlin tasks",
       "wave": 2,
@@ -261,11 +267,11 @@
         "U1"
       ],
       "waits": "The tasks call project_folders, project_of and run_tool, which U1 adds to helpers.py, and the e2e harness of e2e/repo/langtasks, which U1 adds.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-13T08:46:13.766Z",
+      "ended": "2026-12-13T13:15:38.420Z",
       "commit": "",
-      "rounds": 0,
+      "rounds": 2,
       "id": "U9",
       "title": "The android tasks",
       "wave": 2,
@@ -283,11 +289,11 @@
         "U1"
       ],
       "waits": "The tasks call project_folders, project_of and run_tool, which U1 adds to helpers.py, and the e2e harness of e2e/repo/langtasks, which U1 adds.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-13T08:46:13.930Z",
+      "ended": "2026-12-13T13:15:38.461Z",
       "commit": "",
-      "rounds": 0,
+      "rounds": 2,
       "id": "U10",
       "title": "The go tasks",
       "wave": 2,
@@ -308,11 +314,11 @@
         "U1"
       ],
       "waits": "The tasks call project_folders, project_of and run_tool, which U1 adds to helpers.py, and the e2e harness of e2e/repo/langtasks, which U1 adds.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-13T08:46:14.091Z",
+      "ended": "2026-12-13T13:15:38.502Z",
       "commit": "",
-      "rounds": 0,
+      "rounds": 2,
       "id": "U11",
       "title": "The rust tasks",
       "wave": 2,
@@ -321,7 +327,8 @@
         "repo/tools/rust/tasks/setup-deps-rust.py",
         "repo/tools/rust/tasks/code-lint-cargo.py",
         "repo/tools/rust/tools.toml",
-        "e2e/repo/langtasks/rust_test.go"
+        "e2e/repo/langtasks/rust_test.go",
+        "repo/tools/rust/scripts/detect"
       ]
     },
     {
@@ -413,7 +420,6 @@
       "owns": [
         "cli/internal/source/testdata/",
         "cli/internal/misegen/testdata/",
-        "e2e/repo/detect/selection_test.go",
         "e2e/repo/config/config_test.go"
       ]
     }
@@ -427,8 +433,8 @@
     },
     {
       "id": "W2",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-13T08:46:12.714Z",
       "ended": ""
     },
     {
@@ -788,6 +794,147 @@
         "U7",
         "U13"
       ]
+    },
+    {
+      "id": "D22",
+      "decision": "Q1: How does the engine get the manifest names of each tool for the D12 (6) warning of check?",
+      "ruling": "Detect scripts: check runs the detect script of each tool in each candidate folder, and warns for each folder where it matches but no run folder of the tool covers it. No new catalog key.",
+      "rejected": "A new catalog key project_manifests; a new script kind scripts/manifests; drop the warning in this plan",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D23",
+      "decision": "Q2: project_folders prints print_warn lines before the task header (Task output rule 2), also for a task that then prints nothing.",
+      "ruling": "Return the warnings: U1 changes project_folders so that it returns its warnings to the caller and lets the caller drop a Flutter build root before the gradlew check. Each task prints the warnings after its header; a task that does not apply prints nothing.",
+      "rejected": "Accept the lines before the header and document the exception; each task catches the output itself",
+      "units": [
+        "U1",
+        "U4",
+        "U5",
+        "U6",
+        "U7",
+        "U8",
+        "U9",
+        "U10",
+        "U11"
+      ]
+    },
+    {
+      "id": "D24",
+      "decision": "Q3: Which rule wins for the ktlint and detekt gates: the gradlew check of D19 (f), or D18 (h) (the gates run on the files of a Flutter android/ folder)?",
+      "ruling": "The gates skip the gradlew check: they use each folder with a settings.gradle(.kts) in the git list as a run folder, through a helper option from U1. Setup keeps the gradlew check, because it runs ./gradlew.",
+      "rejected": "Keep the gradlew check for the gates; a root fallback for a file outside each run folder",
+      "units": [
+        "U1",
+        "U8"
+      ]
+    },
+    {
+      "id": "D25",
+      "decision": "Q4: Must setup:deps:10-android install the SDK packages for the android/ folder of a Flutter project (D17 (f) says as today, but today setup skips it)?",
+      "ruling": "Skip it, as today: setup:deps:10-android skips the android/ folder of a Flutter project. Lint and the test parts use that folder (D17 (f)).",
+      "rejected": "Use it in setup as D17 (f) says",
+      "units": [
+        "U9"
+      ]
+    },
+    {
+      "id": "D26",
+      "decision": "Q5: aube refuses --frozen-lockfile with --lockfile-only. Which command must code:lint:91-node run for aube?",
+      "ruling": "aube install --frozen-lockfile --dry-run: exit 1 on a stale aube-lock.yaml, and it writes nothing.",
+      "rejected": "No lockfile gate for aube; aube install --frozen-lockfile",
+      "units": [
+        "U4"
+      ]
+    },
+    {
+      "id": "D27",
+      "decision": "Q6: Which command must the flutter claude_md deps line and the 93-pub --fix info line name after an edit of pubspec.yaml?",
+      "ruling": "mise run setup --upgrade, in both lines.",
+      "rejected": "Keep mise run setup; a new non-enforced flutter pub get path",
+      "units": [
+        "U6"
+      ]
+    },
+    {
+      "id": "D28",
+      "decision": "Q7: Must flutter setup --upgrade run pod update to upgrade the CocoaPods within their ranges?",
+      "ruling": "Keep pod install without --deployment: no lockfile is deleted, and a pod changes only when a plugin needs it.",
+      "rejected": "pod update",
+      "units": [
+        "U6"
+      ]
+    },
+    {
+      "id": "D29",
+      "decision": "Q8: A file-list gate gives its files through xargs -0 (CLAUDE.md), so on a failure it exits with the xargs code (1 BSD, 123 GNU), not the code of the tool (D9 (4)). Which rule wins?",
+      "ruling": "Keep xargs and its exit code. The docs unit records this exception to D9 (4) for the file-list gates.",
+      "rejected": "Pass the files as arguments",
+      "units": [
+        "U5",
+        "U6",
+        "U8"
+      ]
+    },
+    {
+      "id": "D30",
+      "decision": "Q9: Must --debug of a gate still pass a verbose flag to its tool (ruff --verbose, ktlint --log-level=debug, detekt --debug, Gradle --info)?",
+      "ruling": "Drop the tool flags: --debug only prints the files that the gate drops, as the D9 (6) help text says.",
+      "rejected": "Keep the tool flags",
+      "units": [
+        "U5",
+        "U8",
+        "U9"
+      ]
+    },
+    {
+      "id": "D31",
+      "decision": "Q10: Must U7 change the description and the top comment of repo/tools/swift/tools.toml (\"Xcode for a root with an .xcodeproj\")?",
+      "ruling": "Change it now to \"Xcode for a project with an .xcodeproj\". U14 regenerates the TOML golden in wave 5.",
+      "rejected": "Leave it",
+      "units": [
+        "U7"
+      ]
+    },
+    {
+      "id": "D32",
+      "decision": "Q11: Must the D22 uncovered-folder warning of check skip the root folder when the projects list has no root project?",
+      "ruling": "User, 2026-12-13: a detect script examines the content of the manifest, not only the file. A root manifest that only lists workspaces gives none; a real project gives match. node/pnpm/aube package.json: none when it has workspaces, or a pnpm-workspace.yaml/aube-workspace.yaml beside it, and none of main, module, exports, bin, types. python pyproject.toml: none with [tool.uv.workspace] and no [project]. rust Cargo.toml: none for a virtual manifest ([workspace], no [package]). flutter pubspec.yaml: none with workspace: and no lib/ folder beside it. go, kotlin, android, swift: no change. detect also offers the root as a project beside other projects when its detect script gives match. The check warning has no root exception.",
+      "rejected": "Skip the root folder in the warning; count a reader workspace root as covered; keep the rule as it is",
+      "units": [
+        "U2",
+        "U4",
+        "U5",
+        "U6",
+        "U11"
+      ]
+    },
+    {
+      "id": "D33",
+      "decision": "Q12: Do the D22 uncovered-folder warning and the D32 root-beside rule of detect apply only to tools of the category languages?",
+      "ruling": "User, 2026-12-13: no category filter in the engine. The engine must run each detect script one time, in the root; the script decides which child folders it probes and reports the folders that are projects of its tool. This new detect contract goes into its own plan. This plan removes the D22 / D12 (6) uncovered-folder warning and the D32 root-beside rule of detect, and keeps the workspace readers in detect and check and the D32 content checks of the detect scripts.",
+      "rejected": "Only the languages category; each category; the new detect contract in this plan",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D34",
+      "decision": "Q13: With --debug, must a gate print a stderr line for each file that project_of drops (a file outside each run folder)?",
+      "ruling": "Each gate prints it: with --debug, one stderr line for each file that project_of drops, the same text in each gate: drop <file>: outside each run folder. CLAUDE.md Task output rule 12 also names these drops.",
+      "rejected": "No gate prints it; the D9 (6) help text names only the gate_files drops",
+      "units": [
+        "U4",
+        "U5",
+        "U6",
+        "U7",
+        "U8",
+        "U9",
+        "U10",
+        "U11"
+      ]
     }
   ],
   "stages": {
@@ -816,7 +963,29 @@
       "ended": ""
     }
   },
-  "gaps": [],
+  "gaps": [
+    {
+      "id": "G1",
+      "state": "closed",
+      "unit": "U2",
+      "stage": "W2",
+      "text": "D32 widened the Owns: U4 the detect scripts of node, pnpm and aube; U5 of python; U6 of flutter; U11 of rust; U2 e2e/repo/detect/selection_test.go."
+    },
+    {
+      "id": "G2",
+      "state": "open",
+      "unit": "U2",
+      "stage": "W2",
+      "text": "D33: the new detect contract (the engine runs each detect script one time in the root; the script reports the folders that are projects of its tool; detect and check use that list; no engine folder walk, depth limit, category filter or root rule) and the D12 (6) uncovered-folder warning on top of it move to a new change plan."
+    },
+    {
+      "id": "G3",
+      "state": "closed",
+      "unit": "U2",
+      "stage": "W2",
+      "text": "R2 round 1: e2e/repo/detect/selection_test.go sat in the Owns of U2 (G1) and U14 (D17 p). U2 made the D17 (p) edit (TestAdd/add_go writes a go.mod), so the path left the Owns of U14."
+    }
+  ],
   "overrides": [],
   "run": {
     "worktree": ".worktrees/project-tasks",

@@ -13,12 +13,20 @@ import (
 	"github.com/virajp/bootstrap/e2e/internal/harness"
 )
 
-// projectsCall prints the JSON of helpers.project_folders(<tool>, <names>,
-// <reader>) in <root>. names and reader are Python expressions.
-func projectsCall(t *testing.T, root, tool, names, reader string) (int, string) {
+// projectsCall calls helpers.project_folders(<tool>, <names>, <reader>,
+// <more>...) in <root>, and prints the JSON of the folders, then each warning
+// on its own line after "WARNING: ". names, reader and each item of more are
+// Python expressions. project_folders prints nothing itself, so the output
+// has only these lines.
+func projectsCall(t *testing.T, root, tool, names, reader string, more ...string) (int, string) {
 	t.Helper()
-	return helpersCall(t, root, fmt.Sprintf("import json\nprint(json.dumps(helpers.project_folders(%q, %s, %s)))\n",
-		tool, names, reader))
+	args := strings.Join(append([]string{fmt.Sprintf("%q", tool), names, reader}, more...), ", ")
+	return helpersCall(t, root, fmt.Sprintf(`import json
+folders, warnings = helpers.project_folders(%s)
+print(json.dumps(folders))
+for warning in warnings:
+  print("WARNING:", warning)
+`, args))
 }
 
 // withReader copies the working tree's reader of <tool> into the _scripts/
@@ -136,9 +144,10 @@ func TestProjectHelpers(t *testing.T) {
 			"apps/api/README.md", "x\n",
 		)
 		got, log := projectsCall(t, root, "python", `("pyproject.toml",)`, "None")
-		want := harness.Lines("[WARN] the project folder apps/api of [tools.python] has no pyproject.toml, so the task "+
-			"skips it.", `["apps/web"]`)
-		harness.Check(t, "project_folders: a declared folder with no manifest gives one warning and is skipped",
+		want := harness.Lines(`["apps/web"]`, "WARNING: the project folder apps/api of [tools.python] has no "+
+			"pyproject.toml, so the task skips it.")
+		harness.Check(t, "project_folders: a declared folder with no manifest returns one warning, prints nothing, "+
+			"and is skipped",
 			got == 0 && log == want, fmt.Sprintf("exit %d\n%s", got, log))
 	})
 	sub("declared, a bad projects value", func(t *testing.T) {
@@ -202,9 +211,44 @@ func TestProjectHelpers(t *testing.T) {
 		root := wsRoot(t, values, kotlinNone, repoValues, "", "app/settings.gradle", "x\n", "lib/settings.gradle", "x\n")
 		executable(t, filepath.Join(root, "lib", "gradlew"))
 		got, log := projectsCall(t, root, "kotlin", gradleNames, "None")
-		want := harness.Lines("[WARN] app/gradlew is missing or not executable, so the task skips app.", `["lib"]`)
-		harness.Check(t, "project_folders: a Gradle folder with no gradlew outside each run folder gives one warning",
+		want := harness.Lines(`["lib"]`, "WARNING: app/gradlew is missing or not executable, so the task skips app.")
+		harness.Check(t, "project_folders: a Gradle folder with no gradlew outside each run folder returns one "+
+			"warning and prints nothing",
 			got == 0 && log == want, fmt.Sprintf("exit %d\n%s", got, log))
+	})
+	sub("gradle, a gate", func(t *testing.T) {
+		root := wsRoot(t, values, kotlinNone, repoValues, "",
+			"settings.gradle.kts", "x\n",
+			"build-logic/settings.gradle.kts", "x\n",
+			"app/settings.gradle", "x\n",
+			"app/src/A.kt", "x\n",
+		)
+		executable(t, filepath.Join(root, "gradlew"))
+		got, log := helpersCall(t, root, `import json
+folders, warnings = helpers.project_folders("kotlin", ("settings.gradle.kts", "settings.gradle"), gradlew=False)
+print(json.dumps([folders, warnings]))
+print(json.dumps([helpers.project_of(f, folders) for f in ("app/src/A.kt", "build-logic/x.kts", "B.kt")]))
+`)
+		want := harness.Lines(`[[".", "app", "build-logic"], []]`, `["app", "build-logic", "."]`)
+		harness.Check(t, "project_folders: with gradlew=False each folder with a settings file is a run folder, with "+
+			"no gradlew check and no warning; project_of maps a file to the nearest of them",
+			got == 0 && log == want, fmt.Sprintf("exit %d\n%s", got, log))
+	})
+	sub("gradle, skip_flutter", func(t *testing.T) {
+		root := wsRoot(t, values, kotlinNone, repoValues, "",
+			"mobile/pubspec.yaml", "name: m\ndependencies:\n  flutter:\n    sdk: flutter\n",
+			"mobile/android/settings.gradle", "x\n",
+			"jvm/settings.gradle.kts", "x\n",
+		)
+		executable(t, filepath.Join(root, "jvm", "gradlew"))
+		got, log := projectsCall(t, root, "kotlin", gradleNames, "None", "skip_flutter=True")
+		wsCheck(t, "project_folders: skip_flutter drops a build root inside a Flutter project before the gradlew "+
+			"check, with no warning", got, log, 0, `["jvm"]`)
+		got, log = projectsCall(t, root, "kotlin", gradleNames, "None")
+		want := harness.Lines(`["jvm"]`,
+			"WARNING: mobile/android/gradlew is missing or not executable, so the task skips mobile/android.")
+		harness.Check(t, "project_folders: without skip_flutter the Flutter android/ folder with no gradlew returns "+
+			"a warning", got == 0 && log == want, fmt.Sprintf("exit %d\n%s", got, log))
 	})
 	sub("gradle, declared", func(t *testing.T) {
 		root := wsRoot(t, values, "[tools.kotlin]\nprojects = [\"feature\", \"mobile\"]\n",

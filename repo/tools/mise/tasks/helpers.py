@@ -937,11 +937,11 @@ def in_flutter_project(folder):
   return _in_flutter(posixpath.normpath(folder), set(_git_files(_root())))
 
 
-def _gradle_folders(candidates):
+def _gradle_folders(candidates, warnings):
   """The Gradle run folders of the candidate folders: each candidate with an
   executable gradlew on the file system. A candidate without it below another
-  run folder (an included build) is dropped with no line; another gives one
-  print_warn line."""
+  run folder (an included build) is dropped with no line; another adds one
+  line to warnings."""
   root = _root()
   runs = [c for c in candidates if os.access(os.path.join(root, _join_rel(c, "gradlew")), os.X_OK)]
   result = []
@@ -949,7 +949,7 @@ def _gradle_folders(candidates):
     if folder in runs:
       result.append(folder)
     elif not any(run == "." or folder.startswith(f"{run}/") for run in runs if run != folder):
-      print_warn(f"{_join_rel(folder, 'gradlew')} is missing or not executable, so the task skips {folder}.")
+      warnings.append(f"{_join_rel(folder, 'gradlew')} is missing or not executable, so the task skips {folder}.")
   return result
 
 
@@ -976,28 +976,39 @@ def _collapse(folders, reader, root):
   return {owner.get(folder, folder) for folder in folders}
 
 
-def project_folders(tool, names, reader=None):
-  """The run folders of the tasks of the tool, as a sorted list of POSIX paths
-  relative to MISE_PROJECT_ROOT ("." for the root). names is a tuple of the
+def project_folders(tool, names, reader=None, gradlew=True, skip_flutter=False):
+  """The run folders of the tasks of the tool and the warnings, as a tuple
+  (folders, warnings). folders is a sorted list of POSIX paths relative to
+  MISE_PROJECT_ROOT ("." for the root). warnings is a list of message texts;
+  the function prints nothing, so the caller prints each warning with
+  print_warn after its header (Task output, rule 2). names is a tuple of the
   manifest names of the tool; a name with `*` matches a file or folder name of
   a folder (`*.xcodeproj`). Each name is matched against the git file list
   (`git ls-files -z --cached --others --exclude-standard`), never the file
   system.
 
   With the declared projects of tool_projects(tool), the candidates are their
-  folders; the root is not added. A declared folder with no manifest name gives
-  one print_warn line and is skipped. Without declared projects (the
-  fallback), the candidates are "." and each folder of the git file list down
-  to 4 levels, without a part .git, .config, node_modules or vendor, without a
-  part testdata, fixtures or __fixtures__, and not inside a .xcodeproj or
+  folders; the root is not added. A declared folder with no manifest name adds
+  one warning and is skipped. Without declared projects (the fallback), the
+  candidates are "." and each folder of the git file list down to 4 levels,
+  without a part .git, .config, node_modules or vendor, without a part
+  testdata, fixtures or __fixtures__, and not inside a .xcodeproj or
   .xcworkspace bundle; each candidate with a manifest name is a run folder.
 
   Gradle: when names has settings.gradle.kts or settings.gradle, a declared
   folder gives its build root (build_root), and a declared Flutter project also
-  gives its android/ folder when that folder has a settings file. A Gradle run
-  folder needs a gradlew that os.access finds executable; without it, a folder
-  below another Gradle run folder (an included build) is dropped with no line,
-  and another folder gives one print_warn line and is skipped.
+  gives its android/ folder when that folder has a settings file. With gradlew
+  (the default, for a setup or test task), a Gradle run folder needs a gradlew
+  that os.access finds executable; without it, a folder below another Gradle
+  run folder (an included build) is dropped with no warning, and another
+  folder adds one warning and is skipped. With gradlew=False (for a gate such
+  as ktlint or detekt), each Gradle candidate folder is a run folder, with no
+  gradlew check.
+
+  With skip_flutter, each candidate folder inside a Flutter project
+  (in_flutter_project) is dropped with no warning, before the gradlew check.
+  kotlin setup uses it for the android/ folder of a Flutter project, which
+  flutter setup builds.
 
   With reader (the module name `workspace_<tool>`, imported from the folders of
   sys.path, so from `_scripts/` in a task), each run folder that is a member of
@@ -1013,6 +1024,7 @@ def project_folders(tool, names, reader=None):
   gradle = any(name in _GRADLE_SETTINGS for name in names)
   declared = tool_projects(tool)
   candidates = []
+  warnings = []
   if declared:
     for _name, folder in declared:
       folder = posixpath.normpath(folder)
@@ -1027,7 +1039,8 @@ def project_folders(tool, names, reader=None):
       elif _has_name(folder, names, files, listed):
         found.append(folder)
       if not found:
-        print_warn(f"the project folder {folder} of [tools.{tool}] has no {' or '.join(names)}, so the task skips it.")
+        wanted = " or ".join(names)
+        warnings.append(f"the project folder {folder} of [tools.{tool}] has no {wanted}, so the task skips it.")
       candidates += [f for f in found if f not in candidates]
   else:
     folders = sorted(_git_folders(files))
@@ -1039,17 +1052,21 @@ def project_folders(tool, names, reader=None):
         continue
       if _has_name(folder, names, files, listed):
         candidates.append(folder)
-  if gradle:
-    candidates = _gradle_folders(candidates)
+  if skip_flutter:
+    candidates = [folder for folder in candidates if not _in_flutter(folder, listed)]
+  if gradle and gradlew:
+    candidates = _gradle_folders(candidates, warnings)
   result = set(candidates)
   if reader and result:
     result = _collapse(sorted(result), reader, root)
-  return sorted(result)
+  return sorted(result), warnings
 
 
 def project_of(file, folders):
   """The deepest folder of folders (POSIX paths relative to the root, "." for
-  the root) that holds file (a path relative to the root), else None."""
+  the root) that holds file (a path relative to the root), else None. folders
+  is any list of folders, for example the folders of project_folders, also
+  with gradlew=False."""
   file = posixpath.normpath(file)
   best = None
   for folder in folders:

@@ -305,7 +305,8 @@ func TestHarness(t *testing.T) {
 	}
 	script := `root = os.environ["MISE_PROJECT_ROOT"]
 codes = []
-for folder in helpers.project_folders("python", ("pyproject.toml",), "workspace_python"):
+folders, warnings = helpers.project_folders("python", ("pyproject.toml",), "workspace_python")
+for folder in folders:
   codes.append(helpers.run_tool("uv", "sync", "--locked", cwd=os.path.join(root, folder)))
 codes.append(helpers.run_tool("./gradlew", "tasks", cwd=os.path.join(root, "android"), mise=False))
 print(codes, flush=True)
