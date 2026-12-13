@@ -17,6 +17,25 @@
       "backlog_pieces": [
         "B21"
       ]
+    },
+    {
+      "id": "2026-12-13-project-tasks",
+      "folder": "docs/plans/2026-12-13-project-tasks",
+      "kind": "change",
+      "title": "The tasks use the declared projects, and the engine uses the readers",
+      "target_repo": null,
+      "priority": 20,
+      "status": "APPROVED",
+      "started": "",
+      "ended": "",
+      "gaps": null,
+      "requires": [
+        "2026-12-12-workspace-readers"
+      ],
+      "backlog": [
+        "B21"
+      ],
+      "backlog_pieces": []
     }
   ]
 }
