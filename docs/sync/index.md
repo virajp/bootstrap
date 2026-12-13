@@ -717,7 +717,10 @@ for each selected tool.
    sure that mise loads the `conf.d/*/mise.<env>.toml` files of that
    environment.
 3. Run `mise tasks`. Make sure that the synced tasks are in the list.
-4. Run `mise run setup`. Make sure that it completes.
+4. Run `bootstrap detect --add`, so the tasks of each language tool run in
+   the declared projects. Then run `mise run setup`. Make sure that it
+   completes: its last step is `code:sec`, so fix each finding, or add an
+   exception with a reason to the seed of the scanner.
 5. Run `mise run setup:configs --verbose`. Each file must show `unchanged`,
    `kept seed`, `skip seed`, `skip merge` or `skip env`.
 

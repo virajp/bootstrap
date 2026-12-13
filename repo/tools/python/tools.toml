@@ -114,7 +114,9 @@ requires_found = [ "pyproject.toml" ]
 source = "code-lint-ruff.py"
 
 [tasks."code/lint/90-uv.py"]
+requires_found = [ "pyproject.toml" ]
 source = "code-lint-uv.py"
 
 [tasks."setup/deps/50-python.py"]
+requires_found = [ "pyproject.toml" ]
 source = "setup-deps-python.py"

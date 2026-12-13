@@ -5,17 +5,17 @@
 # requires-python = ">=3.11"
 # dependencies = []
 # ///
-# MISE description="Analyze the Dart files"
+# MISE description="Analyze the Dart files, in the Flutter project of each file"
 # MISE hide=true
 # MISE tools={uv="latest"}
-# USAGE flag "--all" help="lint every file of the repository, not only the uncommitted files"
-# USAGE flag "--debug" help="emit debug logs"
-# USAGE flag "--fix" help="accepted for the code:lint contract; dart analyze only reports"
-# USAGE arg "[files]" var=#true help="the files to analyze; only the .dart files are used; the default is the uncommitted files"
+# USAGE flag "--all" help="check every file of the repository"
+# USAGE flag "--debug" help="print each file that the gate drops, on stderr"
+# USAGE flag "--fix" help="fix the problems that the tool can fix"
+# USAGE arg "[files]" var=#true help="the files to check"
 # FILES include="*.dart" exclude="*.g.dart *.freezed.dart *.mocks.dart"
 
 import os
-import subprocess
+import posixpath
 import sys
 
 sys.dont_write_bytecode = True
@@ -28,41 +28,59 @@ def flag(name):
   return os.environ.get(f"usage_{name}", "false") == "true"
 
 
-def exit_code(code):
-  """The exit code of the shell for a return code of subprocess."""
-  return code if code >= 0 else 128 - code
-
-
 def main():
-  # Shipped with the flutter tool. Without a pubspec.yaml, this is not a Dart
-  # project, and the task does not apply and prints nothing.
+  # Shipped with the flutter tool. The run folders: the declared projects of
+  # the tool, else each folder with a pubspec.yaml, with the members of a pub
+  # workspace replaced by its root. No run folder: the task does not apply and
+  # prints nothing.
   root = os.environ["MISE_PROJECT_ROOT"]
-  if not os.path.isfile(f"{root}/pubspec.yaml"):
+  folders, warnings = helpers.project_folders("flutter", ("pubspec.yaml",), reader="workspace_flutter")
+  if not folders:
     sys.exit(0)
   os.chdir(root)
 
   # code:lint passes its flags and files to each code:lint:* task. The list
-  # comes from gate_files (the # FILES header above). An empty list: nothing
-  # to do.
+  # comes from gate_files (the # FILES header above). Each file runs in the
+  # run folder that holds it; a file outside each run folder is dropped. An
+  # empty list: nothing to do.
   args = [f"--{name}" for name in ("all", "debug", "fix") if flag(name)]
   listing = helpers.gate_files(__file__, *args, *helpers.usage_files())
   try:
-    with open(listing, "rb") as data:
-      paths = data.read()
-    if not paths:
-      sys.exit(0)
-
-    helpers.print_header("Analyzing the Dart files ...")
-    # An info is a failure too: the analysis_options.yaml of the project
-    # decides which lints are on.
-    result = subprocess.run(
-      ["xargs", "-0", "mise", "x", "--", "dart", "analyze", "--fatal-infos"],
-      input=paths.replace(b"\n", b"\0"),
-      check=False,
-    )
-    sys.exit(exit_code(result.returncode))
+    with open(listing, encoding="utf-8", errors="surrogateescape") as data:
+      files = data.read().split("\n")[:-1]
   finally:
     os.remove(listing)
+  groups = {}
+  for file in files:
+    folder = helpers.project_of(file, folders)
+    if folder is None:
+      if flag("debug"):
+        print(f"drop {file}: outside each run folder", file=sys.stderr, flush=True)
+      continue
+    rel = file if folder == "." else posixpath.relpath(file, folder)
+    # Each path starts with ./, so a name that starts with - is not a flag of
+    # the tool.
+    groups.setdefault(folder, []).append(f"./{rel}")
+  if not groups:
+    sys.exit(0)
+
+  helpers.print_header("Linting with dart analyze ...")
+  for warning in warnings:
+    helpers.print_warn(warning)
+  if flag("fix"):
+    helpers.print_info("dart analyze only reports: --fix has no action.")
+  # An info is a failure too: the analysis_options.yaml of the project
+  # decides which lints are on.
+  command = ["xargs", "-0", "mise", "x", "--", "dart", "analyze", "--fatal-infos"]
+  failed = 0
+  for folder in sorted(groups):
+    helpers.print_subheader(f"Analyzing the Dart files in {'the root' if folder == '.' else folder} ...")
+    paths = "\0".join(groups[folder]).encode("utf-8", "surrogateescape")
+    code = helpers.run_tool(
+      *command, cwd=os.path.join(root, folder), label="dart analyze --fatal-infos", mise=False, input=paths
+    )
+    failed = failed or code
+  sys.exit(failed)
 
 
 main()

@@ -62,7 +62,7 @@ Go module `github.com/virajp/bootstrap/cli`.
 | `internal/fail`      | The typed errors of the exit codes, and a collector where the highest code wins. See [The exit codes](#the-exit-codes).                                                                                                                                                                                                 |
 | `internal/report`    | The output of a run. See [The output of a run](#the-output-of-a-run).                                                                                                                                                                                                                                                   |
 | `internal/source`    | The read of the clone: the packs file, the categories file, the `tools.toml` of each tool, the entries and the files of a tool folder, and the checks of these files.                                                                                                                                                   |
-| `internal/projects`  | The projects of a repository: the `[projects.<name>]` tables, the names, the workspace manifests and the folders that git does not ignore. `detect` and `check` use it. See [`detect`](#detect).                                                                                                                        |
+| `internal/projects`  | The projects of a repository: the `[projects.<name>]` tables, the names, the folders that git does not ignore, and the run of the workspace readers of the tools. `detect` and `check` use it. See [`detect`](#detect).                                                                                                 |
 | `internal/values`    | The values files and the overrides files of both sides, and the values merge. See [The values of a tool](#the-values-of-a-tool).                                                                                                                                                                                        |
 | `internal/selection` | The checks of the packs, the required members of `base`, the depth-first walk of the `depends`, and the stages of the Mac.                                                                                                                                                                                              |
 | `internal/tmpl`      | `text/template` with the delimiters `<%` and `%>`, and our own copy of the gomplate functions that the templates use. It does not import gomplate.                                                                                                                                                                      |
@@ -863,14 +863,21 @@ On the repo side, `detect` also proposes the `[projects.<name>]` tables of
 
 It finds the project folders in this order:
 
-1. The members of the workspace manifests at the root: `packages` of
-   `pnpm-workspace.yaml` and `aube-workspace.yaml`, `use` of `go.work`,
-   `[workspace].members` of `Cargo.toml` and `[tool.uv.workspace].members` of
-   `pyproject.toml`. It expands the globs, and applies the `!` patterns of
-   pnpm and aube and the `exclude` lists of Cargo and uv. A member counts only
-   when it is a folder with the package file of its workspace (`package.json`,
-   `go.mod`, `Cargo.toml` or `pyproject.toml`), as pnpm does. A member `.` is
-   left out.
+1. The members of the workspaces that the workspace reader of each tool of
+   the clone gives, selected or not, so an adoption still proposes the
+   members. The engine names no manifest: the reader of a tool, which its
+   key `workspace_reader` names, reads its native manifest (see
+   [tools.md](tools.md#workspace-readers)). The engine runs each reader from
+   the clone, in the root, through its shebang after the `exec` prefix of
+   `[runner]`, with `MISE_ENV` set to the `main_env` of the catalog. Its stdin
+   is the input of the scripts of the tool (see
+   [The scripts of a tool](#the-scripts-of-a-tool)) with `folders`: the root
+   and the candidate folders of the walk below. A tool that is not selected
+   gets its name as `tool` and `{}` as `values`. A reader that exits with a
+   code that is not 0, or that prints JSON that is not one object with the
+   one key `workspaces` (a list of `{"root", "members"}`, each folder a path
+   of the repository below the root), stops `detect` with code 2 and the
+   stderr lines of the reader.
 2. The folders below the root where the detect script of a tool of the
    category `languages` gives `match`, down to 4 folders below the root. A
    match counts only when one of its evidence paths is in that folder itself.
@@ -895,10 +902,11 @@ for the `projects` list of the tool, when:
 - the script gives `match` in the folder of the project, with an evidence path
   in that folder itself. A project with the folder `.` gets this link only from
   a tool of the categories `languages` and `package-managers`.
-- the tool is of the categories `languages` or `package-managers`, matches at
-  the root and in no other project folder, and a workspace manifest of its
-  evidence names the folder of the project. For example, `pnpm` links to the
-  `packages` of `pnpm-workspace.yaml`.
+- the tool has a workspace reader, and the folder of the project is a member
+  of a workspace that its reader gives. For example, `pnpm` links to the
+  `packages` of `pnpm-workspace.yaml`, and `go` to the `use` folders of a
+  committed `go.work`. A tool with no reader has only the link of its detect
+  script.
 
 Only a selected or an offered tool gets links, and a `root_only` tool never
 does. A tool that is not selected and that matches only in a project folder is
@@ -1149,17 +1157,16 @@ keeps it. A removed or renamed field, or a changed type or meaning, raises it.
 is not a folder of the repository. `project-links` runs the detect script of
 each tool in the folder of each project of its `projects` list. A link passes
 when the script gives `match` there, with an evidence path in that folder
-itself, or, for a tool of the categories `languages` and `package-managers`,
-when the tool still matches at the root and a workspace manifest of its
-evidence still names the folder. A link that fails both tests is a warning. A
-script that fails or prints no valid result is an error (code 2). A
-`root_only` tool and a project whose folder is missing are skipped. `scripts`
-also holds an error (code 2) for each known old copy of a part of a selected
-tool at `<group>/50-local` (see [`migrate`](#migrate)). A known copy at the old
-path
-of the group is the error of `old-forms` for a task at the place of a test
-port. `old-forms`
-also holds an error for each task of
+itself, or, for a tool with a workspace reader, when its reader still gives
+the folder as a member of a workspace. `check` runs a reader only for a link
+that the detect script does not pass, as `detect` runs it (see
+[The projects of `detect`](#the-projects-of-detect)). A link that fails both
+tests is a warning. A script or a reader that fails or prints no valid result is
+an error (code 2). A `root_only` tool and a project whose folder is missing are
+skipped. `scripts` also holds an error (code 2) for each known old copy of a
+part of a selected tool at `<group>/50-local` (see [`migrate`](#migrate)). A
+known copy at the old path of the group is the error of `old-forms` for a task
+at the place of a test port. `old-forms` also holds an error for each task of
 the repository at the place of a test port (see [`migrate`](#migrate)), an error
 for `mise run setup:worktree` in `.config/wt.toml` or in a
 `[members.<name>].worktree_install`, and a warning for each executable file
@@ -1463,6 +1470,7 @@ that no tool declares has no command: see
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Both    | `git` of `PATH`, for the clone, the commit, the work tree status and the branches. `diff -u` for the diff of a dry run.                          |
 | Both    | `mise x -- env -0` once for each folder of the scripts of a tool, then `bash <script>`. See [The scripts of a tool](#the-scripts-of-a-tool).     |
+| `repo`  | `mise x -- <reader>` with `MISE_ENV=<main_env>`: the workspace reader of a tool, through its shebang, in the root. See [`detect`](#detect).      |
 | `repo`  | `mise x -- which <formatter>` and `mise x -- bash -c <formatter command>`. See [The formatter](#the-formatter).                                  |
 | `repo`  | `describe`: `mise tasks ls --json --no-global --hidden` of the `mise` of `PATH`, in the repository. See [The JSON contract](#the-json-contract). |
 | `macos` | The first setup: `mise bootstrap --yes` of the `mise` of `PATH`, in `$HOME`.                                                                     |
@@ -1495,8 +1503,9 @@ from the clone, and never copies them.
   each script runs as `bash <script>` with the environment of the engine.
   `detect` also runs
   a detect script in each project folder, and `check` in the folder of each
-  project of the `projects` list of the tool. See
-  [The projects of `detect`](#the-projects-of-detect).
+  project of the `projects` list of the tool. `detect` and `check` also run
+  the workspace reader of a tool, a library of its `tasks/` folder, not a script
+  of `scripts/`. See [The projects of `detect`](#the-projects-of-detect).
 - Its stdin is one JSON object: `tool`, `values`, and on the repo side `repo`
   (`root`, `name` and `members`, each member with `name`, `folder` and `type`:
   `submodule`, `folder` or `sibling`),

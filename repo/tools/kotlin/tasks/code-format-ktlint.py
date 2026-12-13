@@ -8,14 +8,13 @@
 # MISE description="Check or format the Kotlin files with ktlint"
 # MISE hide=true
 # MISE tools={uv="latest"}
-# USAGE flag "--all" help="format every file of the repository, not only the uncommitted files"
-# USAGE flag "--debug" help="emit debug logs"
-# USAGE flag "--fix" help="apply fixes"
-# USAGE arg "[files]" var=#true help="the files to format; only the .kt and .kts files are used; the default is the uncommitted files"
+# USAGE flag "--all" help="check every file of the repository"
+# USAGE flag "--debug" help="print each file that the gate drops, on stderr"
+# USAGE flag "--fix" help="fix the problems that the tool can fix"
+# USAGE arg "[files]" var=#true help="the files to check"
 # FILES include="*.kt *.kts" exclude="**/generated/**"
 
 import os
-import subprocess
 import sys
 
 sys.dont_write_bytecode = True
@@ -28,18 +27,14 @@ def flag(name):
   return os.environ.get(f"usage_{name}", "false") == "true"
 
 
-def exit_code(code):
-  """The exit code of the shell for a return code of subprocess."""
-  return code if code >= 0 else 128 - code
-
-
 def main():
   # Shipped with the kotlin tool. When the mise config does not declare
   # ktlint, the task does not apply and prints nothing. gate_tool stops the task
   # when ktlint is declared but missing.
   if not helpers.gate_tool("ktlint", "ktlint"):
     sys.exit(0)
-  os.chdir(os.environ["MISE_PROJECT_ROOT"])
+  root = os.environ["MISE_PROJECT_ROOT"]
+  os.chdir(root)
 
   # code:format passes its flags and files to each code:format:* task. The
   # list comes from gate_files (the # FILES header above). An empty list:
@@ -47,24 +42,61 @@ def main():
   args = [f"--{name}" for name in ("all", "debug", "fix") if flag(name)]
   listing = helpers.gate_files(__file__, *args, *helpers.usage_files())
   try:
-    with open(listing, "rb") as data:
-      paths = data.read()
-    if not paths:
+    with open(listing, encoding="utf-8", errors="surrogateescape") as data:
+      files = data.read().split("\n")[:-1]
+    if not files:
       sys.exit(0)
 
-    ktlint_args = ["--relative", "--editorconfig=.config/ktlint.editorconfig"]
-    if flag("debug"):
-      ktlint_args.append("--log-level=debug")
+    # Each file goes to the nearest Gradle run folder of the kotlin tool that
+    # holds it (the build root of a declared project, or a folder with
+    # settings.gradle.kts or settings.gradle, with or without a gradlew, also
+    # the android/ folder of a Flutter project). A file outside each run folder
+    # is not checked; --debug prints it on stderr. No file: nothing to do, and
+    # no warning.
+    folders, warnings = helpers.project_folders("kotlin", ("settings.gradle.kts", "settings.gradle"), gradlew=False)
+    groups = {}
+    for file in files:
+      folder = helpers.project_of(file, folders)
+      if folder is None:
+        if flag("debug"):
+          print(f"drop {file}: outside each run folder", file=sys.stderr, flush=True)
+        continue
+      # The path is relative to the run folder, with a ./ prefix, so a file
+      # name that starts with - never reaches the tool as an option.
+      groups.setdefault(folder, []).append("./" + (file if folder == "." else file[len(folder) + 1 :]))
+    if not groups:
+      sys.exit(0)
+
+    ktlint_args = ["--relative", f"--editorconfig={root}/.config/ktlint.editorconfig"]
     if flag("fix"):
       ktlint_args.append("--format")
-
-    helpers.print_header("Formatting the Kotlin files with ktlint ...")
+      helpers.print_header("Formatting with ktlint ...")
+    else:
+      helpers.print_header("Checking the format with ktlint ...")
+    for warning in warnings:
+      helpers.print_warn(warning)
     # Without --fix, the check is the lint of ktlint: it reports each file that
-    # --format changes, and each problem that --format cannot fix.
-    result = subprocess.run(
-      ["xargs", "-0", "mise", "x", "--", "ktlint", *ktlint_args], input=paths.replace(b"\n", b"\0"), check=False
-    )
-    sys.exit(exit_code(result.returncode))
+    # --format changes, and each problem that --format cannot fix. ktlint runs
+    # in the run folder of its files.
+    for folder in sorted(groups):
+      where = "the root" if folder == "." else folder
+      helpers.print_subheader(f"in {where} ...")
+      paths = "".join(f"{path}\0" for path in groups[folder]).encode("utf-8", "surrogateescape")
+      code = helpers.run_tool(
+        "xargs",
+        "-0",
+        "mise",
+        "x",
+        "--",
+        "ktlint",
+        *ktlint_args,
+        cwd=os.path.join(root, folder),
+        label="ktlint",
+        mise=False,
+        input=paths,
+      )
+      if code != 0:
+        sys.exit(code)
   finally:
     os.remove(listing)
 

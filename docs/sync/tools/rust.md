@@ -1,7 +1,7 @@
 # The `rust` tool
 
 Rust and the zola site generator. In a repository with a `Cargo.toml`, also
-cargo-edit and `setup:deps:55-rust`.
+cargo-edit, `setup:deps:55-rust` and `code:lint:92-cargo`.
 
 | Property     | Value   |
 | ------------ | ------- |
@@ -18,7 +18,8 @@ cargo-edit and `setup:deps:55-rust`.
   `base_url` and a `content/` folder.
 
 `bootstrap detect` runs the detect script of the tool. It gives `match` when
-the root has a `Cargo.toml` (see "Scripts"). It does not find a zola site.
+the root has a `Cargo.toml`, and `none` when that `Cargo.toml` is a virtual
+workspace manifest (see "Scripts"). It does not find a zola site.
 
 ## What the tool ships
 
@@ -26,6 +27,7 @@ the root has a `Cargo.toml` (see "Scripts"). It does not find a zola site.
 | ----------------------------------------------- | --------- | -------------------------------------------------------------- |
 | `.config/mise/conf.d/rust/mise.<env>.toml`      | Generated | The mise config of this tool.                                  |
 | `.config/mise/tasks/setup/deps/55-rust.py`      | Synced    | The task `setup:deps:55-rust`. Only with a `Cargo.toml`.       |
+| `.config/mise/tasks/code/lint/92-cargo.py`      | Synced    | The task `code:lint:92-cargo`. Only with a `Cargo.toml`.       |
 | `.config/mise/tasks/_scripts/workspace_rust.py` | Library   | The workspace reader: the members of each Cargo `[workspace]`. |
 
 ## The workspace reader
@@ -40,9 +42,9 @@ an `exclude` path is not a member. A member at or below a plain `members` entry
 (with no `*`, `?` or `[`) stays a member, also below an `exclude` path, as the
 `is_excluded` rule of Cargo does.
 
-The library writes no manifest. Today no task and no engine command uses
-it. A later change makes the tasks and `bootstrap detect` and
-`bootstrap check` use it. The contract of a reader is in
+The library writes no manifest. The tasks of the tool use it through
+`helpers.project_folders` (see "Tasks"), and `bootstrap detect` and
+`bootstrap check` run it from the clone. The contract of a reader is in
 [`docs/design/tools.md`](../../design/tools.md) ("Workspace readers").
 
 ## mise tools
@@ -51,7 +53,7 @@ it. A later change makes the tasks and `bootstrap detect` and
 | ------------------------------ | -------- | ------------ | ---------------------------------------------------- |
 | `core:rust`                    | `latest` | dev, ci      | The `default` profile, which has clippy and rustfmt. |
 | `zola`                         | `latest` | dev, ci      |                                                      |
-| `cargo:cargo-edit`             | `latest` | dev, ci      | Only with a `Cargo.toml`. For `setup:deps:55-rust`.  |
+| `cargo:cargo-edit`             | `latest` | dev, ci      | Only with a `Cargo.toml`. For the outdated report.   |
 | `aqua:rust-lang/rust-analyzer` | `latest` | dev          | The language server. In `[mise_env.dev.tools]`.      |
 
 The tool declares the language server `rust-analyzer` (`.rs`), from the
@@ -68,48 +70,81 @@ run.
 
 ## Tasks
 
-| Task                 | Use                                                                                                                                         |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `setup:deps:55-rust` | Fetch the crates of each workspace from `Cargo.lock`, and report the outdated ones. `--upgrade` upgrades them, also to a new major version. |
+| Task                 | Use                                                                                                                                                                          |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `setup:deps:55-rust` | In each run folder: fetch the crates from `Cargo.lock`, then report the outdated ones. `--upgrade` runs `cargo update`: the newest versions that the ranges allow, no major. |
+| `code:lint:92-cargo` | Fail when a `Cargo.lock` does not agree with its `Cargo.toml` (`cargo metadata --locked`), in each run folder of the list.                                                   |
 
-`setup` runs `setup:deps:55-rust`. Without `cargo` in the mise config, or
-without a `Cargo.toml` that git lists, the task prints nothing and exits 0.
-dprint formats the `.rs` files with rustfmt (see "Contributions"), so
-`code:format:05-dprint` of the `dprint` tool formats them.
+`setup` runs `setup:deps:55-rust`. Without a run folder, the task prints
+nothing and exits 0. When the mise config does not declare `rust`, the task
+skips. When `rust` is declared but mise cannot find `cargo`, the task stops
+with code 1. dprint formats the `.rs` files with rustfmt (see
+"Contributions"), so `code:format:05-dprint` of the `dprint` tool formats
+them.
 
-- The task finds each `Cargo.toml` that git lists, and its workspace root with
-  `cargo locate-project --workspace`. It runs one time in each root, because
-  the members of a workspace share one `Cargo.lock`. A crate outside a
-  workspace is its own root.
+- The run folders: each task gets them from
+  `helpers.project_folders("rust", ("Cargo.toml",), reader="workspace_rust")`.
+  With a `projects` list in `[tools.rust]`, they are the folders of the
+  declared projects; a declared folder with no `Cargo.toml` gives one warning
+  and the task skips it. Without a list, they are each folder with a
+  `Cargo.toml` in the git file list, down to 4 levels, with no part
+  `testdata`, `fixtures` or `__fixtures__`. The reader replaces each member of
+  a Cargo workspace with its workspace root, because the members share one
+  `Cargo.lock`. A crate outside a workspace is its own run folder.
+- The task prints one header, then a subheader `in <folder> ...` for each run
+  folder (`in the root ...` for the root).
 - Without `--upgrade`, it runs `cargo fetch --locked`: `Cargo.lock` decides the
-  versions, and the task never changes it. A root without a `Cargo.lock` stops
-  the task. Run `mise run setup --upgrade` one time, then commit `Cargo.lock`.
-- With `--upgrade`, it runs `cargo upgrade --incompatible`, then
-  `cargo update`. cargo-edit writes the latest version of each direct
-  dependency into its `Cargo.toml`, also a new major version, and the compiler
-  finds each break. A pinned requirement (`=`) stays as it is. `cargo update`
-  then moves the transitive dependencies in `Cargo.lock`.
-- The report is `cargo upgrade --incompatible --dry-run` in each root: each
-  direct dependency that has a newer version. It changes no file.
-- Without cargo-edit, for example before the first sync after a `Cargo.toml`
-  was added, `--upgrade` stops with code 1, and a fetch skips the report with
-  a warning. Run `mise run setup:configs`, then `mise install`.
+  versions, and the task never changes it. A run folder without a `Cargo.lock`
+  stops the task. Run `mise run setup --upgrade` one time, then commit
+  `Cargo.lock`.
+- With `--upgrade`, it runs `cargo update`: `Cargo.lock` takes the newest
+  versions that the ranges of `Cargo.toml` allow. The task never changes a
+  range and never takes a new major version. To take a new major version,
+  edit its range in `Cargo.toml`, then run `mise run setup --upgrade`.
+- A failed command prints one error line with the command, the folder and the
+  exit code, and the task stops with that code.
+- The report runs in each run, also without `--upgrade`: the subheader
+  `Checking for outdated Rust dependencies in <folder> ...`, then
+  `cargo upgrade --incompatible --dry-run`: each direct dependency that has a
+  newer version, also a new major version. It changes no file. A report that
+  fails gives one warning line, and the task continues.
+- Without cargo-upgrade of cargo-edit, for example before the first sync after
+  a `Cargo.toml` was added, the task prints one warning line and no report.
+  The install and `--upgrade` do not need it. Run `mise run setup:configs`,
+  then `mise install`.
 - The task does no audit. `code:sec:30-osv-scanner` of the `osv-scanner` tool
-  scans each `Cargo.lock`.
+  scans each `Cargo.lock`, and `setup` runs `code:sec` as its last step.
+
+`code:lint:92-cargo` is a gate of a module. It gets its files from
+`gate_files` (`# FILES include="Cargo.toml Cargo.lock"`), and maps each file
+with `helpers.project_of` to the nearest run folder that holds it. A file
+outside each run folder is not checked; with `--debug`, the gate prints
+`drop <file>: outside each run folder` on stderr. Under the header
+`Linting with cargo ...`, it runs
+`cargo metadata --locked --format-version=1` once in each of these run folders,
+with the subheader `Checking the Cargo.lock in <folder> ...`. cargo exits with
+an error when it must change `Cargo.lock`. The gate has no fix: with `--fix`,
+it prints one info line, and `mise run setup --upgrade` writes the lockfile.
+The check can need the network, as `code:lint:90-uv` does.
 
 ## Scripts
 
 The sync runs the scripts of the tool from the clone, and never copies them.
 
-| Script           | Kind   | Use                                       |
-| ---------------- | ------ | ----------------------------------------- |
-| `scripts/detect` | detect | `match` with a `Cargo.toml`, else `none`. |
+| Script           | Kind   | Use                                                                                                                                   |
+| ---------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/detect` | detect | `match` with a `Cargo.toml`, else `none`. A virtual workspace manifest (a `[workspace]` table and no `[package]` table) gives `none`. |
 
 ## Contributions
 
-| Tool     | Shared file    | Items                                                                                                    |
-| -------- | -------------- | -------------------------------------------------------------------------------------------------------- |
-| `dprint` | `dprint.jsonc` | The plugin `@dprint/exec`, and an `exec` command for the `rs` files: `mise x -- rustfmt --edition 2024`. |
+| Tool     | Shared file    | Items                                                                                                                                                   |
+| -------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dprint` | `dprint.jsonc` | The plugin `@dprint/exec`, and an `exec` command for the `rs` files: `mise x -- rustfmt --edition 2024`.                                                |
+| `claude` | `CLAUDE.md`    | The gate line of `code:lint:92-cargo` (`[contributes.claude.claude_md.gates]`), and the dependency line `rust` (`[contributes.claude.claude_md.deps]`). |
+
+The `claude` tool writes each line into the bootstrap section of
+`CLAUDE.md`, only when the repository selects `claude`. See
+[`claude-tool.md`](claude-tool.md).
 
 ## Values
 
@@ -118,7 +153,10 @@ Only `env`. No questions. The keys of the values file are in
 
 ## Files the repository supplies
 
-None.
+| File         | Used by                                                   |
+| ------------ | --------------------------------------------------------- |
+| `Cargo.toml` | `setup:deps:55-rust`, `code:lint:92-cargo`, and the sync. |
+| `Cargo.lock` | `setup:deps:55-rust` and `code:lint:92-cargo`. Commit it. |
 
 ## Adapt to the repository
 
@@ -134,3 +172,6 @@ None.
 - Remove an own task that installs or upgrades the crates, for example
   `setup:deps:rust`. `setup:deps:55-rust` replaces it. See M65 of
   [`migrate.md`](../migrate.md).
+- `--upgrade` no longer runs `cargo upgrade --incompatible`, so it no longer
+  writes a new major version into `Cargo.toml`. Edit a range by hand to take a
+  new major version.

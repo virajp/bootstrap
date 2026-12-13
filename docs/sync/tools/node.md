@@ -17,7 +17,8 @@ Node. A repository with a `package.json` also selects one package manager: the
 - The core language of the repository is JavaScript or TypeScript.
 
 `bootstrap detect` runs the detect script of the tool. It gives `match` when
-the root has a `package.json` (see "Scripts").
+the root has a `package.json`, and `none` when that `package.json` only lists
+workspaces (see "Scripts").
 
 The `linter`, `cloudflare` and `firebase` tools have `node` in their
 `depends`. A repository that uses Node only as a development tool does not
@@ -30,7 +31,8 @@ are in [`docs/design/mise.md`](../../design/mise.md).
 
 | Path in the repository                                | Kind      | Use                                                                                    |
 | ----------------------------------------------------- | --------- | -------------------------------------------------------------------------------------- |
-| `.config/mise/tasks/setup/deps/40-node.py`            | Synced    | The task `setup:deps:40-node`.                                                         |
+| `.config/mise/tasks/setup/deps/40-node.py`            | Synced    | The task `setup:deps:40-node`. Only with a `package.json` (`requires_found`).          |
+| `.config/mise/tasks/code/lint/91-node.py`             | Synced    | The gate `code:lint:91-node`. Only with a `package.json` (`requires_found`).           |
 | `.config/mise/conf.d/node/mise.<env>.toml`            | Generated | The mise config of this tool.                                                          |
 | `.claude/skills/typescript/SKILL.md`                  | Template  | The Claude Code skill `typescript`. Only with `claude` skills.                         |
 | `.claude/skills/typescript/references/conventions.md` | Synced    | The conventions of the skill `typescript`. Only with `claude` skills.                  |
@@ -73,62 +75,95 @@ The tool also sets:
 
 ## Tasks
 
-| Task                 | Use                                                                                                                                                    |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `setup:deps:40-node` | Install from the lockfile, then report the outdated dependencies, and with `audit = "package-manager"` the vulnerable ones. `--upgrade` upgrades them. |
+| Task                 | Use                                                                                                                                                      |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `setup:deps:40-node` | Install from the lockfile in each run folder, then report the outdated dependencies. `--upgrade` upgrades them inside the ranges of each `package.json`. |
+| `code:lint:91-node`  | The lockfile gate: each `pnpm-lock.yaml` or `aube-lock.yaml` must agree with its `package.json`. No `--fix`.                                             |
 
-The task finds the package manager from `.config/mise/conf.d/`:
+The tasks find the package manager from `.config/mise/conf.d/`:
 
-| Selection                   | Result                                              |
-| --------------------------- | --------------------------------------------------- |
-| No `package.json`           | The task prints nothing and exits 0.                |
-| `pnpm`                      | The task runs pnpm.                                 |
-| `aube`                      | The task runs aube.                                 |
-| `pnpm` and `aube`           | The task stops with a message, and the setup stops. |
-| None, with a `package.json` | The task stops with a message, and the setup stops. |
+| Selection                   | Result                                                                          |
+| --------------------------- | ------------------------------------------------------------------------------- |
+| No run folder               | The tasks print nothing and exit 0.                                             |
+| `pnpm`                      | The tasks run pnpm.                                                             |
+| `aube`                      | The tasks run aube.                                                             |
+| `pnpm` and `aube`           | `setup:deps:40-node` stops with a message, and the setup stops. The gate skips. |
+| None, with a `package.json` | `setup:deps:40-node` stops with a message, and the setup stops. The gate skips. |
 
-The value `audit` selects the audit of the dependencies. With `"osv-scanner"`
-(the default), the task does no audit: `code:sec:30-osv-scanner` scans
-`pnpm-lock.yaml` and `aube-lock.yaml`. With `"package-manager"`, the task also
-runs `pnpm audit` or `aube audit`, and a vulnerability at or above
-`audit.level` of the workspace file stops the setup. `aube audit` audits only
-the dependencies of the root `package.json`, not the packages of a workspace.
-The task never runs a self-update, because mise installs the package manager.
+The run folders come from `helpers.project_folders("node", ("package.json",),
+"workspace_<package manager>")`: the declared projects of `[tools.node]`, else
+each folder with a `package.json` down to 4 levels (the fallback). The reader of
+the package manager ([`pnpm`](pnpm.md) or [`aube`](aube.md)) replaces each
+member of a workspace with its workspace root, so a workspace installs one time.
+A declared project with no `package.json` gives one warning, and the task skips
+it. When the mise config declares the package manager and mise cannot find it,
+the task stops with code 1.
 
-`--upgrade` runs `update --recursive --no-save`. It moves the lockfile to the
-newest versions inside the ranges of each `package.json`, and it does not change
-a range. A package in `update.ignoreDeps` of the workspace file stays at its
-locked version.
+`setup:deps:40-node` prints one header, "Installing the Node dependencies ..."
+(with `--upgrade`, "Upgrading the Node dependencies ..."), and one subheader
+"in <folder> ..." for each run folder (the root is "the root"). In each run
+folder it runs `install --frozen-lockfile`, or with `--upgrade`
+`update --recursive --no-save`. A failed command prints one error line with the
+command, the folder and the exit code, and the task exits with that code. The
+task never runs a self-update, because mise installs the package manager.
+
+`--upgrade` moves the lockfile to the newest versions inside the ranges of each
+`package.json`, and it does not change a range. A package in
+`update.ignoreDeps` of the workspace file stays at its locked version.
+
+The outdated report runs in each run, after the install of each run folder,
+under the subheader "Checking for outdated Node dependencies in <folder> ...":
+`outdated --recursive --long`. It exits 1 when a dependency is outdated, so a
+code that is not 0 prints one warning line with the command and its code. The
+report never stops the task. The task does no audit:
+`code:sec:30-osv-scanner` of the `mise` tool scans `pnpm-lock.yaml` and
+`aube-lock.yaml`, and `setup` runs `code:sec` as its last step.
+
+`code:lint:91-node` is a gate of a module. Its `# FILES` header names
+`package.json`, `pnpm-lock.yaml` and `aube-lock.yaml`. It maps each file of its
+list with `helpers.project_of` to the nearest run folder of the node tool, and
+runs the check one time in each of these folders:
+
+| Package manager | Check                                            |
+| --------------- | ------------------------------------------------ |
+| `pnpm`          | `pnpm install --frozen-lockfile --lockfile-only` |
+| `aube`          | `aube install --frozen-lockfile --dry-run`       |
+
+The check writes no lockfile and no `node_modules`, and fails when the lockfile
+does not agree with its `package.json`. aube refuses `--lockfile-only` with
+`--frozen-lockfile`, so it uses `--dry-run`. The gate has no fix: with `--fix`,
+it prints one info line that tells you to run `mise run setup --upgrade`. With
+`--debug`, each file outside each run folder gives the stderr line
+`drop <file>: outside each run folder`. The check can need the network.
 
 ## Scripts
 
 The sync runs the scripts of the tool from the clone, and never copies them.
 
-| Script           | Kind   | Use                                                     |
-| ---------------- | ------ | ------------------------------------------------------- |
-| `scripts/detect` | detect | `match` with a `package.json` at the root, else `none`. |
+| Script           | Kind   | Use                                                                                                                                                                                                                                                                                                |
+| ---------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/detect` | detect | `match` with a `package.json` at the root, else `none`. A `package.json` that only lists workspaces gives `none`: it has a `workspaces` field, or a `pnpm-workspace.yaml` or an `aube-workspace.yaml` is next to it, and it has none of the fields `main`, `module`, `exports`, `bin` and `types`. |
 
 ## Contributions
 
 | Tool     | Shared file               | Items                                                                                                                                              |
 | -------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `claude` | `CLAUDE.md`               | The dependency line `node` (`[contributes.claude.claude_md.deps]`) and the gate line `code:lint:91-node` (`[contributes.claude.claude_md.gates]`). |
 | `vscode` | `.vscode/extensions.json` | `christian-kohler.npm-intellisense`, `meganrogge.template-string-converter`.                                                                       |
 | `dprint` | `dprint.jsonc`            | The blocks `typescript`, `markup` and `tailwindcss`, and the plugins `@dprint/typescript`, `dprint-plugin-markup` and `dprint-plugin-tailwindcss`. |
 
 ## Values
 
-| Key     | Default         | Use                                                                                                                                                                        |
-| ------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `audit` | `"osv-scanner"` | The audit of the dependencies: `"osv-scanner"`, or `"package-manager"` for `pnpm audit` or `aube audit` in `setup:deps:40-node`. Another value stops the task with code 2. |
-
-No questions. The keys of the values file are in
+Only `env`. No questions. The keys of the values file are in
 [`docs/design/bootstrap-config.md`](../../design/bootstrap-config.md).
+The key `projects` of `[tools.node]` declares the run folders of the tasks (see
+"Tasks"). The value `audit` is gone: see M73 of `migrate.md`.
 
 ## Files the repository supplies
 
-| File           | Used by                                          |
-| -------------- | ------------------------------------------------ |
-| `package.json` | `setup:deps:40-node`. The task skips without it. |
+| File           | Used by                                                                                |
+| -------------- | -------------------------------------------------------------------------------------- |
+| `package.json` | `setup:deps:40-node` and `code:lint:91-node`. A folder without it is not a run folder. |
 
 ## Adapt to the repository
 

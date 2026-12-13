@@ -1,7 +1,13 @@
 GAP 2026-12-12 ★3 | backlog:B21, repo:bootstrap, repo/tools/*/tasks/,
 repo/tools/*/tools.toml, docs/sync/tools/ | the gate and test tasks of the
-languages differ in flags, output, gating and names | parked: plan 5 of the
-B21 chain, a new backlog item
+languages differ in flags, output, gating and names | resolved 2026-12-13:
+docs/plans/2026-12-13-project-tasks (D9, D10) closes each item
+
+**Resolved** The plan `docs/plans/2026-12-13-project-tasks` closes each item
+below with D9 (1 to 13) and D10 (the gates `91-node`, `92-cargo` and
+`93-pub`). The prefixes are not renamed (D9 10): `docs/design/tools.md` says
+"an order number; tens by convention". A Gradle task for the java tool stays
+out of scope.
 
 **Source** The change-plan interview of B21, 2026-12-12 (see
 `2026-12-12-setup-deps-consistency-parked.md`).

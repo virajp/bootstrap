@@ -43,37 +43,48 @@ func TestCheckProjectNames(t *testing.T) {
 	}
 }
 
-// TestProjectLinks: a link passes when the detect script matches in its
-// folder, or for a tool of the categories languages and package-managers
-// when it matches at the root by a manifest that names the folder (D22,
-// D31). Else it is a warning. A root_only tool and a missing folder are
-// skipped (D21, D26).
-func TestProjectLinks(t *testing.T) {
+// linksRepo is a clone with the tools <tools> (name: category, root_only,
+// the file of its detect script, its workspace reader or empty), and a git
+// repository with the files <files>, the projects <repoExtra> and the tool
+// values <toolsText>. It gives the state of a check of the links, and its
+// stderr.
+func linksRepo(t *testing.T, tools map[string][4]string, files map[string]string, repoExtra, toolsText string) (*state, *bytes.Buffer) {
+	t.Helper()
 	clone, root := t.TempDir(), t.TempDir()
-	files := map[string]string{
+	all := map[string]string{
 		filepath.Join(clone, "repo/categories.toml"): "[category.core]\ntitle = \"Core\"\n[category.package-managers]\ntitle = \"P\"\n[category.languages]\ntitle = \"L\"\n",
 	}
-	tool := func(name, cat, rootOnly, file string) {
-		files[filepath.Join(clone, "repo/tools", name, "tools.toml")] = "summary = \"A\"\ncategory = \"" + cat + "\"\ndefault_envs = [ \"dev\" ]\ndepends = []\nroot_only = " + rootOnly + "\n"
-		files[filepath.Join(clone, "repo/tools", name, "scripts/detect")] = "#!/bin/bash\ncat >/dev/null\nif [ -f " + file + " ]; then echo '{\"result\":\"match\",\"evidence\":[\"" + file + "\"]}'; else echo '{\"result\":\"none\",\"evidence\":[]}'; fi\n"
+	exec755 := map[string]bool{}
+	owner := ""
+	for name, tl := range tools {
+		if tl[3] != "" && (owner == "" || name < owner) {
+			owner = name
+		}
 	}
-	tool("lang", "languages", "false", "lang.txt")
-	tool("pm", "package-managers", "false", "pnpm-workspace.yaml")
-	tool("other", "core", "false", "pnpm-workspace.yaml")
-	tool("ro", "core", "true", "nothing")
-	for p, text := range map[string]string{
-		"pnpm-workspace.yaml": "packages: [\"web\"]\n",
-		"web/package.json":    "{}",
-		"api/lang.txt":        "",
-		"old/x.txt":           "",
-	} {
-		files[filepath.Join(root, p)] = text
+	for name, tl := range tools {
+		text := "summary = \"A\"\ncategory = \"" + tl[0] + "\"\ndefault_envs = [ \"dev\" ]\ndepends = []\nroot_only = " + tl[1] + "\n"
+		if name == owner {
+			text += "tasks_root = \".config/mise/tasks\"\n"
+		}
+		if tl[3] != "" {
+			text += "workspace_reader = \"_scripts/ws\"\n[tasks.\"_scripts/ws\"]\nlibrary = true\nsource = \"ws\"\n"
+			p := filepath.Join(clone, "repo/tools", name, "tasks/ws")
+			all[p] = "#!/bin/bash\ncat >/dev/null\n" + tl[3]
+			exec755[p] = true
+		}
+		all[filepath.Join(clone, "repo/tools", name, "tools.toml")] = text
+		p := filepath.Join(clone, "repo/tools", name, "scripts/detect")
+		all[p] = "#!/bin/bash\ncat >/dev/null\nif [ -f " + tl[2] + " ]; then echo '{\"result\":\"match\",\"evidence\":[\"" + tl[2] + "\"]}'; else echo '{\"result\":\"none\",\"evidence\":[]}'; fi\n"
+		exec755[p] = true
 	}
-	files[values.RepoFile(values.FolderOf(root))] = repoHead + "[projects.web]\nfolder = \"web\"\n[projects.api]\nfolder = \"api\"\n[projects.old]\nfolder = \"old\"\n[projects.gone]\nfolder = \"gone\"\n"
-	files[values.ToolsFile(values.FolderOf(root))] = "format = 3\n[tools.lang]\nprojects = [\"api\", \"old\", \"gone\"]\n[tools.pm]\nprojects = [\"web\"]\n[tools.other]\nprojects = [\"web\"]\n[tools.ro]\nprojects = [\"web\"]\n"
 	for p, text := range files {
+		all[filepath.Join(root, p)] = text
+	}
+	all[values.RepoFile(values.FolderOf(root))] = repoHead + repoExtra
+	all[values.ToolsFile(values.FolderOf(root))] = toolsText
+	for p, text := range all {
 		writeFile(t, p, text)
-		if strings.HasSuffix(p, "/detect") {
+		if exec755[p] {
 			_ = os.Chmod(p, 0o755)
 		}
 	}
@@ -81,8 +92,8 @@ func TestProjectLinks(t *testing.T) {
 		t.Fatalf("git init: %s", out)
 	}
 	t.Setenv("NO_COLOR", "1")
-	var errs bytes.Buffer
-	s := newState(io.Discard, &errs)
+	errs := &bytes.Buffer{}
+	s := newState(io.Discard, errs)
 	s.root = root
 	s.values = values.FolderOf(root)
 	s.showTools = "tools.toml"
@@ -95,18 +106,61 @@ func TestProjectLinks(t *testing.T) {
 	if s.vals, err = values.ReadRepo(s.values, "values", ""); err != nil {
 		t.Fatal(err)
 	}
+	return s, errs
+}
+
+// TestProjectLinks: a link passes when the detect script matches in its
+// folder, or for a tool with a workspace reader when the reader gives the
+// folder as a member (D22, D12 4). Else it is a warning. A root_only tool
+// and a missing folder are skipped (D21, D26).
+func TestProjectLinks(t *testing.T) {
+	s, errs := linksRepo(t, map[string][4]string{
+		"lang":  {"languages", "false", "lang.txt", ""},
+		"pm":    {"package-managers", "false", "pnpm-workspace.yaml", `echo '{"workspaces":[{"root":".","members":["web"]}]}'` + "\n"},
+		"pm2":   {"package-managers", "false", "pnpm-workspace.yaml", `echo '{"workspaces":[{"root":".","members":["api"]}]}'` + "\n"},
+		"other": {"core", "false", "pnpm-workspace.yaml", ""},
+		"ro":    {"core", "true", "nothing", ""},
+	}, map[string]string{
+		"pnpm-workspace.yaml": "packages: [\"web\"]\n",
+		"web/package.json":    "{}",
+		"api/lang.txt":        "",
+		"old/x.txt":           "",
+	}, "[projects.web]\nfolder = \"web\"\n[projects.api]\nfolder = \"api\"\n[projects.old]\nfolder = \"old\"\n[projects.gone]\nfolder = \"gone\"\n",
+		"format = 3\n[tools.lang]\nprojects = [\"api\", \"old\", \"gone\"]\n[tools.pm]\nprojects = [\"web\"]\n[tools.pm2]\nprojects = [\"web\"]\n[tools.other]\nprojects = [\"web\"]\n[tools.ro]\nprojects = [\"web\"]\n")
 	if code := s.projectLinks(); code != fail.OK {
 		t.Fatalf("code %d, stderr %q", code, errs.String())
 	}
-	// lang matches in api; pm passes by its manifest; other is not of the
-	// categories of a root link; ro is root_only; gone is not there.
+	// lang matches in api; pm passes by its reader; pm2 has a reader that
+	// does not give web; other has no reader; ro is root_only; gone is not
+	// there.
 	got := errs.String()
-	for _, want := range []string{"lists old, but the detect script of lang gives no match in old", "[tools.other].projects in tools.toml lists web"} {
+	for _, want := range []string{"lists old, but the detect script of lang gives no match in old", "[tools.other].projects in tools.toml lists web", "[tools.pm2].projects in tools.toml lists web"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("no %q in %q", want, got)
 		}
 	}
-	if n := strings.Count(got, "[WARN]"); n != 2 {
-		t.Errorf("%d warnings: %q", n, got)
+	if n := strings.Count(got, ".projects in tools.toml lists "); n != 3 {
+		t.Errorf("%d link warnings: %q", n, got)
+	}
+}
+
+// TestProjectLinksReaderFails: a workspace reader that fails is an error
+// with code 2 and its stderr line (D12 2).
+func TestProjectLinksReaderFails(t *testing.T) {
+	s, errs := linksRepo(t, map[string][4]string{
+		"pm": {"package-managers", "false", "pnpm-workspace.yaml", "echo 'pnpm-workspace.yaml cannot be read' >&2\nexit 2\n"},
+	}, map[string]string{"pnpm-workspace.yaml": "", "web/package.json": "{}"},
+		"[projects.web]\nfolder = \"web\"\n", "format = 3\n[tools.pm]\nprojects = [\"web\"]\n")
+	if code := s.projectLinks(); code != fail.Usage {
+		t.Errorf("code %d", code)
+	}
+	got := errs.String()
+	for _, want := range []string{"repo/tools/pm/tasks/ws: pnpm-workspace.yaml cannot be read", "repo/tools/pm/tasks/ws failed with exit code 2"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q in %q", want, got)
+		}
+	}
+	if strings.Contains(got, "gives no match") {
+		t.Errorf("a link warning after a failed reader: %q", got)
 	}
 }

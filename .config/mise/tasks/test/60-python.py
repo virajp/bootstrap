@@ -32,6 +32,8 @@ PACKAGES = [
   "./e2e/repo/commands/",
   "./e2e/repo/pylib/",
   "./e2e/repo/migrate/",
+  "./e2e/repo/detect/",
+  "./e2e/repo/langtasks/",
   "./e2e/mac/",
   "./e2e/macostools/",
 ]

@@ -253,7 +253,13 @@ func pythonFilesEdit(old, repl string) func(c *rc.Case) {
 
 func lacksGateUpdate(c *rc.Case) {
 	checkLogLacks(c, "[files], no pyproject.toml: the gates are skipped", "would update "+c.Consumer+"/"+gate)
-	checkLogLacks(c, "[files], no pyproject.toml: code:lint:uv stays", "skip file  "+c.Consumer+"/.config/mise/tasks/code/lint/90-uv.py")
+	for _, task := range []string{"code/lint/90-uv.py", "setup/deps/50-python.py"} {
+		if text := "skip file  " + c.Consumer + "/.config/mise/tasks/" + task + " (no pyproject.toml)"; c.LogHas(text) {
+			c.Pass("[files], no pyproject.toml: " + task + " is skipped")
+		} else {
+			harness.Fail(c.T, "[files], no pyproject.toml: the output lacks: "+text, c.LogText())
+		}
+	}
 }
 
 func lacksGateSkip(c *rc.Case) {

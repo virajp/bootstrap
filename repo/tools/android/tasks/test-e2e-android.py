@@ -10,6 +10,7 @@
 # MISE tools={uv="latest"}
 
 import os
+import posixpath
 import subprocess
 import sys
 
@@ -17,20 +18,55 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, f"{os.environ['MISE_PROJECT_ROOT']}/.config/mise/tasks/_scripts")
 import helpers  # noqa: E402
 
+GRADLE_NAMES = ("settings.gradle.kts", "settings.gradle")
 
-def exit_code(code):
-  """The exit code of the shell for a return code of subprocess."""
-  return code if code >= 0 else 128 - code
+
+def where(folder):
+  """The folder for a line of output: "the root" for "."."""
+  return "the root" if folder == "." else folder
+
+
+def git_files(*pathspecs):
+  """The files that git tracks or does not ignore, for the pathspecs, as
+  paths relative to the root. A failed git stops the task, with the error of
+  git."""
+  result = subprocess.run(
+    ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *pathspecs],
+    check=False,
+    stdout=subprocess.PIPE,
+  )
+  if result.returncode != 0:
+    sys.exit(result.returncode if result.returncode > 0 else 1)
+  return [name for name in os.fsdecode(result.stdout).split("\0") if name]
+
+
+def android_folders(skip_flutter=False):
+  """The run folders of the android tool, sorted: each Gradle run folder of
+  helpers.project_folders below which git lists an AndroidManifest.xml. A
+  plain JVM Gradle build is not an android run folder. Returns (folders,
+  warnings); the caller prints each warning after its header. skip_flutter
+  drops each folder inside a Flutter project."""
+  folders, warnings = helpers.project_folders("android", GRADLE_NAMES, skip_flutter=skip_flutter)
+  if not folders:
+    return [], warnings
+  manifests = [n for n in git_files("*AndroidManifest.xml") if posixpath.basename(n) == "AndroidManifest.xml"]
+  return [f for f in folders if any(f == "." or m.startswith(f"{f}/") for m in manifests)], warnings
+
+
+def in_folder(folder, *names):
+  """The pathspecs of the names in folder."""
+  return [name if folder == "." else f"{folder}/{name}" for name in names]
 
 
 def main():
   os.chdir(os.environ["MISE_PROJECT_ROOT"])
 
-  # Shipped with the android tool. It acts on the Gradle build at the root
-  # only: the android/ folder of a Flutter app is for the flutter tool. The
-  # part has no flag, because test:e2e passes the same arguments to each part.
-  # It reads these values, with a default; a repository sets them in the [env]
-  # of .config/mise/conf.d/zz-repo/mise.<env>.toml:
+  # Shipped with the android tool. It acts on each android run folder (each
+  # with an executable gradlew and an AndroidManifest.xml below it), also the
+  # android/ folder of a Flutter project. The part has no flag, because
+  # test:e2e passes the same arguments to each part. It reads these values,
+  # with a default; a repository sets them in the [env] of
+  # .config/mise/conf.d/zz-repo/mise.<env>.toml:
   #   ANDROID_VARIANT    the build variant whose androidTest source set runs
   #                      (debug)
   #   ANDROID_DEVICE     the managed device of testOptions.managedDevices (e2e)
@@ -38,30 +74,11 @@ def main():
   #                      or emulator already attached, and ANDROID_DEVICE does
   #                      not apply (false)
   #
-  # Without an executable ./gradlew or without a src/androidTest folder in a
-  # module, the part does not apply and prints nothing.
-  if not os.access("gradlew", os.X_OK):
-    sys.exit(0)
-  # A failed git stops the task, with the error of git.
-  result = subprocess.run(
-    [
-      "git",
-      "-c",
-      "core.quotePath=off",
-      "ls-files",
-      "--cached",
-      "--others",
-      "--exclude-standard",
-      "--",
-      "src/androidTest/*",
-      "*/src/androidTest/*",
-    ],
-    check=False,
-    stdout=subprocess.PIPE,
-  )
-  if result.returncode != 0:
-    sys.exit(exit_code(result.returncode))
-  if not result.stdout.strip(b"\n"):
+  # A run folder without a src/androidTest folder in a module is skipped.
+  # Without such a run folder, the part does not apply and prints nothing.
+  folders, warnings = android_folders()
+  folders = [f for f in folders if git_files(*in_folder(f, "src/androidTest/*", "*/src/androidTest/*"))]
+  if not folders:
     sys.exit(0)
 
   variant = os.environ.get("ANDROID_VARIANT") or "debug"
@@ -75,6 +92,8 @@ def main():
   else:
     task = f"{device}{variant_name}AndroidTest"
     helpers.print_header(f"Running {task} on the managed device {device} ...")
+  for warning in warnings:
+    helpers.print_warn(warning)
 
   android_home = os.environ.get("ANDROID_HOME", "")
   if not android_home or not os.path.isdir(f"{android_home}/platforms"):
@@ -88,8 +107,11 @@ def main():
   if not connected and os.environ.get("CI", ""):
     gradle_args.append("-Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect")
 
-  result = subprocess.run(["./gradlew", *gradle_args, task], check=False)
-  sys.exit(exit_code(result.returncode))
+  for folder in folders:
+    helpers.print_subheader(f"Running the tests in {where(folder)} ...")
+    code = helpers.run_tool("./gradlew", *gradle_args, task, cwd=folder, mise=False)
+    if code != 0:
+      sys.exit(code)
 
 
 main()

@@ -25,8 +25,9 @@ job still syncs a repository that has the tool.
 - The repository has the `ios/` or `macos/` folder of a Flutter app.
 
 `bootstrap detect` runs the detect script of the tool. It gives `match` when
-the root has `Package.swift` or an `*.xcodeproj` (see "Scripts"). It does not
-look in the folders of a Flutter app.
+the folder has `Package.swift` or an `*.xcodeproj` (see "Scripts"). Setup and
+`test:golden` skip each folder inside a Flutter app, for example `ios/` and
+`macos/` (see "Tasks").
 
 ## What the tool ships
 
@@ -56,8 +57,9 @@ when the repository selects the `claude` tool and its value `skills` is
 | `swiftlint` | `latest` | dev, ci      |
 
 Swift, SwiftPM, swift-format and `sourcekit-lsp` come from the developer folder
-that `xcode-select` selects: a full Xcode for a root `*.xcodeproj`, or the
-Command Line Tools for a root with only `Package.swift`.
+that `xcode-select` selects: a full Xcode for a project with an
+`*.xcodeproj`, or the Command Line Tools for a project with only
+`Package.swift`.
 
 The tool declares the language server `sourcekit-lsp` (`.swift`, a startup
 timeout of 1000 ms) with the source `host`: no mise pin, and `code:lsp:check`
@@ -72,12 +74,55 @@ this value wins.
 
 ## Tasks
 
-| Task                          | Use                                                                                                                                         |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `setup:deps:60-swift`         | Resolve the SwiftPM and Xcode package dependencies from `Package.resolved`. `--upgrade` resolves them again to the newest allowed versions. |
-| `code:lint:80-swiftlint`      | Lint the `.swift` files with `swiftlint lint --strict`. A warning is a failure.                                                             |
-| `code:format:50-swift-format` | Check the format of the `.swift` files with `swift format lint --strict`. `--fix` formats them.                                             |
-| `test:golden:40-swift`        | A part of `test:golden`. Compare the views of the Xcode app against their golden images. `--record` records them again, then compares.      |
+| Task                          | Use                                                                                                                                                                              |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `setup:deps:60-swift`         | Resolve the SwiftPM and Xcode package dependencies from `Package.resolved` in each run folder, then report the outdated ones. `--upgrade` resolves them again within the ranges. |
+| `code:format:50-swift-format` | Check the format of the `.swift` files with `swift format lint --strict`, in the run folder of each file. `--fix` formats them.                                                  |
+| `code:lint:80-swiftlint`      | Lint the `.swift` files with `swiftlint lint --strict`, in the run folder of each file. A warning is a failure.                                                                  |
+| `test:golden:40-swift`        | A part of `test:golden`. Compare the views of each Xcode app against their golden images. `--record` records them again, then compares.                                          |
+
+The swift entries have no `requires_found`: a repository with only an Xcode
+project keeps the tasks.
+
+The run folders of each task come from `helpers.project_folders("swift",
+("Package.swift", "*.xcodeproj"))`: the declared projects of the tool
+(`[tools.swift].projects`), else each folder with a `Package.swift` or an
+`*.xcodeproj` in the git file list, down to 4 levels, without a `testdata`,
+`fixtures` or `__fixtures__` part. A folder inside an `.xcodeproj` or
+`.xcworkspace` bundle is not a candidate, and `*.xcworkspace` is not a
+manifest name. A declared project with neither name gives one warning, and the
+task skips it. The tool has no workspace reader. `setup:deps:60-swift` and
+`test:golden:40-swift` skip each folder inside a Flutter project, for
+example `ios/` and `macos/`: `setup:deps:20-flutter` owns it. The gates check
+the `.swift` files of that folder.
+
+`setup:deps:60-swift` prints the header "Installing the Swift dependencies
+..." ("Upgrading the Swift dependencies ..." with `--upgrade`), then one
+subheader "in <folder> ..." for each run folder ("in the root ..." for the
+root). It applies to `Package.swift` and to one `*.xcodeproj` of the folder,
+and runs for both when both exist. More than one `*.xcodeproj` in a run folder
+fails the task.
+
+- `Package.swift`: a normal run is
+  `swift package resolve --force-resolved-versions`. `--upgrade` runs
+  `swift package update`. After the install, in each run, the subheader
+  "Checking for outdated Swift dependencies in <folder> ..." runs
+  `swift package update --dry-run`. A report that exits with a code that is
+  not 0 gives one warning line, and the task continues.
+- `*.xcodeproj`: a normal run is `xcodebuild -resolvePackageDependencies` with
+  `-onlyUsePackageVersionsFromResolvedFile`, and the packages go to
+  `.build/SourcePackages` of the run folder. `--upgrade` removes the
+  project's `Package.resolved` and resolves again within the ranges, because
+  `xcodebuild` has no update command. If the resolve fails, the task puts the
+  old file back. An Xcode project has no outdated report.
+
+On a host that is not macOS, the task prints nothing and exits 0. Thus `setup`
+on a Linux CI host continues. It uses the developer folder that
+`xcode-select` selects. An `*.xcodeproj` needs a full Xcode, and the task
+fails when no Xcode is selected. A repository with only `Package.swift` needs
+only the Command Line Tools, and the task fails when `swift` is not
+available. A failed command prints one error line with the command, the
+folder and the exit code, and the task exits with that code.
 
 `code:lint` and `code:format` run the two gates. A gate skips without its tool
 (SwiftLint from mise, swift-format from the host) and without a `.swift` file.
@@ -86,9 +131,17 @@ A declared tool that mise cannot find fails the gate.
 Each gate gets its files from `gate_files`: the given files, else with
 `--all` every file, else the uncommitted files. Its `# FILES` header takes the
 `.swift` files and skips `*.generated.swift`, `.build/`, `.swiftpm/`,
-`Derived/` and `DerivedData/`. SwiftLint and swift-format get only that list,
-so the `excluded` paths of the seed `.config/swiftlint.yml` do not act in a
-gate run: put a path exclude in `code_files.excludes` of `[tools.mise]`. See
+`Derived/` and `DerivedData/`. Each file goes to the deepest run folder that
+holds it (`helpers.project_of`). A file outside each run folder is not
+checked; with `--debug`, the gate prints the line
+`drop <file>: outside each run folder` on stderr. The gate runs once in each
+run folder, with the subheader "in <folder> ...". Each path is relative to the
+run folder and starts with `./`, so the tool does not read a file name that
+starts with `-` as an option. The tool gets the list through `xargs -0`, so a
+failure exits with the code of `xargs`. SwiftLint and swift-format get only
+that list and the config file of the root, so the `excluded` paths of the
+seed `.config/swiftlint.yml` do not act in a gate run: put a path exclude in
+`code_files.excludes` of `[tools.mise]`. See
 [`mise.md`](mise.md#the-file-sets-of-the-gates).
 
 `test:golden:40-swift` has only the flag `--record`, because `test:golden`
@@ -101,17 +154,18 @@ with a default:
 | `XCODE_SNAPSHOT_TARGET` | The snapshot test target to run, `SnapshotTests` by default.                       |
 | `SIMULATOR_*`           | The simulator to render on. See `_scripts/xcode.py` below.                         |
 
-- Without an `*.xcodeproj` at the root, the part prints nothing and exits 0.
-- With one, it applies. More than one `*.xcodeproj` fails it through
-  `find_xcodeproj`, and no Xcode fails it through `require_xcode`.
-- A project whose `xcodebuild -list` has no target `XCODE_SNAPSHOT_TARGET`
+- The part applies to each run folder with an `*.xcodeproj`. Without one, it
   prints nothing and exits 0.
+- More than one `*.xcodeproj` in a folder fails it through `find_xcodeproj`,
+  and no Xcode fails it through `require_xcode`.
+- A project whose `xcodebuild -list` has no target `XCODE_SNAPSHOT_TARGET` is
+  skipped. With no project left, the part prints nothing and exits 0.
 - It runs `xcodebuild test -only-testing:<target>` with the packages of
-  `Package.resolved`. On a platform other than macOS, it needs
-  `SIMULATOR_DEVICE` and `SIMULATOR_OS`, else it fails. For iOS,
-  `require_xcode` finds them. `--record` records
-  each golden first, then compares against the new ones. The failed
-  comparisons leave their images in `.build/snapshot-artifacts`.
+  `Package.resolved`, in the run folder of each project. On a platform other
+  than macOS, it needs `SIMULATOR_DEVICE` and `SIMULATOR_OS`, else it fails.
+  For iOS, `require_xcode` finds them. `--record` records each golden first,
+  then compares against the new ones. The failed comparisons leave their
+  images in `.build/snapshot-artifacts` of the run folder.
 
 The library `_scripts/xcode.py` is for the Xcode tasks, for example
 `test:golden:40-swift`. `require_xcode(task)` fails when no Xcode is selected.
@@ -125,36 +179,18 @@ that the repository sets wins:
 | `SIMULATOR_OS`       | The newest available iOS runtime that has an iPhone of the rule below.                                                     |
 | `SIMULATOR_DEVICE`   | The available iPhone of that runtime with the highest model number and no other word in its name, for example `iPhone 17`. |
 
-`find_xcodeproj(task)` returns the path of the one `*.xcodeproj` at the root,
-and prints nothing on success. It fails for none or more than one.
-
-`setup:deps:60-swift` acts on the repository root only. It applies when the root
-has `Package.swift` or one `*.xcodeproj`, and runs for both when both exist.
-On macOS, more than one root `*.xcodeproj` fails.
-
-- `Package.swift`: a normal run is
-  `swift package resolve --force-resolved-versions`. `--upgrade` runs
-  `swift package update`.
-- `*.xcodeproj`: a normal run is `xcodebuild -resolvePackageDependencies` with
-  `-onlyUsePackageVersionsFromResolvedFile`, and the packages go to
-  `.build/SourcePackages`. `--upgrade` removes the project's
-  `Package.resolved` and resolves again. If the resolve fails, the task puts
-  the old file back.
-
-On a host that is not macOS, the task prints a warning, skips and exits 0 for
-each Swift root, also for a root with more than one `*.xcodeproj`. Thus `setup`
-on a Linux CI host continues. It uses the developer folder that
-`xcode-select` selects. A root `*.xcodeproj` needs a full Xcode, and the task
-fails when no Xcode is selected. A root with only `Package.swift` needs only
-the Command Line Tools, and the task fails when `swift` is not available.
+`find_xcodeproj(task, folder=None)` returns the one `*.xcodeproj` of the
+folder (a path relative to the root), as a path relative to the root. Without
+a folder, it uses the root. It prints nothing on success, and fails for none
+or more than one.
 
 ## Scripts
 
 The sync runs the scripts of the tool from the clone, and never copies them.
 
-| Script           | Kind   | Use                                                                |
-| ---------------- | ------ | ------------------------------------------------------------------ |
-| `scripts/detect` | detect | `match` with a root `Package.swift` or `*.xcodeproj`, else `none`. |
+| Script           | Kind   | Use                                                                            |
+| ---------------- | ------ | ------------------------------------------------------------------------------ |
+| `scripts/detect` | detect | `match` with a `Package.swift` or an `*.xcodeproj` in the folder, else `none`. |
 
 ## Contributions
 
@@ -183,15 +219,18 @@ Only `env`. No questions. The keys of the values file are in
 1. The tool is for macOS only. There is no Linux toolchain. On a different
    host, `setup:deps:60-swift` skips. If the user develops on a different
    platform, tell the user.
-2. For a root `*.xcodeproj`, Xcode must be installed and selected:
-   `sudo xcode-select -s /Applications/Xcode.app`. A root with only
-   `Package.swift` needs only the Command Line Tools: `xcode-select --install`.
+2. For an `*.xcodeproj`, Xcode must be installed and selected:
+   `sudo xcode-select -s /Applications/Xcode.app`. A repository with only
+   `Package.swift` needs only the Command Line Tools:
+   `xcode-select --install`.
 3. Commit `Package.resolved` (for an `*.xcodeproj`, the file in
    `<project>/project.xcworkspace/xcshareddata/swiftpm/`). A normal run of
    `setup:deps:60-swift` installs only the versions that it names. The task does
-   not read a root `*.xcworkspace` or its `Package.resolved`.
+   not read an `*.xcworkspace` or its `Package.resolved`.
 4. In a Flutter app, `setup:deps:20-flutter` handles the `ios/` and `macos/`
-   folders. `setup:deps:60-swift` acts only on the repository root.
+   folders, and `setup:deps:60-swift` skips them. If the repository has more
+   than one Swift project, declare them in `[tools.swift].projects`, or let the
+   tasks find each folder with a `Package.swift` or an `*.xcodeproj`.
 5. If the repository records golden images or needs one Xcode, set
    `XCODE_VERSION`, `SIMULATOR_PLATFORM`, `SIMULATOR_OS` and
    `SIMULATOR_DEVICE` in the `[env]` of

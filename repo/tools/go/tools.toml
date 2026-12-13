@@ -1,22 +1,15 @@
-# Go. In a repository with a go.mod, also golangci-lint and govulncheck, for
-# code:lint:40-go and setup:deps:25-go (govulncheck only with
-# audit = "govulncheck"). dprint formats the Go files with gofmt.
+# Go. In a repository with a go.mod, also golangci-lint, for code:lint:40-go.
+# dprint formats the Go files with gofmt.
 category = "languages"
 default_envs = [ "dev", "ci" ]
 depends = []
-description = "Go, with golangci-lint, the go.mod check, setup:deps:25-go, and gofmt through dprint. osv-scanner audits the modules, or govulncheck with audit = \"govulncheck\"."
+description = "Go, with golangci-lint, the go.mod check, setup:deps:25-go, and gofmt through dprint."
 root_only = false
-summary = "Go, with golangci-lint, govulncheck and gofmt"
+summary = "Go, with golangci-lint and gofmt"
 
 # The [tasks] key of the workspace reader of the tool. The engine (from plan 3)
 # and the tasks read it.
 workspace_reader = "_scripts/workspace_go.py"
-
-# The audit of the dependencies. "osv-scanner" (the default): the
-# code:sec:30-osv-scanner task of the base pack scans the lockfiles.
-# "govulncheck" runs govulncheck in setup:deps:25-go too.
-[defaults]
-audit = "osv-scanner"
 
 # The VS Code extensions of the tool, in .vscode/extensions.json.
 [contributes.vscode]
@@ -38,6 +31,10 @@ exts = [ "go" ]
 "code:lint:40-go" = "golangci-lint lints each Go module."
 "code:lint:45-gomod" = "each `go.mod` and `go.sum` must be tidy."
 
+# The dependency line of the bootstrap section of CLAUDE.md.
+[contributes.claude.claude_md.deps]
+go = "Each go.mod folder is its own module: mise run setup downloads and verifies the versions of go.sum, and mise run setup --upgrade takes the newest minor and patch versions (a major is a new module path). Commit go.mod and go.sum together."
+
 # The mise config, generated into .config/mise/conf.d/go/mise.<env>.toml.
 [mise.tools.go]
 envs = [ "dev", "ci" ]
@@ -46,12 +43,6 @@ version = "latest"
 # The tools of a Go project, and their tasks, only when requires_found finds
 # a go.mod.
 [mise.tools.golangci-lint]
-envs = [ "dev", "ci" ]
-requires_found = [ "go.mod" ]
-version = "latest"
-
-# Not in the mise registry: the go backend builds it with the Go of mise.
-[mise.tools."go:golang.org/x/vuln/cmd/govulncheck"]
 envs = [ "dev", "ci" ]
 requires_found = [ "go.mod" ]
 version = "latest"
@@ -80,6 +71,7 @@ requires_found = [ "go.mod" ]
 source = "code-lint-go.py"
 
 [tasks."code/lint/45-gomod.py"]
+requires_found = [ "go.mod" ]
 source = "code-lint-gomod.py"
 
 [tasks."setup/deps/25-go.py"]

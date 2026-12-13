@@ -59,7 +59,7 @@ func TestSeeds(t *testing.T) {
 		Args: realRun, Change: func(c *rc.Case) { consumerFile(c, "pyproject.toml") },
 		Check: func(c *rc.Case) {
 			c.CheckThat("the pyrefly seed: written", rc.FileHas(c.Path(".config/pyrefly.toml"), `preset = "strict"`))
-			c.CheckThat("the pyrefly seed: the gate passes it", rc.FileHas(c.Path(gate), `"-c", ".config/pyrefly.toml"`))
+			c.CheckThat("the pyrefly seed: the gate passes it", rc.FileHas(c.Path(gate), `".config", "pyrefly.toml"`))
 			c.CheckThat("the pyrefly seed: the VS Code key",
 				rc.FileHas(c.Path(".vscode/settings.json"), `"python.pyrefly.configPath": ".config/pyrefly.toml"`))
 		}})

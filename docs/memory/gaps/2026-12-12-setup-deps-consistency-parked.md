@@ -1,7 +1,13 @@
 GAP 2026-12-12 ★3 | backlog:B21, repo:bootstrap,
 repo/tools/*/tasks/setup-deps-*.py
 | the setup:deps tasks of the languages differ in behaviour and output |
-parked: plan 4 of the B21 chain, a new backlog item
+resolved 2026-12-13: docs/plans/2026-12-13-project-tasks (D4 to D9) closes
+each item
+
+**Resolved** The plan `docs/plans/2026-12-13-project-tasks` closes each item
+below: D4 (`--upgrade` within the ranges), D5 (the report in each run, a
+warning only), D6 (`audit` removed), D9 (one header, error line, exit code
+and missing-tool rule; swift prints nothing on a host that is not macOS).
 
 **Source** The change-plan interview of B21, 2026-12-12. The user asked for
 consistency of the tasks of all languages ("We must also get consistency in

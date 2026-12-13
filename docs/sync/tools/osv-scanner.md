@@ -1,9 +1,10 @@
 # The `osv-scanner` tool
 
 osv-scanner: the dependency and container image scanner, and
-`code:sec:30-osv-scanner`. It is the default audit of the dependencies of each
-language that it reads. A required member of the `base` pack. `bootstrap remove
-tool <tool…>` refuses it.
+`code:sec:30-osv-scanner`. It is the one audit of the dependencies of each
+language that it reads. `setup` and `git:worktree:setup` run `code:sec` as
+their last step, in each run. A required member of the `base` pack.
+`bootstrap remove tool <tool…>` refuses it.
 
 | Property     | Value                      |
 | ------------ | -------------------------- |
@@ -89,8 +90,8 @@ task.
 | -------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `images` | `[]`    | The container images that the repository builds: an image name, for example `"app:dev"`, or the path of an image archive from the root, for example `"dist/app.tar"`. No questions. |
 
-The `node` and `go` tools have the value `audit`: osv-scanner is their
-default audit.
+The `node` and `go` tools no longer have the value `audit`: osv-scanner is
+their one audit (M73 of `migrate.md`).
 
 ## Files the repository supplies
 

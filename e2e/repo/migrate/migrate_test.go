@@ -507,7 +507,8 @@ func TestToolTestParts(t *testing.T) {
 	oldAtGroup := func(c *rc.Case) { oldCopy(c, old, "test/golden") }
 	// D25, D26: the values select android before the first init; the old
 	// copy is at the old path test/golden. check gives code 2 and the fix of
-	// init; init removes it, and R1c does not move it.
+	// init; init removes it, and R1c does not move it. The consumer has no
+	// Gradle settings file, so the sync writes no android part (D37).
 	copyCase(t, old, rc.Spec{Name: "the tool test parts: an old copy at test/golden", Code: 2, Cmd: "check", Args: noArgs,
 		Values: androidValues, Change: oldAtGroup, Message: " - run bootstrap migrate", Check: func(c *rc.Case) {
 			got := caseEngine(c, nil, "init", "--yes")
@@ -515,7 +516,8 @@ func TestToolTestParts(t *testing.T) {
 			c.CheckThat("an old copy at test/golden: init names the removal", c.LogHas("remove old copies of the android test parts"))
 			c.CheckThat("an old copy at test/golden: the dispatcher of test:golden", isDispatcher(c, "test:golden"))
 			c.CheckThat("an old copy at test/golden: not moved to 50-local", rc.NoFile(c.Path(tasksDir+"/test/golden/50-local")))
-			c.CheckThat("an old copy at test/golden: the part 40-android", isFile(c.Path(tasksDir+"/test/golden/40-android.py")))
+			c.CheckThat("an old copy at test/golden: no part 40-android without a Gradle settings file",
+				rc.NoFile(c.Path(tasksDir+"/test/golden/40-android.py")))
 			got = caseEngine(c, nil, "check")
 			c.CheckThat("an old copy at test/golden: check after init exits 0", got == 0)
 		}})
@@ -547,7 +549,8 @@ func TestToolTestParts(t *testing.T) {
 			c.CheckThat("no android tool: the copy is test/golden/50-local", err == nil && bytes.Equal(b, old))
 		}})
 	// D14, D15, D19: with the android and swift tools and no Gradle or Xcode
-	// project, the parts print nothing, so stdout is the success line of the
+	// project, the sync writes no android part (D37), the swift part prints
+	// nothing, so stdout is the success line of the
 	// dispatcher; stderr is not examined. mise trust and the run keep their
 	// state in the case folder, and install no tool.
 	rc.Run(t, rc.Spec{Name: "the tool test parts: mise run test:golden with no Gradle or Xcode project", Values: devValues + `
@@ -576,8 +579,9 @@ func checkGoldenPartsQuiet(c *rc.Case) {
 	run.Dir, run.Env, run.Stdout, run.Stderr = c.Consumer, env, &out, logf
 	runErr := run.Run()
 	_ = logf.Close()
-	c.CheckThat("the golden parts: the parts are there",
-		isFile(c.Path(tasksDir+"/test/golden/40-android.py")) && isFile(c.Path(tasksDir+"/test/golden/40-swift.py")))
+	c.CheckThat("the golden parts: no part 40-android without a Gradle settings file",
+		rc.NoFile(c.Path(tasksDir+"/test/golden/40-android.py")))
+	c.CheckThat("the golden parts: the part 40-swift", isFile(c.Path(tasksDir+"/test/golden/40-swift.py")))
 	c.CheckThat("the golden parts: mise run test:golden exits 0", runErr == nil)
 	c.CheckThat("the golden parts: stdout is the success line of the dispatcher", bytes.Equal(wantOut, out.Bytes()))
 }

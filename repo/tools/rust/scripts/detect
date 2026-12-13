@@ -19,7 +19,13 @@ emit() {
   printf '], "message": "%s" }\n' "$message"
 }
 
-if [ -f Cargo.toml ]; then
+# A Cargo.toml with a [workspace] table and no [package] table is a virtual
+# workspace manifest: it only lists the members, so it is not a project. A
+# [workspace.<key>] table header also tells that the [workspace] table exists.
+if [ -f Cargo.toml ] && grep -Eq '^[[:space:]]*\[workspace[].]' Cargo.toml &&
+  ! grep -Eq '^[[:space:]]*\[package\]' Cargo.toml; then
+  emit none "Cargo.toml is a virtual workspace manifest"
+elif [ -f Cargo.toml ]; then
   emit match "Cargo.toml exists" Cargo.toml
 else
   emit none "no Cargo.toml"

@@ -21,11 +21,13 @@ resolves the Gradle dependencies against the lockfiles.
   `.config/ktlint.editorconfig`, `setup:deps:30-kotlin` and the Kotlin LSP.
 - The user edits Kotlin with an editor or an agent that uses a language
   server.
-- The repository root has a Gradle build with an executable `./gradlew`.
-  `setup:deps:30-kotlin` needs a `distributionSha256Sum` in
-  `gradle/wrapper/gradle-wrapper.properties`. It checks the lockfiles only of
-  the projects with `dependencyLocking`. The `android/` build of a Flutter app
-  is for `setup:deps:20-flutter`, not for this task.
+- The repository has a Gradle build: a folder with `settings.gradle.kts` or
+  `settings.gradle`. The sync writes the three tasks only when it finds one
+  of these files (`requires_found`). `setup:deps:30-kotlin` needs an
+  executable `gradlew` and a `distributionSha256Sum` in
+  `gradle/wrapper/gradle-wrapper.properties` in each run folder. It checks
+  the lockfiles only of the projects with `dependencyLocking`. The `android/`
+  build of a Flutter app is for `setup:deps:20-flutter`, not for this task.
 
 `bootstrap detect` runs the detect script of the tool. It gives `match` when a
 Gradle file at the root, or one level below it, uses the Kotlin plugin (see
@@ -35,9 +37,9 @@ Gradle file at the root, or one level below it, uses the Kotlin plugin (see
 
 | Path in the repository                            | Kind      | Use                                                                                |
 | ------------------------------------------------- | --------- | ---------------------------------------------------------------------------------- |
-| `.config/mise/tasks/setup/deps/30-kotlin.py`      | Synced    | The task `setup:deps:30-kotlin`.                                                   |
-| `.config/mise/tasks/code/format/30-ktlint.py`     | Synced    | The task `code:format:30-ktlint`.                                                  |
-| `.config/mise/tasks/code/lint/30-detekt.py`       | Synced    | The task `code:lint:30-detekt`.                                                    |
+| `.config/mise/tasks/setup/deps/30-kotlin.py`      | Synced    | The task `setup:deps:30-kotlin`. Only with a Gradle settings file.                 |
+| `.config/mise/tasks/code/format/30-ktlint.py`     | Synced    | The task `code:format:30-ktlint`. Only with a Gradle settings file.                |
+| `.config/mise/tasks/code/lint/30-detekt.py`       | Synced    | The task `code:lint:30-detekt`. Only with a Gradle settings file.                  |
 | `.config/ktlint.editorconfig`                     | Seed      | The ktlint rules: `ktlint_official`, lines of 120.                                 |
 | `.config/detekt.yml`                              | Seed      | The changes to the default detekt rules.                                           |
 | `.config/mise/conf.d/kotlin/mise.<env>.toml`      | Generated | The mise config of this tool.                                                      |
@@ -69,14 +71,38 @@ resolves.
 
 ## Tasks
 
-| Task                   | Use                                                                                                                                                      |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `setup:deps:30-kotlin` | Resolve the resolvable configurations of every Gradle project, and fail when the resolve does not match the lockfiles. `--upgrade` writes the lockfiles. |
+| Task                    | Use                                                                                                                                                                                                                   |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `setup:deps:30-kotlin`  | In each run folder: resolve the resolvable configurations of each Gradle project, fail when the resolve does not match the lockfiles, then the report of the outdated dependencies. `--upgrade` writes the lockfiles. |
+| `code:format:30-ktlint` | Check the format of the Kotlin files with ktlint, in the run folder of each file. `--fix` formats them.                                                                                                               |
+| `code:lint:30-detekt`   | Lint the Kotlin files with detekt, in the run folder of each file.                                                                                                                                                    |
 
-- The task applies only when the repository root has an executable
-  `./gradlew`. Else it prints nothing. It does not look in `android/` or in
-  another folder.
-- It fails when `gradle/wrapper/gradle-wrapper.properties` has no
+The run folders of `setup:deps:30-kotlin`:
+
+- The task gets its run folders from `helpers.project_folders` with the names
+  `settings.gradle.kts` and `settings.gradle`. With a `projects` list in
+  `[tools.kotlin]`, each declared project gives its Gradle build root: the
+  project folder, else its nearest parent folder with a settings file. A
+  declared Flutter project also gives its `android/` folder. A declared
+  project with no build root gives one warning and the task skips it.
+  Without a `projects` list, each folder with a settings file, to a depth of
+  4, is a run folder. That search skips the folders with a part `testdata`,
+  `fixtures` or `__fixtures__`.
+- The task skips each run folder inside a Flutter project (a folder with a
+  `pubspec.yaml` that has a `flutter:` key or the `sdk: flutter` dependency).
+  `setup:deps:20-flutter` builds that Gradle build.
+- Each run folder needs a `gradlew` that is executable on the disk. A folder
+  without it below another run folder, for example an included build such as
+  `build-logic/`, is dropped with no line. Each other folder without it gives
+  one warning, and the task skips it.
+- Without a run folder, the task prints nothing.
+- The task prints one header, "Installing the Kotlin dependencies ...", or
+  with `--upgrade` "Upgrading the Kotlin dependencies ...". Each run folder is
+  a subheader "in <folder> ..." ("in the root ..." for the root).
+
+In each run folder:
+
+- The task fails when `gradle/wrapper/gradle-wrapper.properties` has no
   `distributionSha256Sum` of 64 hex digits.
 - A normal run sets `LockMode.STRICT` on the settings buildscript classpath,
   and on each project and on its buildscript classpath, then resolves without
@@ -84,9 +110,11 @@ resolves.
   stays at its locked version, and a
   resolve that does not match a lockfile fails. A locked configuration with no
   lock state also fails, for example a new module without a lockfile. The Gradle
-  output names the project and the configuration. On any failure of
-  `./gradlew`, the task tells the user to run `--upgrade` only if the output
-  names the dependency lock state. The run changes no file.
+  output names the project and the configuration. On a failure of
+  `./gradlew`, the task prints one error line with the command, the folder and
+  the exit code, and it exits with the code of `./gradlew`. It tells the user
+  to run `--upgrade` only if the output names the dependency lock state. The
+  run changes no file.
 - The task resolves each resolvable configuration, except the legacy
   `default` and `archives` configurations. A configuration from
   `configurations.create()`, for example of detekt or ktlint, is also
@@ -94,18 +122,24 @@ resolves.
 - Gradle writes a lockfile only for a project with `dependencyLocking`. The
   task does not check a project without it. When no project has it, the
   normal run prints a warning and passes. The task finds the lockfiles below
-  the Gradle root, but not in a folder with `.git` or `settings.gradle(.kts)`:
+  the build root, but not in a folder with `.git` or `settings.gradle(.kts)`:
   a git submodule or a nested Gradle build.
 - Each `./gradlew` call of the task passes `--no-configuration-cache`. The
   resolve and `dependencyUpdates` cannot use the configuration cache, so Gradle
   prints no cache warnings.
 - `--upgrade` resolves with `--write-locks --refresh-dependencies` and keeps
-  the new lockfiles. Then it runs `./gradlew dependencyUpdates` if the
-  ben-manes plugin `com.github.ben-manes.versions` is applied. It ends with
-  "Commit the new lockfiles." when the resolve added, changed or removed a
-  lockfile. It compares a checksum of each lockfile before and after the
-  resolve, so it does not use git. It ends with a warning when the build has
-  no lockfile.
+  the new lockfiles. It ends with "Commit the new lockfiles." when the resolve
+  added, changed or removed a lockfile. It compares a checksum of each
+  lockfile before and after the resolve, so it does not use git. It ends with
+  a warning when the build has no lockfile.
+- The report: in each run, with and without `--upgrade`, the task runs
+  `./gradlew dependencyUpdates` under the subheader "Checking for outdated
+  Kotlin dependencies in <folder> ...". The task comes from the ben-manes
+  plugin `com.github.ben-manes.versions`. Without that task, one info line
+  and no report. The report is a warning only: a failure gives one warning
+  line with the command and its code, and it does not change the exit code of
+  the task.
+- The task prints no success line.
 
 `code:format:30-ktlint` checks the Kotlin files with ktlint, and `--fix` formats
 them. `code:lint:30-detekt` lints them with detekt. `code:format` and
@@ -118,11 +152,23 @@ without a Kotlin file. A declared tool that mise cannot find fails the gate.
   folder. Its `# FILES` header takes the `.kt` and `.kts` files, and skips the
   files in a `generated/` folder. See
   [`mise.md`](mise.md#the-file-sets-of-the-gates).
-- ktlint and detekt get only the files of that list. detekt gets them through
-  its argument file.
-- detekt reads `.config/detekt.yml` on the default rules
-  (`--build-upon-default-config`). A path with whitespace, or with the
-  separator of `--input`, is skipped with a warning.
+- Each gate maps each file to the nearest Gradle run folder that holds it.
+  The run folders of a gate are those of the setup task, but without the
+  `gradlew` check and without the Flutter skip: a folder with a settings file
+  is a run folder, also the `android/` folder of a Flutter project. A file
+  outside each run folder is not checked. With `--debug`, the gate prints
+  `drop <file>: outside each run folder` on stderr for it.
+- Each gate runs its tool once in each run folder, under a subheader
+  "in <folder> ...". The tool gets the path of each file relative to the run
+  folder, with a `./` prefix, so a file name that starts with `-` is never an
+  option. ktlint gets the files through `xargs -0`, so on a failure the gate
+  exits with the code of `xargs`. detekt gets them through its argument file.
+- ktlint reads `.config/ktlint.editorconfig`, and detekt reads
+  `.config/detekt.yml` on the default rules (`--build-upon-default-config`),
+  each with the absolute path below the repository root. A path with
+  whitespace, or with the separator of `--input`, is skipped with a warning.
+- `--debug` only prints the files that the gate drops. It passes no debug
+  flag to the tool. detekt fixes nothing, so its `--fix` changes nothing.
 
 ## Scripts
 
@@ -166,10 +212,10 @@ None.
    `java` in CI through its `depends` (for example `android`, and `flutter`
    through `android`). `setup` runs
    `setup:deps:30-kotlin` in every environment, and the task runs `./gradlew`
-   when the root has one. If the root has an executable `./gradlew`, CI runs
+   in each run folder. If a run folder has an executable `./gradlew`, CI runs
    `mise run setup`, and `java` is not in CI, add `[tools.java]` to the values
    file. See [`java.md`](java.md).
-4. If a project of the root Gradle build does not lock its dependencies, tell
+4. If a project of a Gradle build does not lock its dependencies, tell
    the user that `setup:deps:30-kotlin` does not check that project. It is
    checked after the project has
    `dependencyLocking { lockAllConfigurations() }` and its lockfile is
@@ -178,9 +224,13 @@ None.
    `distributionSha256Sum`, tell the user to add the checksum that Gradle
    publishes for the distribution.
 6. In a Flutter app, the Gradle build is in `android/`, and
-   `setup:deps:20-flutter` handles it. `setup:deps:30-kotlin` does nothing
-   there.
-7. If the repository has its own ktlint `.editorconfig` or detekt config, tell
+   `setup:deps:20-flutter` handles it. `setup:deps:30-kotlin` skips it, but
+   the ktlint and detekt gates check its files.
+7. If the repository has more than one Gradle build, and the search to a
+   depth of 4 does not find the correct builds, declare the projects
+   (`bootstrap detect --add`), and give their names in the `projects` list of
+   `[tools.kotlin]`.
+8. If the repository has its own ktlint `.editorconfig` or detekt config, tell
    the user. The gates read only `.config/ktlint.editorconfig` and
    `.config/detekt.yml`.
 

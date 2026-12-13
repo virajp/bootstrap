@@ -1,14 +1,22 @@
 # Rust and the zola site generator. In a repository with a Cargo.toml, also
-# cargo-edit and setup:deps:55-rust.
+# cargo-edit, setup:deps:55-rust and code:lint:92-cargo.
 category = "languages"
 default_envs = [ "dev", "ci" ]
 depends = []
-description = "Rust and the zola site generator. In a repository with a Cargo.toml, also cargo-edit and setup:deps:55-rust."
+description = "Rust and the zola site generator. In a repository with a Cargo.toml, also cargo-edit, setup:deps:55-rust and code:lint:92-cargo."
 root_only = false
 summary = "Rust and the zola site generator"
 # The [tasks] key of the workspace reader of the tool. The engine (from plan 3)
 # and the tasks read it.
 workspace_reader = "_scripts/workspace_rust.py"
+
+# The gate lines of the bootstrap section of CLAUDE.md.
+[contributes.claude.claude_md.gates]
+"code:lint:92-cargo" = "each Cargo.lock must agree with its Cargo.toml (`cargo metadata --locked`)."
+
+# The dependency line of the bootstrap section of CLAUDE.md.
+[contributes.claude.claude_md.deps]
+rust = "mise run setup --upgrade runs cargo update: Cargo.lock takes the newest versions that the ranges of Cargo.toml allow, never a new major version. mise run setup reports the outdated dependencies with cargo upgrade --incompatible --dry-run; to take a new major version, edit its range in Cargo.toml, then run mise run setup --upgrade and commit both files."
 
 # The dprint block and plugin of Rust (rustfmt through exec), in dprint.jsonc.
 [contributes.dprint]
@@ -32,9 +40,9 @@ version = "latest"
 envs = [ "dev", "ci" ]
 version = "latest"
 
-# cargo upgrade, for setup:deps:55-rust, only when requires_found finds a
-# Cargo.toml. Not in the mise registry, and no prebuilt binary: the cargo
-# backend compiles it with the Rust of mise.
+# cargo upgrade, for the outdated report of setup:deps:55-rust, only when
+# requires_found finds a Cargo.toml. Not in the mise registry, and no prebuilt
+# binary: the cargo backend compiles it with the Rust of mise.
 [mise.tools."cargo:cargo-edit"]
 envs = [ "dev", "ci" ]
 requires_found = [ "Cargo.toml" ]
@@ -56,6 +64,11 @@ source = "aqua:rust-lang/rust-analyzer"
 [tasks."setup/deps/55-rust.py"]
 requires_found = [ "Cargo.toml" ]
 source = "setup-deps-rust.py"
+
+# The lockfile gate: each Cargo.lock agrees with its Cargo.toml.
+[tasks."code/lint/92-cargo.py"]
+requires_found = [ "Cargo.toml" ]
+source = "code-lint-cargo.py"
 
 # The workspace reader: the [workspace] of each Cargo.toml.
 [tasks."_scripts/workspace_rust.py"]

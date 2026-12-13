@@ -8,10 +8,10 @@
 # MISE description="Lint the Kotlin files with detekt"
 # MISE hide=true
 # MISE tools={uv="latest"}
-# USAGE flag "--all" help="lint every file of the repository, not only the uncommitted files"
-# USAGE flag "--debug" help="emit debug logs"
-# USAGE flag "--fix" help="accepted for the code:lint contract; ktlint decides the layout"
-# USAGE arg "[files]" var=#true help="the files to lint; only the .kt and .kts files are used; the default is the uncommitted files"
+# USAGE flag "--all" help="check every file of the repository"
+# USAGE flag "--debug" help="print each file that the gate drops, on stderr"
+# USAGE flag "--fix" help="fix the problems that the tool can fix"
+# USAGE arg "[files]" var=#true help="the files to check"
 # FILES include="*.kt *.kts" exclude="**/generated/**"
 
 import os
@@ -33,30 +33,51 @@ def flag(name):
   return os.environ.get(f"usage_{name}", "false") == "true"
 
 
-def exit_code(code):
-  """The exit code of the shell for a return code of subprocess."""
-  return code if code >= 0 else 128 - code
-
-
 def main():
   # Shipped with the kotlin tool. When the mise config does not declare
   # detekt, the task does not apply and prints nothing. gate_tool stops the task
   # when detekt is declared but missing.
   if not helpers.gate_tool("detekt-cli", "github:detekt/detekt"):
     sys.exit(0)
-  os.chdir(os.environ["MISE_PROJECT_ROOT"])
+  root = os.environ["MISE_PROJECT_ROOT"]
+  os.chdir(root)
 
   # code:lint passes its flags and files to each code:lint:* task. The list
   # comes from gate_files (the # FILES header above). An empty list: nothing
-  # to do.
+  # to do. detekt fixes nothing, so --fix changes nothing: ktlint decides the
+  # layout.
   args = [f"--{name}" for name in ("all", "debug", "fix") if flag(name)]
   listing = helpers.gate_files(__file__, *args, *helpers.usage_files())
   argfile = None
   try:
-    if os.path.getsize(listing) == 0:
+    with open(listing, encoding="utf-8", errors="surrogateescape") as lines:
+      files = lines.read().split("\n")[:-1]
+    if not files:
       sys.exit(0)
 
-    helpers.print_header("Linting the Kotlin files with detekt ...")
+    # Each file goes to the nearest Gradle run folder of the kotlin tool that
+    # holds it (the build root of a declared project, or a folder with
+    # settings.gradle.kts or settings.gradle, with or without a gradlew, also
+    # the android/ folder of a Flutter project). A file outside each run folder
+    # is not checked; --debug prints it on stderr. No file: nothing to do, and
+    # no warning.
+    folders, warnings = helpers.project_folders("kotlin", ("settings.gradle.kts", "settings.gradle"), gradlew=False)
+    groups = {}
+    for file in files:
+      folder = helpers.project_of(file, folders)
+      if folder is None:
+        if flag("debug"):
+          print(f"drop {file}: outside each run folder", file=sys.stderr, flush=True)
+        continue
+      # The path is relative to the run folder, with a ./ prefix, so a file
+      # name that starts with - never reaches the tool as an option.
+      groups.setdefault(folder, []).append("./" + (file if folder == "." else file[len(folder) + 1 :]))
+    if not groups:
+      sys.exit(0)
+
+    helpers.print_header("Linting with detekt ...")
+    for warning in warnings:
+      helpers.print_warn(warning)
 
     # --input takes one list: separated by commas in detekt 1.x, and by the
     # path separator in 2.x. The argument file below separates on whitespace.
@@ -66,26 +87,37 @@ def main():
     version = os.fsdecode(result.stdout) if result.returncode == 0 else ""
     if re.match(r"[2-9]", version):
       separator = ":"
-    inputs = []
-    with open(listing, encoding="utf-8", errors="surrogateescape") as lines:
-      for file in lines.read().splitlines():
+
+    # detekt runs in the run folder of its files.
+    for folder in sorted(groups):
+      where = "the root" if folder == "." else folder
+      helpers.print_subheader(f"in {where} ...")
+      inputs = []
+      for file in groups[folder]:
         if separator in file or SPACE.search(file):
           helpers.print_warn(f"detekt cannot read the path {file}, skipped")
           continue
         inputs.append(file)
-    if not inputs:
-      sys.exit(0)
+      if not inputs:
+        continue
 
-    # An argument file, not the command line: Linux limits one argument to
-    # 128 KiB, and the --input list of a large tree can be longer.
-    fd, argfile = tempfile.mkstemp(prefix="code-lint-detekt.", dir=os.environ.get("TMPDIR") or "/tmp")
-    lines = ["--input", separator.join(inputs), "--config", ".config/detekt.yml", "--build-upon-default-config"]
-    if flag("debug"):
-      lines.append("--debug")
-    with os.fdopen(fd, "w", encoding="utf-8", errors="surrogateescape") as out:
-      out.write("".join(f"{line}\n" for line in lines))
-    result = helpers.tool("detekt-cli", f"@{argfile}")
-    sys.exit(exit_code(result.returncode))
+      # An argument file, not the command line: Linux limits one argument to
+      # 128 KiB, and the --input list of a large tree can be longer.
+      fd, argfile = tempfile.mkstemp(prefix="code-lint-detekt.", dir=os.environ.get("TMPDIR") or "/tmp")
+      lines = [
+        "--input",
+        separator.join(inputs),
+        "--config",
+        f"{root}/.config/detekt.yml",
+        "--build-upon-default-config",
+      ]
+      with os.fdopen(fd, "w", encoding="utf-8", errors="surrogateescape") as out:
+        out.write("".join(f"{line}\n" for line in lines))
+      code = helpers.run_tool("detekt-cli", f"@{argfile}", cwd=os.path.join(root, folder), label="detekt-cli")
+      os.remove(argfile)
+      argfile = None
+      if code != 0:
+        sys.exit(code)
   finally:
     if argfile:
       os.remove(argfile)

@@ -8,10 +8,10 @@
 # MISE description="Lint the Go packages with golangci-lint"
 # MISE hide=true
 # MISE tools={uv="latest"}
-# USAGE flag "--all" help="lint every file of the repository, not only the uncommitted files"
-# USAGE flag "--debug" help="accepted for the code:lint contract"
-# USAGE flag "--fix" help="apply the fixes that golangci-lint can make"
-# USAGE arg "[files]" var=#true help="the files to lint; a .go file, a go.mod or a go.sum selects its module; the default is the uncommitted files"
+# USAGE flag "--all" help="check every file of the repository"
+# USAGE flag "--debug" help="print each file that the gate drops, on stderr"
+# USAGE flag "--fix" help="fix the problems that the tool can fix"
+# USAGE arg "[files]" var=#true help="the files to check"
 # FILES include="*.go go.mod go.sum"
 
 import os
@@ -38,15 +38,20 @@ try:
     sys.exit(0)
 
   # golangci-lint checks packages, not files: a file of the list selects the
-  # module of its nearest go.mod. No module: nothing to do.
+  # nearest run folder of the go tool that holds it (each go module, or a
+  # declared project). A file outside each run folder is not checked;
+  # --debug prints one drop line for it on stderr. No run
+  # folder: nothing to do.
   with open(listing, encoding="utf-8", errors="surrogateescape") as f:
     files = f.read().split("\n")[:-1]
+  folders, warnings = helpers.project_folders("go", ("go.mod",))
+  debug = os.environ.get("usage_debug") == "true"
   modules = []
   for file in files:
-    folder = os.path.dirname(file) or "."
-    while not os.path.isfile(f"{folder}/go.mod") and folder not in (".", "/"):
-      folder = os.path.dirname(folder) or "."
-    if not os.path.isfile(f"{folder}/go.mod"):
+    folder = helpers.project_of(file, folders)
+    if folder is None:
+      if debug:
+        print(f"drop {file}: outside each run folder", file=sys.stderr, flush=True)
       continue
     if folder not in modules:
       modules.append(folder)
@@ -57,11 +62,13 @@ try:
   # govet, ineffassign, staticcheck and unused. A .golangci.yml of the module
   # changes the set.
   fix = ["--fix"] if os.environ.get("usage_fix") == "true" else []
-  helpers.print_header("Linting the Go packages with golangci-lint ...")
-  for folder in modules:
-    helpers.print_subheader(f"Linting the module in {folder} ...")
-    result = helpers.tool("golangci-lint", "run", *fix, "./...", cwd=folder)
-    if result.returncode != 0:
-      sys.exit(result.returncode)
+  helpers.print_header("Linting with golangci-lint ...")
+  for warning in warnings:
+    helpers.print_warn(warning)
+  for folder in sorted(modules):
+    helpers.print_subheader(f"Linting the module in {'the root' if folder == '.' else folder} ...")
+    code = helpers.run_tool("golangci-lint", "run", *fix, "./...", cwd=folder)
+    if code != 0:
+      sys.exit(code)
 finally:
   os.remove(listing)

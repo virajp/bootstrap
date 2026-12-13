@@ -45,7 +45,8 @@ func checkAddKept(c *rc.Case) {
 }
 
 func TestAdd(t *testing.T) {
-	rc.Run(t, rc.Spec{Name: "add go", Values: devValues + "\n[tools.vscode]", Call: addGo, Message: "Synced: ",
+	// The go tasks need a go.mod (requires_found).
+	rc.Run(t, rc.Spec{Name: "add go", Values: devValues + "\n[tools.vscode]", Change: writeFiles("go.mod=module example.com/x"), Call: addGo, Message: "Synced: ",
 		Check: func(c *rc.Case) {
 			c.CheckThat("add: the values file selects go", c.TomlQ(`.tools | has("go")`, ""))
 			c.CheckThat("add: the go task", exists(c.Path(".config/mise/tasks/code/lint/45-gomod.py")))

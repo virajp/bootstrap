@@ -5,7 +5,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
-	"strings"
 	"testing"
 
 	"github.com/virajp/bootstrap/cli/internal/source"
@@ -103,77 +102,6 @@ func TestFolders(t *testing.T) {
 	want := map[string]bool{"a": true, "a/b": true, "x": true}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("folders %v", got)
-	}
-}
-
-// TestMembers: each workspace manifest, its globs, its excludes, the root
-// dropped, and only the folders that exist (D8, D24, D28, D29).
-func TestMembers(t *testing.T) {
-	root := gitRepo(t, map[string]string{
-		"pnpm-workspace.yaml":          "packages:\n  - \"apps/*\"\n  - \"!apps/docs\"\n  - \".\"\n  - \"libs/**\"\n  - \"gone\"\n",
-		"aube-workspace.yaml":          "packages: [\"apps/web\"]\n",
-		"go.work":                      "go 1.22\n\nuse ./svc/a // the a service\nuse (\n\t./svc/b\n\t.\n)\n",
-		"Cargo.toml":                   "[workspace]\nmembers = [\"crates/*\"]\nexclude = [\"crates/old\"]\n",
-		"pyproject.toml":               "[tool.uv.workspace]\nmembers = [\"py/*\"]\nexclude = [\"py/skip\"]\n",
-		"apps/web/package.json":        "{}",
-		"apps/docs/package.json":       "{}",
-		"apps/empty/README.md":         "",
-		"libs/a/b/package.json":        "{}",
-		"svc/a/go.mod":                 "",
-		"svc/b/go.mod":                 "",
-		"crates/x/Cargo.toml":          "",
-		"crates/old/Cargo.toml":        "",
-		"py/one/pyproject.toml":        "",
-		"py/skip/pyproject.toml":       "",
-		"apps/web/node_modules/x/a.js": "",
-	})
-	dirs, err := Folders(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for m, want := range map[string][]string{
-		"pnpm-workspace.yaml": {"apps/web", "libs/a/b"},
-		"aube-workspace.yaml": {"apps/web"},
-		"go.work":             {"svc/a", "svc/b"},
-		"Cargo.toml":          {"crates/x"},
-		"pyproject.toml":      {"py/one"},
-	} {
-		got, err := Members(root, m, dirs)
-		if err != nil || !reflect.DeepEqual(got, want) {
-			t.Errorf("%s: members %v (%v), want %v", m, got, err, want)
-		}
-	}
-	if got, err := Members(root, "Cargo.toml", nil); err != nil || got != nil {
-		t.Errorf("no folders: %v %v", got, err)
-	}
-	if !IsManifest("./go.work") || IsManifest("apps/web/package.json") {
-		t.Error("IsManifest")
-	}
-}
-
-// TestMembersNotThere: a manifest that is not there, or without a
-// workspace, gives no member.
-func TestMembersNotThere(t *testing.T) {
-	root := gitRepo(t, map[string]string{"pyproject.toml": "[project]\nname = \"x\"\n", "a/b.txt": ""})
-	dirs, _ := Folders(root)
-	for _, m := range Manifests {
-		if got, err := Members(root, m, dirs); err != nil || got != nil {
-			t.Errorf("%s: %v %v", m, got, err)
-		}
-	}
-}
-
-// TestGlob: ** matches zero or more segments.
-func TestGlob(t *testing.T) {
-	dirs := map[string]bool{"a": true, "a/b": true, "a/b/c": true, "x": true}
-	if got := Glob("a/**", dirs); strings.Join(got, " ") != "a a/b a/b/c" {
-		t.Errorf("a/** = %v", got)
-	}
-	if got := Glob("*/b", dirs); strings.Join(got, " ") != "a/b" {
-		t.Errorf("*/b = %v", got)
-	}
-	if got := Glob(".", dirs); got != nil {
-		t.Errorf(". = %v", got)
 	}
 }
 

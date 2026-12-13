@@ -67,7 +67,8 @@ type Detection struct {
 	folder map[string]map[string]Detected
 	// rootFound is Found before the project pass: the results at the root.
 	rootFound map[string]Detected
-	// members are the member folders of each workspace manifest.
+	// members are the member folders of the workspaces of the reader of
+	// each tool that has one.
 	members map[string][]string
 }
 

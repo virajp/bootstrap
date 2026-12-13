@@ -15,7 +15,8 @@ Flutter and Dart. The tool adds the `android` tool for the Android build.
 - The repository has `pubspec.yaml`.
 
 `bootstrap detect` runs the detect script of the tool. It gives `match` when
-`pubspec.yaml` depends on the flutter SDK (see "Scripts").
+`pubspec.yaml` depends on the flutter SDK, and `none` when `pubspec.yaml` only
+lists a pub workspace (see "Scripts").
 
 ## What the tool ships
 
@@ -24,6 +25,7 @@ Flutter and Dart. The tool adds the `android` tool for the Android build.
 | `.config/mise/tasks/setup/deps/20-flutter.py`      | Synced    | The task `setup:deps:20-flutter`.                        |
 | `.config/mise/tasks/code/format/10-dart.py`        | Synced    | The task `code:format:10-dart`.                          |
 | `.config/mise/tasks/code/lint/20-dart.py`          | Synced    | The task `code:lint:20-dart`.                            |
+| `.config/mise/tasks/code/lint/93-pub.py`           | Synced    | The task `code:lint:93-pub`.                             |
 | `.config/mise/conf.d/flutter/mise.<env>.toml`      | Generated | The mise config of this tool.                            |
 | `.config/mise/tasks/_scripts/workspace_flutter.py` | Library   | The workspace reader: the members of each pub workspace. |
 
@@ -37,9 +39,10 @@ newer). Its members are the folders that the list names and that have a
 `pubspec.yaml` in the git file list. The reader reads the YAML with `mise x --
 yq -o json`.
 
-The library writes no manifest. Today no task and no engine command uses
-it. A later change makes the tasks and `bootstrap detect` and
-`bootstrap check` use it. The contract of a reader is in
+The library writes no manifest. The Flutter tasks use it through
+`helpers.project_folders`: a member of a pub workspace is not a run folder, and
+its workspace root is the run folder. `bootstrap detect` and `bootstrap check`
+run it from the clone to link the members. The contract of a reader is in
 [`docs/design/tools.md`](../../design/tools.md) ("Workspace readers").
 
 ## mise tools
@@ -65,44 +68,99 @@ resolves.
 
 ## Tasks
 
-| Task                    | Use                                                                                                                                                                         |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `setup:deps:20-flutter` | Install the Dart, Flutter, CocoaPods and Gradle dependencies from the lockfiles, then report the outdated ones. `--upgrade` cleans the caches and lockfiles, then upgrades. |
-| `code:format:10-dart`   | Check or format the `.dart` files of `gate_files`.                                                                                                                          |
-| `code:lint:20-dart`     | Analyze the `.dart` files of `gate_files`. An info also fails the task (`--fatal-infos`). `dart analyze` only reports.                                                      |
+| Task                    | Use                                                                                                                                                                                                       |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `setup:deps:20-flutter` | Install the Dart, Flutter, CocoaPods and Gradle dependencies from the lockfiles in each run folder, then report the outdated ones. `--upgrade` upgrades the packages within the ranges of `pubspec.yaml`. |
+| `code:format:10-dart`   | Check or format the `.dart` files of `gate_files`, in the run folder of each file.                                                                                                                        |
+| `code:lint:20-dart`     | Analyze the `.dart` files of `gate_files`, in the run folder of each file. An info also fails the task (`--fatal-infos`). `dart analyze` only reports.                                                    |
+| `code:lint:93-pub`      | Fail when a `pubspec.lock` does not exactly match its `pubspec.yaml`: `flutter pub get --enforce-lockfile --dry-run` in each run folder.                                                                  |
 
-The two Dart tasks apply only when the root has `pubspec.yaml`, and only to
-the `.dart` files of their list: the given files, else with `--all` every
-file, else the uncommitted files. Their `# FILES` header excludes the generated
-files `*.g.dart`, `*.freezed.dart` and `*.mocks.dart`. With no such file, a
-task prints nothing. See [`mise.md`](mise.md#the-file-sets-of-the-gates).
+Each entry of the four tasks has `requires_found = ["pubspec.yaml"]`.
 
-`setup:deps:20-flutter` uses CocoaPods only with `ios/Podfile`, and Gradle only
-with an executable `android/gradlew`. It accepts the Android licenses. It
-installs `platform-tools` with `android-sdk`, which comes from the `android`
-tool.
+The run folders of each task come from `helpers.project_folders("flutter",
+("pubspec.yaml",), reader="workspace_flutter")`: the declared projects of the
+tool (`[tools.flutter].projects`), else each folder with a `pubspec.yaml` in
+the git file list, down to 4 levels, without a `testdata`, `fixtures` or
+`__fixtures__` part. The workspace reader replaces each member of a pub
+workspace with its workspace root. A declared project with no `pubspec.yaml`
+gives one warning, and the task skips it. Without a run folder, a task prints
+nothing. A Flutter project owns its `ios/` and `android/` folders.
+
+`setup:deps:20-flutter` prints the header "Installing the Flutter dependencies
+..." ("Upgrading the Flutter dependencies ..." with `--upgrade`), then one
+subheader "in <folder> ..." for each run folder ("in the root ..." for the
+root):
+
+- A normal run is `flutter pub get --enforce-lockfile`: the lockfile decides
+  the versions, and a lockfile that does not match its manifest fails the
+  install. `pod install --deployment` runs in each `ios/` folder with a
+  `Podfile`.
+- `--upgrade` runs `flutter pub upgrade`: the newest versions that the ranges
+  of `pubspec.yaml` allow, with no new major version. It deletes no cache and
+  no lockfile. `pod install` runs without `--deployment`, so a pod changes
+  only when a plugin needs it.
+- Gradle runs only with an executable `android/gradlew` in the project
+  (`./gradlew dependencies --refresh-dependencies`).
+- After the install, in each run and for each run folder, the subheader
+  "Checking for outdated Flutter dependencies in <folder> ..." runs the
+  report: `flutter pub outdated --no-transitive`, `pod outdated
+  --ignore-prerelease` and, with the ben-manes versions plugin,
+  `./gradlew dependencyUpdates`. A report that exits with a code that is not
+  0 gives one warning line, and the task continues.
+
+The task stops with code 1 when the mise config declares `flutter` and mise
+cannot find it. `pod` is optional: without it on PATH, the task gives one
+warning and skips the CocoaPods. A failed command prints one error line with
+the command, the folder and the exit code, and the task exits with that code.
+The task accepts the Android licenses. It installs `platform-tools` with
+`android-sdk`, which comes from the `android` tool.
+
+The two Dart gates and `code:lint:93-pub` get their files from `gate_files`:
+the given files, else with `--all` every file, else the uncommitted files. The
+`# FILES` header of the Dart gates takes the `.dart` files and excludes the
+generated files `*.g.dart`, `*.freezed.dart` and `*.mocks.dart`. The header of
+`code:lint:93-pub` takes `pubspec.yaml` and `pubspec.lock`. Each file goes to
+the deepest run folder that holds it (`helpers.project_of`). A file outside
+each run folder is not checked; with `--debug`, the gate prints the line
+`drop <file>: outside each run folder` on stderr. With no file left, a gate
+prints nothing. See [`mise.md`](mise.md#the-file-sets-of-the-gates).
+
+- The Dart gates run once in each run folder, with one subheader for each
+  folder. Each path is relative to the run folder and starts with `./`, so the
+  tool does not read a file name that starts with `-` as an option. The tool
+  gets the list through `xargs -0`, so a failure exits with the code of
+  `xargs`. The header is "Checking the format with dart format ...",
+  "Formatting with dart format ..." with `--fix`, and "Linting with dart
+  analyze ...". `dart analyze` only reports: with `--fix`, the gate prints one
+  info line.
+- `code:lint:93-pub` checks each run folder with a `pubspec.lock` (a package
+  that commits no lockfile has nothing to check). It has no `--fix` action:
+  with `--fix`, it prints one info line that tells you to run
+  `mise run setup --upgrade` after an edit of `pubspec.yaml`. The check can
+  need the network.
 
 ## Scripts
 
 The sync runs the scripts of the tool from the clone, and never copies them.
 
-| Script           | Kind   | Use                                                                                                      |
-| ---------------- | ------ | -------------------------------------------------------------------------------------------------------- |
-| `scripts/detect` | detect | `match` when `pubspec.yaml` has `sdk: flutter`. `none` for a `pubspec.yaml` of Dart only, or without it. |
+| Script           | Kind   | Use                                                                                                                                                                                                                             |
+| ---------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/detect` | detect | `match` when `pubspec.yaml` has `sdk: flutter`. `none` for a `pubspec.yaml` with a top-level `workspace:` key and no `lib/` folder beside it (it only lists a pub workspace), for a `pubspec.yaml` of Dart only, or without it. |
 
 ## Contributions
 
-| Tool     | Shared file               | Items                                                                                                                                                                                |
-| -------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `vscode` | `.vscode/extensions.json` | `dart-code.dart-code`, `dart-code.flutter`                                                                                                                                           |
-| `claude` | `CLAUDE.md`               | The gate lines of `code:format:10-dart` and `code:lint:20-dart` (`[contributes.claude.claude_md.gates]`), and the dependency line `flutter` (`[contributes.claude.claude_md.deps]`). |
+| Tool     | Shared file               | Items                                                                                                                                                                                                                                                                                                                               |
+| -------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vscode` | `.vscode/extensions.json` | `dart-code.dart-code`, `dart-code.flutter`                                                                                                                                                                                                                                                                                          |
+| `claude` | `CLAUDE.md`               | The gate lines of `code:format:10-dart`, `code:lint:20-dart` and `code:lint:93-pub` (`[contributes.claude.claude_md.gates]`), and the dependency line `flutter` (`[contributes.claude.claude_md.deps]`). The dependency line tells you to run `mise run setup --upgrade` after an edit of `pubspec.yaml`, and to commit both files. |
 
 The `claude` tool writes each line into the bootstrap section of
 `CLAUDE.md`, only when the repository selects `claude`. See
 [`claude-tool.md`](claude-tool.md).
 
 The tool adds no hook. The `format` hook of `dprint` and the `lint` hook of
-`linter` run the Dart tasks through `code:format` and `code:lint`.
+`linter` run the Dart tasks and `code:lint:93-pub` through `code:format` and
+`code:lint`.
 
 ## Values
 
@@ -111,10 +169,10 @@ Only `env`. No questions. The keys of the values file are in
 
 ## Files the repository supplies
 
-| File           | Used by                                                                 |
-| -------------- | ----------------------------------------------------------------------- |
-| `pubspec.yaml` | `setup:deps:20-flutter`. The task skips without it.                     |
-| `pubspec.lock` | `setup:deps:20-flutter`. The install uses the versions of the lockfile. |
+| File           | Used by                                                                                                 |
+| -------------- | ------------------------------------------------------------------------------------------------------- |
+| `pubspec.yaml` | Each task. A folder with it is a run folder; without one, a task skips.                                 |
+| `pubspec.lock` | `setup:deps:20-flutter` installs its versions, and `code:lint:93-pub` checks it against `pubspec.yaml`. |
 
 ## Adapt to the repository
 

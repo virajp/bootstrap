@@ -1,0 +1,28 @@
+# Security review: branch project-tasks (7fd962c..HEAD)
+
+No high-confidence vulnerabilities found.
+
+Each candidate that the identification sub-task found was checked by a false-positive filter sub-task. Any candidate rated below 8/10 was dropped.
+
+## Dropped candidate (filter confidence 6/10)
+
+- **Category:** option injection through relativized file paths.
+- **Location:** `repo/tools/kotlin/tasks/code-format-ktlint.py:64`. The path reaches ktlint at lines 83-95.
+- **Root cause:** `gate_files.py:312` drops only repo-relative paths that start with `-`. The branch then strips the project folder from each path, so a file named `app/--ruleset=evil.kt` reaches ktlint as `--ruleset=evil.kt`. The call runs through `xargs -0 mise x -- ktlint`, with the working directory set to the project folder, no `--` separator and no `./` prefix.
+- **Possible impact:** ktlint's `--ruleset` loads a JAR. A hostile checkout that adds `app/settings.gradle.kts`, a JAR named `app/evil.kt` and an empty file `app/--ruleset=evil.kt` could run JVM code when a maintainer runs `code:format` or `code:lint` locally.
+- **Why it was dropped:**
+  - No CI runs these gates on untrusted pull requests.
+  - The attack needs a local run on an untrusted checkout.
+  - ktlint's handling of the argument was not confirmed.
+- **Other gates with the same pattern:** ruff, pyrefly, dart format and dart analyze relativize paths the same way. No code-execution option was confirmed for these tools.
+- **Suggested hardening:**
+  - Prefix each relativized path with `./`.
+  - Or run the leading-dash check of `gate_files` on every path segment.
+
+## Checked and not vulnerable
+
+- `cli/internal/projects/readers.go`: the engine runs each reader with `exec.Command` and an argument list, not through a shell. The reader path comes from the catalog. A root or member that is absolute or contains `..` is refused.
+- `cli/internal/scripts/scripts.go`: the folders are encoded with `json.Marshal`.
+- `workspace_*.py` readers and `glob_members`: they match only the git file list, and they refuse absolute patterns and `..` patterns.
+- `helpers.py` (`tool_projects`, `tracked_folders`, `project_folders`, `run_tool`): every subprocess call uses an argument list, with no `shell=True`.
+- The language tasks (android, go, node, rust, swift, flutter setup and test): they pass no file names as arguments.

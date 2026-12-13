@@ -8,19 +8,21 @@
 # MISE description="Lint the Python files with ruff"
 # MISE hide=true
 # MISE tools={uv="latest"}
-# USAGE flag "--all" help="lint every file of the repository, not only the uncommitted files"
-# USAGE flag "--debug" help="emit debug logs"
-# USAGE flag "--fix" help="apply fixes"
-# USAGE arg "[files]" var=#true help="the files to lint; only the .py and .pyi files are used; the default is the uncommitted files"
+# USAGE flag "--all" help="check every file of the repository"
+# USAGE flag "--debug" help="print each file that the gate drops, on stderr"
+# USAGE flag "--fix" help="fix the problems that the tool can fix"
+# USAGE arg "[files]" var=#true help="the files to check"
 # FILES include="*.py *.pyi" exclude=".config/mise/tasks/**"
 
 import os
-import subprocess
+import posixpath
 import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, f"{os.environ['MISE_PROJECT_ROOT']}/.config/mise/tasks/_scripts")
 import helpers  # noqa: E402
+
+root = os.environ["MISE_PROJECT_ROOT"]
 
 # Shipped with the python tool. The sync installs ruff only in a repository
 # with a pyproject.toml. When the mise config does not declare ruff, the task
@@ -28,7 +30,7 @@ import helpers  # noqa: E402
 # declared but missing, for example after a failed install in CI.
 if not helpers.gate_tool("ruff", "ruff"):
   sys.exit(0)
-os.chdir(os.environ["MISE_PROJECT_ROOT"])
+os.chdir(root)
 
 # code:lint passes its flags and files to each code:lint:* task. The list
 # comes from gate_files (the # FILES header above). An empty list: nothing
@@ -39,17 +41,49 @@ try:
   if os.path.getsize(listing) == 0:
     sys.exit(0)
 
-  options = []
-  if os.environ.get("usage_fix") == "true":
-    options.append("--fix")
-  if os.environ.get("usage_debug") == "true":
-    options.append("--verbose")
+  # Each file runs in the nearest run folder of the python tool that holds it
+  # (a declared project, the workspace root of a member, or a folder with a
+  # pyproject.toml). A file outside each run folder is not checked;
+  # with --debug, it gives one drop line on stderr.
+  with open(listing, encoding="utf-8", errors="surrogateescape") as f:
+    files = f.read().split("\n")[:-1]
+  folders, warnings = helpers.project_folders("python", ("pyproject.toml",), reader="workspace_python")
+  debug = os.environ.get("usage_debug") == "true"
+  groups = {}
+  for file in files:
+    folder = helpers.project_of(file, folders)
+    if folder is None:
+      if debug:
+        print(f"drop {file}: outside each run folder", file=sys.stderr, flush=True)
+    else:
+      # The ./ prefix keeps a name such as --x.py from being an option of
+      # the tool.
+      groups.setdefault(folder, []).append("./" + posixpath.relpath(file, folder))
+  if not groups:
+    sys.exit(0)
 
-  helpers.print_header("Linting the Python files with ruff ...")
-  # xargs gives the list to the tool, as each gate does.
-  with open(listing, "rb") as f:
-    files = f.read().replace(b"\n", b"\0")
-  result = subprocess.run(["xargs", "-0", "mise", "x", "--", "ruff", "check", *options], input=files, check=False)
-  sys.exit(result.returncode)
+  options = ["--fix"] if os.environ.get("usage_fix") == "true" else []
+  helpers.print_header("Linting with ruff ...")
+  for warning in warnings:
+    helpers.print_warn(warning)
+  for folder in sorted(groups):
+    # xargs gives the list to the tool, as each gate does.
+    data = "\0".join(groups[folder]).encode("utf-8", "surrogateescape")
+    code = helpers.run_tool(
+      "xargs",
+      "-0",
+      "mise",
+      "x",
+      "--",
+      "ruff",
+      "check",
+      *options,
+      cwd=os.path.join(root, folder),
+      label=" ".join(["ruff", "check", *options]),
+      mise=False,
+      input=data,
+    )
+    if code != 0:
+      sys.exit(code)
 finally:
   os.remove(listing)

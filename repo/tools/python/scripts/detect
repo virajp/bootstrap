@@ -19,8 +19,16 @@ emit() {
   printf '], "message": "%s" }\n' "$message"
 }
 
+# A root pyproject.toml that only lists a uv workspace ([tool.uv.workspace]
+# and no [project] table) is not a project: each member is. The script reads
+# the table headers with grep, as the detect scripts of apko and melange do.
 if [ -f pyproject.toml ]; then
-  emit match "pyproject.toml exists" pyproject.toml
+  if grep -Eq '^[[:space:]]*\[tool\.uv\.workspace\][[:space:]]*(#.*)?$' pyproject.toml &&
+    ! grep -Eq '^[[:space:]]*\[project(\]|\.)' pyproject.toml; then
+    emit none "pyproject.toml only lists a uv workspace"
+  else
+    emit match "pyproject.toml exists" pyproject.toml
+  fi
 else
   emit none "no pyproject.toml"
 fi

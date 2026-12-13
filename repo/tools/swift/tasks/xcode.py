@@ -142,19 +142,27 @@ def require_xcode(task):
   return {name: os.environ[name] for name in names if os.environ.get(name)}
 
 
-def find_xcodeproj(task):
-  """Return the one *.xcodeproj at the root of the repository. The messages go
-  to stderr."""
-  projects = [project for project in sorted(glob.glob("*.xcodeproj")) if os.path.isdir(project)]
+def find_xcodeproj(task, folder=None):
+  """Return the one *.xcodeproj of folder (a path relative to the root of the
+  repository), as a path relative to the root; without folder, the one
+  *.xcodeproj at the root. The messages go to stderr."""
+  base = "" if folder in (None, ".") else folder
+  projects = [
+    project for project in sorted(glob.glob(os.path.join(glob.escape(base), "*.xcodeproj"))) if os.path.isdir(project)
+  ]
   if not projects:
-    helpers.print_error(f"{task}: no *.xcodeproj at the root of the repository", file=sys.stderr)
-    helpers.print_info(
-      "Make the project of the app in Xcode, save it at the root of the repository, and commit it",
-      file=sys.stderr,
-    )
+    if base == "":
+      helpers.print_error(f"{task}: no *.xcodeproj at the root of the repository", file=sys.stderr)
+      helpers.print_info(
+        "Make the project of the app in Xcode, save it at the root of the repository, and commit it",
+        file=sys.stderr,
+      )
+    else:
+      helpers.print_error(f"{task}: no *.xcodeproj in {base}", file=sys.stderr)
     sys.exit(1)
   if len(projects) > 1:
-    helpers.print_error(f"{task}: the root has more than one *.xcodeproj: {' '.join(projects)}", file=sys.stderr)
-    helpers.print_info("Keep one project at the root", file=sys.stderr)
+    where = "the root" if base == "" else base
+    helpers.print_error(f"{task}: {where} has more than one *.xcodeproj: {' '.join(projects)}", file=sys.stderr)
+    helpers.print_info(f"Keep one project in {where}" if base else "Keep one project at the root", file=sys.stderr)
     sys.exit(1)
   return projects[0]

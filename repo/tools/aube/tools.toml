@@ -11,6 +11,10 @@ summary = "The aube package manager for Node"
 # of the workspace readers) and the tasks read it.
 workspace_reader = "_scripts/workspace_aube.py"
 
+# The dependency line of the bootstrap section of CLAUDE.md.
+[contributes.claude.claude_md.deps]
+aube = "aube has the pnpm settings in aube-workspace.yaml: allow a build with an allowBuilds entry there, and never weaken strictDepBuilds or minimumReleaseAge."
+
 # A repository without a package.json does not get the aube settings.
 # The mise config, generated into .config/mise/conf.d/aube/mise.<env>.toml.
 [mise.tools.aube]

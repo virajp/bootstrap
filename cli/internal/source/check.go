@@ -280,8 +280,8 @@ func (x *Index) runnerOwners() []*fail.Error {
 }
 
 // repoRules is `_rs_manifest_rules`: the old keys, the `[files]` tables,
-// `requires_found` of a mise entry and the source of each [lsp] server of
-// one tool.
+// `requires_found` of a mise entry, `workspace_reader` and the source of each
+// [lsp] server of one tool.
 func (x *Index) repoRules(tool string, m *Manifest) []*fail.Error {
 	at := x.Source.ManifestShown(tool)
 	var out []*fail.Error
@@ -319,6 +319,9 @@ func (x *Index) repoRules(tool string, m *Manifest) []*fail.Error {
 		}
 	}
 	for _, text := range m.keyBad {
+		add("%s: %s", at, text)
+	}
+	if _, text := readerEntry(m.Raw); text != "" {
 		add("%s: %s", at, text)
 	}
 	for _, srv := range m.LSP {
@@ -525,7 +528,7 @@ func (x *Index) macosRules(tool string) []*fail.Error {
 			// See taskKeys.
 		case "runner":
 			// See runnerKeys.
-		case "default_envs", "root_only", "mise_env", "formatter", "hosts", "ports", "part_pattern", "env_names", "main_env":
+		case "default_envs", "root_only", "mise_env", "formatter", "hosts", "ports", "part_pattern", "env_names", "main_env", ReaderKey:
 			bad("%s is for repo tools only", k)
 		default:
 			bad("%s is not a key of tools.toml - the keys are description, summary, category, selectable, stage, depends, parent, runtime, tasks_root, [defaults], [choices], [questions], [contributes], [files], [tasks], [mise], [runner] and [hints]", k)

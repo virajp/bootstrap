@@ -565,57 +565,56 @@ stops the sync. The sync writes a seed only when it is missing.
 
 This table has the mise tools of `repo/tools/` now.
 
-| Tool          | mise tool                              | Version               | `envs`  | Computed `depends`                       | Other `[mise.*]` sections                                                                                  |
-| ------------- | -------------------------------------- | --------------------- | ------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `android`     | `android-sdk`                          | `23`                  | dev, ci | `java`, `ktlint`, `github:detekt/detekt` |                                                                                                            |
-| `dprint`      | `dprint`                               | `latest`              | dev, ci |                                          |                                                                                                            |
-| `git`         | `worktrunk`                            | `latest`              | dev     |                                          |                                                                                                            |
-| `gitleaks`    | `gitleaks`                             | `latest`              | dev, ci |                                          |                                                                                                            |
-| `grype`       | `grype`                                | `latest`              | dev, ci |                                          |                                                                                                            |
-| `linter`      | `npm:@virajp.dev/linter`               | `latest`              | dev, ci | `node`                                   |                                                                                                            |
-| `linter`      | `shellcheck`                           | `latest`              | dev, ci |                                          |                                                                                                            |
-| `mise`        | `jq`                                   | `latest`              | dev, ci |                                          | `tasks` (`migrate`), `shell_alias`; `mise_env` (`os`)                                                      |
-| `mise`        | `yq`                                   | `latest`              | dev, ci |                                          |                                                                                                            |
-| `osv-scanner` | `osv-scanner`                          | `latest`              | dev, ci |                                          |                                                                                                            |
-| `pre-commit`  | `pre-commit`                           | `latest`              | dev     | `python`, `uv`                           | `env` (`PRE_COMMIT_HOME`), `shell_alias`                                                                   |
-| `mise`        | `github:virajp/bootstrap`              | `latest`              | dev     |                                          | In `[mise_env.dev.tools]`                                                                                  |
-| `apko`        | `apko`                                 | `latest`              | dev, ci |                                          |                                                                                                            |
-| `aube`        | `aube`                                 | `latest`              | dev, ci | `node`                                   | `shell_alias` (`npx`)                                                                                      |
-| `cloudflare`  | `npm:cf`                               | `latest`              | dev, ci | `node`                                   |                                                                                                            |
-| `cosign`      | `cosign`                               | `latest`              | dev, ci |                                          |                                                                                                            |
-| `crane`       | `crane`                                | `latest`              | dev, ci |                                          |                                                                                                            |
-| `doppler`     | `doppler`                              | `latest`              | dev     |                                          |                                                                                                            |
-| `firebase`    | `npm:firebase-tools`                   | `latest`              | dev, ci | `node`                                   |                                                                                                            |
-| `flutter`     | `flutter`                              | `3`                   | dev, ci | `android-sdk`                            |                                                                                                            |
-| `fnox`        | `fnox`                                 | `latest`              | dev     |                                          | `env` (`FNOX_CONFIG_DIR`)                                                                                  |
-| `gcloud`      | `gcloud`                               | `latest`              | dev, ci | `python`, `uv`                           | `env` (`CLOUDSDK_PYTHON`)                                                                                  |
-| `github`      | `gh`                                   | `latest`              | dev, ci |                                          |                                                                                                            |
-| `github`      | `actionlint`                           | `latest`              | dev, ci |                                          |                                                                                                            |
-| `gitlab`      | `glab`                                 | `latest`              | dev, ci |                                          |                                                                                                            |
-| `go`          | `go`                                   | `latest`              | dev, ci |                                          | `env` (`GOTOOLCHAIN`)                                                                                      |
-| `go`          | `golangci-lint`                        | `latest`              | dev, ci | `go`                                     | `requires_found` (`go.mod`)                                                                                |
-| `go`          | `go:golang.org/x/vuln/cmd/govulncheck` | `latest`              | dev, ci | `go`, `golangci-lint`                    | `requires_found` (`go.mod`)                                                                                |
-| `go`          | `go:golang.org/x/tools/gopls`          | `latest`              | dev     |                                          | In `[mise_env.dev.tools]`. The server `gopls`                                                              |
-| `java`        | `java`                                 | `lts`                 | dev, ci |                                          | `settings`                                                                                                 |
-| `java`        | `http:jdtls`                           | `1.63.0-202610191322` | dev     |                                          | In `[mise_env.dev.tools]`. The server `jdtls`, one milestone, bumped by hand                               |
-| `kotlin`      | `ktlint`                               | `latest`              | dev, ci |                                          |                                                                                                            |
-| `kotlin`      | `github:detekt/detekt`                 | `latest`              | dev, ci |                                          |                                                                                                            |
-| `kotlin`      | `http:kotlin-lsp`                      | `latest`              | dev     |                                          | In `[mise_env.dev.tools]`. Platform URLs for macOS. The server `kotlin-lsp`                                |
-| `melange`     | `melange`                              | `latest`              | dev, ci |                                          |                                                                                                            |
-| `node`        | `node`                                 | `lts`                 | dev, ci |                                          | `settings`, `env` (`_.path`)                                                                               |
-| `node`        | `npm:typescript`                       | `latest`              | dev     |                                          | In `[mise_env.dev.tools]`. `requires_found` (`package.json`, `tsconfig.json`)                              |
-| `node`        | `npm:typescript-language-server`       | `latest`              | dev     |                                          | In `[mise_env.dev.tools]`. `requires_found` (`package.json`, `tsconfig.json`). The server `typescript-lsp` |
-| `pnpm`        | `pnpm`                                 | `latest`              | dev, ci | `node`                                   | `shell_alias` (`npx`)                                                                                      |
-| `pulumi`      | `pulumi`                               | `latest`              | dev     |                                          |                                                                                                            |
-| `python`      | `python`                               | `latest`              | dev, ci |                                          | `settings`, `env` (`UV_*`)                                                                                 |
-| `python`      | `uv`                                   | `latest`              | dev, ci | `python`                                 |                                                                                                            |
-| `python`      | `ruff`                                 | `latest`              | dev, ci |                                          | `requires_found` (`pyproject.toml`)                                                                        |
-| `python`      | `pipx:pyrefly`                         | `latest`              | dev, ci | `python`, `uv`                           | `requires_found` (`pyproject.toml`). The server `pyrefly`                                                  |
-| `rust`        | `core:rust`                            | `latest`              | dev, ci |                                          | `profile = "default"`                                                                                      |
-| `rust`        | `zola`                                 | `latest`              | dev, ci |                                          |                                                                                                            |
-| `rust`        | `cargo:cargo-edit`                     | `latest`              | dev, ci | `core:rust`, `zola`                      | `requires_found` (`Cargo.toml`)                                                                            |
-| `rust`        | `aqua:rust-lang/rust-analyzer`         | `latest`              | dev     |                                          | In `[mise_env.dev.tools]`. The server `rust-analyzer`                                                      |
-| `swift`       | `swiftlint`                            | `latest`              | dev, ci |                                          | `mise_env` (`os` in `ci`)                                                                                  |
+| Tool          | mise tool                        | Version               | `envs`  | Computed `depends`                       | Other `[mise.*]` sections                                                                                  |
+| ------------- | -------------------------------- | --------------------- | ------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `android`     | `android-sdk`                    | `23`                  | dev, ci | `java`, `ktlint`, `github:detekt/detekt` |                                                                                                            |
+| `dprint`      | `dprint`                         | `latest`              | dev, ci |                                          |                                                                                                            |
+| `git`         | `worktrunk`                      | `latest`              | dev     |                                          |                                                                                                            |
+| `gitleaks`    | `gitleaks`                       | `latest`              | dev, ci |                                          |                                                                                                            |
+| `grype`       | `grype`                          | `latest`              | dev, ci |                                          |                                                                                                            |
+| `linter`      | `npm:@virajp.dev/linter`         | `latest`              | dev, ci | `node`                                   |                                                                                                            |
+| `linter`      | `shellcheck`                     | `latest`              | dev, ci |                                          |                                                                                                            |
+| `mise`        | `jq`                             | `latest`              | dev, ci |                                          | `tasks` (`migrate`), `shell_alias`; `mise_env` (`os`)                                                      |
+| `mise`        | `yq`                             | `latest`              | dev, ci |                                          |                                                                                                            |
+| `osv-scanner` | `osv-scanner`                    | `latest`              | dev, ci |                                          |                                                                                                            |
+| `pre-commit`  | `pre-commit`                     | `latest`              | dev     | `python`, `uv`                           | `env` (`PRE_COMMIT_HOME`), `shell_alias`                                                                   |
+| `mise`        | `github:virajp/bootstrap`        | `latest`              | dev     |                                          | In `[mise_env.dev.tools]`                                                                                  |
+| `apko`        | `apko`                           | `latest`              | dev, ci |                                          |                                                                                                            |
+| `aube`        | `aube`                           | `latest`              | dev, ci | `node`                                   | `shell_alias` (`npx`)                                                                                      |
+| `cloudflare`  | `npm:cf`                         | `latest`              | dev, ci | `node`                                   |                                                                                                            |
+| `cosign`      | `cosign`                         | `latest`              | dev, ci |                                          |                                                                                                            |
+| `crane`       | `crane`                          | `latest`              | dev, ci |                                          |                                                                                                            |
+| `doppler`     | `doppler`                        | `latest`              | dev     |                                          |                                                                                                            |
+| `firebase`    | `npm:firebase-tools`             | `latest`              | dev, ci | `node`                                   |                                                                                                            |
+| `flutter`     | `flutter`                        | `3`                   | dev, ci | `android-sdk`                            |                                                                                                            |
+| `fnox`        | `fnox`                           | `latest`              | dev     |                                          | `env` (`FNOX_CONFIG_DIR`)                                                                                  |
+| `gcloud`      | `gcloud`                         | `latest`              | dev, ci | `python`, `uv`                           | `env` (`CLOUDSDK_PYTHON`)                                                                                  |
+| `github`      | `gh`                             | `latest`              | dev, ci |                                          |                                                                                                            |
+| `github`      | `actionlint`                     | `latest`              | dev, ci |                                          |                                                                                                            |
+| `gitlab`      | `glab`                           | `latest`              | dev, ci |                                          |                                                                                                            |
+| `go`          | `go`                             | `latest`              | dev, ci |                                          | `env` (`GOTOOLCHAIN`)                                                                                      |
+| `go`          | `golangci-lint`                  | `latest`              | dev, ci | `go`                                     | `requires_found` (`go.mod`)                                                                                |
+| `go`          | `go:golang.org/x/tools/gopls`    | `latest`              | dev     |                                          | In `[mise_env.dev.tools]`. The server `gopls`                                                              |
+| `java`        | `java`                           | `lts`                 | dev, ci |                                          | `settings`                                                                                                 |
+| `java`        | `http:jdtls`                     | `1.63.0-202610191322` | dev     |                                          | In `[mise_env.dev.tools]`. The server `jdtls`, one milestone, bumped by hand                               |
+| `kotlin`      | `ktlint`                         | `latest`              | dev, ci |                                          |                                                                                                            |
+| `kotlin`      | `github:detekt/detekt`           | `latest`              | dev, ci |                                          |                                                                                                            |
+| `kotlin`      | `http:kotlin-lsp`                | `latest`              | dev     |                                          | In `[mise_env.dev.tools]`. Platform URLs for macOS. The server `kotlin-lsp`                                |
+| `melange`     | `melange`                        | `latest`              | dev, ci |                                          |                                                                                                            |
+| `node`        | `node`                           | `lts`                 | dev, ci |                                          | `settings`, `env` (`_.path`)                                                                               |
+| `node`        | `npm:typescript`                 | `latest`              | dev     |                                          | In `[mise_env.dev.tools]`. `requires_found` (`package.json`, `tsconfig.json`)                              |
+| `node`        | `npm:typescript-language-server` | `latest`              | dev     |                                          | In `[mise_env.dev.tools]`. `requires_found` (`package.json`, `tsconfig.json`). The server `typescript-lsp` |
+| `pnpm`        | `pnpm`                           | `latest`              | dev, ci | `node`                                   | `shell_alias` (`npx`)                                                                                      |
+| `pulumi`      | `pulumi`                         | `latest`              | dev     |                                          |                                                                                                            |
+| `python`      | `python`                         | `latest`              | dev, ci |                                          | `settings`, `env` (`UV_*`)                                                                                 |
+| `python`      | `uv`                             | `latest`              | dev, ci | `python`                                 |                                                                                                            |
+| `python`      | `ruff`                           | `latest`              | dev, ci |                                          | `requires_found` (`pyproject.toml`)                                                                        |
+| `python`      | `pipx:pyrefly`                   | `latest`              | dev, ci | `python`, `uv`                           | `requires_found` (`pyproject.toml`). The server `pyrefly`                                                  |
+| `rust`        | `core:rust`                      | `latest`              | dev, ci |                                          | `profile = "default"`                                                                                      |
+| `rust`        | `zola`                           | `latest`              | dev, ci |                                          |                                                                                                            |
+| `rust`        | `cargo:cargo-edit`               | `latest`              | dev, ci | `core:rust`, `zola`                      | `requires_found` (`Cargo.toml`)                                                                            |
+| `rust`        | `aqua:rust-lang/rust-analyzer`   | `latest`              | dev     |                                          | In `[mise_env.dev.tools]`. The server `rust-analyzer`                                                      |
+| `swift`       | `swiftlint`                      | `latest`              | dev, ci |                                          | `mise_env` (`os` in `ci`)                                                                                  |
 
 These tools have no mise tools: `_security_base`, `claude`, `docker` and
 `vscode`.
@@ -653,17 +652,26 @@ executable file named `NN-<name>` or `NN-<name>.py`, for example
 `NN-<name>.py` as the task `NN-<name>` when no `NN-<name>` exists.
 `has_own_task` reads `<file>` when it exists, else `<file>.py`.
 
-| Orchestrator         | Groups that it runs                                              | Other steps                                                                                                                        |
-| -------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `setup`              | `setup:secrets:*`, then `setup:deps:*` (with `--upgrade`)        | `setup:mise`, `setup:precommit`; with `--upgrade`: `setup:external:update`, `setup:dprint`, `setup:ai --upgrade`; then each member |
-| `git:worktree:setup` | `setup:secrets:*`, then `setup:deps:*`                           | `setup:mise`, `setup:precommit`; then each member                                                                                  |
-| `code`               | None                                                             | `code:format` and `code:lint` (with `--all`), `code:sec`                                                                           |
-| `code:format`        | `code:format:*` (with `--all`, `--fix`, `--debug` and the files) | Each selected member                                                                                                               |
-| `code:lint`          | `code:lint:*` (with `--all`, `--fix`, `--debug` and the files)   | Each selected member                                                                                                               |
-| `code:sec`           | `code:sec:*` (with `--staged` and `--debug`)                     | First, it stops if `code:sec:10-gitleaks`, `code:sec:20-grype` or `code:sec:30-osv-scanner` is missing or not executable           |
-| `test`               | `test:*` (with each argument, unchanged)                         | None. It does not run `test:e2e` or `test:golden`                                                                                  |
-| `test:e2e`           | `test:e2e:*` (with each argument, unchanged)                     | None                                                                                                                               |
-| `test:golden`        | `test:golden:*` (with each argument, unchanged)                  | None                                                                                                                               |
+| Orchestrator         | Groups that it runs                                              | Other steps                                                                                                                                                  |
+| -------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `setup`              | `setup:secrets:*`, then `setup:deps:*` (with `--upgrade`)        | `setup:mise`, `setup:precommit`; with `--upgrade`: `setup:external:update`, `setup:dprint`; `setup:ai` (with `--upgrade`); `code:sec` last; then each member |
+| `git:worktree:setup` | `setup:secrets:*`, then `setup:deps:*`                           | `setup:mise`, `setup:precommit`; then each member; `code:sec` last                                                                                           |
+| `code`               | None                                                             | `code:format` and `code:lint` (with `--all`), `code:sec`                                                                                                     |
+| `code:format`        | `code:format:*` (with `--all`, `--fix`, `--debug` and the files) | Each selected member                                                                                                                                         |
+| `code:lint`          | `code:lint:*` (with `--all`, `--fix`, `--debug` and the files)   | Each selected member                                                                                                                                         |
+| `code:sec`           | `code:sec:*` (with `--staged` and `--debug`)                     | First, it stops if `code:sec:10-gitleaks`, `code:sec:20-grype` or `code:sec:30-osv-scanner` is missing or not executable                                     |
+| `test`               | `test:*` (with each argument, unchanged)                         | None. It does not run `test:e2e` or `test:golden`                                                                                                            |
+| `test:e2e`           | `test:e2e:*` (with each argument, unchanged)                     | None                                                                                                                                                         |
+| `test:golden`        | `test:golden:*` (with each argument, unchanged)                  | None                                                                                                                                                         |
+
+`setup` runs `setup:ai` in each run, with `--upgrade` only when it has it:
+`setup:ai` installs in each run and updates the plugins only with
+`--upgrade`. `setup` and `git:worktree:setup` run `code:sec` in each run,
+also without `--upgrade`, so a vulnerable package or a secret shows right
+after the install. A failure of `code:sec` or of a member does not stop the
+next step: at the end, the task prints one `print_error` line that names each
+failed step and exits with the largest code. It prints its done line only
+when each step passed.
 
 The engine names no group. The task entry of each orchestrator in
 `repo/tools/mise/tools.toml` declares its groups with `dispatches`, for
@@ -743,11 +751,21 @@ no own filter and no `--force-exclude`, and its tool gets only that list:
 dprint with `--stdin-files`, detekt through its argument file, and each other
 tool through `xargs -0` with the list on stdin (its line breaks changed to
 NUL), which makes batches below
-the argument limit. A gate of a module (`code:lint:10-android`,
-`code:lint:40-go`, `code:lint:45-gomod`, `code:lint:90-uv`) maps the files of
-the list to their modules or projects, so the default examines the modules of
-the uncommitted files and `--all` each module. A change that only deletes files
-gives an empty list, so such a gate does not run; `--all` covers it.
+the argument limit. A gate of a language takes the run folders of its tool
+from `helpers.project_folders` (the declared projects of the tool, else each
+folder with a manifest of the tool; see
+[bootstrap-config.md](bootstrap-config.md)). A gate of a module
+(`code:lint:10-android`, `code:lint:40-go`, `code:lint:45-gomod`,
+`code:lint:90-uv`, `code:lint:91-node`, `code:lint:92-cargo`,
+`code:lint:93-pub`) maps each file of the list with `helpers.project_of` to the
+nearest run folder that holds it, so the default examines the run folders of
+the uncommitted files and `--all` each run folder. A file-list gate (dart,
+ruff, pyrefly, detekt, ktlint, swiftlint, swift-format) runs once in the run
+folder of each group of files, and gives its tool each path relative to that
+folder with a `./` prefix. Each gate skips a file outside each run folder of
+its tool; with `--debug`, it prints `drop <file>: outside each run folder` on
+stderr for each such file. A change that only deletes files gives an empty
+list, so such a gate does not run; `--all` covers it.
 
 A pattern has the gitignore glob form, without negation: a pattern without `/`
 (except a trailing `/`) matches a file or a folder with that name at any depth,
@@ -783,13 +801,13 @@ dispatcher prints one line and exits 0. To test a member, run
 | `claude`      | `setup:ai`                                                                                                                                                                                                       |
 | `docker`      | `setup:external:check`, `setup:external:pull`, `setup:external:start`, `setup:external:stop`, `setup:external:update`                                                                                            |
 | `doppler`     | `setup:secrets:10-doppler`                                                                                                                                                                                       |
-| `flutter`     | `setup:deps:20-flutter`, `code:format:10-dart`, `code:lint:20-dart`                                                                                                                                              |
+| `flutter`     | `setup:deps:20-flutter`, `code:format:10-dart`, `code:lint:20-dart`, `code:lint:93-pub`                                                                                                                          |
 | `fnox`        | `setup:secrets:20-fnox`                                                                                                                                                                                          |
 | `go`          | `setup:deps:25-go`, `code:lint:40-go`, `code:lint:45-gomod`                                                                                                                                                      |
 | `kotlin`      | `setup:deps:30-kotlin`, `code:format:30-ktlint`, `code:lint:30-detekt`                                                                                                                                           |
-| `node`        | `setup:deps:40-node`                                                                                                                                                                                             |
+| `node`        | `setup:deps:40-node`, `code:lint:91-node`                                                                                                                                                                        |
 | `python`      | `setup:deps:50-python`, `code:lint:70-ruff`, `code:lint:50-pyrefly`, `code:lint:90-uv`                                                                                                                           |
-| `rust`        | `setup:deps:55-rust`                                                                                                                                                                                             |
+| `rust`        | `setup:deps:55-rust`, `code:lint:92-cargo`                                                                                                                                                                       |
 | `swift`       | `setup:deps:60-swift`, `code:format:50-swift-format`, `code:lint:80-swiftlint`, `test:golden:40-swift`                                                                                                           |
 | `vscode`      | `setup:vscode`                                                                                                                                                                                                   |
 

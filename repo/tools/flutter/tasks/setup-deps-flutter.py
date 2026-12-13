@@ -5,55 +5,32 @@
 # requires-python = ">=3.11"
 # dependencies = []
 # ///
-# MISE description="Install the Dart, Flutter, CocoaPods and Gradle dependencies, then report the outdated ones; --upgrade cleans and upgrades them"
+# MISE description="Install the Dart, Flutter, CocoaPods and Gradle dependencies of each Flutter project, then report the outdated ones; --upgrade upgrades the packages within the ranges of pubspec.yaml"
 # MISE hide=true
 # MISE tools={uv="latest"}
-# USAGE flag "--upgrade" help="clean all caches and lockfiles, then upgrade the dependencies, major versions included"
+# USAGE flag "--upgrade" help="upgrade the packages to the newest versions that the ranges of pubspec.yaml allow, with no new major version"
 
 import os
 import re
+import shutil
 import subprocess
 import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, f"{os.environ['MISE_PROJECT_ROOT']}/.config/mise/tasks/_scripts")
 import helpers  # noqa: E402
+import workspace_flutter  # noqa: E402
 
 # The plugin id of the ben-manes versions plugin, as the regular expression
 # of grep: each dot is any character.
 VERSIONS_PLUGIN = re.compile(rb"com.github.ben-manes.versions")
-
-
-def exit_code(code):
-  """The exit code of the shell for a return code of subprocess."""
-  return code if code >= 0 else 128 - code
-
-
-def run(*args, cwd=None, **kwargs):
-  """Run a command that mise does not install, and return its exit code. A
-  missing command gives 127, as in the shell."""
-  try:
-    return exit_code(subprocess.run(args, check=False, cwd=cwd, **kwargs).returncode)
-  except FileNotFoundError:
-    print(f"{args[0]}: command not found", file=sys.stderr, flush=True)
-    return 127
-
-
-def check(code):
-  """Stop the task with the code of a command that failed, as set -e does."""
-  if code != 0:
-    sys.exit(code)
-
-
-def tool(*args):
-  """Run a tool of mise and stop the task when it fails."""
-  check(exit_code(helpers.tool(*args).returncode))
+ROOT = os.environ["MISE_PROJECT_ROOT"]
 
 
 def has_versions_plugin(folder):
   """Whether a file below folder names the ben-manes versions plugin. As grep
   -r does, it does not follow a symlink."""
-  for parent, dirs, files in os.walk(folder):
+  for parent, _dirs, files in os.walk(folder):
     for name in files:
       path = os.path.join(parent, name)
       if os.path.islink(path) or not os.path.isfile(path):
@@ -67,102 +44,140 @@ def has_versions_plugin(folder):
   return False
 
 
+def where(folder):
+  """The folder as a header names it: "the root" for "."."""
+  return "the root" if folder == "." else folder
+
+
+def join(folder, name):
+  return name if folder == "." else f"{folder}/{name}"
+
+
+def check(code):
+  """Stop the task with the code of a command that failed. run_tool printed
+  the error line."""
+  if code != 0:
+    sys.exit(code)
+
+
+def report(*args, cwd, label, mise=True):
+  """Run a report command. A code that is not 0 gives one print_warn line,
+  and the task goes on."""
+  command = ["mise", "x", "--", *args] if mise else list(args)
+  try:
+    code = subprocess.run(command, check=False, cwd=cwd).returncode
+  except OSError:
+    code = 127
+  if code != 0:
+    code = 1 if code < 0 else code
+    helpers.print_warn(f"{label} exited with code {code} in {where(os.path.relpath(cwd, ROOT))}.")
+
+
+def flutter_projects(folder):
+  """The Flutter projects of a run folder: the folder and, when it is the root
+  of a pub workspace, each member. The ios/ and android/ folders of each
+  project belong to it."""
+  try:
+    found = workspace_flutter.workspaces(ROOT, [folder])
+  except ValueError as error:
+    helpers.print_error(str(error))
+    sys.exit(2)
+  projects = [folder]
+  for workspace in found:
+    if workspace["root"] == folder:
+      projects += [m for m in workspace["members"] if m not in projects]
+  return projects
+
+
 def main():
-  # Shipped with the flutter tool. Without a pubspec.yaml, this is not a
-  # Flutter project, so the task does not apply and prints nothing.
-  root = os.environ["MISE_PROJECT_ROOT"]
-  if not os.path.isfile(f"{root}/pubspec.yaml"):
+  # Shipped with the flutter tool. The run folders: the declared projects of
+  # the tool, else each folder with a pubspec.yaml, with the members of a pub
+  # workspace replaced by its root. No run folder: the task does not apply and
+  # prints nothing.
+  folders, warnings = helpers.project_folders("flutter", ("pubspec.yaml",), reader="workspace_flutter")
+  if not folders:
+    sys.exit(0)
+  # When the mise config does not declare flutter, the task does not apply.
+  # gate_tool stops the task with code 1 when flutter is declared but missing.
+  if not helpers.gate_tool("flutter", "flutter"):
     sys.exit(0)
 
-  os.chdir(root)
-  has_pods = os.path.isfile("ios/Podfile")
-  has_gradle = os.access("android/gradlew", os.X_OK)
-  home = os.path.expanduser("~")
+  os.chdir(ROOT)
+  upgrade = os.environ.get("usage_upgrade", "false") == "true"
+  runs = []
+  for folder in folders:
+    projects = []
+    for project in flutter_projects(folder):
+      pods = os.path.isfile(join(project, "ios/Podfile"))
+      gradle = os.access(join(project, "android/gradlew"), os.X_OK)
+      projects.append((project, pods, gradle))
+    runs.append((folder, projects))
+  has_pods = any(pods for _, projects in runs for _, pods, _ in projects)
+  has_gradle = any(gradle for _, projects in runs for _, _, gradle in projects)
+  # pod is an optional helper: mise does not install it.
+  pod = shutil.which("pod") is not None
 
-  if os.environ.get("usage_upgrade", "false") == "true":
-    helpers.print_header("Upgrading Flutter dependencies ...")
-
-    # The clean comes first, so that the upgrade leaves no dangling
-    # dependency. The lockfiles go too: the upgrade then resolves every version
-    # again. ~/.dartServer stays: it holds no versions, and a running analysis
-    # server writes into it, so rm fails with "Directory not empty".
-    helpers.print_subheader("Cleaning the Flutter build and the Dart caches ...")
-    tool("flutter", "clean")
-    check(run("rm", "-rf", ".dart_tool", "build", "pubspec.lock"))
-    tool("dart", "pub", "cache", "clean", "--force")
-
-    if has_pods:
-      helpers.print_subheader("Cleaning CocoaPods and Xcode ...")
-      check(run("pod", "deintegrate", cwd="ios"))
-      check(run("pod", "cache", "clean", "--all", cwd="ios"))
-      check(
-        run(
-          "rm",
-          "-rf",
-          "ios/Pods",
-          "ios/Podfile.lock",
-          "ios/.symlinks",
-          "ios/Flutter/Flutter.framework",
-          "ios/Flutter/Flutter.podspec",
-          f"{home}/Library/Caches/CocoaPods",
-          f"{home}/Library/Developer/Xcode/DerivedData",
-        )
-      )
-
-    if has_gradle:
-      helpers.print_subheader("Cleaning Gradle ...")
-      run("./gradlew", "--stop", cwd="android")
-      check(run("rm", "-rf", "android/.gradle", f"{home}/.gradle"))
-
-    helpers.print_subheader("Upgrading the Dart and Flutter packages ...")
-    tool("flutter", "pub", "upgrade", "--major-versions")
-    locked_pub = []
-    locked_pod = []
+  if upgrade:
+    helpers.print_header("Upgrading the Flutter dependencies ...")
   else:
-    helpers.print_header("Installing Flutter dependencies ...")
-    # The lockfiles decide the versions; an install never changes them. A
-    # lockfile that does not match its manifest fails the install.
-    locked_pub = ["--enforce-lockfile"]
-    locked_pod = ["--deployment"]
+    helpers.print_header("Installing the Flutter dependencies ...")
+  for warning in warnings:
+    helpers.print_warn(warning)
 
   helpers.print_subheader("Configuring Flutter ...")
-  tool("flutter", "config", "--disable-analytics")
-  tool("dart", "--disable-analytics")
+  check(helpers.run_tool("flutter", "config", "--disable-analytics"))
+  check(helpers.run_tool("dart", "--disable-analytics"))
   android_home = os.environ.get("ANDROID_HOME", "")
   if android_home:
-    tool("flutter", "config", "--android-sdk", android_home)
-
+    check(helpers.run_tool("flutter", "config", "--android-sdk", android_home))
   if has_gradle:
-    helpers.print_subheader("Accepting the Android licenses ...")
     # cmdline-tools 23 has no license prompt: a package install accepts the
     # SDK license and writes licenses/, which Gradle reads before it downloads
     # the NDK and the platforms. Flutter needs platform-tools (adb) anyway.
-    tool("android", "sdk", "install", "platform-tools")
+    check(helpers.run_tool("android", "sdk", "install", "platform-tools"))
+  if has_pods and not pod:
+    helpers.print_warn("pod is not on PATH, so the task skips the CocoaPods of each ios/ folder.")
 
-  helpers.print_subheader("Installing the Dart and Flutter packages ...")
-  tool("flutter", "pub", "get", *locked_pub)
+  for folder, projects in runs:
+    cwd = os.path.join(ROOT, folder)
+    helpers.print_subheader(f"in {where(folder)} ...")
+    if upgrade:
+      # Within the ranges of pubspec.yaml: no --major-versions, and no clean
+      # of a cache or a lockfile.
+      check(helpers.run_tool("flutter", "pub", "upgrade", cwd=cwd))
+    else:
+      # The lockfile decides the versions; an install never changes it. A
+      # lockfile that does not match its manifest fails the install.
+      check(helpers.run_tool("flutter", "pub", "get", "--enforce-lockfile", cwd=cwd))
+    for project, pods, gradle in projects:
+      if pods and pod:
+        locked = [] if upgrade else ["--deployment"]
+        check(helpers.run_tool("pod", "install", *locked, cwd=os.path.join(ROOT, project, "ios"), mise=False))
+      if gradle:
+        check(
+          helpers.run_tool(
+            "./gradlew",
+            "dependencies",
+            "--refresh-dependencies",
+            cwd=os.path.join(ROOT, project, "android"),
+            label="./gradlew dependencies --refresh-dependencies",
+            mise=False,
+            stdout=subprocess.DEVNULL,
+          )
+        )
 
-  if has_pods:
-    helpers.print_subheader("Installing CocoaPods ...")
-    check(run("pod", "install", *locked_pod, cwd="ios"))
-
-  if has_gradle:
-    helpers.print_subheader("Refreshing the Gradle dependencies ...")
-    check(run("./gradlew", "dependencies", "--refresh-dependencies", cwd="android", stdout=subprocess.DEVNULL))
-
-  # A report only: each command exits 1 when a dependency is outdated.
-  helpers.print_subheader("Checking for outdated Flutter packages ...")
-  helpers.tool("flutter", "pub", "outdated", "--no-transitive")
-
-  if has_pods:
-    helpers.print_subheader("Checking for outdated CocoaPods ...")
-    run("pod", "outdated", "--ignore-prerelease", cwd="ios")
-
-  # dependencyUpdates comes from the ben-manes versions plugin. Without it,
-  # the Gradle task does not exist.
-  if has_gradle and has_versions_plugin("android"):
-    helpers.print_subheader("Checking for outdated Gradle dependencies ...")
-    run("./gradlew", "dependencyUpdates", cwd="android")
+    # A report only: each command exits 1 when a dependency is outdated.
+    helpers.print_subheader(f"Checking for outdated Flutter dependencies in {where(folder)} ...")
+    report("flutter", "pub", "outdated", "--no-transitive", cwd=cwd, label="flutter pub outdated --no-transitive")
+    for project, pods, gradle in projects:
+      if pods and pod:
+        ios = os.path.join(ROOT, project, "ios")
+        report("pod", "outdated", "--ignore-prerelease", cwd=ios, label="pod outdated --ignore-prerelease", mise=False)
+      # dependencyUpdates comes from the ben-manes versions plugin. Without
+      # it, the Gradle task does not exist.
+      android = os.path.join(ROOT, project, "android")
+      if gradle and has_versions_plugin(android):
+        report("./gradlew", "dependencyUpdates", cwd=android, label="./gradlew dependencyUpdates", mise=False)
 
 
 main()
