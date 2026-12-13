@@ -818,5 +818,8 @@
   },
   "gaps": [],
   "overrides": [],
-  "run": {}
+  "run": {
+    "worktree": ".worktrees/project-tasks",
+    "log": "~/Library/Caches/vwf/bootstrap/2026-12-13-project-tasks.jsonl"
+  }
 }

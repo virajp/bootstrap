@@ -28,8 +28,8 @@
       "title": "The tasks use the declared projects, and the engine uses the readers",
       "target_repo": null,
       "priority": 20,
-      "status": "APPROVED",
-      "started": "",
+      "status": "RUNNING",
+      "started": "2026-12-13T08:33:16.834Z",
       "ended": "",
       "gaps": null,
       "requires": [
