@@ -8,10 +8,10 @@
 # MISE description="Run Android lint on the Gradle modules of the given files"
 # MISE hide=true
 # MISE tools={uv="latest"}
-# USAGE flag "--all" help="lint every file of the repository, not only the uncommitted files"
-# USAGE flag "--debug" help="emit debug logs"
-# USAGE flag "--fix" help="run lintFix, which applies the safe fixes"
-# USAGE arg "[files]" var=#true help="the files to lint; only the Android sources and build files are used, and only their modules are linted; the default is the uncommitted files"
+# USAGE flag "--all" help="check every file of the repository"
+# USAGE flag "--debug" help="print each file that the gate drops, on stderr"
+# USAGE flag "--fix" help="fix the problems that the tool can fix"
+# USAGE arg "[files]" var=#true help="the files to check"
 # FILES include="**/src/**/*.kt **/src/**/*.java **/src/**/*.xml *.gradle.kts *.gradle *.pro libs.versions.toml lint.xml lint-baseline.xml"
 
 import os
@@ -35,6 +35,7 @@ BUILD_FILES = (
   "lint.xml",
   "lint-baseline.xml",
 )
+GRADLE_NAMES = ("settings.gradle.kts", "settings.gradle")
 
 # A module without the Android Gradle plugin, for example a Kotlin/JVM
 # library, has no lint task, and :<module>:lint would stop the build. The
@@ -70,9 +71,30 @@ def flag(name):
   return os.environ.get(f"usage_{name}", "false") == "true"
 
 
-def exit_code(code):
-  """The exit code of the shell for a return code of subprocess."""
-  return code if code >= 0 else 128 - code
+def where(folder):
+  """The folder for a line of output: "the root" for "."."""
+  return "the root" if folder == "." else folder
+
+
+def android_folders(skip_flutter=False):
+  """The run folders of the android tool, sorted: each Gradle run folder of
+  helpers.project_folders below which git lists an AndroidManifest.xml. A
+  plain JVM Gradle build is not an android run folder. Returns (folders,
+  warnings); the caller prints each warning after its header. skip_flutter
+  drops each folder inside a Flutter project. A failed git stops the
+  task, with the error of git."""
+  folders, warnings = helpers.project_folders("android", GRADLE_NAMES, skip_flutter=skip_flutter)
+  if not folders:
+    return [], warnings
+  result = subprocess.run(
+    ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "*AndroidManifest.xml"],
+    check=False,
+    stdout=subprocess.PIPE,
+  )
+  if result.returncode != 0:
+    sys.exit(result.returncode if result.returncode > 0 else 1)
+  manifests = [n for n in os.fsdecode(result.stdout).split("\0") if posixpath.basename(n) == "AndroidManifest.xml"]
+  return [f for f in folders if any(f == "." or m.startswith(f"{f}/") for m in manifests)], warnings
 
 
 def module_of(root, file):
@@ -98,45 +120,18 @@ def module_of(root, file):
 def main():
   os.chdir(os.environ["MISE_PROJECT_ROOT"])
 
-  # Shipped with the android tool. The Gradle root is the root of the
-  # repository, else the android/ folder of a Flutter app. Without a Gradle
-  # wrapper, the SDK platforms or an AndroidManifest.xml, the task does not
-  # apply and prints nothing.
-  if os.access("gradlew", os.X_OK):
-    root = "."
-  elif os.access("android/gradlew", os.X_OK):
-    root = "android"
-  else:
-    sys.exit(0)
+  # Shipped with the android tool. The Gradle roots are the android run
+  # folders (each with an executable gradlew and an AndroidManifest.xml below
+  # it), also the android/ folder of a Flutter project. Without a run folder or
+  # the SDK platforms, the task does not apply and prints nothing.
   android_home = os.environ.get("ANDROID_HOME", "")
   if not android_home or not os.path.isdir(f"{android_home}/platforms"):
     sys.exit(0)
-  # A Gradle build without an AndroidManifest.xml, for example a Kotlin/JVM
-  # library, has no Android module. A failed git stops the task, with the
-  # error of git.
-  result = subprocess.run(
-    [
-      "git",
-      "-c",
-      "core.quotePath=off",
-      "ls-files",
-      "--cached",
-      "--others",
-      "--exclude-standard",
-      "--",
-      f"{root}/AndroidManifest.xml",
-      f"{root}/*/AndroidManifest.xml",
-    ],
-    check=False,
-    stdout=subprocess.PIPE,
-  )
-  if result.returncode != 0:
-    sys.exit(exit_code(result.returncode))
-  if not result.stdout.strip(b"\n"):
+  folders, warnings = android_folders()
+  if not folders:
     sys.exit(0)
 
   task = "lintFix" if flag("fix") else "lint"
-  info = ["--info"] if flag("debug") else []
 
   # code:lint passes its flags and files to each code:lint:* task. The list
   # comes from gate_files (the # FILES header above). An empty list: nothing
@@ -148,34 +143,53 @@ def main():
     if os.path.getsize(listing) == 0:
       sys.exit(0)
 
-    # Only the modules of the files of the list are linted. modules_arg holds
-    # their folders, one on each line; it stays empty for every module, when a
-    # file is for the whole build.
-    modules = []
+    # Each file of the list goes to the nearest android run folder that holds
+    # it (helpers.project_of); a file outside each run folder is not checked,
+    # and with --debug it gets one drop line on stderr.
+    # Only the modules of the files are linted. The modules of a run folder
+    # hold their folders; "/" marks a file for the whole build, which lints
+    # every module of that run folder.
+    modules = {}
     with open(listing, encoding="utf-8", errors="surrogateescape") as lines:
       for file in lines.read().splitlines():
+        root = helpers.project_of(file, folders)
+        if root is None:
+          if flag("debug"):
+            print(f"drop {file}: outside each run folder", file=sys.stderr, flush=True)
+          continue
         if root != ".":
-          if not file.startswith(f"{root}/"):
-            continue
           file = file[len(root) + 1 :]
-        modules.append(module_of(root, file))
+        modules.setdefault(root, []).append(module_of(root, file))
     if not modules:
       sys.exit(0)
-    modules_arg = ""
-    if "/" not in modules:
-      modules_arg = "\n".join(sorted({m for m in modules if m}))
 
     tmp_dir = tempfile.mkdtemp(prefix="bootstrap-lint.", dir=os.environ.get("TMPDIR") or "/tmp")
     init_script = f"{tmp_dir}/lint.gradle"
     with open(init_script, "w", encoding="utf-8") as out:
       out.write(INIT_SCRIPT)
 
-    helpers.print_header("Linting the Android modules ...")
-    env = dict(os.environ, BOOTSTRAP_LINT_TASK=task, BOOTSTRAP_LINT_MODULES=modules_arg)
-    result = subprocess.run(
-      ["./gradlew", *info, "--init-script", init_script, ":bootstrapLint"], check=False, cwd=root, env=env
-    )
-    sys.exit(exit_code(result.returncode))
+    helpers.print_header("Linting with Android lint ...")
+    for warning in warnings:
+      helpers.print_warn(warning)
+    for root in sorted(modules):
+      found = modules[root]
+      # BOOTSTRAP_LINT_MODULES holds the module folders, one on each line; it
+      # stays empty for every module, when a file is for the whole build.
+      modules_arg = "" if "/" in found else "\n".join(sorted(set(found)))
+      helpers.print_subheader(f"Linting the modules in {where(root)} ...")
+      env = dict(os.environ, BOOTSTRAP_LINT_TASK=task, BOOTSTRAP_LINT_MODULES=modules_arg)
+      code = helpers.run_tool(
+        "./gradlew",
+        "--init-script",
+        init_script,
+        ":bootstrapLint",
+        cwd=root,
+        env=env,
+        mise=False,
+        label=f"./gradlew {task}",
+      )
+      if code != 0:
+        sys.exit(code)
   finally:
     if tmp_dir:
       shutil.rmtree(tmp_dir, ignore_errors=True)

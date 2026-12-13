@@ -8,9 +8,10 @@
 # MISE description="Install the Android SDK packages of the build: platform-tools, the platform, the emulator and its system image"
 # MISE hide=true
 # MISE tools={uv="latest"}
-# USAGE flag "--upgrade" help="accepted for the setup contract; the SDK packages have no lockfile, so an upgrade installs the same packages"
+# USAGE flag "--upgrade" help="install the same packages; the SDK packages have no lockfile and nothing to upgrade"
 
 import os
+import posixpath
 import re
 import subprocess
 import sys
@@ -22,15 +23,38 @@ import helpers  # noqa: E402
 ENV_FILE = ".config/mise/conf.d/zz-repo/mise.<env>.toml"
 ABIS = ("/arm64-v8a", "/x86_64", "/x86", "/armeabi-v7a")
 SPACE = rb"[ \t\r\f\v]"
+GRADLE_NAMES = ("settings.gradle.kts", "settings.gradle")
 
 
-def exit_code(code):
-  """The exit code of the shell for a return code of subprocess."""
-  return code if code >= 0 else 128 - code
+def where(folder):
+  """The folder for a line of output: "the root" for "."."""
+  return "the root" if folder == "." else folder
 
 
-def build_files():
-  """The files that the detects read, as (level_files, kts_files).
+def android_folders(skip_flutter=False):
+  """The run folders of the android tool, sorted: each Gradle run folder of
+  helpers.project_folders below which git lists an AndroidManifest.xml. A
+  plain JVM Gradle build is not an android run folder. Returns (folders,
+  warnings); the caller prints each warning after its header. skip_flutter
+  drops each folder inside a Flutter project. A failed git stops the
+  task, with the error of git."""
+  folders, warnings = helpers.project_folders("android", GRADLE_NAMES, skip_flutter=skip_flutter)
+  if not folders:
+    return [], warnings
+  result = subprocess.run(
+    ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "*AndroidManifest.xml"],
+    check=False,
+    stdout=subprocess.PIPE,
+  )
+  if result.returncode != 0:
+    sys.exit(result.returncode if result.returncode > 0 else 1)
+  manifests = [n for n in os.fsdecode(result.stdout).split("\0") if posixpath.basename(n) == "AndroidManifest.xml"]
+  return [f for f in folders if any(f == "." or m.startswith(f"{f}/") for m in manifests)], warnings
+
+
+def build_files(folder):
+  """The files that the detects read in the run folder, as (level_files,
+  kts_files), each path relative to the root.
 
   The detects read only the files that git tracks or does not ignore, so an
   ignored folder (.worktrees/, .claude/worktrees/, node_modules) is not read.
@@ -55,24 +79,26 @@ def build_files():
       "gradle/libs.versions.toml",
     ],
     check=False,
+    cwd=folder,
     stdout=subprocess.PIPE,
     stderr=subprocess.DEVNULL,
   )
+  prefix = "" if folder == "." else f"{folder}/"
   build, logic, catalog, kts = [], [], [], []
   for name in sorted(n for n in result.stdout.split(b"\0") if n):
     file = os.fsdecode(name)
-    if not os.path.isfile(file):
+    if not os.path.isfile(f"{prefix}{file}"):
       continue
     if file.startswith(("build/", ".gradle/")) or "/build/" in file or "/.gradle/" in file:
       continue
     if file.startswith("build-logic/"):
-      logic.append(file)
+      logic.append(f"{prefix}{file}")
     elif file == "gradle/libs.versions.toml":
-      catalog.append(file)
+      catalog.append(f"{prefix}{file}")
     elif file == "build.gradle.kts" or file.endswith(("/build.gradle.kts", ".gradle")):
-      build.append(file)
+      build.append(f"{prefix}{file}")
     elif file.endswith(".gradle.kts"):
-      kts.append(file)
+      kts.append(f"{prefix}{file}")
   return build + logic + catalog, kts
 
 
@@ -120,36 +146,10 @@ def normalize_level(name, level):
   return level
 
 
-def main():
-  os.chdir(os.environ["MISE_PROJECT_ROOT"])
-
-  # Shipped with the android tool. It acts on the Gradle build at the root
-  # only: the android/ folder of a Flutter app is for setup:deps:20-flutter.
-  # Without an executable ./gradlew and the Android Gradle plugin, the task
-  # does not apply and prints nothing.
-  if not os.access("gradlew", os.X_OK):
-    sys.exit(0)
-
-  level_files, kts_files = build_files()
-  # The Android Gradle plugin is in the files of the level detect, or in an
-  # other *.gradle.kts file, for example settings.gradle.kts.
-  agp_files = level_files + kts_files
-  if not agp_files:
-    sys.exit(0)
-  agp = re.compile(rb"com\.android\.(application|library)")
-  if not any(agp.search(read(file) or b"") for file in agp_files):
-    sys.exit(0)
-
-  helpers.print_header("Installing the Android SDK packages ...")
-
-  # The android-sdk mise tool sets ANDROID_HOME, the SDK root of the android
-  # CLI. The installed check reads the packages there.
-  android_home = os.environ.get("ANDROID_HOME", "")
-  if not android_home:
-    helpers.print_error("ANDROID_HOME is not set, so the task cannot find the SDK")
-    helpers.print_info("The android-sdk mise tool sets it; do not unset it in the mise config")
-    sys.exit(1)
-
+def setup_folder(folder, level_files, android_home):
+  """Install the SDK packages of the build in the run folder. An error stops
+  the task."""
+  helpers.print_subheader(f"in {where(folder)} ...")
   helpers.print_subheader("Detecting the SDK levels ...")
   if os.environ.get("COMPILE_SDK", ""):
     compile_raw = os.environ["COMPILE_SDK"]
@@ -158,7 +158,7 @@ def main():
     hit = detect_level("compileSdk", level_files)
     if not hit:
       helpers.print_error(
-        "No compileSdk level found in the build.gradle.kts and *.gradle files, build-logic/ or"
+        f"No compileSdk level found in {where(folder)}: in the build.gradle.kts and *.gradle files, build-logic/ or"
         " gradle/libs.versions.toml"
       )
       helpers.print_info(f"Set COMPILE_SDK in the [env] of {ENV_FILE}")
@@ -180,7 +180,8 @@ def main():
     hit = detect_level("targetSdk", level_files)
     if not hit:
       helpers.print_error(
-        "No targetSdk level found in the build.gradle.kts and *.gradle files, build-logic/ or gradle/libs.versions.toml"
+        f"No targetSdk level found in {where(folder)}: in the build.gradle.kts and *.gradle files, build-logic/ or"
+        " gradle/libs.versions.toml"
       )
       helpers.print_info(f"Set EMULATOR_IMAGE in the [env] of {ENV_FILE}")
       sys.exit(1)
@@ -248,8 +249,8 @@ def main():
       missing.append(image)
 
   if not missing:
-    helpers.print_success(f"platform-tools, {platform}, emulator and {image} are installed")
-    sys.exit(0)
+    helpers.print_info(f"platform-tools, {platform}, emulator and {image} are installed")
+    return
 
   # A folder of a package without its package.xml is left from an install that
   # did not complete. The installer then writes to another folder, and the
@@ -266,9 +267,9 @@ def main():
   # cmdline-tools 23 has no license prompt: a package install accepts the SDK
   # license and writes licenses/, which Gradle reads before it downloads the
   # build tools and the NDK.
-  result = helpers.tool("android", "sdk", "install", *missing)
-  if result.returncode != 0:
-    sys.exit(exit_code(result.returncode))
+  code = helpers.run_tool("android", "sdk", "install", *missing, cwd=folder)
+  if code != 0:
+    sys.exit(code)
 
   # An unknown id can install nothing, and the install can still exit 0. Each
   # package that the task asked for must have its package.xml now.
@@ -277,7 +278,50 @@ def main():
     for package in not_installed:
       helpers.print_error(f"The android CLI did not install {package}")
     sys.exit(1)
-  helpers.print_success("Android SDK packages installed")
+
+
+def main():
+  os.chdir(os.environ["MISE_PROJECT_ROOT"])
+
+  # Shipped with the android tool. It acts on each android run folder that
+  # uses the Android Gradle plugin. The android/ folder of a Flutter project is
+  # for setup:deps:20-flutter, so the task skips it. Without such a folder, or
+  # when the mise config does not declare android-sdk, the task does not apply
+  # and prints nothing. A declared android-sdk that mise cannot find stops the
+  # task with code 1.
+  agp = re.compile(rb"com\.android\.(application|library)")
+  builds = []
+  folders, warnings = android_folders(skip_flutter=True)
+  for folder in folders:
+    level_files, kts_files = build_files(folder)
+    # The Android Gradle plugin is in the files of the level detect, or in an
+    # other *.gradle.kts file, for example settings.gradle.kts.
+    if any(agp.search(read(file) or b"") for file in level_files + kts_files):
+      builds.append((folder, level_files))
+  if not builds:
+    sys.exit(0)
+  if not helpers.gate_tool("android", "android-sdk"):
+    sys.exit(0)
+
+  upgrade = os.environ.get("usage_upgrade", "false") == "true"
+  if upgrade:
+    helpers.print_header("Upgrading the Android dependencies ...")
+    helpers.print_info("The Android SDK packages have nothing to upgrade; the task installs the same packages.")
+  else:
+    helpers.print_header("Installing the Android dependencies ...")
+  for warning in warnings:
+    helpers.print_warn(warning)
+
+  # The android-sdk mise tool sets ANDROID_HOME, the SDK root of the android
+  # CLI. The installed check reads the packages there.
+  android_home = os.environ.get("ANDROID_HOME", "")
+  if not android_home:
+    helpers.print_error("ANDROID_HOME is not set, so the task cannot find the SDK")
+    helpers.print_info("The android-sdk mise tool sets it; do not unset it in the mise config")
+    sys.exit(1)
+
+  for folder, level_files in builds:
+    setup_folder(folder, level_files, android_home)
 
 
 main()

@@ -5,12 +5,13 @@
 # requires-python = ">=3.11"
 # dependencies = []
 # ///
-# MISE description="Verify the Android screens against their golden images with Roborazzi or Paparazzi; --record records them again"
+# MISE description="Verify the Android screens against their golden images with Roborazzi or Paparazzi; --record records them again, then verifies"
 # MISE hide=true
 # MISE tools={uv="latest"}
-# USAGE flag "--record" help="record every golden again instead of verifying against them"
+# USAGE flag "--record" help="record every golden again, then compare against the new ones"
 
 import os
+import posixpath
 import subprocess
 import sys
 
@@ -18,10 +19,44 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, f"{os.environ['MISE_PROJECT_ROOT']}/.config/mise/tasks/_scripts")
 import helpers  # noqa: E402
 
+GRADLE_NAMES = ("settings.gradle.kts", "settings.gradle")
 
-def exit_code(code):
-  """The exit code of the shell for a return code of subprocess."""
-  return code if code >= 0 else 128 - code
+
+def where(folder):
+  """The folder for a line of output: "the root" for "."."""
+  return "the root" if folder == "." else folder
+
+
+def git_files(*pathspecs):
+  """The files that git tracks or does not ignore, for the pathspecs, as
+  paths relative to the root. A failed git stops the task, with the error of
+  git."""
+  result = subprocess.run(
+    ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *pathspecs],
+    check=False,
+    stdout=subprocess.PIPE,
+  )
+  if result.returncode != 0:
+    sys.exit(result.returncode if result.returncode > 0 else 1)
+  return [name for name in os.fsdecode(result.stdout).split("\0") if name]
+
+
+def android_folders(skip_flutter=False):
+  """The run folders of the android tool, sorted: each Gradle run folder of
+  helpers.project_folders below which git lists an AndroidManifest.xml. A
+  plain JVM Gradle build is not an android run folder. Returns (folders,
+  warnings); the caller prints each warning after its header. skip_flutter
+  drops each folder inside a Flutter project."""
+  folders, warnings = helpers.project_folders("android", GRADLE_NAMES, skip_flutter=skip_flutter)
+  if not folders:
+    return [], warnings
+  manifests = [n for n in git_files("*AndroidManifest.xml") if posixpath.basename(n) == "AndroidManifest.xml"]
+  return [f for f in folders if any(f == "." or m.startswith(f"{f}/") for m in manifests)], warnings
+
+
+def in_folder(folder, *names):
+  """The pathspecs of the names in folder."""
+  return [name if folder == "." else f"{folder}/{name}" for name in names]
 
 
 def contains(files, text):
@@ -40,32 +75,25 @@ def contains(files, text):
 def main():
   os.chdir(os.environ["MISE_PROJECT_ROOT"])
 
-  # Shipped with the android tool. It acts on the Gradle build at the root
-  # only: the android/ folder of a Flutter app is for the flutter tool. Its one
-  # flag is --record, because test:golden passes the same arguments to each
-  # part. It reads this value, with a default; a repository sets it in the
-  # [env] of .config/mise/conf.d/zz-repo/mise.<env>.toml:
+  # Shipped with the android tool. It acts on each android run folder (each
+  # with an executable gradlew and an AndroidManifest.xml below it), also the
+  # android/ folder of a Flutter project. Its one flag is --record, because
+  # test:golden passes the same arguments to each part. It reads this value,
+  # with a default; a repository sets it in the [env] of
+  # .config/mise/conf.d/zz-repo/mise.<env>.toml:
   #   ANDROID_VARIANT  the build variant whose unit tests hold the goldens
   #                    (debug)
   #
-  # The library comes from the plugin ids in settings.gradle(.kts), each
-  # build.gradle(.kts) and gradle/libs.versions.toml: Roborazzi
-  # (io.github.takahirom.roborazzi), Paparazzi (app.cash.paparazzi), or both.
-  # Without either id or without an executable ./gradlew, the part does not
-  # apply and prints nothing.
-  if not os.access("gradlew", os.X_OK):
-    sys.exit(0)
-  # A failed git stops the task, with the error of git.
-  result = subprocess.run(
-    [
-      "git",
-      "-c",
-      "core.quotePath=off",
-      "ls-files",
-      "--cached",
-      "--others",
-      "--exclude-standard",
-      "--",
+  # The library of a run folder comes from the plugin ids in its
+  # settings.gradle(.kts), each build.gradle(.kts) and gradle/libs.versions.toml:
+  # Roborazzi (io.github.takahirom.roborazzi), Paparazzi (app.cash.paparazzi),
+  # or both. A run folder without either id is skipped. Without such a run
+  # folder, the part does not apply and prints nothing.
+  runs = []
+  folders, warnings = android_folders()
+  for folder in folders:
+    names = in_folder(
+      folder,
       "settings.gradle",
       "settings.gradle.kts",
       "build.gradle",
@@ -73,38 +101,42 @@ def main():
       "*/build.gradle",
       "*/build.gradle.kts",
       "gradle/libs.versions.toml",
-    ],
-    check=False,
-    stdout=subprocess.PIPE,
-  )
-  if result.returncode != 0:
-    sys.exit(exit_code(result.returncode))
-  files = [file for file in os.fsdecode(result.stdout).split("\n") if file and os.path.isfile(file)]
-  if not files:
-    sys.exit(0)
-
-  roborazzi = contains(files, b"io.github.takahirom.roborazzi")
-  paparazzi = contains(files, b"app.cash.paparazzi")
-  if not roborazzi and not paparazzi:
+    )
+    files = [file for file in git_files(*names) if os.path.isfile(file)]
+    roborazzi = contains(files, b"io.github.takahirom.roborazzi")
+    paparazzi = contains(files, b"app.cash.paparazzi")
+    if roborazzi or paparazzi:
+      runs.append((folder, roborazzi, paparazzi))
+  if not runs:
     sys.exit(0)
 
   variant = os.environ.get("ANDROID_VARIANT") or "debug"
   variant_name = variant[:1].upper() + variant[1:]
+  record = os.environ.get("usage_record", "false") == "true"
 
-  mode = "record" if os.environ.get("usage_record", "false") == "true" else "verify"
-  tasks = []
-  if roborazzi:
-    tasks.append(f"{mode}Roborazzi{variant_name}")
-  if paparazzi:
-    tasks.append(f"{mode}Paparazzi{variant_name}")
+  def tasks(mode, roborazzi, paparazzi):
+    return ([f"{mode}Roborazzi{variant_name}"] if roborazzi else []) + (
+      [f"{mode}Paparazzi{variant_name}"] if paparazzi else []
+    )
 
-  if mode == "record":
-    helpers.print_header(f"Recording the Android goldens ({variant_name}) ...")
+  if record:
+    helpers.print_header(f"Recording and verifying the Android goldens ({variant_name}) ...")
   else:
-    # Verify fails on a changed render and on a screen with no golden.
     helpers.print_header(f"Verifying the Android goldens ({variant_name}) ...")
-  result = subprocess.run(["./gradlew", *tasks], check=False)
-  sys.exit(exit_code(result.returncode))
+  for warning in warnings:
+    helpers.print_warn(warning)
+  for folder, roborazzi, paparazzi in runs:
+    # --record records each golden again, then verifies against the new ones.
+    # Verify fails on a changed render and on a screen with no golden.
+    if record:
+      helpers.print_subheader(f"Recording the goldens in {where(folder)} ...")
+      code = helpers.run_tool("./gradlew", *tasks("record", roborazzi, paparazzi), cwd=folder, mise=False)
+      if code != 0:
+        sys.exit(code)
+    helpers.print_subheader(f"Verifying the goldens in {where(folder)} ...")
+    code = helpers.run_tool("./gradlew", *tasks("verify", roborazzi, paparazzi), cwd=folder, mise=False)
+    if code != 0:
+      sys.exit(code)
 
 
 main()

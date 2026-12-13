@@ -245,7 +245,7 @@
       "status": "green",
       "started": "2026-12-13T08:46:13.596Z",
       "ended": "2026-12-13T13:15:38.377Z",
-      "commit": "",
+      "commit": "09f9574",
       "rounds": 2,
       "id": "U8",
       "title": "The kotlin tasks",
