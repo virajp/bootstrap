@@ -172,7 +172,8 @@ current branch:
 
 `--dry-run` only shows the changes: no branch and no commit. When a hook changes
 a file at the commit, the task adds
-the files and commits one more time. With `--all`, it also commits and lands
+the files and commits one more time. The task shows the output of the hooks
+only after a commit that fails. With `--all`, it also commits and lands
 the new pointers of the submodule members in the root, as
 `ops: update the member pointers`.
 
