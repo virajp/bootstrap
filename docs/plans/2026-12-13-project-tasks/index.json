@@ -270,7 +270,7 @@
       "status": "green",
       "started": "2026-12-13T08:46:13.766Z",
       "ended": "2026-12-13T13:15:38.420Z",
-      "commit": "",
+      "commit": "ab58a1c",
       "rounds": 2,
       "id": "U9",
       "title": "The android tasks",

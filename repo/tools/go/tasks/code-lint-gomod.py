@@ -8,10 +8,10 @@
 # MISE description="Fail when a go.mod or a go.sum is not tidy"
 # MISE hide=true
 # MISE tools={uv="latest"}
-# USAGE flag "--all" help="lint every file of the repository, not only the uncommitted files"
-# USAGE flag "--debug" help="accepted for the code:lint contract"
-# USAGE flag "--fix" help="run go mod tidy in each selected module"
-# USAGE arg "[files]" var=#true help="the files to lint; a .go file, a go.mod or a go.sum selects its module; the default is the uncommitted files"
+# USAGE flag "--all" help="check every file of the repository"
+# USAGE flag "--debug" help="print each file that the gate drops, on stderr"
+# USAGE flag "--fix" help="fix the problems that the tool can fix"
+# USAGE arg "[files]" var=#true help="the files to check"
 # FILES include="*.go go.mod go.sum"
 
 import os
@@ -37,32 +37,37 @@ try:
   if os.path.getsize(listing) == 0:
     sys.exit(0)
 
-  # A file of the list selects the module of its nearest go.mod: a new import in
-  # a Go file can make go.mod untidy. No module: nothing to do.
+  # A file of the list selects the nearest run folder of the go tool that
+  # holds it (each go module, or a declared project): a new import in a Go file
+  # can make go.mod untidy. A file outside each run folder is not checked;
+  # --debug prints one drop line for it on stderr. No
+  # run folder: nothing to do.
   with open(listing, encoding="utf-8", errors="surrogateescape") as f:
     files = f.read().split("\n")[:-1]
+  folders, warnings = helpers.project_folders("go", ("go.mod",))
+  debug = os.environ.get("usage_debug") == "true"
   modules = []
   for file in files:
-    folder = os.path.dirname(file) or "."
-    while not os.path.isfile(f"{folder}/go.mod") and folder not in (".", "/"):
-      folder = os.path.dirname(folder) or "."
-    if not os.path.isfile(f"{folder}/go.mod"):
+    folder = helpers.project_of(file, folders)
+    if folder is None:
+      if debug:
+        print(f"drop {file}: outside each run folder", file=sys.stderr, flush=True)
       continue
     if folder not in modules:
       modules.append(folder)
   if not modules:
     sys.exit(0)
 
-  helpers.print_header("Checking the Go modules with go mod tidy ...")
-  for folder in modules:
-    helpers.print_subheader(f"Checking the module in {folder} ...")
-    if os.environ.get("usage_fix") == "true":
-      result = helpers.tool("go", "mod", "tidy", cwd=folder)
-    else:
-      # -diff prints the changes that go mod tidy makes, and exits 1 when there
-      # are changes. It writes no file.
-      result = helpers.tool("go", "mod", "tidy", "-diff", cwd=folder)
-    if result.returncode != 0:
-      sys.exit(result.returncode)
+  # Without --fix, -diff prints the changes that go mod tidy makes, and exits 1
+  # when there are changes. It writes no file.
+  command = ("go", "mod", "tidy") if os.environ.get("usage_fix") == "true" else ("go", "mod", "tidy", "-diff")
+  helpers.print_header("Linting with go mod tidy ...")
+  for warning in warnings:
+    helpers.print_warn(warning)
+  for folder in sorted(modules):
+    helpers.print_subheader(f"Checking the module in {'the root' if folder == '.' else folder} ...")
+    code = helpers.run_tool(*command, cwd=folder)
+    if code != 0:
+      sys.exit(code)
 finally:
   os.remove(listing)

@@ -238,8 +238,8 @@ func TestBootstrapGet(t *testing.T) {
 // that wins over a value, and a tool with no table.
 const toolsTOML = `format = 3
 
-[tools.node]
-audit = "package-manager"
+[tools.github]
+min_age = 14
 
 [tools.osv-scanner]
 images = [ "app:dev" ]
@@ -253,9 +253,9 @@ images = [ "dist/app.tar" ]
 // that neither table has, BOOTSTRAP_VALUES names the folder, and a missing
 // tools.toml stops the task with exit 2.
 func TestToolValue(t *testing.T) {
-	const valuePy = "for args in (('node', 'audit', 'osv-scanner'), ('osv-scanner', 'images', []), ('go', 'audit', 'osv-scanner')):\n" +
+	const valuePy = "for args in (('github', 'min_age', 7), ('osv-scanner', 'images', []), ('dprint', 'excludes', [])):\n" +
 		"  print(json.dumps(helpers.tool_value(*args)))\n"
-	const want = "\"package-manager\"\n[\"dist/app.tar\"]\n\"osv-scanner\"\n"
+	const want = "14\n[\"dist/app.tar\"]\n[]\n"
 	// PATH has the mise shim and the system folders only, so no engine
 	// answers: the reader must not need one.
 	noEngine := func(dir, root string, kv ...string) probe {
