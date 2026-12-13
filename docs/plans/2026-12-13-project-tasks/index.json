@@ -95,7 +95,7 @@
       "status": "green",
       "started": "2026-12-13T08:46:12.755Z",
       "ended": "2026-12-13T13:15:38.174Z",
-      "commit": "",
+      "commit": "7e3a58d",
       "rounds": 1,
       "id": "U2",
       "title": "The engine runs the readers",

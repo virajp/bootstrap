@@ -19,8 +19,34 @@ emit() {
   printf '], "message": "%s" }\n' "$message"
 }
 
-if [ -f package.json ]; then
-  emit match "package.json exists" package.json
-else
+# jq of the PATH, else the jq of mise.
+jq_() {
+  if command -v jq > /dev/null 2>&1; then
+    jq "$@"
+  else
+    mise x jq@latest -- jq "$@"
+  fi
+}
+
+# A root that only lists workspaces is not a project: a package.json with a
+# workspaces field, or with a pnpm-workspace.yaml or an aube-workspace.yaml
+# beside it, and with none of the fields main, module, exports, bin and types.
+# A package.json that jq cannot read is a match, as before.
+workspace_only() {
+  local listed=false
+  if [ -f pnpm-workspace.yaml ] || [ -f aube-workspace.yaml ]; then
+    listed=true
+  fi
+  jq_ -e --argjson listed "${listed}" \
+    'type == "object" and ($listed or has("workspaces"))
+      and ([has("main", "module", "exports", "bin", "types")] | any | not)' \
+    package.json > /dev/null 2>&1
+}
+
+if [ ! -f package.json ]; then
   emit none "no package.json"
+elif workspace_only; then
+  emit none "package.json only lists workspaces"
+else
+  emit match "package.json exists" package.json
 fi

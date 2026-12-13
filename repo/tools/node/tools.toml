@@ -7,11 +7,12 @@ description = "The Node.js runtime. A repository with a package.json also select
 root_only = false
 summary = "The Node.js runtime"
 
-# The audit of the dependencies. "osv-scanner" (the default): the
-# code:sec:30-osv-scanner task of the base pack scans the lockfiles.
-# "package-manager" runs the audit of pnpm or aube in setup:deps too.
-[defaults]
-audit = "osv-scanner"
+# The dependency line and the gate line of the bootstrap section of CLAUDE.md.
+[contributes.claude.claude_md.deps]
+node = "mise run setup installs from the lockfile and fails when it does not agree with its package.json; after an edit of a package.json, run mise run setup --upgrade, which writes the lockfile inside the ranges and never edits a range, and commit both files."
+
+[contributes.claude.claude_md.gates]
+"code:lint:91-node" = "each pnpm or aube lockfile must agree with its package.json; mise run setup --upgrade writes it."
 
 # The VS Code extensions of the tool, in .vscode/extensions.json.
 [contributes.vscode]
@@ -115,5 +116,10 @@ when = "claude.skills"
 
 # The task files of the tool, below tasks/. The key is the path below
 # .config/mise/tasks/.
+[tasks."code/lint/91-node.py"]
+requires_found = [ "package.json" ]
+source = "code-lint-node.py"
+
 [tasks."setup/deps/40-node.py"]
+requires_found = [ "package.json" ]
 source = "setup-deps-node.py"
