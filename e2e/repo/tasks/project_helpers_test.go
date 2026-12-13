@@ -156,6 +156,22 @@ func TestProjectHelpers(t *testing.T) {
 		wsCheck(t, "project_folders: a bad projects value stops the task as tool_projects does", got, log, 2, "")
 	})
 
+	for _, bad := range []string{"/etc", "../x", "a/../../x"} {
+		sub("declared, the folder "+bad, func(t *testing.T) {
+			root := wsRoot(t, values, "[tools.python]\nprojects = [\"bad\"]\n",
+				repoValues, "[projects.bad]\nfolder = \""+bad+"\"\n")
+			got, log := projectsCall(t, root, "python", `("pyproject.toml",)`, "None")
+			harness.Check(t, "project_folders: a declared folder "+bad+" stops the task with exit 2 and one error line",
+				got == 2 && strings.Count(log, "\n") == 1 && strings.HasPrefix(log, "[ERROR] the folder "+bad+" "),
+				fmt.Sprintf("exit %d\n%s", got, log))
+		})
+	}
+	sub("_parents, an absolute folder", func(t *testing.T) {
+		root := wsRoot(t)
+		got, log := helpersCall(t, root, "print(helpers._parents('/a/b'))\n")
+		wsCheck(t, "_parents: an absolute folder ends at / and does not loop", got, log, 0, "['/a', '/']")
+	})
+
 	// project_folders: the reader
 	sub("reader, a workspace", func(t *testing.T) {
 		root := wsRoot(t, values, noProjects, repoValues, "",

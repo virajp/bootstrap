@@ -1,0 +1,24 @@
+# Security review: branch project-tasks (base 7fd962c)
+
+No vulnerabilities found. Nothing reached the confidence bar of 8 or more, so no false-positive filter sub-tasks were needed.
+
+## What was examined
+
+- **Engine reader output** (`cli/internal/projects/readers.go`): `parseReader` runs every root and member through `CleanFolder`. That rejects empty, absolute and `..` paths, so a reader cannot name a folder outside the repo. It is also strict about the JSON shape: one object, only the known keys, nothing after it.
+- **Engine reader invocation** (`readers.go` `runReader`, `cli/internal/source/reader.go`): readers are started with `exec.Command` and an argv list, never a shell. The script path is built from the clone's own `tools.toml` (`workspace_reader` must name a `[tasks]` entry with `library = true`), not from consumer content. Repo data and candidate folders reach the reader only as JSON on stdin.
+- **Workspace readers** (pnpm, aube, python, rust, flutter, go): candidate folders are normalised, and absolute or `..` entries raise `ValueError`. The git call uses `--literal-pathspecs` and `--`. Members come only from `helpers.glob_members`, which matches patterns against the folders in the git file list and never walks the file system. An absolute or `..` pattern matches nothing, and a member needs `<member>/<marker>` in that list. The `sys.path` preamble adds only the script's own folder and the trusted `BOOTSTRAP_HELPERS`.
+- **New helpers** (`repo/tools/mise/tasks/helpers.py`):
+  - `project_folders` and `_has_name` check declared folders against the git file list. `_build_root` and `_is_flutter` only open paths that are already in that list.
+  - `_collapse` imports a module whose name is fixed in the task source.
+  - `run_tool` builds an argv list and never uses `shell=True`.
+- **Tasks** (node, rust, flutter, android, go, kotlin, swift, python):
+  - There is no `shell=True`, `os.system`, `eval` or `exec`.
+  - The `xargs -0` file lists start each path with `./`, so a file name that starts with `-` is not read as an option.
+  - Each `cwd=` is one of the validated folders above.
+  - The android SDK install arguments come from fixed names, numeric levels and trusted env values.
+- **Engine detect/check wiring** (`cli/internal/core/projects.go`, `cli/internal/repo/projects.go`, `cli/internal/scripts/scripts.go`): inputs are JSON-encoded, and the reader output goes through `parseReader` before anything uses it.
+
+## Notes below the reporting bar (not vulnerabilities)
+
+- An absolute declared folder in `repo.toml` (for example `/etc`) makes `helpers._parents` loop forever, because `posixpath.dirname("/")` is `"/"`. That is a hang, so it is out of scope as DoS. Rejecting absolute and `..` folders in `tool_projects` is still worth doing.
+- The tasks run the repo's own build tools (pnpm, cargo, flutter, `./gradlew`) in its project folders. That is how those tools are meant to work, and this branch does not make it worse.

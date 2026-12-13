@@ -245,7 +245,7 @@
       "status": "green",
       "started": "2026-12-13T08:46:13.596Z",
       "ended": "2026-12-13T13:15:38.377Z",
-      "commit": "09f9574",
+      "commit": "fa01b15",
       "rounds": 2,
       "id": "U8",
       "title": "The kotlin tasks",
@@ -352,15 +352,15 @@
       "started": "2026-12-13T13:19:42.123Z",
       "ended": "",
       "commit": "",
-      "rounds": 1,
+      "rounds": 2,
       "id": "U12",
       "title": "Review: the helpers, the engine and the tasks",
       "wave": 3,
       "file": "12-review.md",
       "owns": [],
       "range": {
-        "from": "7fd962c",
-        "to": "8073d54"
+        "from": "8073d54",
+        "to": "fa01b15"
       }
     },
     {

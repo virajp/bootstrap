@@ -621,8 +621,9 @@ def tool_projects(tool):
   name given twice gives one tuple.
 
   A missing file, a file that is not valid TOML, a projects value that is not a
-  list, an item that is not a string, and a name with no `[projects.<name>]`
-  table with a folder string stop the task with code 2.
+  list, an item that is not a string, a name with no `[projects.<name>]` table
+  with a folder string, and a folder that is absolute or has a `..` part after
+  posixpath.normpath stop the task with code 2 and one print_error line.
   """
   tools = _values_toml("tools.toml")
   repo = _values_toml("repo.toml")
@@ -638,6 +639,10 @@ def tool_projects(tool):
     folder = project.get("folder") if isinstance(project, dict) else None
     if not isinstance(folder, str):
       print_error(f"the project {name} of [tools.{tool}] has no [projects.{name}] table with a folder in repo.toml.")
+      sys.exit(2)
+    norm = posixpath.normpath(folder)
+    if norm.startswith("/") or ".." in norm.split("/"):
+      print_error(f"the folder {folder} of [projects.{name}] in repo.toml is absolute or has a .. part.")
       sys.exit(2)
     result.add((name, folder))
   return sorted(result)
@@ -860,7 +865,10 @@ def _parents(folder):
   """The parent folders of folder, nearest first, up to and with "."."""
   result = []
   while folder != ".":
-    folder = posixpath.dirname(folder) or "."
+    parent = posixpath.dirname(folder) or "."
+    if parent == folder:
+      break
+    folder = parent
     result.append(folder)
   return result
 
