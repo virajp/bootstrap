@@ -317,7 +317,7 @@
       "status": "green",
       "started": "2026-12-13T08:46:14.091Z",
       "ended": "2026-12-13T13:15:38.502Z",
-      "commit": "",
+      "commit": "3ec8b02",
       "rounds": 2,
       "id": "U11",
       "title": "The rust tasks",
@@ -433,9 +433,9 @@
     },
     {
       "id": "W2",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-13T08:46:12.714Z",
-      "ended": ""
+      "ended": "2026-12-13T13:19:07.000Z"
     },
     {
       "id": "W3",
