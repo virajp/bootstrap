@@ -20,14 +20,30 @@ aube, the package manager of a repository that selects it. A repository with a
 
 ## What the tool ships
 
-| Path in the repository                     | Kind      | Use                                                                            |
-| ------------------------------------------ | --------- | ------------------------------------------------------------------------------ |
-| `aube-workspace.yaml`                      | Seed      | The aube settings. The sync writes it only with a `package.json` (`requires`). |
-| `.config/mise/conf.d/aube/mise.<env>.toml` | Generated | The mise config of this tool.                                                  |
+| Path in the repository                          | Kind      | Use                                                                            |
+| ----------------------------------------------- | --------- | ------------------------------------------------------------------------------ |
+| `aube-workspace.yaml`                           | Seed      | The aube settings. The sync writes it only with a `package.json` (`requires`). |
+| `.config/mise/conf.d/aube/mise.<env>.toml`      | Generated | The mise config of this tool.                                                  |
+| `.config/mise/tasks/_scripts/workspace_aube.py` | Library   | The workspace reader: the members of each `aube-workspace.yaml`.               |
 
 The seed has the same strict settings as the seed of the `pnpm` tool:
 `strictDepBuilds`, a minimum release age of 24 hours, `blockExoticSubdeps`,
 `trustPolicy: no-downgrade` and `verifyDepsBeforeRun: error`.
+
+## The workspace reader
+
+The library `_scripts/workspace_aube.py` gives the workspace roots of the tool
+and their members, from the native manifest. The key `workspace_reader` of the
+tool names its `[tasks]` key. A workspace root is a candidate folder with an
+`aube-workspace.yaml`. Its members are the folders that the `packages` list
+names and that have a `package.json` in the git file list. A pattern that starts
+with `!` removes the folders that it names. The reader reads the YAML with `mise
+x -- yq -o json`.
+
+The library writes no manifest. Today no task and no engine command uses
+it. A later change makes the tasks and `bootstrap detect` and
+`bootstrap check` use it. The contract of a reader is in
+[`docs/design/tools.md`](../../design/tools.md) ("Workspace readers").
 
 ## mise tools
 

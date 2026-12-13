@@ -7,6 +7,9 @@ description = "aube, the package manager of a repository that selects it. Select
 parent = "node"
 root_only = false
 summary = "The aube package manager for Node"
+# The [tasks] key of the workspace reader of the tool. The engine (from plan 3
+# of the workspace readers) and the tasks read it.
+workspace_reader = "_scripts/workspace_aube.py"
 
 # A repository without a package.json does not get the aube settings.
 # The mise config, generated into .config/mise/conf.d/aube/mise.<env>.toml.
@@ -22,3 +25,9 @@ npx = "aubx"
 mode = "seed"
 requires = [ "package.json" ]
 source = "aube-workspace.yaml"
+
+# The task files of the tool, below tasks/. The key is the path below
+# .config/mise/tasks/.
+[tasks."_scripts/workspace_aube.py"]
+library = true
+source = "workspace_aube.py"

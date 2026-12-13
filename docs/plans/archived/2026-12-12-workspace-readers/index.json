@@ -13,8 +13,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "APPROVED",
-    "detail": "APPROVED 2026-12-12 by the user"
+    "state": "COMPLETE",
+    "detail": "COMPLETE 2026-12-13 — f42e0cd..99b2cb4"
   },
   "consent": {
     "merge": true,
@@ -69,11 +69,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-12T17:59:08.335Z",
+      "ended": "2026-12-12T18:02:46.064Z",
+      "commit": "eab6f78",
+      "rounds": 4
     },
     {
       "id": "U2",
@@ -93,11 +93,11 @@
         "U1"
       ],
       "waits": "The reader calls the helpers that U1 adds to helpers.py.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-12T18:06:02.367Z",
+      "ended": "2026-12-12T18:11:25.527Z",
+      "commit": "da3bc44",
+      "rounds": 4
     },
     {
       "id": "U3",
@@ -115,11 +115,11 @@
         "U1"
       ],
       "waits": "The reader calls the helpers that U1 adds to helpers.py.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-12T18:06:02.485Z",
+      "ended": "2026-12-12T18:11:25.646Z",
+      "commit": "2112661",
+      "rounds": 2
     },
     {
       "id": "U4",
@@ -137,11 +137,11 @@
         "U1"
       ],
       "waits": "The reader calls the helpers that U1 adds to helpers.py.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-12T18:06:02.597Z",
+      "ended": "2026-12-12T18:11:25.762Z",
+      "commit": "f2f291a",
+      "rounds": 3
     },
     {
       "id": "U5",
@@ -159,11 +159,11 @@
         "U1"
       ],
       "waits": "The reader calls the helpers that U1 adds to helpers.py.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-12T18:06:02.715Z",
+      "ended": "2026-12-12T18:11:25.877Z",
+      "commit": "40e988a",
+      "rounds": 3
     },
     {
       "id": "U6",
@@ -181,11 +181,11 @@
         "U1"
       ],
       "waits": "The reader calls the helpers that U1 adds to helpers.py.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-12T18:06:02.835Z",
+      "ended": "2026-12-12T18:11:25.989Z",
+      "commit": "2a0a35e",
+      "rounds": 2
     },
     {
       "id": "U7",
@@ -204,14 +204,14 @@
         "U6"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-12T18:31:07.690Z",
+      "ended": "2026-12-12T19:26:05.000Z",
       "commit": "",
-      "rounds": 0,
+      "rounds": 3,
       "range": {
-        "from": "",
-        "to": ""
+        "from": "84ae4c8",
+        "to": "eab6f78"
       }
     },
     {
@@ -246,11 +246,11 @@
         "U7"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-12T19:27:09.000Z",
+      "ended": "2026-12-12T19:35:34.000Z",
+      "commit": "2cf1487",
+      "rounds": 2
     },
     {
       "id": "U9",
@@ -266,43 +266,43 @@
         "U8"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-12T19:35:34.000Z",
+      "ended": "2026-12-13T01:57:31.000Z",
+      "commit": "99b2cb4",
+      "rounds": 1
     }
   ],
   "waves": [
     {
       "id": "W1",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-12T17:59:08.296Z",
+      "ended": "2026-12-12T18:05:43.931Z"
     },
     {
       "id": "W2",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-12T18:06:02.326Z",
+      "ended": "2026-12-12T18:30:49.318Z"
     },
     {
       "id": "W3",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-12T18:31:07.646Z",
+      "ended": "2026-12-12T19:26:33.000Z"
     },
     {
       "id": "W4",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-12T19:27:09.000Z",
+      "ended": "2026-12-12T19:35:34.000Z"
     },
     {
       "id": "W5",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-12T19:35:34.000Z",
+      "ended": "2026-12-13T01:57:31.000Z"
     }
   ],
   "shared_files": [
@@ -578,35 +578,109 @@
         "U5",
         "U6"
       ]
+    },
+    {
+      "id": "D22",
+      "decision": "Q1: Does a reader check the workspace manifest of a candidate folder (Cargo.toml, pnpm-workspace.yaml, ...) on the file system with os.path.isfile, or only when the git file list has it, as D21 (b) does for the marker of a member? (asked by U4; U2 asked the same)",
+      "ruling": "User, 2026-12-12: File-system check (Recommended). Keep os.path.isfile: a tracked candidate folder whose manifest git ignores is still read, as the Go reader does. The go reader keeps its own D19 (g) git check of go.work.",
+      "rejected": "Git file list: an ignored or nested manifest never makes a workspace root; one more git ls-files call in each reader",
+      "units": [
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U6"
+      ]
+    },
+    {
+      "id": "D23",
+      "decision": "Q2: Which form is the one stderr line of a reader error (D9 c, D19 f): helpers.print_error, a plain print to stderr, or print_error with a workspace_<tool> prefix? (asked by the wave 2 review)",
+      "ruling": "User, 2026-12-12: print_error, no prefix (Recommended). Every reader writes its one stderr line with helpers.print_error and no prefix; U3 and U4 change their print calls, U5 drops its prefix.",
+      "rejected": "Plain print to stderr; print_error with a workspace_<tool> prefix",
+      "units": [
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U6"
+      ]
+    },
+    {
+      "id": "D24",
+      "decision": "Q3: Does a reader error line name the bad file by the path relative to the repository root, or by its absolute path? (asked by the wave 2 review)",
+      "ruling": "User, 2026-12-12: Relative path (Recommended). Every reader names the file by its path relative to the repository root; U4 changes its messages.",
+      "rejected": "Absolute path in every reader",
+      "units": [
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U6"
+      ]
+    },
+    {
+      "id": "D25",
+      "decision": "Q4: Must the docs unit U8 add the D15 reader import preamble as an exception in CLAUDE.md \"Python tasks\"? (asked by the U7 code reviewer)",
+      "ruling": "User, 2026-12-13: A, keep D15 and document it. U8 adds an item after the preamble rule of CLAUDE.md \"Python tasks\": a file that mise runs as a task in the consumer uses the MISE_PROJECT_ROOT preamble; a file that the bootstrap engine runs from its own clone (today only the six workspace readers, from plan 3) uses the BOOTSTRAP_HELPERS preamble, else its own folder, because mise did not start it and the consumer can have no _scripts/ yet.",
+      "rejected": "B: one import line for all tasks (a later plan); C: the task preamble in the readers, with a temporary _scripts/ folder from the plan 3 engine; leave CLAUDE.md as is",
+      "units": [
+        "U8"
+      ]
+    },
+    {
+      "id": "D26",
+      "decision": "Q5: Must the rust reader copy Cargo's rule that a member a plain (not glob) members entry names wins over an exclude path (is_excluded returns !explicit_member && excluded)? (asked by U4)",
+      "ruling": "User, 2026-12-13: Yes, copy Cargo's rule. A member at or below a plain members path stays a member even when an exclude path covers it; exclude entries are literal paths that cover every member at or below them (D9 d).",
+      "rejected": "An exclude path always wins",
+      "units": [
+        "U4"
+      ]
+    },
+    {
+      "id": "D27",
+      "decision": "Q6: Must the golden commit of U9 keep the hash line of macos/tools/git/tools.toml, which no unit touched (stale on main since aaabf3c)? (asked by U9)",
+      "ruling": "User, 2026-12-13: Keep the line. The golden stays exactly as the generator wrote it; the commit also fixes the drift on main.",
+      "rejected": "Revert the line by hand",
+      "units": [
+        "U9"
+      ]
     }
   ],
   "stages": {
     "renders": {
-      "state": "pending",
-      "detail": "",
-      "started": "",
-      "ended": ""
+      "state": "skipped",
+      "detail": "the plan has no covers",
+      "started": "2026-12-12T19:27:00.000Z",
+      "ended": "2026-12-12T19:27:00.000Z"
     },
     "acceptance": {
-      "state": "pending",
-      "detail": "",
-      "started": "",
-      "ended": ""
+      "state": "skipped",
+      "detail": "the plan has no covers",
+      "started": "2026-12-12T19:27:00.000Z",
+      "ended": "2026-12-12T19:27:00.000Z"
     },
     "ux": {
-      "state": "pending",
-      "detail": "",
-      "started": "",
-      "ended": ""
+      "state": "skipped",
+      "detail": "the plan has no covers",
+      "started": "2026-12-12T19:27:00.000Z",
+      "ended": "2026-12-12T19:27:00.000Z"
     },
     "reconcile": {
-      "state": "pending",
-      "detail": "",
-      "started": "",
-      "ended": ""
+      "state": "skipped",
+      "detail": "no covers (step 1 skipped) and no code unit (nothing to persist); no Reconcile commit",
+      "started": "2026-12-12T19:27:00.000Z",
+      "ended": "2026-12-12T19:27:00.000Z"
     }
   },
-  "gaps": [],
+  "gaps": [
+    {
+      "id": "G1",
+      "unit": "U1",
+      "stage": "",
+      "text": "D12 (c) says glob_members passes its result through tracked_folders · settled at U7 round 2: the filter was a no-op over the same git list (git paths are normalised, _git_folders drops the .git/.config/node_modules/vendor parts, _git_files leaves out nested repositories), so glob_members returns the result directly; the result is unchanged",
+      "state": "closed"
+    }
+  ],
   "overrides": [],
   "run": {
     "worktree": ".worktrees/workspace-readers",

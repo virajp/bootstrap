@@ -7,6 +7,10 @@ depends = []
 description = "Python and uv. dprint formats the Python files. In a repository with a pyproject.toml, also ruff (lint) and pyrefly (types), with their code:lint tasks."
 root_only = false
 summary = "Python and uv, with ruff lint and pyrefly types"
+# The workspace reader of the tool: the [tasks] key of the library that reads
+# the uv workspaces of [tool.uv.workspace] in pyproject.toml. The tasks and,
+# from plan 3 of B21, the engine read it.
+workspace_reader = "_scripts/workspace_python.py"
 
 # The VS Code extensions of the tool, in .vscode/extensions.json.
 [contributes.vscode]
@@ -97,6 +101,10 @@ value = ".config/pyrefly.toml"
 
 # The task files of the tool, below tasks/. The key is the path below
 # .config/mise/tasks/.
+[tasks."_scripts/workspace_python.py"]
+library = true
+source = "workspace_python.py"
+
 [tasks."code/lint/50-pyrefly.py"]
 requires_found = [ "pyproject.toml" ]
 source = "code-lint-pyrefly.py"

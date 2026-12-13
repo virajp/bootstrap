@@ -22,10 +22,28 @@ the root has a `Cargo.toml` (see "Scripts"). It does not find a zola site.
 
 ## What the tool ships
 
-| Path in the repository                     | Kind      | Use                                                      |
-| ------------------------------------------ | --------- | -------------------------------------------------------- |
-| `.config/mise/conf.d/rust/mise.<env>.toml` | Generated | The mise config of this tool.                            |
-| `.config/mise/tasks/setup/deps/55-rust.py` | Synced    | The task `setup:deps:55-rust`. Only with a `Cargo.toml`. |
+| Path in the repository                          | Kind      | Use                                                            |
+| ----------------------------------------------- | --------- | -------------------------------------------------------------- |
+| `.config/mise/conf.d/rust/mise.<env>.toml`      | Generated | The mise config of this tool.                                  |
+| `.config/mise/tasks/setup/deps/55-rust.py`      | Synced    | The task `setup:deps:55-rust`. Only with a `Cargo.toml`.       |
+| `.config/mise/tasks/_scripts/workspace_rust.py` | Library   | The workspace reader: the members of each Cargo `[workspace]`. |
+
+## The workspace reader
+
+The library `_scripts/workspace_rust.py` gives the workspace roots of the tool
+and their members, from the native manifest. The key `workspace_reader` of the
+tool names its `[tasks]` key. A workspace root is a candidate folder with a
+`Cargo.toml` that has a `[workspace]` table. Its members are the folders that
+the `members` globs name and that have a `Cargo.toml` in the git file list. An
+`exclude` entry is a literal path, not a glob, as in Cargo: a member at or below
+an `exclude` path is not a member. A member at or below a plain `members` entry
+(with no `*`, `?` or `[`) stays a member, also below an `exclude` path, as the
+`is_excluded` rule of Cargo does.
+
+The library writes no manifest. Today no task and no engine command uses
+it. A later change makes the tasks and `bootstrap detect` and
+`bootstrap check` use it. The contract of a reader is in
+[`docs/design/tools.md`](../../design/tools.md) ("Workspace readers").
 
 ## mise tools
 
