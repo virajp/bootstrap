@@ -6,15 +6,18 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/virajp/bootstrap/cli/internal/fail"
 	"github.com/virajp/bootstrap/cli/internal/projects"
 	"github.com/virajp/bootstrap/cli/internal/scripts"
+	"github.com/virajp/bootstrap/cli/internal/source"
 )
 
 // The project pass of detect on the repo side. Contract:
 // docs/design/cli.md ("detect").
 //
-// It finds the project folders, in order: the members of the workspace
-// manifests at the root, then the folders below the root where the detect
+// It finds the project folders, in order: the members of the workspaces
+// that the workspace reader of each tool gives, then the folders below the
+// root where the detect
 // script of a tool of the category languages gives match, down to
 // projects.MaxDepth folders. A folder inside a found project is not a new
 // project, and a folder that repo.toml lists is never proposed again. With
@@ -56,17 +59,17 @@ func (d *Detection) detectProjects() error {
 	}
 	var fresh []string
 
-	// 1. The members of the workspace manifests.
+	// 1. The members of the workspaces that the readers of the tools give.
+	ws, err := d.workspaces(dirs)
+	if err != nil {
+		return err
+	}
 	d.members = map[string][]string{}
 	seen := map[string]bool{}
 	var members []string
-	for _, m := range projects.Manifests {
-		list, err := projects.Members(root, m, dirs)
-		if err != nil {
-			d.Warnings = append(d.Warnings, "cannot read the workspace manifest "+m+": "+err.Error())
-			continue
-		}
-		d.members[m] = list
+	for _, t := range d.Sel.Idx.Readers() {
+		list := projects.MembersOf(ws[t])
+		d.members[t] = list
 		for _, f := range list {
 			if !seen[f] {
 				seen[f] = true
@@ -183,6 +186,34 @@ func (d *Detection) detectProjects() error {
 	return nil
 }
 
+// workspaces runs the workspace reader of each tool of the clone that has
+// one, selected or not, in the root, with the candidate folders of <dirs>.
+// A reader that fails, or that prints no valid result, is a problem with
+// code 2.
+func (d *Detection) workspaces(dirs map[string]bool) (map[string][]projects.Workspace, error) {
+	idx := d.Sel.Idx
+	folders := projects.Candidates(dirs)
+	repo := d.repoInput()
+	var jobs []projects.Reader
+	for _, t := range idx.Readers() {
+		path, shown, _ := idx.WorkspaceReader(t)
+		vals := source.NewObj()
+		if v, ok := d.Sel.User.Get(t).(*source.Obj); ok {
+			vals = v
+		}
+		in := scripts.Input{Tool: t, Values: vals, Repo: repo, Folders: folders}
+		jobs = append(jobs, projects.Reader{Tool: t, Path: path, Shown: shown, Input: in.JSON()})
+	}
+	run, _ := idx.RunnerExec()
+	env, _ := idx.MainEnv()
+	ws, msgs := projects.RunReaders(d.Root, run, env, jobs)
+	var errs []error
+	for _, m := range msgs {
+		errs = append(errs, problem(fail.Usage, m, ""))
+	}
+	return ws, join(errs)
+}
+
 // byDepth sorts the folders <fs> by depth, then by name.
 func byDepth(fs []string) {
 	sort.Slice(fs, func(i, j int) bool {
@@ -260,9 +291,8 @@ func (d *Detection) folderEvidence(tool string) []string {
 //   - A match in a project folder links the tool to that project.
 //   - The root project gets the link of a tool of the categories languages
 //     and package-managers that matches at the root.
-//   - A tool of those categories that matches at the root and in no other
-//     project folder links to the projects of the workspace manifests in its
-//     evidence; with none, to the root project, when there is one.
+//   - A tool with a workspace reader links to the projects that are members
+//     of the workspaces of its reader.
 func (d *Detection) links() {
 	st := d.State
 	all := d.allProjects()
@@ -282,7 +312,6 @@ func (d *Detection) links() {
 				names = append(names, n)
 			}
 		}
-		inProject := false
 		for _, p := range all {
 			if p.Folder == projects.Root {
 				if byRoot && atRoot {
@@ -292,20 +321,11 @@ func (d *Detection) links() {
 			}
 			if r, ok := d.folder[p.Folder][t]; ok && matchIn(r) {
 				add(p.Name)
-				inProject = true
 			}
 		}
-		if byRoot && atRoot && !inProject {
-			for _, e := range d.rootFound[t].Evidence {
-				e = strings.TrimPrefix(e, "./")
-				if !projects.IsManifest(e) {
-					continue
-				}
-				for _, p := range all {
-					if slices.Contains(d.members[e], p.Folder) {
-						add(p.Name)
-					}
-				}
+		for _, p := range all {
+			if slices.Contains(d.members[t], p.Folder) {
+				add(p.Name)
 			}
 		}
 		have := projects.Links(st.Raw, t)

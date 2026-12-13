@@ -59,6 +59,9 @@ type Input struct {
 	Values *source.Obj
 	Repo   *Repo
 	Home   string
+	// Folders are the candidate folders of a workspace reader; nil leaves
+	// the key out.
+	Folders []string
 }
 
 // JSON gives the text of the input.
@@ -80,6 +83,10 @@ func (in Input) JSON() []byte {
 	} else {
 		h, _ := json.Marshal(in.Home)
 		b.WriteString(`,"home":` + string(h))
+	}
+	if in.Folders != nil {
+		f, _ := json.Marshal(in.Folders)
+		b.WriteString(`,"folders":` + string(f))
 	}
 	b.WriteString("}")
 	return []byte(b.String())

@@ -1,6 +1,7 @@
 package core
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -8,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/virajp/bootstrap/cli/internal/fail"
 	"github.com/virajp/bootstrap/cli/internal/projects"
 )
 
@@ -29,12 +31,30 @@ else echo '{"result":"none","evidence":[],"message":"no"}'; fi
 `
 
 // projectTool is a tool of the project fixture: its category, root_only,
-// and its detect script.
+// its detect script, and its workspace reader (none when empty).
 type projectTool struct {
 	category string
 	rootOnly bool
 	script   string
+	reader   string
 }
+
+// A workspace reader that gives the members of its argument for the root
+// when the root has pnpm-workspace.yaml, and keeps its input in the file
+// $READER_IN when it is set.
+const membersReader = `#!/bin/bash
+in=$(cat)
+[ -z "$READER_IN" ] || printf '%%s' "$in" > "$READER_IN"
+if [ -f pnpm-workspace.yaml ]; then echo '{"workspaces":[{"root":".","members":[%s]}]}'
+else echo '{"workspaces":[]}'; fi
+`
+
+// A workspace reader that fails.
+const failedReader = `#!/bin/bash
+cat > /dev/null
+echo 'pnpm-workspace.yaml cannot be read' >&2
+exit 2
+`
 
 // projectFixture is a repo side with the tools <tools>, each selected by
 // <selected>, the repo.toml keys <repoExtra>, and the files <files> in the
@@ -54,14 +74,31 @@ func projectFixture(t *testing.T, tools map[string]projectTool, selected []strin
 	write(filepath.Join(clone, "repo", "categories.toml"), "[category.core]\ntitle = \"Core\"\n[category.languages]\ntitle = \"Languages\"\n[category.package-managers]\ntitle = \"Package managers\"\n[category.containers]\ntitle = \"Containers\"\n", 0o644)
 	write(filepath.Join(clone, "repo", "packs.toml"), "[pack.base]\n", 0o644)
 	texts := map[string]string{}
+	// The first tool with a reader declares tasks_root, which a [tasks]
+	// entry needs.
+	rootOwner := ""
+	for name, tl := range tools {
+		if tl.reader != "" && (rootOwner == "" || name < rootOwner) {
+			rootOwner = name
+		}
+	}
 	for name, tl := range tools {
 		texts[name] = "summary = \"A tool\"\ncategory = \"" + tl.category + "\"\ndefault_envs = [ \"dev\" ]\ndepends = []\nroot_only = " + map[bool]string{true: "true", false: "false"}[tl.rootOnly] + "\n"
+		if name == rootOwner {
+			texts[name] += "tasks_root = \".config/mise/tasks\"\n"
+		}
+		if tl.reader != "" {
+			texts[name] += "workspace_reader = \"_scripts/ws\"\n[tasks.\"_scripts/ws\"]\nlibrary = true\nsource = \"ws\"\n"
+		}
 	}
 	texts = declareRepo(texts)
 	for name, tl := range tools {
 		text := texts[name]
 		write(filepath.Join(clone, "repo", "tools", name, "tools.toml"), text, 0o644)
 		write(filepath.Join(clone, "repo", "tools", name, "scripts", "detect"), tl.script, 0o755)
+		if tl.reader != "" {
+			write(filepath.Join(clone, "repo", "tools", name, "tasks", "ws"), tl.reader, 0o755)
+		}
 	}
 	if out, err := exec.Command("git", "-C", root, "init", "-q", "-b", "main").CombinedOutput(); err != nil {
 		t.Fatalf("git init: %s", out)
@@ -79,18 +116,21 @@ func projectFixture(t *testing.T, tools map[string]projectTool, selected []strin
 	return sd
 }
 
-func script(f, name string) string { return strings.ReplaceAll(f, "%s", name) }
+func script(f, name string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(f, "%%", "\x00"), "%s", name), "\x00", "%")
+}
 
 // monorepoTools are the tools of the monorepo case.
 func monorepoTools() map[string]projectTool {
 	return map[string]projectTool{
-		"golang": {"languages", false, script(fileScript, "go.mod")},
-		"nodejs": {"languages", false, script(fileScript, "package.json")},
-		"kt":     {"languages", false, script(deepScript, "build.gradle")},
-		"pn":     {"package-managers", false, script(fileScript, "pnpm-workspace.yaml")},
-		"gitx":   {"core", false, script(fileScript, "README.md")},
-		"dock":   {"containers", true, script(fileScript, "Dockerfile")},
-		"extra":  {"languages", false, script(fileScript, "extra.txt")},
+		"golang": {"languages", false, script(fileScript, "go.mod"), ""},
+		"nodejs": {"languages", false, script(fileScript, "package.json"), ""},
+		"kt":     {"languages", false, script(deepScript, "build.gradle"), ""},
+		"pn":     {"package-managers", false, script(fileScript, "pnpm-workspace.yaml"), script(membersReader, `"apps/web"`)},
+		"gitx":   {"core", false, script(fileScript, "README.md"), ""},
+		"dock":   {"containers", true, script(fileScript, "Dockerfile"), ""},
+		"extra":  {"languages", false, script(fileScript, "extra.txt"), ""},
+		"wk":     {"languages", false, script(fileScript, "nothing.here"), script(membersReader, "")},
 	}
 }
 
@@ -118,7 +158,10 @@ var monorepoFiles = map[string]string{
 // TestDetectProjects: the project pass on a monorepo (D4, D6, D8, D14-D19,
 // D24-D30).
 func TestDetectProjects(t *testing.T) {
-	sd := projectFixture(t, monorepoTools(), []string{"golang", "nodejs", "kt", "pn", "gitx", "dock"},
+	tools := monorepoTools()
+	readerIn := filepath.Join(t.TempDir(), "reader.in")
+	tools["wk"] = projectTool{"languages", false, script(fileScript, "nothing.here"), strings.ReplaceAll(script(membersReader, ""), "$READER_IN", readerIn)}
+	sd := projectFixture(t, tools, []string{"golang", "nodejs", "kt", "pn", "gitx", "dock"},
 		"[projects.listed]\nfolder = \"srv\"\n", monorepoFiles)
 	d, err := Detect(sd)
 	if err != nil {
@@ -144,8 +187,8 @@ func TestDetectProjects(t *testing.T) {
 	if len(d.Warnings) != 1 || !strings.Contains(d.Warnings[0], "the folder ___ is not proposed") {
 		t.Errorf("warnings %q", d.Warnings)
 	}
-	// golang links to its folders, the listed one too (D4, D19); pn only
-	// matches at the root and links to the members of its manifest (D14);
+	// golang links to its folders, the listed one too (D4, D19); pn links
+	// to the members that its workspace reader gives (D12 4);
 	// gitx links by its match in a folder (D25); dock is root_only (D26).
 	wantLinks := []Link{
 		{Tool: "extra", Projects: []string{"only"}},
@@ -161,6 +204,33 @@ func TestDetectProjects(t *testing.T) {
 	// extra matches only in a project folder: it is offered (D9).
 	if !reflect.DeepEqual(d.Offers, []string{"extra"}) || d.Found["extra"].Evidence[0] != "only/extra.txt" {
 		t.Errorf("offers %v, extra %+v", d.Offers, d.Found["extra"])
+	}
+	// The reader of each tool runs, selected or not: the input of a tool
+	// that is not selected has its name and the values {}, and each has
+	// the candidate folders, the root first (D12 1, D17 j, D20 h).
+	in, err := os.ReadFile(readerIn)
+	if err != nil || !strings.HasPrefix(string(in), `{"tool":"wk","values":{},"repo":{"root":`) ||
+		!strings.Contains(string(in), `"folders":[".","___","android","android/app","apps","apps/My_Api",`) ||
+		strings.Contains(string(in), "node_modules") {
+		t.Errorf("reader input %q, %v", in, err)
+	}
+}
+
+// TestDetectReaderFails: a workspace reader that fails stops detect with
+// code 2 and its stderr line (D12 2).
+func TestDetectReaderFails(t *testing.T) {
+	tools := monorepoTools()
+	tools["pn"] = projectTool{"package-managers", false, script(fileScript, "pnpm-workspace.yaml"), failedReader}
+	sd := projectFixture(t, tools, []string{"pn"}, "", map[string]string{"pnpm-workspace.yaml": ""})
+	_, err := Detect(sd)
+	got := strings.Join(problems(err), "\n")
+	if !strings.Contains(got, "repo/tools/pn/tasks/ws: pnpm-workspace.yaml cannot be read") ||
+		!strings.Contains(got, "repo/tools/pn/tasks/ws failed with exit code 2") {
+		t.Errorf("problems %q", got)
+	}
+	var p *Problem
+	if !errors.As(err, &p) || p.Code != fail.Usage {
+		t.Errorf("error %v", err)
 	}
 }
 
@@ -205,8 +275,8 @@ func TestDetectRootProject(t *testing.T) {
 }
 
 // TestDetectNoRootProject: in a monorepo, a tool of the categories
-// languages and package-managers with no manifest in its evidence gets no
-// link (D23).
+// languages and package-managers that matches at the root links to no
+// project folder by that match (D23).
 func TestDetectNoRootProject(t *testing.T) {
 	sd := projectFixture(t, monorepoTools(), []string{"golang", "nodejs"}, "", map[string]string{"go.mod": "", "web/package.json": "{}"})
 	d, err := Detect(sd)

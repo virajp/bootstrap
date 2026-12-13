@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"os"
 	"slices"
-	"strings"
 
 	"github.com/virajp/bootstrap/cli/internal/fail"
 	"github.com/virajp/bootstrap/cli/internal/projects"
@@ -47,10 +46,10 @@ func (r linkResult) in() bool { return r.Result == "match" && projects.InFolder(
 
 // projectLinks examines each name of the projects list of each tool, with
 // the clone: its detect script still gives match in the folder of the
-// project, or, for a tool of the categories languages and package-managers,
-// it still matches at the root and a workspace manifest of its evidence
-// still names the folder. A link that passes neither test is a warning. A
-// root_only tool, and a project whose folder is not there, are skipped.
+// project, or, for a tool with a workspace reader, the reader still gives
+// the folder as a member of a workspace. A link that passes neither test is
+// a warning. A reader that fails is an error (code 2). A root_only tool, and
+// a project whose folder is not there, are skipped.
 func (s *state) projectLinks() fail.Code {
 	if s.idx == nil || s.vals == nil {
 		return fail.OK
@@ -90,9 +89,6 @@ func (s *state) projectLinks() fail.Code {
 			}
 			links = append(links, link{t, n, f})
 			queue(t, f)
-			if projects.RootLinks(m.Category) {
-				queue(t, projects.Root)
-			}
 		}
 	}
 	if len(links) == 0 {
@@ -110,37 +106,66 @@ func (s *state) projectLinks() fail.Code {
 		}
 		got[res.Tool+"\x00"+dir] = lr
 	}
-	var members map[string][]string
-	membersOf := func(manifest string) []string {
-		if members == nil {
-			members = map[string][]string{}
-			dirs, err := projects.Folders(s.root)
-			if err != nil {
-				dirs = map[string]bool{}
-			}
-			for _, m := range projects.Manifests {
-				members[m], _ = projects.Members(s.root, m, dirs)
-			}
+	// The links that their detect script does not pass, of a tool with a
+	// workspace reader, pass when that reader gives the folder as a member.
+	var readTools []string
+	for _, l := range links {
+		if got[l.tool+"\x00"+l.folder].in() || slices.Contains(readTools, l.tool) {
+			continue
 		}
-		return members[manifest]
+		if _, _, ok := s.idx.WorkspaceReader(l.tool); ok {
+			readTools = append(readTools, l.tool)
+		}
+	}
+	members := map[string][]string{}
+	read := map[string]bool{} // The tools whose reader gave a result.
+	if len(readTools) > 0 {
+		ws, msgs := s.workspaces(readTools)
+		for _, m := range msgs {
+			s.log(m)
+			code = fail.Usage
+		}
+		for t, w := range ws {
+			members[t] = projects.MembersOf(w)
+			read[t] = true
+		}
 	}
 	for _, l := range links {
 		if got[l.tool+"\x00"+l.folder].in() {
 			continue
 		}
-		root := got[l.tool+"\x00"+projects.Root]
-		ok := false
-		if projects.RootLinks(s.idx.Manifests[l.tool].Category) && root.in() {
-			for _, e := range root.Evidence {
-				e = strings.TrimPrefix(e, "./")
-				if projects.IsManifest(e) && slices.Contains(membersOf(e), l.folder) {
-					ok = true
-				}
-			}
+		if slices.Contains(readTools, l.tool) && !read[l.tool] {
+			continue // Its reader failed: the error says so.
 		}
+		ok := slices.Contains(members[l.tool], l.folder)
 		if !ok {
 			s.r.Warn("[tools." + l.tool + "].projects in " + s.showTools + " lists " + l.name + ", but the detect script of " + l.tool + " gives no match in " + l.folder + " - remove " + l.name + " from the list, or run bootstrap detect")
 		}
 	}
 	return code
+}
+
+// workspaces runs the workspace reader of each tool of <tools> in the root,
+// with the candidate folders of the repo. It gives the workspaces of each
+// tool, and a message for each reader that fails or prints no valid result.
+func (s *state) workspaces(tools []string) (map[string][]projects.Workspace, []string) {
+	dirs, err := projects.Folders(s.root)
+	if err != nil {
+		dirs = map[string]bool{}
+	}
+	folders := projects.Candidates(dirs)
+	repo := s.repoInput()
+	var jobs []projects.Reader
+	for _, t := range tools {
+		path, shown, _ := s.idx.WorkspaceReader(t)
+		vals, ok := s.vals.User.Get(t).(*source.Obj)
+		if !ok {
+			vals = source.NewObj()
+		}
+		in := scripts.Input{Tool: t, Values: vals, Repo: repo, Folders: folders}
+		jobs = append(jobs, projects.Reader{Tool: t, Path: path, Shown: shown, Input: in.JSON()})
+	}
+	run, _ := s.idx.RunnerExec()
+	env, _ := s.idx.MainEnv()
+	return projects.RunReaders(s.root, run, env, jobs)
 }
