@@ -292,7 +292,7 @@
       "status": "green",
       "started": "2026-12-13T08:46:13.930Z",
       "ended": "2026-12-13T13:15:38.461Z",
-      "commit": "",
+      "commit": "284505b",
       "rounds": 2,
       "id": "U10",
       "title": "The go tasks",
