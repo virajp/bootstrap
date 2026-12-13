@@ -1,0 +1,33 @@
+# Security review: branch project-tasks (7fd962c..HEAD)
+
+No vulnerabilities found at confidence 8 or higher.
+
+## What was checked
+
+1. **The engine running the workspace readers** (`cli/internal/projects/readers.go`, `cli/internal/core/projects.go`, `cli/internal/repo/projects.go`, `cli/internal/source/reader.go`, `cli/internal/scripts/scripts.go`)
+   - The reader path comes from the clone's own `tools.toml` (`workspace_reader` must point to a `[tasks]` entry with `library = true`). No value from the consumer repo reaches that path.
+   - Each reader starts through `exec.Command` with an argument list, never a shell.
+   - The consumer's input goes to the reader as JSON on stdin, built with `json.Marshal`.
+   - `parseReader` is strict: one top-level object, only the keys `workspaces`, `root` and `members`, and every folder goes through `CleanFolder` (no empty part, no absolute path, no `..` part). A reader's output cannot name a folder outside the repo.
+
+2. **Path traversal from manifests and values**
+   - Members come from `glob_members`. It expands patterns only over the folders that `git ls-files --cached --others --exclude-standard` lists, and keeps a folder only when its `<member>/<marker>` file is in that list. Members cannot point outside the repo. This covers `go.work` `use ../x`, Cargo `members`, and pnpm/uv globs with `..` or absolute paths, which match nothing.
+   - `tool_projects` rejects an absolute folder or one with a `..` part. `project_folders` keeps a declared folder only when its manifest is in the git list.
+   - A tracked symlink cannot be used to escape the repo: git lists the link itself, never files below it, so no manifest is found there. The Gradle `_build_root` and Flutter `android/` lookups also use only the git list. `_gradle_folders` checks the file system only to see whether `gradlew` is executable.
+   - `_collapse` only replaces a folder with a workspace root that the reader returned, and those roots come from the same checked candidates.
+
+3. **Command injection in the task scripts** (android, flutter, go, kotlin, node, python, rust, swift, and `helpers.run_tool`)
+   - Every `subprocess` call uses an argument list. There is no `shell=True`, `os.system` or `eval`.
+   - The `xargs -0` file lists come from `gate_files`, which drops names that start with `-` or contain a line break. The gates also add a `./` prefix to each path, so a file name cannot be read as a flag.
+   - `xcode.find_xcodeproj` passes the folder through `glob.escape`.
+   - In the `node` detect script, jq gets `--argjson` with a fixed true or false value, and the filter is a fixed string.
+
+4. **Manifest parsing**
+   - TOML is read with `tomllib` and JSON with `json`. `pubspec.yaml` becomes JSON through `yq -o json`, with no Python YAML loader. None of these runs code from the file.
+
+5. **Import paths of the readers**
+   - The `sys.path` code adds only the script's own folder, `../../mise/tasks` inside the clone, and `BOOTSTRAP_HELPERS` (an environment variable, which is trusted). The consumer's working folder is never put on the import path.
+
+## Not counted as new
+
+In an untrusted repo, the tasks run that repo's own toolchain (`./gradlew`, `cargo`, `flutter pub get`, `pod install`, `mise x`). That is what these tasks are for, and it was true before this branch. The branch only changes the folder where they run, and those folders stay inside the repo.

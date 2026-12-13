@@ -66,7 +66,7 @@
       "status": "green",
       "started": "2026-12-13T08:36:21.154Z",
       "ended": "2026-12-13T08:43:03.663Z",
-      "commit": "07d89f4",
+      "commit": "325646c",
       "rounds": 2,
       "id": "U1",
       "title": "The project helpers of the tasks",
@@ -348,19 +348,19 @@
         "U11"
       ],
       "waits": "",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-13T13:19:42.123Z",
-      "ended": "",
+      "ended": "2026-12-13T13:31:37.287Z",
       "commit": "",
-      "rounds": 2,
+      "rounds": 3,
       "id": "U12",
       "title": "Review: the helpers, the engine and the tasks",
       "wave": 3,
       "file": "12-review.md",
       "owns": [],
       "range": {
-        "from": "8073d54",
-        "to": "fa01b15"
+        "from": "fa01b15",
+        "to": "325646c"
       }
     },
     {
@@ -439,9 +439,9 @@
     },
     {
       "id": "W3",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-13T13:19:42.083Z",
-      "ended": ""
+      "ended": "2026-12-13T13:31:37.000Z"
     },
     {
       "id": "W4",
@@ -939,28 +939,28 @@
   ],
   "stages": {
     "renders": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "the plan has no covers",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-13T13:31:41.234Z"
     },
     "acceptance": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "the plan has no covers",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-13T13:31:41.315Z"
     },
     "ux": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "the plan has no covers",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-13T13:31:41.399Z"
     },
     "reconcile": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "the plan has no covers",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-13T13:31:41.483Z"
     }
   },
   "gaps": [
