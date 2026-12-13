@@ -1,0 +1,27 @@
+# Security review: no findings
+
+No high-confidence vulnerabilities were found in the branch delta (7fd962c...HEAD). Since the identification step reported no candidates, there was nothing to filter for false positives.
+
+## What was checked
+
+- **Command injection:** No changed task uses `shell=True`, `os.system`, `eval` or `exec`. Every subprocess call passes a list of arguments, and the new `run_tool` builds its list the same way.
+- **Arguments that start with `-`:**
+  - `gate_files` still drops any name with a leading `-` or a line break.
+  - The dart and ktlint gates pass each path as `./<rel>` through `xargs -0`.
+  - detekt reads its paths from an `@argfile`.
+  - `workspace_flutter` passes `yq` an absolute path.
+  - `workspace_go` uses `git --literal-pathspecs ... --`.
+  - Project folders are passed as `cwd`, not as an argument.
+  - The switch to `parse_intermixed_args` in `gate_files.py` has no security effect.
+- **Path traversal:**
+  - `tool_projects` refuses absolute paths and `..` after `normpath`.
+  - The engine's `parseReader` (`cli/internal/projects/readers.go`) runs each root and member through `CleanFolder` and refuses absolute paths and `..`.
+  - `glob_members` and `_glob` refuse absolute and `..` patterns, and they match only against the git file list.
+- **The engine running code:** The path of a workspace reader comes from the bootstrap clone's `tools.toml` (`ToolDir(tool)/tasks/`), not from the consumer. `check.go` requires a `[tasks]` entry with `library = true`. Python puts the script's own folder at the front of `sys.path`, so a consumer cannot plant a replacement `helpers` module. `BOOTSTRAP_HELPERS` is an environment variable, which this review treats as trusted.
+- **Deserialization:** Manifests are read with `tomllib`, `json`, `yq -o json` followed by `json`, or regex. Nothing uses `pickle`, `yaml.load` or `eval`. `__import__` gets only the hard-coded `workspace_<tool>` names.
+- **Detect scripts** (node, python, rust, flutter): They run only `grep -E` and `jq -e` with a fixed filter, and `--argjson listed` is always the literal `true` or `false`.
+- **`setup.py.tmpl` and `setup-worktree.py.tmpl`:** They now run `mise run code:sec` with a fixed list of arguments. This adds a scan and opens no new attack surface.
+
+## Threat model
+
+The tasks run in a consumer repository that the developer has already trusted through mise. A hostile manifest or `repo.toml` in that repository could already run code through mise tasks or the package managers, so this branch adds no meaningful new risk.

@@ -15,8 +15,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "RUNNING",
-    "detail": "RUNNING since 2026-12-13T08:35:30Z in .worktrees/project-tasks"
+    "state": "COMPLETE",
+    "detail": "COMPLETE 2026-12-13 — 7fd962c..52a9519"
   },
   "consent": {
     "merge": true,
@@ -385,7 +385,7 @@
       "status": "green",
       "started": "2026-12-13T13:32:21.179Z",
       "ended": "2026-12-13T13:48:33.236Z",
-      "commit": "ff6b40f",
+      "commit": "52a9519",
       "rounds": 2,
       "id": "U13",
       "title": "Docs",
@@ -454,9 +454,9 @@
     },
     {
       "id": "W5",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-13T13:51:35.760Z",
-      "ended": ""
+      "ended": "2026-12-13T16:18:27.000Z"
     }
   ],
   "shared_files": [
