@@ -792,9 +792,10 @@ def _glob_match(parts, names):
 
 
 def _glob(pattern, folders):
-  """The folders of the set that the glob pattern names, as projects.Glob of
-  the engine does. An empty pattern, ".", an absolute pattern, a pattern with a
-  `..` part and a pattern that does not compile name no folder."""
+  """The folders of the set that the glob pattern names: `*`, `?`, `[...]` and
+  `\\` of Go `path.Match` within one path part, and `**` across parts. An empty
+  pattern, ".", an absolute pattern, a pattern with a `..` part and a pattern
+  that does not compile name no folder."""
   pattern = pattern.strip()
   if pattern.startswith("./"):
     pattern = pattern[2:]
@@ -820,8 +821,8 @@ def glob_members(root, folder, patterns, marker):
   folders of the files that `git ls-files -z --cached --others
   --exclude-standard` lists in root, without a folder with a part .git,
   .config, node_modules or vendor. It never walks the file system. The glob
-  rules are those of projects.Glob of the engine: `*`, `?`, `[...]` and `\\` of
-  Go path.Match within one path part, and `**` across parts; an absolute
+  rules: a pattern that starts with `!` excludes; `*`, `?`, `[...]` and `\\` of
+  Go `path.Match` within one path part, and `**` across parts; an absolute
   pattern, a pattern with a `..` part and a pattern that does not compile match
   nothing. A match counts only when the git list has `<match>/<marker>`; folder
   itself is never a member. The members come from that one git list, so each
