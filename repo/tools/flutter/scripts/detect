@@ -19,8 +19,12 @@ emit() {
   printf '], "message": "%s" }\n' "$message"
 }
 
-# A pubspec.yaml of Dart only has no flutter SDK dependency.
-if [ -f pubspec.yaml ] && grep -Eq "^[[:space:]]*sdk:[[:space:]]*flutter[[:space:]]*$" pubspec.yaml; then
+# A pubspec.yaml with a top-level workspace: key and no lib/ folder beside it
+# only lists a pub workspace: it is not a project. A pubspec.yaml of Dart only
+# has no flutter SDK dependency.
+if [ -f pubspec.yaml ] && [ ! -d lib ] && grep -Eq "^workspace[[:space:]]*:" pubspec.yaml; then
+  emit none "pubspec.yaml only lists a pub workspace"
+elif [ -f pubspec.yaml ] && grep -Eq "^[[:space:]]*sdk:[[:space:]]*flutter[[:space:]]*$" pubspec.yaml; then
   emit match "pubspec.yaml depends on the flutter SDK" pubspec.yaml
 elif [ -f pubspec.yaml ]; then
   emit none "pubspec.yaml has no flutter SDK dependency"
