@@ -408,11 +408,11 @@
         "U13"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-13T13:51:35.800Z",
+      "ended": "2026-12-13T15:13:13.029Z",
       "commit": "",
-      "rounds": 0,
+      "rounds": 1,
       "id": "U14",
       "title": "Gates",
       "wave": 5,
@@ -420,7 +420,9 @@
       "owns": [
         "cli/internal/source/testdata/",
         "cli/internal/misegen/testdata/",
-        "e2e/repo/config/config_test.go"
+        "e2e/repo/config/config_test.go",
+        "e2e/repo/files/conditions_test.go",
+        "e2e/repo/migrate/migrate_test.go"
       ]
     }
   ],
@@ -451,8 +453,8 @@
     },
     {
       "id": "W5",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-13T13:51:35.760Z",
       "ended": ""
     }
   ],
@@ -934,6 +936,33 @@
         "U9",
         "U10",
         "U11"
+      ]
+    },
+    {
+      "id": "D35",
+      "decision": "Q14: keep the 2 macos hash lines (1password, git) that the regenerated toml-yq.golden changes, from main commit 6435c86?",
+      "ruling": "Keep them: the golden is the exact generator output, and the golden commit of this plan also fixes the drift on main.",
+      "rejected": "Revert the 2 lines by hand",
+      "units": [
+        "U14"
+      ]
+    },
+    {
+      "id": "D36",
+      "decision": "Q15: e2e/repo/files/conditions_test.go TestSeeds expects the relative pyrefly -c path; the gate now gives an absolute path. Who changes it, and how?",
+      "ruling": "U14 owns e2e/repo/files/conditions_test.go and changes the check to look for \".config\", \"pyrefly.toml\" in the gate; the seed path stays examined.",
+      "rejected": "Change the gate back to a relative -c path",
+      "units": [
+        "U14"
+      ]
+    },
+    {
+      "id": "D37",
+      "decision": "Q16: e2e/repo/migrate TestToolTestParts expects test/golden/40-android.py in consumers with no Gradle settings file; the android requires_found (D9 8) now skips it. How does the test change?",
+      "ruling": "U14 owns e2e/repo/migrate/migrate_test.go and changes the expectations: no 40-android part without a Gradle settings file; the old-copy case still examines the removal of the old copy.",
+      "rejected": "Add a settings.gradle.kts to the two consumers",
+      "units": [
+        "U14"
       ]
     }
   ],
