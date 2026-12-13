@@ -212,6 +212,18 @@ func kotlinPath(c *Consumer, name string) string {
 	return strings.Join(parts, string(os.PathListSeparator))
 }
 
+// kotlinDetektFake writes a fake detekt-cli in the bin folder of <c> that
+// also prints its argument file.
+func kotlinDetektFake(t *testing.T, c *Consumer) {
+	t.Helper()
+	script := strings.Replace(fakeScript("detekt-cli"), "exit \"${FAKE_EXIT_DETEKT_CLI:-0}\"",
+		"for a in \"$@\"; do case \"$a\" in @*) cat \"${a#@}\";; esac; done\nexit \"${FAKE_EXIT_DETEKT_CLI:-0}\"", 1)
+	harness.WriteFile(t, filepath.Join(c.Bin, "detekt-cli"), script)
+	if err := os.Chmod(filepath.Join(c.Bin, "detekt-cli"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // TestKotlinGates: code:format:30-ktlint and code:lint:30-detekt run in the
 // Gradle run folder of each file, and skip a file outside each run folder.
 func TestKotlinGates(t *testing.T) {
@@ -226,7 +238,7 @@ func TestKotlinGates(t *testing.T) {
 		kotlinCheck(t, c, "kotlin ktlint: a file runs in its run folder, a file outside each run folder is dropped",
 			got, 0, log, []string{"Checking the format with ktlint ...", "in app ...",
 				"drop scripts/b.kts: outside each run folder"}, nil,
-			harness.Lines("app: ktlint --relative --editorconfig=<root>/.config/ktlint.editorconfig src/A.kt"))
+			harness.Lines("app: ktlint --relative --editorconfig=<root>/.config/ktlint.editorconfig ./src/A.kt"))
 	})
 
 	t.Run("ktlint --fix", func(t *testing.T) {
@@ -236,7 +248,7 @@ func TestKotlinGates(t *testing.T) {
 		got, log := c.Run("code:format:30-ktlint", given, "usage_fix=true")
 		kotlinCheck(t, c, "kotlin ktlint --fix: formats with ktlint --format", got, 0, log,
 			[]string{"Formatting with ktlint ..."}, []string{"drop scripts/b.kts"},
-			harness.Lines("app: ktlint --relative --editorconfig=<root>/.config/ktlint.editorconfig --format src/A.kt"))
+			harness.Lines("app: ktlint --relative --editorconfig=<root>/.config/ktlint.editorconfig --format ./src/A.kt"))
 	})
 
 	t.Run("ktlint fails", func(t *testing.T) {
@@ -252,7 +264,7 @@ func TestKotlinGates(t *testing.T) {
 		}
 		kotlinCheck(t, c, "kotlin ktlint: a failed check prints the error line and exits with the code of xargs", got,
 			want, log, []string{fmt.Sprintf("[ERROR] ktlint failed in app with exit code %d.", want)}, nil,
-			harness.Lines("app: ktlint --relative --editorconfig=<root>/.config/ktlint.editorconfig src/A.kt"))
+			harness.Lines("app: ktlint --relative --editorconfig=<root>/.config/ktlint.editorconfig ./src/A.kt"))
 	})
 
 	t.Run("only files outside each run folder", func(t *testing.T) {
@@ -278,7 +290,24 @@ func TestKotlinGates(t *testing.T) {
 		kotlinCheck(t, c, "kotlin ktlint: a Flutter android/ folder with no gradlew is a run folder of the gate", got, 0,
 			log, []string{"in fl/android ..."}, []string{"[WARN]"},
 			harness.Lines("fl/android: ktlint --relative --editorconfig=<root>/.config/ktlint.editorconfig "+
-				"app/src/main/kotlin/M.kt"))
+				"./app/src/main/kotlin/M.kt"))
+	})
+
+	t.Run("a file name that starts with -", func(t *testing.T) {
+		t.Parallel()
+		// gate_files refuses a leading - only on the path from the root; the
+		// path in the run folder gets a ./ prefix, so it is never an option.
+		c := kotlinGateFiles(t, "app/--x.kt", "class X\n")
+		c.Fake("ktlint")
+		got, log := c.Run("code:format:30-ktlint", "usage_files=app/--x.kt")
+		kotlinCheck(t, c, "kotlin ktlint: a file name with a leading - reaches ktlint as ./--x.kt", got, 0, log, nil, nil,
+			harness.Lines("app: ktlint --relative --editorconfig=<root>/.config/ktlint.editorconfig ./--x.kt"))
+		d := kotlinGateFiles(t, "app/--x.kt", "class X\n")
+		kotlinDetektFake(t, d)
+		got, log = d.Run("code:lint:30-detekt", "usage_files=app/--x.kt")
+		kotlinCheck(t, d, "kotlin detekt: a file name with a leading - reaches detekt as ./--x.kt", got, 0, log,
+			[]string{harness.Lines("--input", "./--x.kt")}, nil,
+			harness.Lines(".: detekt-cli --version", "app: detekt-cli @<argfile>"))
 	})
 
 	t.Run("ktlint missing", func(t *testing.T) {
@@ -292,18 +321,12 @@ func TestKotlinGates(t *testing.T) {
 	t.Run("detekt", func(t *testing.T) {
 		t.Parallel()
 		c := kotlinGateFiles(t)
-		// The fake detekt-cli also prints its argument file.
-		script := strings.Replace(fakeScript("detekt-cli"), "exit \"${FAKE_EXIT_DETEKT_CLI:-0}\"",
-			"for a in \"$@\"; do case \"$a\" in @*) cat \"${a#@}\";; esac; done\nexit \"${FAKE_EXIT_DETEKT_CLI:-0}\"", 1)
-		harness.WriteFile(t, filepath.Join(c.Bin, "detekt-cli"), script)
-		if err := os.Chmod(filepath.Join(c.Bin, "detekt-cli"), 0o755); err != nil {
-			t.Fatal(err)
-		}
+		kotlinDetektFake(t, c)
 		got, log := c.Run("code:lint:30-detekt", given)
 		args := strings.ReplaceAll(log, c.Root, "<root>")
 		kotlinCheck(t, c, "kotlin detekt: a file runs in its run folder, a file outside each run folder is dropped",
 			got, 0, args, []string{"Linting with detekt ...", "in app ...",
-				harness.Lines("--input", "src/A.kt", "--config", "<root>/.config/detekt.yml")}, []string{"b.kts"},
+				harness.Lines("--input", "./src/A.kt", "--config", "<root>/.config/detekt.yml")}, []string{"b.kts"},
 			harness.Lines(".: detekt-cli --version", "app: detekt-cli @<argfile>"))
 	})
 

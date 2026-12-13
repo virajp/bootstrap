@@ -61,7 +61,9 @@ def main():
         if flag("debug"):
           print(f"drop {file}: outside each run folder", file=sys.stderr, flush=True)
         continue
-      groups.setdefault(folder, []).append(file if folder == "." else file[len(folder) + 1 :])
+      # The path is relative to the run folder, with a ./ prefix, so a file
+      # name that starts with - never reaches the tool as an option.
+      groups.setdefault(folder, []).append("./" + (file if folder == "." else file[len(folder) + 1 :]))
     if not groups:
       sys.exit(0)
 
