@@ -82,7 +82,8 @@
         "repo/tools/python/tasks/workspace_python.py",
         "repo/tools/rust/tasks/workspace_rust.py",
         "repo/tools/flutter/tasks/workspace_flutter.py",
-        "repo/tools/go/tasks/workspace_go.py"
+        "repo/tools/go/tasks/workspace_go.py",
+        "repo/tools/mise/tasks/gate_files.py"
       ]
     },
     {
@@ -411,7 +412,7 @@
       "status": "green",
       "started": "2026-12-13T13:51:35.800Z",
       "ended": "2026-12-13T15:13:13.029Z",
-      "commit": "",
+      "commit": "84a4679",
       "rounds": 1,
       "id": "U14",
       "title": "Gates",
@@ -964,6 +965,15 @@
       "units": [
         "U14"
       ]
+    },
+    {
+      "id": "D38",
+      "decision": "Q17: the plan gate fails on Python 3.11: gate_files.py uses argparse parse_args(), which on 3.11 refuses a flag between the positional arguments (gate_files.py <gate> --debug a b). The defect is on main; the new langtasks tests show it. What does this plan do?",
+      "ruling": "Fix it in this plan: U1 also owns repo/tools/mise/tasks/gate_files.py and uses parse_intermixed_args(), with an e2e case that passes a flag between the gate and the files.",
+      "rejected": "Defer it to a new plan (the plan cannot land with a red plan gate)",
+      "units": [
+        "U1"
+      ]
     }
   ],
   "stages": {
@@ -1013,6 +1023,13 @@
       "unit": "U2",
       "stage": "W2",
       "text": "R2 round 1: e2e/repo/detect/selection_test.go sat in the Owns of U2 (G1) and U14 (D17 p). U2 made the D17 (p) edit (TestAdd/add_go writes a go.mod), so the path left the Owns of U14."
+    },
+    {
+      "id": "G4",
+      "state": "closed",
+      "unit": "U1",
+      "stage": "plan-gate",
+      "text": "The plan gate test:60-python failed on Python 3.11: gate_files.py parse_args() refuses a flag between positionals. D38 widened the Owns of U1 to gate_files.py."
     }
   ],
   "overrides": [],

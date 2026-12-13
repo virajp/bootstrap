@@ -373,3 +373,38 @@ print(json.dumps([helpers.in_flutter_project(f) for f in ("app/android", "app", 
 			err == nil && string(out) == want, fmt.Sprintf("%v\n%s", err, out))
 	})
 }
+
+// TestGateFilesIntermixed: gate_files.py reads a flag between the gate and the
+// files, as helpers.gate_files gives them (`<gate> --debug <file> <file>`).
+// It runs the script with the python3 of PATH, as a task runs it with
+// sys.executable, so test:60-python examines each Python minor (argparse of
+// 3.11 refuses this order with parse_args).
+func TestGateFilesIntermixed(t *testing.T) {
+	t.Parallel()
+	g := newGF(t)
+	g.file("a/Cargo.lock")
+	g.file("other/Cargo.lock")
+	g.commit()
+	env := harness.SetEnv(g.env, "MISE_PROJECT_ROOT="+g.dir)
+	python, err := exec.LookPath("python3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out, stderr bytes.Buffer
+	cmd := exec.Command(python, "-B", miseTask("gate_files.py"), g.gate, "--debug", "a/Cargo.lock", "other/Cargo.lock")
+	cmd.Dir = g.dir
+	cmd.Env = env
+	cmd.Stdout, cmd.Stderr = &out, &stderr
+	runErr := cmd.Run()
+	version, _ := exec.Command(python, "--version").Output()
+	list := ""
+	if p := strings.TrimRight(out.String(), "\n"); p != "" {
+		if b, err := os.ReadFile(p); err == nil {
+			list = string(b)
+			_ = os.Remove(p)
+		}
+	}
+	harness.Check(t, "gate_files: a flag between the gate and the files ("+strings.TrimSpace(string(version))+
+		") exits 0 and lists both files", runErr == nil && list == "a/Cargo.lock\nother/Cargo.lock\n",
+		fmt.Sprintf("%v\nlist: %q\n%s", runErr, list, stderr.String()))
+}
