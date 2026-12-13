@@ -39,6 +39,40 @@
         "B21"
       ],
       "backlog_pieces": []
+    },
+    {
+      "id": "2026-12-13-engine-agnostic-engine",
+      "folder": "docs/plans/2026-12-13-engine-agnostic-engine",
+      "kind": "change",
+      "title": "The engine names no catalog tool, package backend or branch",
+      "target_repo": null,
+      "priority": 30,
+      "status": "APPROVED",
+      "started": "",
+      "ended": "",
+      "gaps": null,
+      "requires": [
+        "2026-12-13-project-tasks"
+      ],
+      "backlog": [],
+      "backlog_pieces": []
+    },
+    {
+      "id": "2026-12-13-engine-agnostic-catalog",
+      "folder": "docs/plans/2026-12-13-engine-agnostic-catalog",
+      "kind": "change",
+      "title": "The Mac backend tools ship their inventory scripts and kinds",
+      "target_repo": null,
+      "priority": 40,
+      "status": "APPROVED",
+      "started": "",
+      "ended": "",
+      "gaps": null,
+      "requires": [
+        "2026-12-13-engine-agnostic-engine"
+      ],
+      "backlog": [],
+      "backlog_pieces": []
     }
   ]
 }
