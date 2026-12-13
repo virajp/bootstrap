@@ -56,7 +56,9 @@ try:
       if debug:
         print(f"drop {file}: outside each run folder", file=sys.stderr, flush=True)
     else:
-      groups.setdefault(folder, []).append(posixpath.relpath(file, folder))
+      # The ./ prefix keeps a name such as --x.py from being an option of
+      # the tool.
+      groups.setdefault(folder, []).append("./" + posixpath.relpath(file, folder))
   if not groups:
     sys.exit(0)
 

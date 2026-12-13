@@ -207,7 +207,7 @@ func TestPythonGates(t *testing.T) {
 		c := pythonGateConsumer(t, "ruff")
 		got, log := c.Run("code:lint:70-ruff", "usage_files=apps/a/src/m.py other/x.py", "usage_fix=true")
 		checkRun(t, c, "python gate ruff: a file runs in its run folder; a file outside is skipped", got, 0, log,
-			[]string{"Linting with ruff ..."}, harness.Lines("apps/a: ruff check --fix src/m.py"))
+			[]string{"Linting with ruff ..."}, harness.Lines("apps/a: ruff check --fix ./src/m.py"))
 	})
 
 	t.Run("ruff fails", func(t *testing.T) {
@@ -222,7 +222,7 @@ func TestPythonGates(t *testing.T) {
 		}
 		checkRun(t, c, "python gate ruff: a failed check prints the error line and exits with the code of xargs",
 			got, want, log, []string{fmt.Sprintf("ruff check failed in apps/a with exit code %d.", want)},
-			harness.Lines("apps/a: ruff check src/m.py"))
+			harness.Lines("apps/a: ruff check ./src/m.py"))
 	})
 
 	t.Run("debug", func(t *testing.T) {
@@ -244,12 +244,34 @@ func TestPythonGates(t *testing.T) {
 			len(bad) == 0, strings.Join(bad, "\n"))
 	})
 
+	t.Run("leading dash", func(t *testing.T) {
+		t.Parallel()
+		var bad []string
+		for _, tc := range []struct{ task, fake, want string }{
+			{"code:lint:70-ruff", "ruff", "apps/a: ruff check ./--x.py"},
+			{"code:lint:50-pyrefly", "pyrefly", "apps/a: pyrefly check -c %s ./--x.py"},
+		} {
+			c := pythonGateConsumer(t, tc.fake)
+			harness.WriteFile(t, filepath.Join(c.Root, "apps", "a", "--x.py"), "z = 3\n")
+			got, log := c.Run(tc.task, "usage_files=apps/a/--x.py")
+			want := tc.want
+			if strings.Contains(want, "%s") {
+				want = fmt.Sprintf(want, filepath.Join(c.Root, ".config", "pyrefly.toml"))
+			}
+			if got != 0 || c.CallLines() != want+"\n" {
+				bad = append(bad, fmt.Sprintf("%s: exit %d\n%s\ncalls:\n%s", tc.task, got, log, c.CallLines()))
+			}
+		}
+		harness.Check(t, "python gates: a file of a run folder whose name starts with - goes to the tool as ./<name>",
+			len(bad) == 0, strings.Join(bad, "\n"))
+	})
+
 	t.Run("pyrefly", func(t *testing.T) {
 		t.Parallel()
 		c := pythonGateConsumer(t, "pyrefly")
 		got, log := c.Run("code:lint:50-pyrefly", "usage_files=apps/a/src/m.py other/x.py")
 		checkRun(t, c, "python gate pyrefly: a file runs in its run folder with the root config; a file outside is skipped",
 			got, 0, log, []string{"Linting with pyrefly ..."},
-			harness.Lines("apps/a: pyrefly check -c "+filepath.Join(c.Root, ".config", "pyrefly.toml")+" src/m.py"))
+			harness.Lines("apps/a: pyrefly check -c "+filepath.Join(c.Root, ".config", "pyrefly.toml")+" ./src/m.py"))
 	})
 }

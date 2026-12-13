@@ -348,19 +348,19 @@
         "U11"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-13T13:19:42.123Z",
       "ended": "",
       "commit": "",
-      "rounds": 0,
+      "rounds": 1,
       "id": "U12",
       "title": "Review: the helpers, the engine and the tasks",
       "wave": 3,
       "file": "12-review.md",
       "owns": [],
       "range": {
-        "from": "",
-        "to": ""
+        "from": "7fd962c",
+        "to": "8073d54"
       }
     },
     {
@@ -439,8 +439,8 @@
     },
     {
       "id": "W3",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-13T13:19:42.083Z",
       "ended": ""
     },
     {
