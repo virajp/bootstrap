@@ -1,0 +1,315 @@
+package tasks
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/virajp/bootstrap/e2e/internal/harness"
+)
+
+// projectsCall prints the JSON of helpers.project_folders(<tool>, <names>,
+// <reader>) in <root>. names and reader are Python expressions.
+func projectsCall(t *testing.T, root, tool, names, reader string) (int, string) {
+	t.Helper()
+	return helpersCall(t, root, fmt.Sprintf("import json\nprint(json.dumps(helpers.project_folders(%q, %s, %s)))\n",
+		tool, names, reader))
+}
+
+// withReader copies the working tree's reader of <tool> into the _scripts/
+// folder of <root>.
+func withReader(t *testing.T, root, tool string) {
+	t.Helper()
+	name := "workspace_" + tool + ".py"
+	copyFile(t, filepath.Join(harness.Root, "repo", "tools", tool, "tasks", name),
+		filepath.Join(root, ".config", "mise", "tasks", "_scripts", name))
+}
+
+// executable writes <path> with mode 755.
+func executable(t *testing.T, path string) {
+	t.Helper()
+	harness.WriteFile(t, path, "#!/bin/sh\n")
+	if err := os.Chmod(path, 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestProjectHelpers: the project helpers of the language tasks in
+// helpers.py: project_folders, project_of, run_tool, build_root and
+// in_flutter_project, and a reader that runs from the layout of the clone.
+func TestProjectHelpers(t *testing.T) {
+	sub := func(name string, f func(t *testing.T)) {
+		t.Run(name, func(t *testing.T) { t.Parallel(); f(t) })
+	}
+	const noProjects = "[tools.python]\nversion = \"3\"\n"
+	const values = ".config/bootstrap/tools.toml"
+	const repoValues = ".config/bootstrap/repo.toml"
+	const pyproject = "[project]\nname = \"p\"\n"
+	const uvWorkspace = "[project]\nname = \"ws\"\n\n[tool.uv.workspace]\nmembers = [\"packages/*\"]\n"
+
+	// project_folders: the fallback
+	sub("fallback, the root", func(t *testing.T) {
+		root := wsRoot(t, values, noProjects, repoValues, "", "pyproject.toml", pyproject)
+		got, log := projectsCall(t, root, "python", `("pyproject.toml",)`, "None")
+		wsCheck(t, "project_folders: the fallback gives the root with the manifest", got, log, 0, `["."]`)
+	})
+	sub("fallback, a nested manifest", func(t *testing.T) {
+		root := wsRoot(t, values, noProjects, repoValues, "",
+			"README.md", "x\n",
+			"apps/api/pyproject.toml", pyproject,
+			"a/b/c/d/pyproject.toml", pyproject,
+			"a/b/c/d/e/pyproject.toml", pyproject,
+			"node_modules/x/pyproject.toml", pyproject,
+		)
+		got, log := projectsCall(t, root, "python", `("pyproject.toml",)`, "None")
+		wsCheck(t, "project_folders: the fallback without the manifest in the root gives each nested folder with it, "+
+			"down to 4 levels, without node_modules", got, log, 0, `["a/b/c/d", "apps/api"]`)
+	})
+	sub("fallback, no manifest", func(t *testing.T) {
+		root := wsRoot(t, values, noProjects, repoValues, "", "README.md", "x\n")
+		got, log := projectsCall(t, root, "python", `("pyproject.toml",)`, "None")
+		wsCheck(t, "project_folders: the fallback without a manifest gives no folder", got, log, 0, `[]`)
+	})
+	sub("fallback, ignored and fixtures", func(t *testing.T) {
+		root := wsRoot(t, values, noProjects, repoValues, "",
+			".gitignore", "build/\n",
+			"build/pyproject.toml", pyproject,
+			"testdata/pyproject.toml", pyproject,
+			"pkg/fixtures/one/pyproject.toml", pyproject,
+			"web/__fixtures__/pyproject.toml", pyproject,
+			"lib/pyproject.toml", pyproject,
+		)
+		got, log := projectsCall(t, root, "python", `("pyproject.toml",)`, "None")
+		wsCheck(t, "project_folders: the fallback skips an ignored folder and a part testdata, fixtures or "+
+			"__fixtures__", got, log, 0, `["lib"]`)
+	})
+	sub("declared, in fixtures", func(t *testing.T) {
+		root := wsRoot(t, values, "[tools.python]\nprojects = [\"fx\"]\n",
+			repoValues, "[projects.fx]\nfolder = \"testdata/app\"\n",
+			"testdata/app/pyproject.toml", pyproject,
+		)
+		got, log := projectsCall(t, root, "python", `("pyproject.toml",)`, "None")
+		wsCheck(t, "project_folders: a declared project in testdata is kept", got, log, 0, `["testdata/app"]`)
+	})
+	sub("fallback, a name with *", func(t *testing.T) {
+		root := wsRoot(t, values, noProjects, repoValues, "",
+			"App.xcodeproj/project.pbxproj", "x\n",
+			"App.xcodeproj/sub/Package.swift", "x\n",
+			"App.xcworkspace/inner/Package.swift", "x\n",
+			"pkg/Package.swift", "x\n",
+			"other/README.md", "x\n",
+		)
+		got, log := projectsCall(t, root, "swift", `("Package.swift", "*.xcodeproj")`, "None")
+		wsCheck(t, "project_folders: *.xcodeproj matches a folder name; no candidate inside a bundle", got, log, 0,
+			`[".", "pkg"]`)
+	})
+	sub("fallback, the git list only", func(t *testing.T) {
+		root := wsRoot(t, values, noProjects, repoValues, "", ".gitignore", "pyproject.toml\n", "README.md", "x\n")
+		harness.WriteFile(t, filepath.Join(root, "pyproject.toml"), pyproject)
+		got, log := projectsCall(t, root, "python", `("pyproject.toml",)`, "None")
+		wsCheck(t, "project_folders: a manifest that git ignores is not a manifest", got, log, 0, `[]`)
+	})
+
+	// project_folders: the declared projects
+	const twoProjects = "[projects.web]\nfolder = \"apps/web\"\n\n[projects.api]\nfolder = \"apps/api\"\n"
+	sub("declared projects", func(t *testing.T) {
+		root := wsRoot(t, values, "[tools.python]\nprojects = [\"web\", \"api\"]\n",
+			repoValues, twoProjects,
+			"pyproject.toml", pyproject,
+			"apps/web/pyproject.toml", pyproject,
+			"apps/api/pyproject.toml", pyproject,
+			"apps/other/pyproject.toml", pyproject,
+		)
+		got, log := projectsCall(t, root, "python", `("pyproject.toml",)`, "None")
+		wsCheck(t, "project_folders: a projects list gives only its folders; the root is not added", got, log, 0,
+			`["apps/api", "apps/web"]`)
+	})
+	sub("declared, no manifest", func(t *testing.T) {
+		root := wsRoot(t, values, "[tools.python]\nprojects = [\"web\", \"api\"]\n",
+			repoValues, twoProjects,
+			"apps/web/pyproject.toml", pyproject,
+			"apps/api/README.md", "x\n",
+		)
+		got, log := projectsCall(t, root, "python", `("pyproject.toml",)`, "None")
+		want := harness.Lines("[WARN] the project folder apps/api of [tools.python] has no pyproject.toml, so the task "+
+			"skips it.", `["apps/web"]`)
+		harness.Check(t, "project_folders: a declared folder with no manifest gives one warning and is skipped",
+			got == 0 && log == want, fmt.Sprintf("exit %d\n%s", got, log))
+	})
+	sub("declared, a bad projects value", func(t *testing.T) {
+		root := wsRoot(t, values, "[tools.python]\nprojects = \"web\"\n", repoValues, twoProjects)
+		got, log := projectsCall(t, root, "python", `("pyproject.toml",)`, "None")
+		wsCheck(t, "project_folders: a bad projects value stops the task as tool_projects does", got, log, 2, "")
+	})
+
+	// project_folders: the reader
+	sub("reader, a workspace", func(t *testing.T) {
+		root := wsRoot(t, values, noProjects, repoValues, "",
+			"pyproject.toml", uvWorkspace,
+			"packages/a/pyproject.toml", pyproject,
+			"packages/b/pyproject.toml", pyproject,
+			"tools/x/pyproject.toml", pyproject,
+		)
+		withReader(t, root, "python")
+		got, log := projectsCall(t, root, "python", `("pyproject.toml",)`, `"workspace_python"`)
+		wsCheck(t, "project_folders: a workspace with two members collapses to its root", got, log, 0, `[".", "tools/x"]`)
+	})
+	sub("reader, a declared member", func(t *testing.T) {
+		root := wsRoot(t, values, "[tools.python]\nprojects = [\"a\"]\n",
+			repoValues, "[projects.a]\nfolder = \"packages/a\"\n",
+			"pyproject.toml", uvWorkspace,
+			"packages/a/pyproject.toml", pyproject,
+		)
+		withReader(t, root, "python")
+		got, log := projectsCall(t, root, "python", `("pyproject.toml",)`, `"workspace_python"`)
+		wsCheck(t, "project_folders: a declared member collapses to a workspace root that is not declared", got, log, 0,
+			`["."]`)
+	})
+	sub("reader, a ValueError", func(t *testing.T) {
+		root := wsRoot(t, values, noProjects, repoValues, "", "pyproject.toml", "[project\n")
+		withReader(t, root, "python")
+		got, log := projectsCall(t, root, "python", `("pyproject.toml",)`, `"workspace_python"`)
+		lines := strings.Split(strings.TrimSuffix(log, "\n"), "\n")
+		harness.Check(t, "project_folders: a reader ValueError exits 2 with one error line",
+			got == 2 && len(lines) == 1 && strings.HasPrefix(lines[0], "[ERROR] pyproject.toml"),
+			fmt.Sprintf("exit %d\n%s", got, log))
+	})
+
+	// project_folders: Gradle
+	const gradleNames = `("settings.gradle.kts", "settings.gradle")`
+	const kotlinNone = "[tools.kotlin]\nversion = \"2\"\n"
+	sub("gradle, fallback", func(t *testing.T) {
+		root := wsRoot(t, values, kotlinNone, repoValues, "",
+			"settings.gradle.kts", "x\n",
+			"build-logic/settings.gradle.kts", "x\n",
+			"tools/settings.gradle", "x\n",
+			"other/settings.gradle", "x\n",
+		)
+		executable(t, filepath.Join(root, "gradlew"))
+		executable(t, filepath.Join(root, "tools", "gradlew"))
+		harness.WriteFile(t, filepath.Join(root, "other", "gradlew"), "x\n")
+		got, log := projectsCall(t, root, "kotlin", gradleNames, "None")
+		// "other" is below the root run folder, so it is an included build too.
+		wsCheck(t, "project_folders: Gradle run folders need an executable gradlew; an included build is dropped",
+			got, log, 0, `[".", "tools"]`)
+	})
+	sub("gradle, no gradlew", func(t *testing.T) {
+		root := wsRoot(t, values, kotlinNone, repoValues, "", "app/settings.gradle", "x\n", "lib/settings.gradle", "x\n")
+		executable(t, filepath.Join(root, "lib", "gradlew"))
+		got, log := projectsCall(t, root, "kotlin", gradleNames, "None")
+		want := harness.Lines("[WARN] app/gradlew is missing or not executable, so the task skips app.", `["lib"]`)
+		harness.Check(t, "project_folders: a Gradle folder with no gradlew outside each run folder gives one warning",
+			got == 0 && log == want, fmt.Sprintf("exit %d\n%s", got, log))
+	})
+	sub("gradle, declared", func(t *testing.T) {
+		root := wsRoot(t, values, "[tools.kotlin]\nprojects = [\"feature\", \"mobile\"]\n",
+			repoValues, "[projects.feature]\nfolder = \"jvm/feature\"\n\n[projects.mobile]\nfolder = \"mobile\"\n",
+			"jvm/settings.gradle.kts", "x\n",
+			"jvm/feature/build.gradle.kts", "x\n",
+			"mobile/pubspec.yaml", "name: m\ndependencies:\n  flutter:\n    sdk: flutter\n",
+			"mobile/android/settings.gradle", "x\n",
+		)
+		executable(t, filepath.Join(root, "jvm", "gradlew"))
+		executable(t, filepath.Join(root, "mobile", "android", "gradlew"))
+		got, log := projectsCall(t, root, "kotlin", gradleNames, "None")
+		wsCheck(t, "project_folders: a declared Gradle folder gives its build root, and a declared Flutter project "+
+			"its android/ folder", got, log, 0, `["jvm", "mobile/android"]`)
+	})
+
+	// project_of
+	sub("project_of", func(t *testing.T) {
+		root := wsRoot(t)
+		script := `import json
+folders = [".", "apps", "apps/web"]
+print(json.dumps([helpers.project_of(f, folders) for f in ("apps/web/src/x.ts", "apps/api/x.ts", "README.md")]))
+print(json.dumps(helpers.project_of("lib/x.py", ["apps/web", "apps"])))
+print(json.dumps(helpers.project_of("apps/webx/a", ["apps/web"])))
+`
+		got, log := helpersCall(t, root, script)
+		want := harness.Lines(`["apps/web", "apps", "."]`, "null", "null")
+		harness.Check(t, "project_of: the deepest folder wins; a file outside each folder gives None",
+			got == 0 && log == want, fmt.Sprintf("exit %d\n%s", got, log))
+	})
+
+	// run_tool
+	sub("run_tool", func(t *testing.T) {
+		root := wsRoot(t, "sub/x.txt", "x\n")
+		script := `import os
+root = os.environ["MISE_PROJECT_ROOT"]
+os.chdir(root)
+print(helpers.run_tool("sh", "-c", "exit 0"), flush=True)
+print(helpers.run_tool("sh", "-c", "exit 3", cwd=os.path.join(root, "sub"), mise=False), flush=True)
+print(helpers.run_tool("sh", "-c", "kill -TERM $$", label="the signal", mise=False), flush=True)
+print(helpers.run_tool("sh", "-c", "exit 4"), flush=True)
+`
+		got, log := helpersCall(t, root, script)
+		want := harness.Lines("0",
+			"[ERROR] sh -c exit 3 failed in sub with exit code 3.", "3",
+			"[ERROR] the signal failed in the root with exit code 1.", "1",
+			"[ERROR] sh -c exit 4 failed in the root with exit code 4.", "4")
+		harness.Check(t, "run_tool: code 0, code 3 with the folder, a signal as 1 with a label, and mise x",
+			got == 0 && log == want, fmt.Sprintf("exit %d\n%s", got, log))
+	})
+
+	// build_root and in_flutter_project
+	sub("build_root", func(t *testing.T) {
+		root := wsRoot(t,
+			"android-app/settings.gradle.kts", "x\n",
+			"android-app/feature/x/build.gradle.kts", "x\n",
+			"plain/build.gradle", "x\n",
+		)
+		script := `import json
+print(json.dumps([helpers.build_root(f) for f in ("android-app/feature/x", "android-app", "plain")]))
+`
+		got, log := helpersCall(t, root, script)
+		wsCheck(t, "build_root: a nested subproject gives its nearest parent with a settings file; none gives None",
+			got, log, 0, `["android-app", "android-app", null]`)
+	})
+	sub("in_flutter_project", func(t *testing.T) {
+		root := wsRoot(t,
+			"app/pubspec.yaml", "name: app\ndependencies:\n  flutter:\n    sdk: flutter\n",
+			"app/android/settings.gradle", "x\n",
+			"plugin/pubspec.yaml", "name: plugin\nflutter:\n  plugin: {}\n",
+			"pkg/pubspec.yaml", "name: pkg\nenvironment:\n  sdk: ^3.0.0\n",
+			"pkg/lib/x.dart", "x\n",
+		)
+		script := `import json
+print(json.dumps([helpers.in_flutter_project(f) for f in ("app/android", "app", "plugin/ios", "pkg/lib", ".")]))
+`
+		got, log := helpersCall(t, root, script)
+		wsCheck(t, "in_flutter_project: below a pubspec.yaml with the flutter SDK or a flutter: key; not below a "+
+			"Dart package", got, log, 0, `[true, true, true, false, false]`)
+	})
+
+	// A reader from the layout of the clone
+	sub("reader from the clone", func(t *testing.T) {
+		_, uv := gfTools(t)
+		python, _ := gfTools(t)
+		clone := filepath.Join(harness.Dir(t), "clone")
+		copyFile(t, helpersPath(), filepath.Join(clone, "repo", "tools", "mise", "tasks", "helpers.py"))
+		reader := filepath.Join(clone, "repo", "tools", "python", "tasks", "workspace_python.py")
+		copyFile(t, filepath.Join(harness.Root, "repo", "tools", "python", "tasks", "workspace_python.py"), reader)
+		root := filepath.Join(filepath.Dir(clone), "consumer")
+		harness.Git(t, filepath.Dir(root), "init", "--quiet", "-b", "main", "--", root)
+		harness.WriteFile(t, filepath.Join(root, "pyproject.toml"), uvWorkspace)
+		harness.WriteFile(t, filepath.Join(root, "packages", "a", "pyproject.toml"), pyproject)
+		in, err := json.Marshal(map[string]any{"tool": "python", "values": map[string]any{},
+			"repo": map[string]any{"root": root}, "folders": []string{"."}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command(uv, "run", "--quiet", "--python", python, "--script", reader)
+		cmd.Dir = root
+		cmd.Env = harness.SetEnv(harness.Env(), "BOOTSTRAP_HELPERS")
+		cmd.Stdin = bytes.NewReader(in)
+		out, err := cmd.CombinedOutput()
+		want := `{"workspaces": [{"root": ".", "members": ["packages/a"]}]}` + "\n"
+		harness.Check(t, "reader: from the clone layout, it imports helpers.py from ../../mise/tasks",
+			err == nil && string(out) == want, fmt.Sprintf("%v\n%s", err, out))
+	})
+}

@@ -29,7 +29,15 @@ import subprocess
 import sys
 
 sys.dont_write_bytecode = True
-sys.path.insert(0, os.environ.get("BOOTSTRAP_HELPERS") or os.path.dirname(os.path.abspath(__file__)))
+# The folder of this file is _scripts/ in a consumer. In the clone of the
+# engine, helpers.py is in ../../mise/tasks of this file. BOOTSTRAP_HELPERS,
+# when set, names the folder of helpers.py and wins.
+_HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, _HERE)
+if not os.path.isfile(os.path.join(_HERE, "helpers.py")):
+  sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(_HERE)), "mise", "tasks"))
+if os.environ.get("BOOTSTRAP_HELPERS", ""):
+  sys.path.insert(0, os.environ["BOOTSTRAP_HELPERS"])
 import helpers  # noqa: E402
 
 MANIFEST = "pnpm-workspace.yaml"

@@ -838,6 +838,251 @@ def glob_members(root, folder, patterns, marker):
   return sorted(f"{prefix}{name}" for name in include - exclude if f"{prefix}{name}/{marker}" in listed)
 
 
+# The run folders of a language task. A folder is a POSIX path relative to the
+# repository root, and "." is the root.
+_MAX_DEPTH = 4
+_FIXTURE_PARTS = {"testdata", "fixtures", "__fixtures__"}
+_BUNDLE_SUFFIXES = (".xcodeproj", ".xcworkspace")
+_GRADLE_SETTINGS = ("settings.gradle.kts", "settings.gradle")
+_FLUTTER_KEY = re.compile(r"^flutter[ \t]*:", re.MULTILINE)
+_FLUTTER_SDK = re.compile(r"^[ \t]*sdk[ \t]*:[ \t]*flutter[ \t]*$", re.MULTILINE)
+
+
+def _root():
+  return os.environ.get("MISE_PROJECT_ROOT", "")
+
+
+def _join_rel(folder, name):
+  return name if folder == "." else f"{folder}/{name}"
+
+
+def _parents(folder):
+  """The parent folders of folder, nearest first, up to and with "."."""
+  result = []
+  while folder != ".":
+    folder = posixpath.dirname(folder) or "."
+    result.append(folder)
+  return result
+
+
+def _children(folder, files):
+  """The names of the files and folders directly in folder, from the git
+  file list files."""
+  prefix = "" if folder == "." else f"{folder}/"
+  return {name[len(prefix) :].split("/", 1)[0] for name in files if name.startswith(prefix)}
+
+
+def _has_name(folder, names, files, listed):
+  """Whether the git file list has a manifest name of names in folder. A name
+  with `*` matches a file or folder name of the folder, with the glob rules of
+  glob_members."""
+  children = None
+  for name in names:
+    if "*" not in name:
+      if _join_rel(folder, name) in listed:
+        return True
+      continue
+    tokens = _glob_part(name)
+    if tokens is None:
+      continue
+    if children is None:
+      children = _children(folder, files)
+    if any(_match_part(tokens, child) for child in children):
+      return True
+  return False
+
+
+def _is_flutter(folder, listed):
+  """Whether folder holds a pubspec.yaml in the git file list with a top-level
+  flutter: key or the flutter SDK dependency."""
+  path = _join_rel(folder, "pubspec.yaml")
+  if path not in listed:
+    return False
+  try:
+    with open(os.path.join(_root(), path), encoding="utf-8", errors="replace") as file:
+      text = file.read()
+  except OSError:
+    return False
+  return bool(_FLUTTER_KEY.search(text) or _FLUTTER_SDK.search(text))
+
+
+def _in_flutter(folder, listed):
+  return any(_is_flutter(f, listed) for f in [folder, *_parents(folder)])
+
+
+def _build_root(folder, listed):
+  """folder, else its nearest parent folder, with settings.gradle.kts or
+  settings.gradle in the git file list; None when no folder has one."""
+  for candidate in [folder, *_parents(folder)]:
+    if any(_join_rel(candidate, name) in listed for name in _GRADLE_SETTINGS):
+      return candidate
+  return None
+
+
+def build_root(folder):
+  """The Gradle build root of folder (relative to the root): folder, else its
+  nearest parent folder up to the root, with settings.gradle.kts or
+  settings.gradle in the git file list (`git ls-files -z --cached --others
+  --exclude-standard` in MISE_PROJECT_ROOT). None when no folder has one. A git
+  failure stops the task with the code of git."""
+  return _build_root(posixpath.normpath(folder), set(_git_files(_root())))
+
+
+def in_flutter_project(folder):
+  """Whether folder (relative to the root) is inside a Flutter project: folder
+  or one of its parent folders up to the root holds a pubspec.yaml in the git
+  file list with a top-level flutter: key or the flutter SDK dependency
+  (`sdk: flutter`). The ios/ and android/ folders of a Flutter project belong
+  to that project. A git failure stops the task with the code of git."""
+  return _in_flutter(posixpath.normpath(folder), set(_git_files(_root())))
+
+
+def _gradle_folders(candidates):
+  """The Gradle run folders of the candidate folders: each candidate with an
+  executable gradlew on the file system. A candidate without it below another
+  run folder (an included build) is dropped with no line; another gives one
+  print_warn line."""
+  root = _root()
+  runs = [c for c in candidates if os.access(os.path.join(root, _join_rel(c, "gradlew")), os.X_OK)]
+  result = []
+  for folder in candidates:
+    if folder in runs:
+      result.append(folder)
+    elif not any(run == "." or folder.startswith(f"{run}/") for run in runs if run != folder):
+      print_warn(f"{_join_rel(folder, 'gradlew')} is missing or not executable, so the task skips {folder}.")
+  return result
+
+
+def _collapse(folders, reader, root):
+  """folders with each member of a workspace that the reader module returns
+  replaced by its workspace root. The reader gets the folders and each of
+  their parent folders up to the root. A reader ValueError stops the task with
+  one print_error line and code 2."""
+  asked = []
+  for folder in folders:
+    for item in [folder, *_parents(folder)]:
+      if item not in asked:
+        asked.append(item)
+  module = __import__(reader)
+  try:
+    found = module.workspaces(root, asked)
+  except ValueError as error:
+    print_error(str(error))
+    sys.exit(2)
+  owner = {}
+  for workspace in found:
+    for member in workspace["members"]:
+      owner.setdefault(member, workspace["root"])
+  return {owner.get(folder, folder) for folder in folders}
+
+
+def project_folders(tool, names, reader=None):
+  """The run folders of the tasks of the tool, as a sorted list of POSIX paths
+  relative to MISE_PROJECT_ROOT ("." for the root). names is a tuple of the
+  manifest names of the tool; a name with `*` matches a file or folder name of
+  a folder (`*.xcodeproj`). Each name is matched against the git file list
+  (`git ls-files -z --cached --others --exclude-standard`), never the file
+  system.
+
+  With the declared projects of tool_projects(tool), the candidates are their
+  folders; the root is not added. A declared folder with no manifest name gives
+  one print_warn line and is skipped. Without declared projects (the
+  fallback), the candidates are "." and each folder of the git file list down
+  to 4 levels, without a part .git, .config, node_modules or vendor, without a
+  part testdata, fixtures or __fixtures__, and not inside a .xcodeproj or
+  .xcworkspace bundle; each candidate with a manifest name is a run folder.
+
+  Gradle: when names has settings.gradle.kts or settings.gradle, a declared
+  folder gives its build root (build_root), and a declared Flutter project also
+  gives its android/ folder when that folder has a settings file. A Gradle run
+  folder needs a gradlew that os.access finds executable; without it, a folder
+  below another Gradle run folder (an included build) is dropped with no line,
+  and another folder gives one print_warn line and is skipped.
+
+  With reader (the module name `workspace_<tool>`, imported from the folders of
+  sys.path, so from `_scripts/` in a task), each run folder that is a member of
+  a workspace that the reader returns is replaced by the workspace root, and a
+  duplicate goes. The reader gets the run folders and each of their parent
+  folders up to the root. A reader ValueError stops the task with one
+  print_error line and code 2; tool_projects and a git failure stop it as they
+  do.
+  """
+  root = _root()
+  files = _git_files(root)
+  listed = set(files)
+  gradle = any(name in _GRADLE_SETTINGS for name in names)
+  declared = tool_projects(tool)
+  candidates = []
+  if declared:
+    for _name, folder in declared:
+      folder = posixpath.normpath(folder)
+      found = []
+      if gradle:
+        build = _build_root(folder, listed)
+        if build is not None:
+          found.append(build)
+        android = _join_rel(folder, "android")
+        if _is_flutter(folder, listed) and _build_root(android, listed) == android:
+          found.append(android)
+      elif _has_name(folder, names, files, listed):
+        found.append(folder)
+      if not found:
+        print_warn(f"the project folder {folder} of [tools.{tool}] has no {' or '.join(names)}, so the task skips it.")
+      candidates += [f for f in found if f not in candidates]
+  else:
+    folders = sorted(_git_folders(files))
+    for folder in (["."] if files else []) + folders:
+      parts = [] if folder == "." else folder.split("/")
+      if len(parts) > _MAX_DEPTH or _FIXTURE_PARTS & set(parts):
+        continue
+      if any(part.endswith(_BUNDLE_SUFFIXES) for part in parts):
+        continue
+      if _has_name(folder, names, files, listed):
+        candidates.append(folder)
+  if gradle:
+    candidates = _gradle_folders(candidates)
+  result = set(candidates)
+  if reader and result:
+    result = _collapse(sorted(result), reader, root)
+  return sorted(result)
+
+
+def project_of(file, folders):
+  """The deepest folder of folders (POSIX paths relative to the root, "." for
+  the root) that holds file (a path relative to the root), else None."""
+  file = posixpath.normpath(file)
+  best = None
+  for folder in folders:
+    folder = posixpath.normpath(folder)
+    if folder == "." or file.startswith(f"{folder}/"):
+      if best is None or best == "." or (folder != "." and len(folder) > len(best)):
+        best = folder
+  return best
+
+
+def run_tool(*args, cwd=None, label=None, mise=True, **kwargs):
+  """Run `mise x -- <args>` as tool does, or with mise=False the command args
+  directly (./gradlew, swift, xcodebuild, pod), in cwd (default: the current
+  folder). The other keyword arguments go to subprocess.run. On a code that is
+  not 0 it prints one print_error line with the command (label, else the
+  arguments), the folder relative to the root ("the root" for ".") and the exit
+  code, and returns the code; a negative code (a signal) becomes 1, and a
+  command that does not start gives 127. The caller exits with the code."""
+  command = ["mise", "x", "--", *args] if mise else list(args)
+  try:
+    code = subprocess.run(command, check=False, cwd=cwd, **kwargs).returncode
+  except OSError:
+    code = 127
+  if code == 0:
+    return 0
+  code = 1 if code < 0 else code
+  where = os.path.realpath(cwd or os.getcwd())
+  rel = os.path.relpath(where, os.path.realpath(_root() or "."))
+  folder = "the root" if rel == "." else where if rel.startswith("..") else rel.replace(os.sep, "/")
+  print_error(f"{label or _join(args)} failed in {folder} with exit code {code}.")
+  return code
+
+
 def gate_files(gate, *args):
   """The files of one code:format or code:lint gate:
 

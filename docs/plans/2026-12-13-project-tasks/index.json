@@ -15,8 +15,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "APPROVED",
-    "detail": "APPROVED 2026-12-13 by the user"
+    "state": "RUNNING",
+    "detail": "RUNNING since 2026-12-13T08:35:30Z in .worktrees/project-tasks"
   },
   "consent": {
     "merge": true,
@@ -63,11 +63,11 @@
       "model": "opus",
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-13T08:36:21.154Z",
+      "ended": "2026-12-13T08:43:03.663Z",
       "commit": "",
-      "rounds": 0,
+      "rounds": 1,
       "id": "U1",
       "title": "The project helpers of the tasks",
       "wave": 1,
@@ -115,11 +115,11 @@
       "model": "opus",
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-13T08:36:21.195Z",
+      "ended": "2026-12-13T08:43:03.738Z",
       "commit": "",
-      "rounds": 0,
+      "rounds": 1,
       "id": "U3",
       "title": "The setup orchestrator",
       "wave": 1,
@@ -421,8 +421,8 @@
   "waves": [
     {
       "id": "W1",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-13T08:36:21.112Z",
       "ended": ""
     },
     {
