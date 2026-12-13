@@ -511,12 +511,17 @@ func TestSetupConfigs(t *testing.T) {
 	})
 
 	// A pre-commit hook that changes a file fails the first commit; the task
-	// adds the file and commits one more time. <always> fails each commit.
-	hook := func(always bool) func(root string) {
+	// adds the file and commits one more time. <mode> "always" fails each
+	// commit, and "pass" passes each commit. Each hook prints a line: the task
+	// shows the output of the hooks only for a commit that fails.
+	hook := func(mode string) func(root string) {
 		return func(root string) {
-			script := "#!/usr/bin/env bash\nif [ -f synced.txt ] && ! grep -q fixed synced.txt; then\n  printf 'synced fixed\\n' > synced.txt\n  exit 1\nfi\n"
-			if always {
-				script = "#!/usr/bin/env bash\nexit 1\n"
+			script := "#!/usr/bin/env bash\nif [ -f synced.txt ] && ! grep -q fixed synced.txt; then\n  printf 'synced fixed\\n' > synced.txt\n  echo 'HOOK FIXED A FILE'\n  exit 1\nfi\n"
+			switch mode {
+			case "always":
+				script = "#!/usr/bin/env bash\necho 'HOOK FAILED'\nexit 1\n"
+			case "pass":
+				script = "#!/usr/bin/env bash\necho 'HOOK PASSED'\n"
 			}
 			harness.WriteFile(t, filepath.Join(root, ".git", "hooks", "pre-commit"), script)
 			if err := os.Chmod(filepath.Join(root, ".git", "hooks", "pre-commit"), 0o755); err != nil {
@@ -524,22 +529,32 @@ func TestSetupConfigs(t *testing.T) {
 			}
 		}
 	}
+	t.Run("setup:configs hides the output of a hook that passes", func(t *testing.T) {
+		t.Parallel()
+		name := "setup:configs, a hook that passes"
+		r := e.runAfter(t, false, nil, hook("pass"), "SYNC_WRITE=1")
+		r.check(t, name, 0, "sync")
+		checkLog(t, name, r.log, false, "HOOK PASSED")
+		checkLog(t, name, r.log, true, "Committing 'ops: sync bootstrap")
+	})
 	t.Run("setup:configs commits one more time after a hook fix", func(t *testing.T) {
 		t.Parallel()
 		name := "setup:configs, a hook fix"
 		var root string
-		r := e.runAfter(t, false, nil, func(r string) { root = r; hook(false)(r) }, "SYNC_WRITE=1")
+		r := e.runAfter(t, false, nil, func(r string) { root = r; hook("fix")(r) }, "SYNC_WRITE=1")
 		r.check(t, name, 0, "sync")
 		checkLog(t, name, r.log, true, "commits one more time")
+		checkLog(t, name, r.log, true, "HOOK FIXED A FILE")
 		harness.Check(t, name+": the commit has the fix", gitOut(root, "show", "main:synced.txt") == "synced fixed", r.log)
 		harness.Check(t, name+": a clean tree", gitOut(root, "status", "--porcelain") == "", r.log)
 	})
 	t.Run("setup:configs stops when the second commit fails", func(t *testing.T) {
 		t.Parallel()
 		name := "setup:configs, a hook that always fails"
-		r := e.runAfter(t, false, nil, hook(true), "SYNC_WRITE=1")
+		r := e.runAfter(t, false, nil, hook("always"), "SYNC_WRITE=1")
 		r.check(t, name, 1, "sync")
 		checkLog(t, name, r.log, true, "the commit failed two times.")
+		checkLog(t, name, r.log, true, "HOOK FAILED")
 	})
 
 	// --all with a real submodule: the landing of the member moves its

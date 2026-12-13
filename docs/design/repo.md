@@ -91,7 +91,9 @@ never switches to another branch to get its content.
 
 A commit of the task runs the hooks of the repository. When a hook changes a
 file, for example a formatter, git makes no commit: the task adds the files
-and commits one more time, and stops only when that commit also fails.
+and commits one more time, and stops only when that commit also fails. The
+task keeps the output of the hooks, and shows it only after a commit that
+fails, so a commit that passes is one status line.
 
 The first failure stops the task, and the exit code of the engine is the exit
 code of the task. `bootstrap sync` takes the clone, examines its version and
