@@ -270,7 +270,7 @@
       "started": "2026-12-12T19:35:34.000Z",
       "ended": "",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     }
   ],
   "waves": [
@@ -634,6 +634,15 @@
       "rejected": "An exclude path always wins",
       "units": [
         "U4"
+      ]
+    },
+    {
+      "id": "D27",
+      "decision": "Q6: Must the golden commit of U9 keep the hash line of macos/tools/git/tools.toml, which no unit touched (stale on main since aaabf3c)? (asked by U9)",
+      "ruling": "User, 2026-12-13: Keep the line. The golden stays exactly as the generator wrote it; the commit also fixes the drift on main.",
+      "rejected": "Revert the line by hand",
+      "units": [
+        "U9"
       ]
     }
   ],
