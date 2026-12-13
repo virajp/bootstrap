@@ -187,7 +187,7 @@ func TestFlutterGates(t *testing.T) {
 		t.Parallel()
 		c := flutterConsumer(t, files...)
 		got, log := c.Run("code:format:10-dart", "usage_files=app/lib/main.dart other/x.dart", "usage_debug=true")
-		ok := got == 0 && c.CallLines() == "app: dart format --output=none --set-exit-if-changed lib/main.dart\n" &&
+		ok := got == 0 && c.CallLines() == "app: dart format --output=none --set-exit-if-changed ./lib/main.dart\n" &&
 			strings.Contains(log, "Checking the format with dart format ...") && strings.Contains(log, drop("other/x.dart"))
 		harness.Check(t, "dart format: a check runs in the run folder of its file, and drops a file outside", ok,
 			fmt.Sprintf("exit %d\n%s\ncalls:\n%s", got, log, c.CallLines()))
@@ -197,7 +197,7 @@ func TestFlutterGates(t *testing.T) {
 		t.Parallel()
 		c := flutterConsumer(t, files...)
 		got, log := c.Run("code:format:10-dart", "usage_files=app/lib/main.dart", "usage_fix=true")
-		ok := got == 0 && c.CallLines() == "app: dart format lib/main.dart\n" &&
+		ok := got == 0 && c.CallLines() == "app: dart format ./lib/main.dart\n" &&
 			strings.Contains(log, "Formatting with dart format ...")
 		harness.Check(t, "dart format: --fix formats in the run folder of its file", ok,
 			fmt.Sprintf("exit %d\n%s\ncalls:\n%s", got, log, c.CallLines()))
@@ -207,10 +207,22 @@ func TestFlutterGates(t *testing.T) {
 		t.Parallel()
 		c := flutterConsumer(t, files...)
 		got, log := c.Run("code:lint:20-dart", "usage_files=app/lib/main.dart other/x.dart", "usage_debug=true")
-		ok := got == 0 && c.CallLines() == "app: dart analyze --fatal-infos lib/main.dart\n" &&
+		ok := got == 0 && c.CallLines() == "app: dart analyze --fatal-infos ./lib/main.dart\n" &&
 			strings.Contains(log, "Linting with dart analyze ...") && strings.Contains(log, drop("other/x.dart"))
 		harness.Check(t, "dart analyze: runs in the run folder of its file, and drops a file outside each run folder", ok,
 			fmt.Sprintf("exit %d\n%s\ncalls:\n%s", got, log, c.CallLines()))
+	})
+
+	t.Run("a name that starts with -", func(t *testing.T) {
+		t.Parallel()
+		c := flutterConsumer(t, append(files, "app/--x.dart", "void x() {}\n")...)
+		fmtGot, fmtLog := c.Run("code:format:10-dart", "usage_files=app/--x.dart")
+		lintGot, lintLog := c.Run("code:lint:20-dart", "usage_files=app/--x.dart")
+		want := harness.Lines("app: dart format --output=none --set-exit-if-changed ./--x.dart",
+			"app: dart analyze --fatal-infos ./--x.dart")
+		harness.Check(t, "dart gates: a name that starts with - goes to the tool as ./<name>",
+			fmtGot == 0 && lintGot == 0 && c.CallLines() == want,
+			fmt.Sprintf("exit %d and %d\n%s%s\ncalls:\n%s", fmtGot, lintGot, fmtLog, lintLog, c.CallLines()))
 	})
 
 	t.Run("code:lint:93-pub", func(t *testing.T) {

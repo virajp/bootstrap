@@ -58,8 +58,9 @@ def main():
         print(f"drop {file}: outside each run folder", file=sys.stderr, flush=True)
       continue
     rel = file if folder == "." else posixpath.relpath(file, folder)
-    # A name that starts with - is not a flag of the tool.
-    groups.setdefault(folder, []).append(f"./{rel}" if rel.startswith("-") else rel)
+    # Each path starts with ./, so a name that starts with - is not a flag of
+    # the tool.
+    groups.setdefault(folder, []).append(f"./{rel}")
   if not groups:
     sys.exit(0)
 
