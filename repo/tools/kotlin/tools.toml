@@ -73,12 +73,16 @@ source = ".claude/skills/kotlin/references/local.md"
 when = "claude.skills"
 
 # The task files of the tool, below tasks/. The key is the path below
-# .config/mise/tasks/.
+# .config/mise/tasks/. The sync writes each task only when requires_found finds
+# a Gradle settings file, the manifest of a Gradle build.
 [tasks."code/format/30-ktlint.py"]
+requires_found = [ "settings.gradle.kts", "settings.gradle" ]
 source = "code-format-ktlint.py"
 
 [tasks."code/lint/30-detekt.py"]
+requires_found = [ "settings.gradle.kts", "settings.gradle" ]
 source = "code-lint-detekt.py"
 
 [tasks."setup/deps/30-kotlin.py"]
+requires_found = [ "settings.gradle.kts", "settings.gradle" ]
 source = "setup-deps-kotlin.py"

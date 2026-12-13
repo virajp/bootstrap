@@ -19,8 +19,9 @@ A build script reads `libs.<alias>`.
 write them (`mise run setup --upgrade`) and check them (`mise run setup`).
 
 **The updates are a report.** The ben-manes plugin at the root reports the old
-versions, with the kotlin tool in `mise run setup --upgrade`. A move of a
-version is a catalog edit and new lockfiles, in one commit.
+versions, with the kotlin tool in each `mise run setup`. The report is a
+warning only: it never stops the setup. A move of a version is a catalog edit
+and new lockfiles, in one commit.
 
 **The build cache and the configuration cache are on** in
 `gradle.properties`.

@@ -140,7 +140,7 @@ func TestClaudeFiles(t *testing.T) {
 // gradleKotlinLines: the kotlin-only lines of the gradle skill of the java tool.
 var gradleKotlinLines = []string{
 	"`setup:deps:30-kotlin` runs Gradle with `--no-configuration-cache`",
-	"- Without the ben-manes plugin, `mise run setup --upgrade` does not give the",
+	"- Without the ben-manes plugin, `mise run setup` does not give the report",
 	"- The locking rules are in the bootstrap section of `CLAUDE.md`.",
 }
 

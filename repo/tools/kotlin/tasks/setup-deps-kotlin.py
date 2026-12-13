@@ -5,16 +5,15 @@
 # requires-python = ">=3.11"
 # dependencies = []
 # ///
-# MISE description="Resolve the Gradle dependencies and check that the lockfiles cover them; --upgrade writes new lockfiles"
+# MISE description="Resolve the Gradle dependencies of each Kotlin build and check that the lockfiles cover them; --upgrade writes new lockfiles"
 # MISE hide=true
 # MISE tools={uv="latest"}
-# USAGE flag "--upgrade" help="refresh the dependencies, write new lockfiles and report the outdated ones"
+# USAGE flag "--upgrade" help="refresh the dependencies and write new lockfiles"
 
 import hashlib
 import os
 import re
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
@@ -30,16 +29,6 @@ CHECKSUM = re.compile(
 STRICT = "org.gradle.api.artifacts.dsl.LockMode.STRICT"
 
 
-def exit_code(code):
-  """The exit code of the shell for a return code of subprocess."""
-  return code if code >= 0 else 128 - code
-
-
-def on_signal(signum, frame):
-  """An interrupt stops the task with code 130, and the cleanup runs."""
-  sys.exit(130)
-
-
 def has_checksum(path):
   """Whether a line of the file path sets distributionSha256Sum to a SHA-256,
   64 hex digits. A present key is not enough."""
@@ -51,15 +40,15 @@ def has_checksum(path):
   return any(CHECKSUM.fullmatch(line) for line in lines)
 
 
-def lockfiles(folder="."):
-  """The lockfiles on the disk below the root. Gradle writes gradle.lockfile,
-  settings-gradle.lockfile and buildscript-gradle.lockfile; the pattern
-  matches all of them in any folder. The search does not use git, so the
-  result is correct in a root that is not a git repository and for ignored
-  lockfiles. It does not go into hidden folders (.git, .gradle, worktrees),
-  build outputs or node_modules. It also does not go into a folder below the
-  root with .git or settings.gradle(.kts): a git submodule or a nested Gradle
-  build, which the resolve does not cover. It does not follow a symlink.
+def lockfiles(folder):
+  """The lockfiles on the disk below the build root folder. Gradle writes
+  gradle.lockfile, settings-gradle.lockfile and buildscript-gradle.lockfile;
+  the pattern matches all of them in any folder. The search does not use git,
+  so the result is correct for ignored lockfiles. It does not go into hidden
+  folders (.git, .gradle, worktrees), build outputs or node_modules. It also
+  does not go into a folder below the build root with .git or
+  settings.gradle(.kts): a git submodule or a nested Gradle build, which the
+  resolve does not cover. It does not follow a symlink.
   """
   found = []
   try:
@@ -79,11 +68,12 @@ def lockfiles(folder="."):
   return found
 
 
-def lock_state():
-  """A checksum for each lockfile, in a fixed order. Two snapshots are equal
-  only when no lockfile was added, removed or changed. It does not use git."""
+def lock_state(folder):
+  """A checksum for each lockfile of the build root folder, in a fixed order.
+  Two snapshots are equal only when no lockfile was added, removed or changed.
+  It does not use git."""
   state = []
-  for file in sorted(lockfiles(), key=os.fsencode):
+  for file in sorted(lockfiles(folder), key=os.fsencode):
     try:
       with open(file, "rb") as data:
         state.append((file, hashlib.sha256(data.read()).hexdigest()))
@@ -131,11 +121,11 @@ def init_script(upgrade):
   return "".join(f"{line}\n" for line in lines)
 
 
-def tee(args, log):
-  """Run args with stdout and stderr on stdout and in the file log, and return
-  the exit code of args."""
+def tee(args, cwd, log):
+  """Run args in cwd with stdout and stderr on stdout and in the file log, and
+  return the exit code of args."""
   with open(log, "wb") as out:
-    with subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as process:
+    with subprocess.Popen(args, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as process:
       for chunk in iter(lambda: process.stdout.read1(65536), b""):
         sys.stdout.buffer.write(chunk)
         sys.stdout.buffer.flush()
@@ -143,114 +133,120 @@ def tee(args, log):
     return process.returncode
 
 
-def main():
-  # Shipped with the kotlin tool. Without an executable ./gradlew at the root,
-  # there is no Gradle build here, so the task does not apply and prints
-  # nothing. The android/ build of a Flutter app belongs to
-  # setup:deps:20-flutter.
-  root = os.environ["MISE_PROJECT_ROOT"]
-  if not os.access(f"{root}/gradlew", os.X_OK):
-    sys.exit(0)
-
-  os.chdir(root)
-  upgrade = os.environ.get("usage_upgrade", "false") == "true"
-
-  if upgrade:
-    helpers.print_header("Upgrading the Gradle dependencies ...")
-  else:
-    helpers.print_header("Installing the Gradle dependencies ...")
-
+def install(folder, where, script, upgrade):
+  """Resolve each project of the build root folder against its lockfiles, or
+  with upgrade write new lockfiles. A failure stops the task with the code of
+  ./gradlew, or with 1 for a missing checksum."""
   # Only the distribution is checked; the wrapper downloads it before any
   # build.
-  helpers.print_subheader("Checking the Gradle distribution checksum ...")
-  if not has_checksum("gradle/wrapper/gradle-wrapper.properties"):
-    helpers.print_error("gradle/wrapper/gradle-wrapper.properties sets no valid distributionSha256Sum.")
+  if not has_checksum(f"{folder}/gradle/wrapper/gradle-wrapper.properties"):
+    helpers.print_error(f"gradle/wrapper/gradle-wrapper.properties in {where} sets no valid distributionSha256Sum.")
     helpers.print_info("Set it to the 64-hex checksum that Gradle publishes for the distribution, then re-run.")
     sys.exit(1)
-  helpers.print_success("distributionSha256Sum is set.")
+
+  if upgrade:
+    before = lock_state(folder)
+    code = helpers.run_tool(
+      "./gradlew",
+      "--no-configuration-cache",
+      "--init-script",
+      script,
+      "bootstrapResolveAll",
+      "--write-locks",
+      "--refresh-dependencies",
+      cwd=folder,
+      label="./gradlew bootstrapResolveAll --write-locks --refresh-dependencies",
+      mise=False,
+    )
+    if code != 0:
+      sys.exit(code)
+    # Gradle writes a lockfile only for a project with dependencyLocking. The
+    # message tells whether the resolve changed a lockfile, from the two
+    # checksum snapshots, so it is correct for ignored lockfiles.
+    after = lock_state(folder)
+    if not after:
+      helpers.print_warn("No project has dependencyLocking, so the resolve wrote no lockfile.")
+    elif after != before:
+      helpers.print_info("Commit the new lockfiles.")
+    else:
+      helpers.print_info("The lockfiles did not change.")
+    return
+
+  # A normal run resolves against the lockfiles on the disk and writes no
+  # file. Gradle pins each locked version, so a dynamic version stays at its
+  # locked version. A module without dependencyLocking has no lock state and
+  # is not checked. A failure can also come from the network or the build, so
+  # the advice to run --upgrade applies only when Gradle names the lock state.
+  code = helpers.run_tool(
+    "./gradlew",
+    "--no-configuration-cache",
+    "--init-script",
+    script,
+    "bootstrapResolveAll",
+    cwd=folder,
+    label="./gradlew bootstrapResolveAll",
+    mise=False,
+  )
+  if code != 0:
+    helpers.print_info(
+      "If the output names the dependency lock state, run 'mise run setup:deps:30-kotlin --upgrade', then commit"
+      " the lockfiles."
+    )
+    sys.exit(code)
+  if not lockfiles(folder):
+    helpers.print_warn("No project has dependencyLocking, so there is no lockfile to check.")
+
+
+def report(folder, where, log):
+  """The report of the outdated dependencies of the build root folder. It is a
+  warning only: it never stops the task and never changes its exit code.
+  dependencyUpdates comes from the ben-manes versions plugin; without that
+  task there is no report."""
+  helpers.print_subheader(f"Checking for outdated Kotlin dependencies in {where} ...")
+  code = tee(["./gradlew", "--no-configuration-cache", "dependencyUpdates"], folder, log)
+  if code == 0:
+    return
+  with open(log, "rb") as data:
+    output = data.read()
+  if re.search(rb"Task '(:)?dependencyUpdates' not found", output):
+    helpers.print_info("No dependencyUpdates task (the ben-manes plugin com.github.ben-manes.versions), so no report.")
+    return
+  helpers.print_warn(f"./gradlew dependencyUpdates failed in {where} with exit code {code}.")
+
+
+def main():
+  # Shipped with the kotlin tool. The run folders are the Gradle build roots
+  # of the declared projects of the kotlin tool, else each folder with
+  # settings.gradle.kts or settings.gradle; each needs an executable gradlew.
+  # A build root inside a Flutter project belongs to setup:deps:20-flutter, so
+  # the task skips it. Without a run folder, there is no Gradle build here, so
+  # the task does not apply and prints nothing, also no warning.
+  root = os.environ["MISE_PROJECT_ROOT"]
+  names = ("settings.gradle.kts", "settings.gradle")
+  folders, warnings = helpers.project_folders("kotlin", names, skip_flutter=True)
+  if not folders:
+    sys.exit(0)
+
+  upgrade = os.environ.get("usage_upgrade", "false") == "true"
+  if upgrade:
+    helpers.print_header("Upgrading the Kotlin dependencies ...")
+  else:
+    helpers.print_header("Installing the Kotlin dependencies ...")
+  for warning in warnings:
+    helpers.print_warn(warning)
 
   # The temporary folder holds the init script and the dependencyUpdates log.
   tmp_dir = tempfile.mkdtemp(prefix="bootstrap-gradle.", dir=os.environ.get("TMPDIR") or "/tmp")
-  signal.signal(signal.SIGINT, on_signal)
-  signal.signal(signal.SIGTERM, on_signal)
   try:
     script = f"{tmp_dir}/resolve-all.gradle"
     with open(script, "w", encoding="utf-8") as out:
       out.write(init_script(upgrade))
-
-    if upgrade:
-      helpers.print_subheader("Writing new lockfiles for every project ...")
-      before = lock_state()
-      result = subprocess.run(
-        [
-          "./gradlew",
-          "--no-configuration-cache",
-          "--init-script",
-          script,
-          "bootstrapResolveAll",
-          "--write-locks",
-          "--refresh-dependencies",
-        ],
-        check=False,
-      )
-      if result.returncode != 0:
-        sys.exit(exit_code(result.returncode))
-
-      # Gradle writes a lockfile only for a project with dependencyLocking.
-      # The last message tells whether the resolve changed a lockfile, from
-      # the two checksum snapshots, so it is correct without git and for
-      # ignored lockfiles.
-      after = lock_state()
-
-      def upgrade_done():
-        if not after:
-          helpers.print_warn("No project has dependencyLocking, so the resolve wrote no lockfile.")
-        elif after != before:
-          helpers.print_success("Commit the new lockfiles.")
-        else:
-          helpers.print_success("The lockfiles did not change.")
-
-      # dependencyUpdates comes from the ben-manes versions plugin. Only
-      # Gradle's task-not-found error is a skip; any other failure is the
-      # build's.
-      helpers.print_subheader("Checking for outdated Gradle dependencies ...")
-      log = f"{tmp_dir}/outdated.log"
-      if tee(["./gradlew", "--no-configuration-cache", "dependencyUpdates"], log) == 0:
-        upgrade_done()
-        sys.exit(0)
-      with open(log, "rb") as data:
-        output = data.read()
-      if re.search(rb"Task '(:)?dependencyUpdates' not found", output):
-        helpers.print_info(
-          "No dependencyUpdates task (the ben-manes plugin com.github.ben-manes.versions), so no report."
-        )
-        upgrade_done()
-        sys.exit(0)
-      helpers.print_error("./gradlew dependencyUpdates failed; its output is above.")
-      sys.exit(1)
-
-    # A normal run resolves against the lockfiles on the disk and writes no
-    # file. Gradle pins each locked version, so a dynamic version stays at its
-    # locked version. A module without dependencyLocking has no lock state and
-    # is not checked. A failure can also come from the network or the build,
-    # so the advice to run --upgrade applies only when Gradle names the lock
-    # state.
-    helpers.print_subheader("Resolving every project against its lockfile ...")
-    result = subprocess.run(
-      ["./gradlew", "--no-configuration-cache", "--init-script", script, "bootstrapResolveAll"], check=False
-    )
-    if result.returncode != 0:
-      helpers.print_error("./gradlew failed; its output is above.")
-      helpers.print_info(
-        "If the output names the dependency lock state, run 'mise run setup:deps:30-kotlin --upgrade', then commit"
-        " the lockfiles."
-      )
-      sys.exit(1)
-
-    if not lockfiles():
-      helpers.print_warn("No project has dependencyLocking, so there is no lockfile to check.")
-      sys.exit(0)
-    helpers.print_success("The lockfiles cover each resolvable configuration of each project with dependencyLocking.")
+    for folder in folders:
+      where = "the root" if folder == "." else folder
+      path = os.path.join(root, folder)
+      helpers.print_subheader(f"in {where} ...")
+      install(path, where, script, upgrade)
+      report(path, where, f"{tmp_dir}/outdated.log")
   finally:
     shutil.rmtree(tmp_dir, ignore_errors=True)
 
