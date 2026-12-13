@@ -40,9 +40,11 @@ names and that have a `package.json` in the git file list. A pattern that starts
 with `!` removes the folders that it names. The reader reads the YAML with `mise
 x -- yq -o json`.
 
-The library writes no manifest. Today no task and no engine command uses
-it. A later change makes the tasks and `bootstrap detect` and
-`bootstrap check` use it. The contract of a reader is in
+The library writes no manifest. `setup:deps:40-node` and `code:lint:91-node`
+of the `node` tool use it through `helpers.project_folders` when this tool is
+selected: each member of a workspace runs in its workspace root.
+`bootstrap detect` and `bootstrap check` run it from the clone for the links
+of the projects. The contract of a reader is in
 [`docs/design/tools.md`](../../design/tools.md) ("Workspace readers").
 
 ## mise tools
@@ -55,8 +57,9 @@ The tool also sets the shell alias `npx = "aubx"`.
 
 ## Tasks
 
-None. `setup:deps:40-node` of the `node` tool runs aube when this tool is
-selected.
+None. `setup:deps:40-node` and `code:lint:91-node` of the
+[`node`](node.md) tool run aube in each run folder when this tool is selected.
+The gate checks the lockfile with `aube install --frozen-lockfile --dry-run`.
 
 ## Scripts
 
@@ -76,7 +79,13 @@ only in a work tree without changes that are not committed. `aube import` reads
 
 ## Contributions
 
-None.
+| Tool     | Shared file | Items                                                               |
+| -------- | ----------- | ------------------------------------------------------------------- |
+| `claude` | `CLAUDE.md` | The dependency line `aube` (`[contributes.claude.claude_md.deps]`). |
+
+The `claude` tool writes each line into the bootstrap section of
+`CLAUDE.md`, only when the repository selects `claude`. See
+[`claude-tool.md`](claude-tool.md).
 
 ## Values
 
@@ -85,10 +94,10 @@ Only `env`. No questions. The keys of the values file are in
 
 ## Files the repository supplies
 
-| File                                 | Used by                                              |
-| ------------------------------------ | ---------------------------------------------------- |
-| `package.json`                       | `setup:deps:40-node`. The task skips without it.     |
-| `aube-lock.yaml` or `pnpm-lock.yaml` | `setup:deps:40-node`. The install uses its versions. |
+| File                                 | Used by                                                                                                                       |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `package.json`                       | `setup:deps:40-node` and `code:lint:91-node`. A folder without it is not a run folder.                                        |
+| `aube-lock.yaml` or `pnpm-lock.yaml` | `setup:deps:40-node`: the install in each run folder uses its versions. `code:lint:91-node` checks it against `package.json`. |
 
 aube writes a new project to `aube-lock.yaml`. It keeps an existing
 `pnpm-lock.yaml` and updates it in place, at lockfile version 9 only. An older

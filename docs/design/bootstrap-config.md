@@ -491,7 +491,8 @@ folder = "services/api"
   lists the name.
 
 The library `helpers.py` of the `mise` tool reads the projects of a tool with
-`helpers.tool_projects(tool)`. Today no synced task calls it.
+`helpers.tool_projects(tool)`. The tasks of the language tools use the
+projects: see [`[tools.<folder>].projects`](#toolsfolderprojects).
 
 ### `[release.<project>.<kind>]`
 
@@ -589,8 +590,9 @@ The projects that the tool serves: names of `[projects.<name>]` tables of
 `repo.toml`, for example `projects = ["web"]`. Without the key, the list is
 empty. `bootstrap detect` proposes the names, and `detect --add` writes them.
 `bootstrap check` warns when the detect script of the tool no longer finds the
-tool in the folder of a project. A `root_only` tool has no `projects`. See
-[cli.md](cli.md#the-projects-of-detect).
+tool in the folder of a project. For a tool with a workspace reader, the link
+also passes when the reader gives the folder as a member of a workspace. A
+`root_only` tool has no `projects`. See [cli.md](cli.md#the-projects-of-detect).
 
 `env` and `projects` are the engine keys of a tool: the values merge does not
 merge them, and the `values` of a script of the tool do not have them.
@@ -599,8 +601,38 @@ as a sorted list of `(name, folder)` tuples, with the folder of each
 `[projects.<name>]` of `repo.toml`. It reads `[tools.<tool>].projects` only,
 not `[overrides.tools.<tool>].projects`. A missing file, a file that is not
 valid TOML, a `projects` value that is not a list of strings, and a name with
-no `[projects.<name>]` table with a `folder` string stop the task with
-`sys.exit(2)`. Today no synced task calls it.
+no `[projects.<name>]` table with a `folder` string, and a folder that is
+absolute or has a `..` part after `posixpath.normpath`, stop the task with one
+`print_error` line and `sys.exit(2)`.
+
+The tasks use the projects. Each task of a language tool (`node`, `python`,
+`flutter`, `swift`, `kotlin`, `android`, `go`, `rust`) takes its run folders
+from `helpers.project_folders(tool, names, reader=None)`, which calls
+`tool_projects`:
+
+- With a `projects` list, the run folders are the folders of the projects; the
+  root is not added. A project folder with no manifest name of the tool gives
+  one warning, and the task skips it.
+- Without the list, or with an empty list (the fallback), the run folders are
+  the root and each folder down to 4 levels of the git file list
+  (`git ls-files --cached --others --exclude-standard`) that holds a manifest
+  name of the tool. A folder with a part `.git`, `.config`, `node_modules`,
+  `vendor`, `testdata`, `fixtures` or `__fixtures__`, or inside a
+  `.xcodeproj` or `.xcworkspace` bundle, is not a run folder. A declared
+  project is never skipped for these parts.
+- With the workspace reader of the tool, each run folder that is a member of a
+  workspace is replaced by the workspace root, so the task runs once for the
+  workspace. The go tasks use no reader: each `go.mod` folder is its own run
+  folder.
+- A Gradle tool (`kotlin`, `android`) uses the build root of a project: the
+  folder, else its nearest parent folder with `settings.gradle.kts` or
+  `settings.gradle`. Its setup and test tasks need an executable `gradlew` in
+  the build root. A folder inside a Flutter project belongs to the
+  `flutter` tool for setup.
+
+A gate of a language maps each file to the nearest run folder that holds it
+(`helpers.project_of`), and skips a file outside each run folder. The details
+of each tool are in its file in `docs/sync/tools/`.
 
 ### `[tools.<folder>].<key>`
 

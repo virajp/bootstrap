@@ -1,8 +1,8 @@
 # The `go` tool
 
 Go, with golangci-lint, the `go.mod` check and `setup:deps:25-go`.
-`osv-scanner` of the `base` pack audits the modules, or `govulncheck` with
-`audit = "govulncheck"`. dprint formats the Go files with `gofmt`.
+`osv-scanner` of the `base` pack audits the modules. dprint formats the Go
+files with `gofmt`.
 
 | Property     | Value   |
 | ------------ | ------- |
@@ -24,7 +24,7 @@ the root has a `go.mod` (see "Scripts").
 | Path in the repository                        | Kind      | Use                                                  |
 | --------------------------------------------- | --------- | ---------------------------------------------------- |
 | `.config/mise/tasks/code/lint/40-go.py`       | Synced    | The task `code:lint:40-go`. Only with a `go.mod`.    |
-| `.config/mise/tasks/code/lint/45-gomod.py`    | Synced    | The task `code:lint:45-gomod`.                       |
+| `.config/mise/tasks/code/lint/45-gomod.py`    | Synced    | The task `code:lint:45-gomod`. Only with a `go.mod`. |
 | `.config/mise/tasks/setup/deps/25-go.py`      | Synced    | The task `setup:deps:25-go`. Only with a `go.mod`.   |
 | `.config/mise/conf.d/go/mise.<env>.toml`      | Generated | The mise config of this tool.                        |
 | `.config/mise/tasks/_scripts/workspace_go.py` | Library   | The workspace reader: the members of each `go.work`. |
@@ -39,19 +39,19 @@ reader reads it only when the repository commits it or removes that ignore line.
 Its members are the folders of the `use` directives that have a `go.mod` in the
 git file list. `use .` is the root, and the root is never a member.
 
-The library writes no manifest. Today no task and no engine command uses
-it. A later change makes the tasks and `bootstrap detect` and
-`bootstrap check` use it. The contract of a reader is in
-[`docs/design/tools.md`](../../design/tools.md) ("Workspace readers").
+The library writes no manifest. `bootstrap detect` and `bootstrap check` run
+it from the clone, for the links of the projects. The tasks of the tool do not
+use it: each go module is its own run folder (see "Tasks"). The contract of a
+reader is in [`docs/design/tools.md`](../../design/tools.md) ("Workspace
+readers").
 
 ## mise tools
 
-| mise tool                              | Version  | Environments | Note                                                                                 |
-| -------------------------------------- | -------- | ------------ | ------------------------------------------------------------------------------------ |
-| `go`                                   | `latest` | dev, ci      |                                                                                      |
-| `golangci-lint`                        | `latest` | dev, ci      | Only when the sync finds a `go.mod` (`requires_found`).                              |
-| `go:golang.org/x/vuln/cmd/govulncheck` | `latest` | dev, ci      | Only when the sync finds a `go.mod`. The `go` backend builds it with the Go of mise. |
-| `go:golang.org/x/tools/gopls`          | `latest` | dev          | The language server. In `[mise_env.dev.tools]`. The `go` backend builds it.          |
+| mise tool                     | Version  | Environments | Note                                                                        |
+| ----------------------------- | -------- | ------------ | --------------------------------------------------------------------------- |
+| `go`                          | `latest` | dev, ci      |                                                                             |
+| `golangci-lint`               | `latest` | dev, ci      | Only when the sync finds a `go.mod` (`requires_found`).                     |
+| `go:golang.org/x/tools/gopls` | `latest` | dev          | The language server. In `[mise_env.dev.tools]`. The `go` backend builds it. |
 
 mise sets `GOBIN` to the folder of the active Go version, unless the
 environment already sets `GOBIN`. Thus `go install` puts its binaries there.
@@ -73,37 +73,54 @@ resolves.
 
 ## Tasks
 
-| Task                 | Use                                                                                                                                                   |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `code:lint:40-go`    | Run `golangci-lint run ./...` in each Go module. `--fix` applies the fixes that it can make.                                                          |
-| `code:lint:45-gomod` | Run `go mod tidy -diff` in each Go module. It fails when `go.mod` or `go.sum` is not tidy. `--fix` runs `go mod tidy`.                                |
-| `setup:deps:25-go`   | Download and verify the modules, report the outdated ones, and with `audit = "govulncheck"` audit them with `govulncheck`. `--upgrade` upgrades them. |
+| Task                 | Use                                                                                                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `setup:deps:25-go`   | In each run folder: download and verify the modules, then report the outdated ones. `--upgrade` runs `go get -u ./...` and `go mod tidy`: minor and patch versions. |
+| `code:lint:40-go`    | Run `golangci-lint run ./...` in each run folder of the list. `--fix` applies the fixes that it can make.                                                           |
+| `code:lint:45-gomod` | Run `go mod tidy -diff` in each run folder of the list. It fails when `go.mod` or `go.sum` is not tidy. `--fix` runs `go mod tidy`.                                 |
 
-`code:lint` runs the two gates, and `setup` runs `setup:deps:25-go`. Without
-the tool of a task in the mise config, the task prints nothing and exits 0. A
-gate whose tool is declared but missing fails. A gate with no module
-in its list also prints nothing.
+`setup` runs `setup:deps:25-go`, and `code:lint` runs the two gates. Without
+a run folder, or without the tool of a task in the mise config, the task
+prints nothing and exits 0. A task whose tool is declared but missing stops
+with code 1. A gate with no run folder in its list also prints nothing.
 
-- `code:lint:40-go` and `code:lint:45-gomod` examine modules, not files. A
-  `.go` file, `go.mod` or `go.sum` of the list of `gate_files` selects the
-  module of its nearest `go.mod`. The list is the given files, else with
-  `--all` every file, so each module, else the uncommitted files, so the
-  modules of the changed files. A change that only deletes files gives an
-  empty list: run `code:lint --all` then. See
+- The run folders: each task gets them from
+  `helpers.project_folders("go", ("go.mod",))`, with no reader. With a
+  `projects` list in `[tools.go]`, they are the folders of the declared
+  projects; a declared folder with no `go.mod` gives one warning and the task
+  skips it. Without a list, they are each folder with a `go.mod` in the git
+  file list, down to 4 levels, with no part `testdata`, `fixtures` or
+  `__fixtures__`. Each go module is its own run folder, also a member of a
+  `go.work`: the tasks never collapse a module into its `go.work` folder.
+- `setup:deps:25-go` prints one header, then a subheader `in <folder> ...` for
+  each run folder (`in the root ...` for the root). It runs `go mod download`
+  and `go mod verify`: `go.sum` decides the versions. `--upgrade` runs
+  `go get -u ./...` and `go mod tidy`. `-u` never changes a major version,
+  because the major version is part of the module path. A failed command
+  prints one error line with the command, the folder and the exit code, and
+  the task stops with that code.
+- The report runs in each run, also without `--upgrade`: the subheader
+  `Checking for outdated Go dependencies in <folder> ...`, then `go list -m -u`
+  with each direct dependency that has a newer version. A report that fails
+  gives one warning line, and the task continues.
+- The task does no audit. `code:sec:30-osv-scanner` of the `osv-scanner` tool
+  reads `go.mod`, and its call analysis (the library of `govulncheck`, with the
+  `go` of mise) hides a vulnerability that the code does not call. `setup` runs
+  `code:sec` as its last step.
+- `code:lint:40-go` and `code:lint:45-gomod` are gates of a module: they
+  examine modules, not files. Each maps a `.go` file, `go.mod` or `go.sum` of
+  the list of `gate_files` with `helpers.project_of` to the nearest run folder
+  that holds it. A file outside each run folder is not checked; with
+  `--debug`, the gate prints `drop <file>: outside each run folder` on stderr.
+  The headers are `Linting with golangci-lint ...` and
+  `Linting with go mod tidy ...`, with one subheader for each module. The list
+  is the given files, else with `--all` every file, so each module, else the
+  uncommitted files, so the modules of the changed files. A change that only
+  deletes files gives an empty list: run `code:lint --all` then. See
   [`mise.md`](mise.md#the-file-sets-of-the-gates).
 - Without a config file, `golangci-lint` runs its standard linters: `errcheck`,
   `govet`, `ineffassign`, `staticcheck` and `unused`. A `.golangci.yml` in the
   module changes the set. The tool ships no config file.
-- `setup:deps:25-go` runs `go mod download` and `go mod verify`: `go.sum`
-  decides the versions. `--upgrade` runs `go get -u ./...` and `go mod tidy`.
-  `-u` never changes a major version, because the major version is part of the
-  module path. The report lists each direct dependency with a newer version.
-  The value `audit` selects the audit. With `"osv-scanner"` (the default),
-  the task does no audit: `code:sec:30-osv-scanner` reads `go.mod`, and its
-  call analysis (the library of `govulncheck`, with the `go` of mise) hides a
-  vulnerability that the code does not call. With `"govulncheck"`, the task
-  also runs `govulncheck ./...`, which stops the setup when the code calls a
-  vulnerable function.
 
 dprint formats the `.go` files: the tool adds an `exec` command for `gofmt` to
 the shared `dprint.jsonc` (see "Contributions"). `code:format:05-dprint` runs
@@ -119,11 +136,11 @@ The sync runs the scripts of the tool from the clone, and never copies them.
 
 ## Contributions
 
-| Tool     | Shared file               | Items                                                                                                  |
-| -------- | ------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `dprint` | `dprint.jsonc`            | The plugin `@dprint/exec`, and an `exec` command for the `go` files: `mise x -- gofmt`.                |
-| `vscode` | `.vscode/extensions.json` | `golang.go`                                                                                            |
-| `claude` | `CLAUDE.md`               | The gate lines of `code:lint:40-go` and `code:lint:45-gomod` (`[contributes.claude.claude_md.gates]`). |
+| Tool     | Shared file               | Items                                                                                                                                                                        |
+| -------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dprint` | `dprint.jsonc`            | The plugin `@dprint/exec`, and an `exec` command for the `go` files: `mise x -- gofmt`.                                                                                      |
+| `vscode` | `.vscode/extensions.json` | `golang.go`                                                                                                                                                                  |
+| `claude` | `CLAUDE.md`               | The gate lines of `code:lint:40-go` and `code:lint:45-gomod` (`[contributes.claude.claude_md.gates]`), and the dependency line `go` (`[contributes.claude.claude_md.deps]`). |
 
 The `claude` tool writes each line into the bootstrap section of
 `CLAUDE.md`, only when the repository selects `claude`. See
@@ -131,19 +148,18 @@ The `claude` tool writes each line into the bootstrap section of
 
 ## Values
 
-| Key     | Default         | Use                                                                                                                                              |
-| ------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `audit` | `"osv-scanner"` | The audit of the modules: `"osv-scanner"`, or `"govulncheck"` for `govulncheck` in `setup:deps:25-go`. Another value stops the task with code 2. |
-
-No questions. The keys of the values file are in
+Only `env`. No questions. The key `audit` is gone: a values file with it
+stops the sync with the unknown-key error. Remove it with
+`bootstrap config unset tools.go.audit` (see M73 of `migrate.md`). The keys of
+the values file are in
 [`docs/design/bootstrap-config.md`](../../design/bootstrap-config.md).
 
 ## Files the repository supplies
 
-| File      | Used by                                                                                         |
-| --------- | ----------------------------------------------------------------------------------------------- |
-| `go.mod`  | Each task of the tool, and the install of `golangci-lint` and `govulncheck`. It marks a module. |
-| `go.work` | The `go` command, when the modules are in one workspace.                                        |
+| File      | Used by                                                                                       |
+| --------- | --------------------------------------------------------------------------------------------- |
+| `go.mod`  | Each task of the tool, and the install of `golangci-lint`. It marks a module (a run folder).  |
+| `go.work` | The `go` command, when the modules are in one workspace, and the links of `bootstrap detect`. |
 
 ## Adapt to the repository
 
@@ -158,4 +174,8 @@ No questions. The keys of the values file are in
 
 - Remove go, golangci-lint, govulncheck, gopls and `GOTOOLCHAIN` from the
   repository-owned mise files.
+- The tool no longer installs `govulncheck`, and the key `audit` is gone. A
+  values file with `audit` stops the sync: run
+  `bootstrap config unset tools.go.audit`. `code:sec:30-osv-scanner` audits
+  the modules.
 - See M39 of `migrate.md` for a repository with `code:format:20-gofmt`.

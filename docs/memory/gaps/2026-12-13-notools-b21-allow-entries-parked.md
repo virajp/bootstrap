@@ -1,7 +1,14 @@
 GAP 2026-12-13 ★3 | backlog:B21, repo:bootstrap,
 cli/internal/source/notools_test.go, cli/internal/projects/projects.go
 | the allow list of TestEngineNamesNoTool keeps `uv`, `pnpm` and `aube` for
-projects.go until the Go reader goes | parked: plan 3 of the B21 chain
+projects.go until the Go reader goes | resolved 2026-12-13:
+docs/plans/2026-12-13-project-tasks (D12 3, D17 m) removes the Go reader and
+the allow entry
+
+**Resolved** The plan `docs/plans/2026-12-13-project-tasks` removes the Go
+reader of `cli/internal/projects/projects.go` and the allow entry `uv` of
+that file in `notools_test.go`. The entries `pnpm` and `aube` were not in
+the list of this branch, so nothing else stays.
 
 **Source** The change-plan interview of the engine-agnostic chain,
 2026-12-13. The user ruled: "Yes, leave projects.go to B21 plan 3".

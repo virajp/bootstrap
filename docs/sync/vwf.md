@@ -60,17 +60,17 @@ A key starts with the file: `repo.<key>` for a fact of the repository,
 release level (`NONE`, `PATCH`, `MINOR` or `MAJOR`). The keys a plugin uses
 most:
 
-| Key                            | Value                                                                                          |
-| ------------------------------ | ---------------------------------------------------------------------------------------------- |
-| `repo.core_branches`           | The core branches, in order, for example `["main", "develop"]`.                                |
-| `repo.branches.<b>.landing`    | How a branch lands on `<b>`: `pr`, `direct-merge` (the default) or `direct-commit`.            |
-| `repo.commits.scopes`          | The commit scopes. The default is the names of the members.                                    |
-| `repo.members.<name>`          | A member: `type` (`submodule`, `folder` or `sibling`), `folder`, `url`, `label`.               |
-| `repo.projects.<name>`         | A project: its `folder` from the root, `.` for the root. `bootstrap detect --add` writes it.   |
-| `tools.<tool>.projects`        | The names of the projects that the tool serves. `bootstrap detect --add` writes them.          |
-| `repo.home`                    | In a member: the back-link to its home, `folder`, `type` and `url`. The sync writes it.        |
-| `repo.topology`                | `repo`, `monorepo` or `multi-repo`, with `repo.topology_reason`. Bootstrap does not read them. |
-| `tools.claude.plugins.<scope>` | The Claude Code plugins of the scope `user` or `project`, with the contributed entries.        |
+| Key                            | Value                                                                                           |
+| ------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `repo.core_branches`           | The core branches, in order, for example `["main", "develop"]`.                                 |
+| `repo.branches.<b>.landing`    | How a branch lands on `<b>`: `pr`, `direct-merge` (the default) or `direct-commit`.             |
+| `repo.commits.scopes`          | The commit scopes. The default is the names of the members.                                     |
+| `repo.members.<name>`          | A member: `type` (`submodule`, `folder` or `sibling`), `folder`, `url`, `label`.                |
+| `repo.projects.<name>`         | A project: its `folder` from the root, `.` for the root. `bootstrap detect --add` writes it.    |
+| `tools.<tool>.projects`        | The projects that the tool serves; its tasks run in them. `bootstrap detect --add` writes them. |
+| `repo.home`                    | In a member: the back-link to its home, `folder`, `type` and `url`. The sync writes it.         |
+| `repo.topology`                | `repo`, `monorepo` or `multi-repo`, with `repo.topology_reason`. Bootstrap does not read them.  |
+| `tools.claude.plugins.<scope>` | The Claude Code plugins of the scope `user` or `project`, with the contributed entries.         |
 
 `get` of a `repo.*` or `releases.*` key that is not set exits 0 and prints its
 default with `"source": "default"`, or `null`. `get` of a `tools.*` key prints
@@ -351,9 +351,9 @@ Remove the tools of the pack with `bootstrap remove tool <tool…>`.
    `bootstrap config set 'tools.claude.plugins.<scope>."<name>@<marketplace>"'
    <source>`.
    The key segment of a plugin has a dot or an `@`, so quote it.
-3. Run `mise run setup:ai`. It installs each missing plugin. It updates the
-   plugins only with `mise run setup:ai --upgrade`, which `setup --upgrade`
-   runs.
+3. Run `mise run setup:ai`, or `mise run setup`, which runs it. It installs
+   each missing plugin. It updates the plugins only with
+   `mise run setup:ai --upgrade`, which `setup --upgrade` runs.
 
 ## Remove plugins
 

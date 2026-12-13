@@ -14,7 +14,9 @@ The Android SDK command-line tools.
 
 - The repository has an Android build: a Gradle build with the Android Gradle
   plugin, in the Kotlin DSL (`settings.gradle.kts`) or the Groovy DSL
-  (`settings.gradle`), or the `android/` folder of a Flutter app.
+  (`settings.gradle`), or the `android/` folder of a Flutter app. The sync
+  writes the four tasks only when it finds `settings.gradle.kts` or
+  `settings.gradle` (`requires_found`).
 - The `flutter` tool adds it: `flutter` has `android` in its `depends`.
 
 `bootstrap detect` runs the detect script of the tool. It gives `match` when a
@@ -23,13 +25,13 @@ Gradle file at the root, or one level below it, uses the Android Gradle plugin
 
 ## What the tool ships
 
-| Path in the repository                         | Kind      | Use                                |
-| ---------------------------------------------- | --------- | ---------------------------------- |
-| `.config/mise/tasks/setup/deps/10-android.py`  | Synced    | The task `setup:deps:10-android`.  |
-| `.config/mise/tasks/code/lint/10-android.py`   | Synced    | The task `code:lint:10-android`.   |
-| `.config/mise/tasks/test/e2e/40-android.py`    | Synced    | The part `test:e2e:40-android`.    |
-| `.config/mise/tasks/test/golden/40-android.py` | Synced    | The part `test:golden:40-android`. |
-| `.config/mise/conf.d/android/mise.<env>.toml`  | Generated | The mise config of this tool.      |
+| Path in the repository                         | Kind      | Use                                                                  |
+| ---------------------------------------------- | --------- | -------------------------------------------------------------------- |
+| `.config/mise/tasks/setup/deps/10-android.py`  | Synced    | The task `setup:deps:10-android`. Only with a Gradle settings file.  |
+| `.config/mise/tasks/code/lint/10-android.py`   | Synced    | The task `code:lint:10-android`. Only with a Gradle settings file.   |
+| `.config/mise/tasks/test/e2e/40-android.py`    | Synced    | The part `test:e2e:40-android`. Only with a Gradle settings file.    |
+| `.config/mise/tasks/test/golden/40-android.py` | Synced    | The part `test:golden:40-android`. Only with a Gradle settings file. |
+| `.config/mise/conf.d/android/mise.<env>.toml`  | Generated | The mise config of this tool.                                        |
 
 ## mise tools
 
@@ -49,28 +51,50 @@ ktlint and detekt and runs the two gates. See
 
 ## Tasks
 
-| Task                     | Use                                                                                                                                 |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `setup:deps:10-android`  | Install `platform-tools`, the platform of `compileSdk`, `emulator` and the emulator image. `--upgrade` installs the same packages.  |
-| `code:lint:10-android`   | Run Android lint on the Gradle modules of the given files. `--fix` runs `lintFix`.                                                  |
-| `test:e2e:40-android`    | A part of `test:e2e`. Run the instrumented tests on a Gradle managed device, or on the connected device.                            |
-| `test:golden:40-android` | A part of `test:golden`. Verify the screens against their golden images with Roborazzi or Paparazzi. `--record` records them again. |
+| Task                     | Use                                                                                                                                                                                                  |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `setup:deps:10-android`  | In each run folder: install `platform-tools`, the platform of `compileSdk`, `emulator` and the emulator image. `--upgrade` prints one info line and installs the same packages.                      |
+| `code:lint:10-android`   | Run Android lint on the Gradle modules of the given files, in the run folder of each file. `--fix` runs `lintFix`.                                                                                   |
+| `test:e2e:40-android`    | A part of `test:e2e`. In each run folder: run the instrumented tests on a Gradle managed device, or on the connected device.                                                                         |
+| `test:golden:40-android` | A part of `test:golden`. In each run folder: verify the screens against their golden images with Roborazzi or Paparazzi. `--record` records them again, then verifies against the new golden images. |
 
-`setup:deps:10-android` applies only when the root has an executable `./gradlew`
-and a `*.gradle.kts` or `*.gradle` file, `build-logic/` or
-`gradle/libs.versions.toml` applies `com.android.application` or
-`com.android.library`. The Kotlin DSL and the Groovy DSL are supported. The
-detects read only the files that git tracks or does not ignore, so an ignored
-folder, for example `.worktrees/` or `node_modules`, is not read. The `android/`
-folder of a Flutter app is for `setup:deps:20-flutter`.
+The run folders: each task gets the Gradle run folders of
+`helpers.project_folders` with the names `settings.gradle.kts` and
+`settings.gradle`, as `setup:deps:30-kotlin` does (see
+[`kotlin.md`](kotlin.md)). With a `projects` list in `[tools.android]`, each
+declared project gives its Gradle build root, and a declared Flutter project
+also gives its `android/` folder. Without a `projects` list, each folder with
+a settings file, to a depth of 4, is a run folder. A run folder needs a
+`gradlew` that is executable on the disk: an included build without it is
+dropped with no line, and each other folder without it gives one warning.
+Then an android run folder is a Gradle run folder below which git lists an
+`AndroidManifest.xml`. A plain Kotlin/JVM Gradle build is not an android run
+folder. The lint and the two test parts also use the `android/` folder of a
+Flutter app. `setup:deps:10-android` skips each run folder inside a Flutter
+project, because `setup:deps:20-flutter` handles it. Without a run folder, a
+task prints nothing. Each task prints the warnings after its header, and each
+run folder gets a subheader that names it ("the root" for the root).
+
+`setup:deps:10-android` applies only to a run folder where a `*.gradle.kts`
+or `*.gradle` file, `build-logic/` or `gradle/libs.versions.toml` applies
+`com.android.application` or `com.android.library`. The Kotlin DSL and the
+Groovy DSL are supported. The detects read only the files that git tracks or
+does not ignore, so an ignored folder, for example `.worktrees/` or
+`node_modules`, is not read. When the mise config does not declare
+`android-sdk`, the task prints nothing; a declared `android-sdk` that mise
+cannot find stops the task with exit 1. The task prints one header,
+"Installing the Android dependencies ...", or with `--upgrade` "Upgrading the
+Android dependencies ..." and one info line: the SDK packages have no
+lockfile and nothing to upgrade, so the task installs the same packages. It
+prints no outdated report. In each run folder:
 
 - The level is the env value `COMPILE_SDK`, else the first `compileSdk` in the
   `build.gradle.kts` and `*.gradle` files, then in the text files of
   `build-logic/`, then in `gradle/libs.versions.toml`. Only a literal number
   counts, with `=`, `(` or a space (`compileSdk = 36`, `compileSdkVersion(34)`,
   `compileSdk 35`, `compileSdkVersion 35`), or quoted in the version catalog
-  (`compileSdk = "36"`). Without a level, the task fails. A bare level of 37
-  or more becomes `<level>.0`.
+  (`compileSdk = "36"`). Without a level, the task fails and names the run
+  folder. A bare level of 37 or more becomes `<level>.0`.
 - The emulator image is the env value `EMULATOR_IMAGE`, else
   `system-images/android-<targetSdk>/google_apis`, with `targetSdk` found as
   `compileSdk`. Without a `targetSdk` level, the task fails and tells the user
@@ -88,43 +112,47 @@ folder of a Flutter app is for `setup:deps:20-flutter`.
   `EMULATOR_IMAGE`: if it is not in the list, the task fails and names it.
 - It installs the packages of `platform-tools`, `platforms/android-<level>`,
   `emulator` and the image that are not installed, with `android sdk install`
-  of the `android-sdk` mise tool. When all four are installed, the task does
-  not list or install, so it needs no network. Only the image is checked
-  against the list. The install accepts the SDK license and writes
-  `licenses/`.
+  of the `android-sdk` mise tool. When all four are installed, the task prints
+  one info line, and it does not list or install, so it needs no network. Only
+  the image is checked against the list. The install accepts the SDK license
+  and writes `licenses/`. A failed install prints one error line with the
+  command, the folder and the exit code, and the task exits with that code.
 - Before the install, a folder of a package to install that has no
   `package.xml` is left from an install that did not complete. The task fails,
   names each such folder, and tells the user to delete it.
 - After the install, each package must have its `package.xml`. An unknown
   platform or image id that installs nothing fails the task, and the task
   names the id.
+- The task prints no success line.
 
-`code:lint:10-android` uses the Gradle root `./gradlew`, else `android/gradlew`,
-and applies only when `$ANDROID_HOME/platforms` exists. In each mode, it
-applies only when the Gradle root has an `AndroidManifest.xml` that git does
-not ignore, at any depth. Thus a Kotlin/JVM build without an Android module
-skips it. It gets its files from `gate_files`: the given files, else with
-`--all` every file, else the uncommitted files (see
+`code:lint:10-android` applies only when `$ANDROID_HOME/platforms` exists, and
+only to the android run folders. It gets its files from `gate_files`: the
+given files, else with `--all` every file, else the uncommitted files (see
 [`mise.md`](mise.md#the-file-sets-of-the-gates)). Its `# FILES`
 header takes only a `src/` `.kt`, `.java` or `.xml` file, a `*.gradle.kts`, a
 `*.gradle`, a `*.pro`, `libs.versions.toml`, `lint.xml` or `lint-baseline.xml`.
-It lints only the modules of those files: the nearest folder with
-`build.gradle.kts` or `build.gradle`, else the Gradle root. The task finds the
-Gradle project whose `projectDir` is that folder, so a `projectDir` that
-`settings.gradle(.kts)` changes is found too. A folder with no project lints
-every module. A file in `gradle/`, `build-logic/` or `buildSrc/` (not a Gradle
-project), `settings.gradle.kts`, `settings.gradle`, or the root
-`build.gradle.kts`, `build.gradle`, `lint.xml` or `lint-baseline.xml` lints
-every module. Another file at the Gradle root
-lints only the root project. Every module is each Gradle
-project below the Gradle root, so the pub plugins of a Flutter app, which are
-projects of its `android/` build, are not linted. A temporary init script runs
-`lint` (`lintFix` with `--fix`) in each of these modules that has the task; a
-module without the Android Gradle plugin has none and is skipped.
-`--debug` adds `--info`.
+It maps each file to the nearest android run folder that holds it. A file
+outside each run folder is not checked; with `--debug`, the gate prints
+`drop <file>: outside each run folder` on stderr for it. `--debug` passes no
+debug flag to Gradle. In each run folder, under the subheader "Linting the
+modules in <folder> ...", it lints only the modules of those files: the
+nearest folder with `build.gradle.kts` or `build.gradle`, else the run folder.
+The task finds the Gradle project whose `projectDir` is that folder, so a
+`projectDir` that `settings.gradle(.kts)` changes is found too. A folder with no
+project lints every module. A file in `gradle/`, `build-logic/` or `buildSrc/`
+(not a Gradle project), `settings.gradle.kts`, `settings.gradle`, or the
+`build.gradle.kts`, `build.gradle`, `lint.xml` or `lint-baseline.xml` of the
+run folder lints every module. Another file directly in the run folder lints
+only its root project. Every module is each Gradle project below the run folder,
+so the pub plugins of a Flutter app, which are projects of its `android/` build,
+are not linted. A temporary init script runs `lint` (`lintFix` with `--fix`) in
+each of these modules that has the task; a module without the Android Gradle
+plugin has none and is skipped. A failure of `./gradlew` prints one error line
+with the command, the folder and the exit code, and the gate exits with that
+code.
 
-The two test parts act on the Gradle build at the root only. The `android/`
-folder of a Flutter app is for the `flutter` tool. `test:e2e` and
+The two test parts run in each android run folder, also the `android/` folder
+of a Flutter app. `test:e2e` and
 `test:golden` pass the same arguments to each part, so `test:e2e:40-android`
 has no flag and `test:golden:40-android` has only `--record`. The other
 options are env values, with a default:
@@ -135,9 +163,9 @@ options are env values, with a default:
 | `ANDROID_DEVICE`    | The managed device of `testOptions.managedDevices` for `test:e2e:40-android`, `e2e` by default.                                                  |
 | `ANDROID_CONNECTED` | `true` runs `connected<Variant>AndroidTest` on the device or emulator already attached, and `ANDROID_DEVICE` does not apply. `false` by default. |
 
-- `test:e2e:40-android` applies only when the root has an executable
-  `./gradlew` and a module has a `src/androidTest` folder. Else it prints
-  nothing and exits 0. It runs `<device><Variant>AndroidTest`, or
+- `test:e2e:40-android` applies only to a run folder where a module has a
+  `src/androidTest` folder. Without such a run folder, it prints nothing and
+  exits 0. In each run folder, it runs `<device><Variant>AndroidTest`, or
   `connected<Variant>AndroidTest`. Without an Android SDK at `ANDROID_HOME`, it
   fails and tells the user to run `mise run setup`. In CI (`CI` set), the
   managed emulator uses the software renderer.
@@ -145,10 +173,12 @@ options are env values, with a default:
   `settings.gradle(.kts)`, each `build.gradle(.kts)` and
   `gradle/libs.versions.toml`: `io.github.takahirom.roborazzi` runs
   `verifyRoborazzi<Variant>` and `app.cash.paparazzi` runs
-  `verifyPaparazzi<Variant>`, `record…` with `--record`. With both ids, it runs
-  both. Without an executable `./gradlew`, or without either id, it prints
-  nothing and exits 0.
-- A part that applies and fails exits with the code of Gradle.
+  `verifyPaparazzi<Variant>`. With both ids, it runs both. With `--record`,
+  it first runs `record…`, then the `verify…` tasks against the new golden
+  images. A run folder without either id is skipped; without such a run
+  folder, the part prints nothing and exits 0.
+- A part that applies and fails prints one error line with the command, the
+  folder and the exit code, and exits with the code of Gradle.
 
 ## Scripts
 
@@ -160,9 +190,9 @@ The sync runs the scripts of the tool from the clone, and never copies them.
 
 ## Contributions
 
-| Tool     | Shared file | Items                                                                             |
-| -------- | ----------- | --------------------------------------------------------------------------------- |
-| `claude` | `CLAUDE.md` | The gate line of `code:lint:10-android` (`[contributes.claude.claude_md.gates]`). |
+| Tool     | Shared file | Items                                                                                                                                                        |
+| -------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `claude` | `CLAUDE.md` | The gate line of `code:lint:10-android` (`[contributes.claude.claude_md.gates]`), and the dependency line `android` (`[contributes.claude.claude_md.deps]`). |
 
 The `claude` tool writes each line into the bootstrap section of
 `CLAUDE.md`, only when the repository selects `claude`. See
@@ -192,6 +222,10 @@ Only `env`. No questions. The keys of the values file are in
 3. If the test parts need another variant, managed device or the connected
    device, set `ANDROID_VARIANT`, `ANDROID_DEVICE` or `ANDROID_CONNECTED`
    there too.
+4. If the repository has more than one Android build, and the search to a
+   depth of 4 does not find the correct builds, declare the projects
+   (`bootstrap detect --add`), and give their names in the `projects` list of
+   `[tools.android]`.
 
 ## Migration
 

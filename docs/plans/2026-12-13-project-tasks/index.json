@@ -381,11 +381,11 @@
         "U12"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-13T13:32:21.179Z",
+      "ended": "2026-12-13T13:48:33.236Z",
       "commit": "",
-      "rounds": 0,
+      "rounds": 2,
       "id": "U13",
       "title": "Docs",
       "wave": 4,
@@ -445,8 +445,8 @@
     },
     {
       "id": "W4",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-13T13:32:21.137Z",
       "ended": ""
     },
     {
