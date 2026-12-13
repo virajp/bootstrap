@@ -118,7 +118,7 @@
       "status": "green",
       "started": "2026-12-13T08:36:21.195Z",
       "ended": "2026-12-13T08:43:03.738Z",
-      "commit": "",
+      "commit": "6882503",
       "rounds": 1,
       "id": "U3",
       "title": "The setup orchestrator",
@@ -421,9 +421,9 @@
   "waves": [
     {
       "id": "W1",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-13T08:36:21.112Z",
-      "ended": ""
+      "ended": "2026-12-13T08:45:50.558Z"
     },
     {
       "id": "W2",
