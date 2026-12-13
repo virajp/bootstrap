@@ -740,18 +740,22 @@ the module of the test (see "The test cache" below).
   from `--from origin/main` with `git:merge:main`; the gate_files cases run the
   working tree's `gate_files.py` in a scratch repository with `--debug`, also
   with a `]` right after `[` or `[!` and with a pattern that does not compile
-  (exit 2); the `run_gate` cases run `code:lint:60-bootstrap`; the gate_tool
-  cases run `helpers.gate_tool` with a found, an undeclared and a declared but
-  missing tool; the gitleaks cases run `code:sec:10-gitleaks --staged` with and
-  without a staged secret, and with `usage_debug` the log of a found secret
-  shows no part of it; the orchestrator case runs `code:lint` with `--all` and
-  files, and expects exit 2; the Python part cases run `own_tasks`,
-  `has_own_task` and the `--all` search with `.py` parts; the workspace helper
-  cases (`TestWorkspaceHelpers`) run `tool_projects` (two projects, none, an
-  unknown name, no `repo.toml`, `BOOTSTRAP_VALUES`, a bad list and a name two
-  times), `tracked_folders` (with `MISE_PROJECT_ROOT`, with `root` and outside
-  git) and `glob_members` (in the root and in a subfolder); the workspace reader
-  cases (`TestWorkspaceNode` for pnpm and aube, `TestWorkspacePython`,
+  (exit 2), and the intermixed case (`TestGateFilesIntermixed`) runs
+  `gate_files.py <gate> --debug <file> <file>` with the `python3` of PATH, so
+  `test:60-python` runs it on each Python minor, and expects exit 0 and both
+  files (`parse_intermixed_args` reads a flag between the gate and the files);
+  the `run_gate` cases run `code:lint:60-bootstrap`; the gate_tool cases run
+  `helpers.gate_tool` with a found, an undeclared and a declared but missing
+  tool; the gitleaks cases run `code:sec:10-gitleaks --staged` with and without
+  a staged secret, and with `usage_debug` the log of a found secret shows no
+  part of it; the orchestrator case runs `code:lint` with `--all` and files, and
+  expects exit 2; the Python part cases run `own_tasks`, `has_own_task` and the
+  `--all` search with `.py` parts; the workspace helper cases
+  (`TestWorkspaceHelpers`) run `tool_projects` (two projects, none, an unknown
+  name, no `repo.toml`, `BOOTSTRAP_VALUES`, a bad list and a name two times),
+  `tracked_folders` (with `MISE_PROJECT_ROOT`, with `root` and outside git) and
+  `glob_members` (in the root and in a subfolder); the workspace reader cases
+  (`TestWorkspaceNode` for pnpm and aube, `TestWorkspacePython`,
   `TestWorkspaceRust`, `TestWorkspaceFlutter` and `TestWorkspaceGo`) run each
   reader as a script in a scratch repository: the members of its manifest
   (with the `!` patterns of pnpm and aube, the `exclude` of uv and Cargo, a
