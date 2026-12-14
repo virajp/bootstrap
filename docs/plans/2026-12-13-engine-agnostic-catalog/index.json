@@ -100,14 +100,14 @@
         "U1"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-14T18:52:17.228Z",
+      "ended": "2026-12-14T18:53:42.815Z",
       "commit": "",
-      "rounds": 0,
+      "rounds": 1,
       "range": {
-        "from": "",
-        "to": ""
+        "from": "e9c5f1a",
+        "to": "e454749"
       }
     },
     {
@@ -164,9 +164,9 @@
     },
     {
       "id": "W2",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-14T18:52:17.296Z",
+      "ended": "2026-12-14T18:53:57.809Z"
     },
     {
       "id": "W3",

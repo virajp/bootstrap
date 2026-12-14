@@ -1,0 +1,18 @@
+# Security review: engine-agnostic-catalog (e9c5f1a..HEAD)
+
+No vulnerabilities found. No candidate reached the confidence threshold (8/10), so no false-positive filtering sub-tasks were needed.
+
+Scope reviewed: macos/tools/homebrew/scripts/inventory, macos/tools/mas/scripts/inventory, the [kinds] tables in macos/tools/{homebrew,mas,mise}/tools.toml, e2e/macostools/inventory_test.go.
+
+Trust boundary: the engine (`installedPackages`, cli/internal/core/packages.go:125) runs each inventory script with stdin built from catalog package keys of the user's own bootstrap clone and the user's macos.toml values, plus HOME from the environment. No network or third-party data reaches stdin.
+
+Candidates checked and dismissed:
+
+1. Command injection, homebrew inventory: stdin goes only to jq through a here-string; brew output goes to jq through `--arg` (quoted strings); the jq filter is a fixed literal; no eval or unquoted expansion of package names.
+2. Command injection, mas inventory: stdin is discarded (`cat > /dev/null`); `mas list` output is raw jq input (`-R -s`), and only the `^\s*[0-9]+` match reaches the output, so an app name never becomes a key.
+3. Temp file in mas inventory: `mktemp` (unique, mode 0600) with an EXIT trap; it only holds mas stderr for a grep. No symlink or race path.
+4. Binaries: brew and mas come from PATH (trusted environment); the jq fallback `mise x jq@latest` uses the user's own tool manager, an existing repo pattern.
+5. Output injection into the engine: a crafted formula or cask name (e.g. from a third-party tap) is emitted only as a jq-escaped JSON string; the engine uses it as a TUI package label, never as a path or command in this change.
+6. Path traversal: `cd "$HOME"` uses a trusted environment variable; no other paths are read or written.
+7. [kinds] tables: static display strings (kind, note, rank), no security effect.
+8. e2e/macostools/inventory_test.go: test-only file, out of scope.
