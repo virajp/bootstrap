@@ -105,3 +105,21 @@ Each later plan is an engine folder, a release by hand and a catalog folder:
 - Plan 8: the old forms as migrate scripts of the tools.
 - Plan 9: the formatter conventions.
 - Plan 10: the `code:check` group (B31).
+
+**Note 2026-12-13.** The engine-agnostic chain
+(`docs/plans/2026-12-13-engine-agnostic-engine` and
+`docs/plans/2026-12-13-engine-agnostic-catalog`) and the B21 plan change this
+list:
+
+- Plan 4 is done: the git check script holds the branch rules and the form of
+  the version file, `core_branch_candidates` of the `git` tool gives the core
+  branches of a new `repo.toml`, and the sync gives the tools no key of
+  `repo.toml` under an old name. The tool keys of `repo.toml` (T11) stay out.
+- Plan 5 is decided as a reversal: the pack name `base` stays in the engine
+  as a frame name. See
+  `docs/memory/decisions/2026-12-13-base-pack-frame-name.md`.
+- Plan 6 is done by the B21 plan `docs/plans/2026-12-13-project-tasks`, which
+  removes the Go reader of `cli/internal/projects/projects.go`.
+- Plan 7 is done in part: `mac detect` runs the inventory scripts of the
+  catalog, and the kinds of the Mac tools come from `[kinds]` tables. The
+  backup folder `dotfiles` stays out.

@@ -23,8 +23,9 @@ other than `base` reaches no values file.
 ## The packs files
 
 Each side has one file. It is not in a tool folder, so the sync does not copy
-it. The file must exist, and it must have at least `[pack.base]`. Else the sync
-stops with code 3: `base is not a bootstrap pack (named in <side>/packs.toml)`.
+it. The file must exist. Else the sync stops with code 3:
+`base is not a bootstrap pack (named in <side>/packs.toml)`. A file with no
+`[pack.base]` is no error: see [The `base` pack](#the-base-pack).
 
 | Side    | Packs file         | Tools            | Values file                    |
 | ------- | ------------------ | ---------------- | ------------------------------ |
@@ -132,11 +133,15 @@ only in `dev`. See
 
 ## The `base` pack
 
-`base` is a pack, not a tool. Each side must have it. Only `bootstrap` changes
-the tools of the `base` pack, in the packs file.
+`base` is a pack, not a tool. Its name is a frame name of the engine (see
+[cli.md](cli.md#the-engine-knows-features-not-tools)). Only `bootstrap`
+changes the tools of the `base` pack, in the packs file. A side with no pack
+`base` raises no error: the engine selects no pack automatically, the TUI
+shows no locked row, and no member can be required.
 
-- A new values file gets a table for each member of `base`: `migrate` adds
-  `base` as `add pack base` does. A later `migrate` does not add a removed
+- A new values file gets a table for each member of `base`, when the side has
+  the pack: `migrate` adds `base` as `add pack base` does. A later `migrate`
+  does not add a removed
   member
   again.
 - The required members of `base` are selected also without a table, and

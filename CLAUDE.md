@@ -99,14 +99,21 @@ All other knowledge of a tool is in the catalog, in the folder of that tool
 - The names of tools, apps, forges and agents, for example git, GitHub,
   1Password or Homebrew.
 - Their paths, sockets, commands, keys and values.
-- Task groups, ports, env names, branch names, pack names and tool history.
+- Task groups, ports, env names, branch names, package kinds, pack names and
+  tool history. The one exception is the frame pack name `base`: the engine
+  selects the required members of the pack `base`, and a side with no pack
+  `base` selects no pack automatically (see
+  `docs/memory/decisions/2026-12-13-base-pack-frame-name.md`).
 
 Before you change `cli/`, find a solution in the catalog. Change the engine
 only for a generic capability that names no tool and no domain, that each
 tool can use, and that the catalog cannot give. For example, a list of the
 SSH keys of a user is a detect script of the `git` tool that prints the keys;
-the engine only shows the lines of a detect. `TestEngineNamesNoTool` examines
-a part of this rule. See `docs/design/cli.md` ("The engine knows features, not
+the engine only shows the lines of a detect. `TestEngineNamesNoTool` and
+`TestEngineNamesNoGitValue` examine a part of this rule: the second fails a
+word that equals a value of the `git` tool (`core_branch_candidates`,
+`[defaults]`, `[choices]`) or a `[kinds]` prefix of a Mac tool. See
+`docs/design/cli.md` ("The engine knows features, not
 tools") and
 `docs/memory/decisions/2026-11-28-engine-names-no-domain-knowledge.md`.
 
@@ -144,11 +151,15 @@ files are for this repository only:
   reads and drives it through the JSON envelope of `--json`: see
   `docs/design/cli.md` ("The JSON contract").
   No Go
-  file of the engine names a tool: `TestEngineNamesNoTool` examines this rule.
+  file of the engine names a tool: `TestEngineNamesNoTool` examines this rule,
+  and `TestEngineNamesNoGitValue` examines the values of the `git` tool and
+  the `[kinds]` prefixes.
   The engine also names no other domain knowledge (task groups, ports, task
-  paths, env names, branch names, pack names, tool history): the tool config
-  owns it (see
-  `docs/memory/decisions/2026-11-28-engine-names-no-domain-knowledge.md`).
+  paths, env names, branch names, package kinds, pack names, tool history):
+  the tool config owns it (see
+  `docs/memory/decisions/2026-11-28-engine-names-no-domain-knowledge.md`). The
+  pack name `base` is a frame name of the engine (see
+  `docs/memory/decisions/2026-12-13-base-pack-frame-name.md`).
 - `docs/design/`: the contract of the sync, one place for each rule (see "Where
   the rules are"). `docs/plans/`: the vwf plan index.
 - `.config/mise/tasks/test/`: the parts of `test` of this repository: the
@@ -811,12 +822,16 @@ the module of the test (see "The test cache" below).
   of `mac add tool`, `mac remove tool` with a wrong pick of the values file,
   of a default and of the overrides file, and `mac detect --add` with no tool
   to add (a plain `detect` runs no derive script; the picks-only plan runs them
-  once and no sync). The override table case changes a string package to a
-  table with an `[overrides.mise]` leaf. The feature script cases run
-  `default-<feature>` with a warning, an error, an exit code, a restart (exit 4
-  wins) and a dry run (no script). The contribution render cases render a
-  contribution template with `.packages`, with and without an override of the
-  package. Each case has its own temporary `HOME`.
+  once and no sync). The detect cases run `mac detect` with the inventory
+  scripts of the fixture backends `fmlaback` and `appcmd` and the fake
+  commands `fmlalist` and `applist`: the offers and the auto-add of the
+  backend tool, a note when a fake command is missing, and code 2 for a script
+  that fails or prints no JSON object. The override table case changes a
+  string package to a table with an `[overrides.mise]` leaf. The feature
+  script cases run `default-<feature>` with a warning, an error, an exit code,
+  a restart (exit 4 wins) and a dry run (no script). The contribution render
+  cases render a contribution template with `.packages`, with and without an
+  override of the package. Each case has its own temporary `HOME`.
 - `e2e/macostools`: `bootstrap mac sync` with each tool of `macos/tools/` and a
   copy of `macos/examples/macos.toml`, in a temporary `HOME`. No `[files]`
   table gives `mode = "seed"` to a JSON, YAML or TOML target; the example
@@ -901,8 +916,9 @@ The tasks:
   tests compare a case with a golden file in `testdata/`; see
   `docs/design/cli.md` ("The files of `cli/`"). `TestEngineNamesNoTool`
   fails when a string literal of the engine code names a tool, outside its
-  allow list. The task runs the Go of the `go` tool, which this repository
-  selects.
+  allow list, and `TestEngineNamesNoGitValue` when it names a value of the
+  `git` tool or a `[kinds]` prefix. The task runs the Go of the `go` tool,
+  which this repository selects.
 - To run one package or one case: `mise x -- go test ./e2e/repo/detect/` or
   `mise x -- go test ./e2e/repo/detect/ -run 'TestDetect/detect_--yes'`.
 

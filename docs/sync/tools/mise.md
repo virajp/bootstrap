@@ -307,10 +307,10 @@ excludes into `dprint.jsonc`.
 
 The tool reads these keys of `.config/bootstrap/repo.toml`:
 
-| Key                | Use                                                                                                                   |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| `[worktree].files` | The gitignored files that `git:worktree:setup` copies into a new worktree, for example `[".config/mise.local.toml"]`. |
-| `[members.<name>]` | The members of `setup`, `setup:configs`, `git:worktree:setup` and `git:worktree:list`.                                |
+| Key                | Use                                                                                                                                                                  |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[worktree].files` | The gitignored files that `git:worktree:setup` copies into a new worktree, for example `[".config/mise.local.toml"]`. Its template reads `.worktree.files` directly. |
+| `[members.<name>]` | The members of `setup`, `setup:configs`, `git:worktree:setup` and `git:worktree:list`.                                                                               |
 
 No questions. The rules of the keys are in
 [`docs/design/bootstrap-config.md`](../../design/bootstrap-config.md).

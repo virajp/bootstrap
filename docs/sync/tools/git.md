@@ -13,6 +13,12 @@ it.
 | Default envs | dev               |
 | Seeds        | `.config/wt.toml` |
 
+The `tools.toml` of the tool declares `core_branch_candidates = ["main",
+"develop"]`: `bootstrap migrate` writes into a new `repo.toml` each of these
+branches that exists, locally or on `origin`, in this order, else the current
+branch. The engine names no branch. See
+[`docs/design/tools.md`](../../design/tools.md#the-task-keys).
+
 ## When the tool is relevant
 
 Always. The `base` pack adds this tool. Do not select it in the values file.
@@ -217,10 +223,10 @@ commit without its tag gets the tag on the next run. The full rules are in
 
 The sync runs these scripts from the clone, and never copies them.
 
-| Script           | Kind   | Use                                                                                                                                                                                                                                                                                                                                                                                         |
-| ---------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scripts/derive` | derive | It gives `branch_pair` (`core_branches` has `main` and `develop`), `has_main` and `has_develop` (`core_branches` has `main`, or `develop`) and `protected_branches` (each core branch whose `landing` is not `direct-commit`). It reads them with `bootstrap config get`. An engine before 4.0.0, with the old values file, gets them from the branches that exist, locally or on `origin`. |
-| `scripts/check`  | check  | A branch of `core_branches` that does not exist, locally or on `origin`, and is not the unborn branch that HEAD names, stops the sync with code 2. So does an engine that cannot answer `bootstrap config get`. The schema of the values examines the `[branches.*]` tables.                                                                                                                |
+| Script           | Kind   | Use                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ---------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/derive` | derive | It gives `branch_pair` (`core_branches` has `main` and `develop`), `has_main` and `has_develop` (`core_branches` has `main`, or `develop`) and `protected_branches` (each core branch whose `landing` is not `direct-commit`). It reads them with `bootstrap config get`. An engine before 4.0.0, with the old values file, gets them from the branches that exist, locally or on `origin`.                                                                                                                                                                                                                                                                                     |
+| `scripts/check`  | check  | Each of these stops the sync with code 2: a branch of `core_branches` that does not exist, locally or on `origin`, and is not the unborn branch that HEAD names; with `main` and `develop`, `landing = "direct-commit"` on `main` but not on `develop`; `default_branch = "main"` with `main` and `develop`, and no `merge_from` or `merge_never` in `[branches.main]`; a `version` of `[release.<project>.<kind>]` that is not `tag`, a `.json` file or a `Cargo.toml`. So does an engine that cannot answer `bootstrap config get`. It reads the keys with `bootstrap config get`. The schema of the values examines the rest of the `[branches.*]` and `[release.*]` tables. |
 
 The `no-commit-to-branch` hook gets one `--branch` pair for each branch of
 `protected_branches`. Without a protected branch, the sync removes the hook.
@@ -249,6 +255,7 @@ The tool reads these keys of `.config/bootstrap/repo.toml`:
 | Key                               | Use                                                                                                              |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `core_branches`                   | The core branches, in order. Each one must exist.                                                                |
+| `default_branch`                  | The base of each change. `main` with `develop` needs `merge_from` or `merge_never` in `[branches.main]`.         |
 | `[branches.<name>]` `landing`     | `pr`, `direct-merge` (the default) or `direct-commit`, which allows a direct commit. See "Step 2" of `index.md`. |
 | `[branches.<name>]` `merge_from`  | The only branches that merge into the branch.                                                                    |
 | `[branches.<name>]` `merge_never` | The branches that never merge into the branch.                                                                   |

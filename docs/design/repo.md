@@ -246,7 +246,11 @@ project, `.each.kind` the kind and `.each.value` the
 
 ## The branch model and the merge tasks
 
-The `git` tool holds the branch model. The engine has no branch rule.
+The `git` tool holds the branch model. The engine has no branch rule and
+names no branch: it examines only that each `[branches.<b>]`, the
+`default_branch` and the `branch` of a release are core branches. The core
+branches of a new `repo.toml` come from `core_branch_candidates` of `git`
+(see [tools.md](tools.md#the-task-keys)).
 
 - The derive script of `git` gives `branch_pair` (true when `core_branches` of
   `repo.toml` has both `main` and `develop`), `has_main` and `has_develop`
@@ -263,7 +267,13 @@ The `git` tool holds the branch model. The engine has no branch rule.
   old names have no alias.
 - The check script of `git` stops the sync when a branch of `core_branches`
   does not exist, locally or on `origin`, and is not the unborn branch that
-  HEAD names. A detached HEAD names no branch. Without an engine that answers
+  HEAD names. A detached HEAD names no branch. It also holds the two rules of
+  `main` and `develop` (see below), and the form of each version file of
+  `[release.<project>.<kind>]`: `tag`, a `.json` file or a `Cargo.toml`, not
+  a file whose name is only `.json` (see
+  [bootstrap-config.md](bootstrap-config.md)). It reads `core_branches`,
+  `default_branch`, `[branches.*]` and `[release.*]` with
+  `bootstrap config get`. Without an engine that answers
   `bootstrap config get`, for example one older than 4.0.0, it stops the sync
   with code 2.
 
@@ -339,14 +349,20 @@ and each command that reads the values stops with code 2 on these:
 
 - A `[branches.<b>]` table for a branch that is not in `core_branches`.
 - A `landing` that is not `pr`, `direct-merge` or `direct-commit`.
+
+The check script of `git` stops the sync with code 2 on these:
+
+- A branch of `core_branches` that does not exist, locally or on `origin`, and
+  is not the unborn branch that HEAD names: create the branch, or remove it
+  from `core_branches`.
 - With `main` and `develop`, `landing = "direct-commit"` for `main` but not for
   `develop`. A repository with both branches never lets a direct commit to
   `main` and refuses it on `develop`.
-
-The check script of `git` stops the sync when a branch of `core_branches` does
-not exist, locally or on `origin`, and is not the unborn branch that HEAD
-names: create the branch, or remove it from
-`core_branches`.
+- `default_branch = "main"` with `main` and `develop`, and no `merge_from` or
+  `merge_never` in `[branches.main]`: only `develop` merges into `main`, so a
+  branch from `main` cannot land.
+- A version file of `[release.<project>.<kind>]` that is not a `.json` file
+  or a `Cargo.toml`.
 
 ### The task `git:pull`
 

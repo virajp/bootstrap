@@ -14,11 +14,24 @@ See also: [packs.md](packs.md), [tools.md](tools.md), [mise.md](mise.md),
 
 The engine is the CLI `bootstrap`. Each tool describes itself in its
 `tools.toml`, with the optional folders `files/`, `tasks/` and `scripts/`. See
-[tools.md](tools.md). No Go file of the engine names a tool. The test
-`TestEngineNamesNoTool` of `internal/source` examines this rule: no string
-literal of the engine code names a tool folder, except the words of an exact
-allow list (the old forms in `internal/oldform`, the old Mac header in
-`internal/header`, the clone URL and some message words).
+[tools.md](tools.md). No Go file of the engine names a tool, a value of the
+`git` tool or a package kind. Two tests of `internal/source` examine this
+rule. They read each string literal of the engine code, and take each word in
+lower case, whole and also split on `-`:
+
+- `TestEngineNamesNoTool` fails a word that is the name of a tool folder of
+  `repo/tools/` or `macos/tools/`, in any case, except the frame tools `mise`,
+  `git` and `bash`, the English words `go` and `tree`, and the words of an
+  exact allow list (the clone URL and some message words).
+- `TestEngineNamesNoGitValue` fails a word that equals a value of the `git`
+  tool of a side (each string of `core_branch_candidates`, `[defaults]` and
+  `[choices]`), or a `[kinds]` prefix of a Mac tool without its `:`. The
+  common words `remote`, `folder` and `both` do not count. Its allow list
+  lets `main` in the Mac stage `main` and in the branch of the clone of
+  bootstrap. The test fails when it finds no value of the `git` tool.
+
+Both tests skip the two files of the old forms of a values file,
+`internal/oldform/oldform.go` and `internal/oldform/folder.go`.
 
 The engine knows only its frame:
 
@@ -29,13 +42,19 @@ The engine knows only its frame:
   `conf.d/` come from the mise keys of the catalog (see
   [tools.md](tools.md#the-mise-keys)). The engine has no fixed value for
   them.
-- git: the repository, the members, the clone and `bootstrap_commit`.
+- git: the repository, the members, the clone and `bootstrap_commit`. The
+  engine fetches the branch `main` of its own clone of bootstrap. It names no
+  branch of a consumer: the core branches of a new `repo.toml` come from
+  `core_branch_candidates` of the catalog (see [tools.md](tools.md)).
 - The values folder `.config/bootstrap/` (the Mac values file and its
   overrides file), its schema, the packs, the manifest, the header,
   the symlink rules, the stages and the exit codes.
+- The frame names: the pack `base`, whose required members each values file
+  selects (see [packs.md](packs.md); a side with no pack `base` selects no
+  pack automatically), and the Mac stages `init` and `main`.
 
-Each tool installs only through mise: `[mise.tools]`, and the `brew:` and
-`brew-cask:` entries of `[mise.bootstrap.packages]` on the Mac. bootstrap
+Each tool installs only through mise: `[mise.tools]`, and the entries of
+`[mise.bootstrap.packages]` on the Mac. bootstrap
 touches only the files of the tools that a values file selects. Each other
 file belongs to the user. Each sync handles only its own repository, never a
 submodule: each submodule runs its own sync.
@@ -351,11 +370,17 @@ Mac. It takes no tool or pack names: `add tool` and `add pack` select tools.
    the catalog of the clone (see [tools.md](tools.md#the-mise-keys)), also of a
    catalog that opens with a problem when one tool declares both `env_names`
    and `main_env`. Without `main_env`, `repo.toml` gets no `environments`
-   line. `core_branches` is the `main` and
-   `develop` that exist, else the current branch, born or unborn. With neither
-   and a detached `HEAD`, `migrate` stops with code 2 and the fix "check out a
-   branch, then run bootstrap migrate again". `tools.toml` gets a table for each
-   member of `base`, as `add pack base` does. A folder without one of the two
+   line. `core_branches` is each branch of `core_branch_candidates` of the
+   catalog (see [tools.md](tools.md#the-task-keys)) that exists locally or on
+   `origin`, in the order of the list, else the current branch, born or
+   unborn. With no clone, a catalog that opens with a problem, or no tool that
+   declares the key, it is the current branch. With none and a detached
+   `HEAD`, `migrate` stops with code 2,
+   `<root> has no branch of core_branch_candidates, and HEAD is not on a
+   branch` (with no candidates: `<root>: HEAD is not on a branch`), and the fix
+   "check out a branch, then run bootstrap migrate again". `tools.toml` gets a
+   table for each member of `base`, as `add pack base` does, when the side has
+   the pack `base`. A folder without one of the two
    files gets the missing file. A new Mac values file starts with a header
    comment and `format = 2`.
 2. An old `.config/bootstrap.toml` gets the migration of each old form, then
@@ -533,6 +558,14 @@ search and the help, and refuses each key that changes the change list
   with code 2, as it stops `sync`.
 - A quit by the user after the TUI opened exits 0, also after a failed sync:
   the TUI shows the failure. Each error before the TUI opens keeps its code.
+- On the Mac, the detail of a tool and its removed line show its kind: the
+  `kind` of the `[kinds."<prefix>"]` entry of the side that its package keys
+  match (see [tools.md](tools.md#the-kinds-table)), else `config only`. Under
+  a change that removes Mac tools, the review prints one line for each pair of
+  kind and `note` of the removed tools, `<tools> — <kind>: <note>`, from the
+  highest `rank` down, then in the order of the entries of the side. A kind
+  with no note and a `config only` tool get no line. The engine names no
+  kind: with no `[kinds]` entry, each Mac tool is `config only`.
 
 ### The questions
 
@@ -929,26 +962,30 @@ Projects, not written
 #### The package scan of `mac detect`
 
 `mac detect` runs no detect script. It lists the installed packages of the
-Mac, in `$HOME`:
+Mac with the inventory scripts of the catalog, and the installed mise tools
+itself. The engine names no package manager, no command and no prefix of a
+package key:
 
-| Kind of package | Command                                                     | Key                                          |
-| --------------- | ----------------------------------------------------------- | -------------------------------------------- |
-| Formula         | `brew leaves --installed-on-request`, `brew list --formula` | `brew:<name>` of `[mise.bootstrap.packages]` |
-| Cask            | `brew list --cask`                                          | `brew-cask:<name>`                           |
-| App Store app   | `mas list`                                                  | `mas:<id>`                                   |
-| mise tool       | `mise ls --global --installed --json`                       | `<name>` of `[mise.tools]`                   |
+| Source                                            | Key                                               |
+| ------------------------------------------------- | ------------------------------------------------- |
+| The `inventory` script of each Mac tool           | A key of `[mise.bootstrap.packages]`              |
+| `mise ls --global --installed --json`, in `$HOME` | `<name>` of `[mise.tools]` (mise is a frame tool) |
 
-- Without `brew` on `PATH`, the scan skips the formulae and the casks, with the
-  info line `brew is not installed, so Homebrew packages are not scanned`.
-  Without `mas`, it skips the apps the same way. A command that fails stops the
-  run.
-- brew prints a formula or a cask of a tap without the tap. Thus the scan
-  compares a `brew:` or `brew-cask:` key by the part after its last `/`:
-  `brew-cask:stablyai/orca/orca` matches the cask `orca`.
-- Each installed formula of `brew list --formula` can match a Mac tool. Only a
-  formula of `brew leaves --installed-on-request` can be an offer of a package
-  of no tool. Thus a dependency is never an offer. `brew leaves` also does not
-  list a formula of a tap that Homebrew does not trust.
+- The engine runs `scripts/inventory` of each Mac tool that has one, also of a
+  tool that is not selected (see
+  [The scripts of a tool](#the-scripts-of-a-tool)). Its input has the key
+  `packages`: each package key of `[mise.bootstrap.packages]` of all the Mac
+  tools, rendered as the scan below renders it, each once. Its output is one
+  JSON object `{"installed": [...], "present": [...], "notes": [...]}`.
+  `installed` are the keys that the user installed: each one can be an offer.
+  `present` are the other keys on the Mac, for example a dependency: they
+  match a Mac tool, but they are never an offer. Each line of `notes` is an
+  info line, for example that a package manager is not installed.
+- A key that two scripts report is listed once, and `installed` wins over
+  `present`. A script that fails, or that prints no such object, stops
+  `mac detect` with code 2. A failed `mise ls` stops the run.
+- The scan compares each key exactly: the inventory script gives each key in
+  the form of the catalog.
 - A key of `[mise.bootstrap.packages]` that holds `<% %>` is a template (see
   [mise.md](mise.md)). The scan renders it with the `[defaults]` of the tool,
   then once for each other value of each key of `[choices]` (see
@@ -972,8 +1009,9 @@ Mac, in `$HOME`:
 - An accepted key goes into `[mise.bootstrap.packages]` or `[mise.tools]` of
   `macos.toml`, with the version `latest`. See [mac.md](mac.md) for the own
   config of the values file.
-- An accepted `mas:` key also adds the tool that installs `brew:mas` or the
-  mise tool `mas`, when it is not selected: the own config has no `depends`.
+- An accepted key also adds the tool whose inventory script reported it as
+  installed (the first one in the order of the tools of the side), when it is
+  not selected: the own config has no `depends`.
 - Without `--add`, each offered key prints
   `✗ <key> is installed, but no Mac tool has it` with the fix
   `Add it to <table> of macos.toml, or run bootstrap mac detect --add`, and
@@ -1474,21 +1512,22 @@ that no tool declares has no command: see
 | `repo`  | `mise x -- which <formatter>` and `mise x -- bash -c <formatter command>`. See [The formatter](#the-formatter).                                  |
 | `repo`  | `describe`: `mise tasks ls --json --no-global --hidden` of the `mise` of `PATH`, in the repository. See [The JSON contract](#the-json-contract). |
 | `macos` | The first setup: `mise bootstrap --yes` of the `mise` of `PATH`, in `$HOME`.                                                                     |
-| `macos` | `mac detect`: `brew leaves`, `brew list`, `mas list` and `mise ls` of `PATH`, in `$HOME`. See [`detect`](#detect).                               |
+| `macos` | `mac detect`: `mise ls --global --installed --json` of `PATH`, in `$HOME`, and the `inventory` scripts of the tools. See [`detect`](#detect).    |
 
 ## The scripts of a tool
 
 A tool can have scripts in `scripts/` of its tool folder. The engine runs them
 from the clone, and never copies them.
 
-| Script               | When                                                                                                                            | Output                                                                                                                                                              |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `derive`             | Each sync and each plan, before the render.                                                                                     | One JSON object: the derived values of the tool. It can have a `mise` and a `mise_env` table, which merge into the mise config of the tool. See [mise.md](mise.md). |
-| `default-<feature>`  | Mac only: at the end of a sync that is not a dry run, after the `after` scripts, for the picked tool of each `{ from }` choice. | Nothing, or `{ "warnings": [...], "errors": [...], "restart": "<reason>" }`, each key optional. It never stops the sync. See [tools.md](tools.md#the-from-choices). |
-| `check`              | `sync` and `check`, before a write.                                                                                             | Exit 0. Or each line of stdout is a message, and the exit code is 2.                                                                                                |
-| `after`              | Mac only: at the end of a sync, and of a first setup.                                                                           | Nothing, or `{ "restart": "<reason>" }`, which asks for a new terminal (exit 4). See [mac.md](mac.md).                                                              |
-| `detect`             | Repo side, `detect`, and `check` for the projects of a tool.                                                                    | `{ "result": "match" \| "none" \| "mismatch", "evidence": [...], "message": "..." }`.                                                                               |
-| `migrate-<old tool>` | `replace tool <old tool> <this tool>` only.                                                                                     | Exit 0. It moves the repository from the old tool to this tool.                                                                                                     |
+| Script               | When                                                                                                                                                   | Output                                                                                                                                                                          |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `derive`             | Each sync and each plan, before the render.                                                                                                            | One JSON object: the derived values of the tool. It can have a `mise` and a `mise_env` table, which merge into the mise config of the tool. See [mise.md](mise.md).             |
+| `default-<feature>`  | Mac only: at the end of a sync that is not a dry run, after the `after` scripts, for the picked tool of each `{ from }` choice.                        | Nothing, or `{ "warnings": [...], "errors": [...], "restart": "<reason>" }`, each key optional. It never stops the sync. See [tools.md](tools.md#the-from-choices).             |
+| `check`              | `sync` and `check`, before a write.                                                                                                                    | Exit 0. Or each line of stdout is a message, and the exit code is 2.                                                                                                            |
+| `after`              | Mac only: at the end of a sync, and of a first setup.                                                                                                  | Nothing, or `{ "restart": "<reason>" }`, which asks for a new terminal (exit 4). See [mac.md](mac.md).                                                                          |
+| `detect`             | Repo side, `detect`, and `check` for the projects of a tool.                                                                                           | `{ "result": "match" \| "none" \| "mismatch", "evidence": [...], "message": "..." }`.                                                                                           |
+| `inventory`          | Mac only: `mac detect`, for each Mac tool that has one, also a tool that is not selected. The repo side refuses the file with `is for Mac tools only`. | `{ "installed": [...], "present": [...], "notes": [...] }`, each key optional, each a list of strings. See [The package scan of `mac detect`](#the-package-scan-of-mac-detect). |
+| `migrate-<old tool>` | `replace tool <old tool> <this tool>` only.                                                                                                            | Exit 0. It moves the repository from the old tool to this tool.                                                                                                                 |
 
 - The engine runs each script as `bash
   <clone>/<side>/tools/<tool>/scripts/<name>`,
@@ -1513,7 +1552,10 @@ from the clone, and never copies them.
 - `values` of a `derive` script is the values of levels 1 and 2. `values` of a
   `check` and an `after` script is the merged values of the tool. `values` of a
   `detect` script is the `[tools.<tool>]` table of `tools.toml`. A
-  `default-<feature>` script gets the input of an `after` script.
+  `default-<feature>` script gets the input of an `after` script. `values` of
+  an `inventory` script is the `[tools.<tool>]` table of `macos.toml`, else
+  `{}`, and its input also has `packages`: the package keys of
+  `[mise.bootstrap.packages]` of all the Mac tools.
 - The scripts of one kind run in parallel, at most `--jobs` at a time. The
   results come back in tool order, so the writes and the report stay in a fixed
   order.
@@ -1527,7 +1569,8 @@ from the clone, and never copies them.
 - A script cannot read the output of a script of another tool.
 - Evidence of a detect script is config files, never lock files. The script
   does the precise detection. The Mac side runs no detect script: `mac detect`
-  scans the installed packages. See [`detect`](#detect).
+  runs the `inventory` scripts and scans the installed packages. See
+  [`detect`](#detect).
 
 Any other file in `scripts/` stops the sync. See [tools.md](tools.md).
 
@@ -2246,10 +2289,10 @@ and 5. Code 4 is only for the Mac side: see
   and `mac`). An old form of the Mac values file (except for `mac migrate`): a
   file without `format = 2`, and a `[packs.*]` table. A `format` other than `3`
   in the values folder, or `2` on the Mac, is not valid.
-- A fresh `migrate` with no `main`, no `develop` and a detached `HEAD`, and a
-  migration of a repository with no `main` and no `develop`, or with a
-  `[tools.git.branch.<b>]` table of another branch or of a branch that does not
-  exist.
+- A fresh `migrate` with no branch of `core_branch_candidates` and a detached
+  `HEAD`, and a migration of a repository with no `main` and no `develop`, or
+  with a `[tools.git.branch.<b>]` table of another branch or of a branch that
+  does not exist.
 - A `config` key that is not valid: not a key path, a first segment other than
   `repo`, `tools` or `releases`, a key that the schema does not have, or on
   `set` and `unset` a `tools.*` key that is not `env`, `files.*`, a question,
@@ -2428,8 +2471,9 @@ and 5. Code 4 is only for the Mac side: see
 
 - A tool that is not in the clone, also a member of a pack that is not a tool
   folder or a pack, and a tool in a `depends`.
-- A packs file that is missing or has no `[pack.base]`:
-  `base is not a bootstrap pack (named in <side>/packs.toml)`.
+- A packs file that is missing:
+  `base is not a bootstrap pack (named in <side>/packs.toml)`. A packs file
+  with no `[pack.base]` is no error: the side selects no pack automatically.
 - A tool name of `add tool`, `remove tool`, `replace tool` or `questions`, or a
   pack name of `add pack`, that is not in the clone.
 - An old values file that names a pack that the frozen copy of the migration
