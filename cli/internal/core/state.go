@@ -223,6 +223,11 @@ func (s *State) Runner() scripts.Runner {
 // Input gives the JSON input of a script of <tool>: the [tools.<from>]
 // table of the values file as its values.
 func (s *State) Input(tool, from string) []byte {
+	return s.input(tool, from).JSON()
+}
+
+// input is the input of Input, before its JSON form.
+func (s *State) input(tool, from string) scripts.Input {
 	vals := source.NewObj()
 	if v, ok := s.Sel.User.Get(from).(*source.Obj); ok {
 		vals = v
@@ -233,7 +238,7 @@ func (s *State) Input(tool, from string) []byte {
 	} else {
 		in.Repo = s.repoInput()
 	}
-	return in.JSON()
+	return in
 }
 
 // repoInput gives the repo object of a script input: the root, the

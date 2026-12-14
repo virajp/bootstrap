@@ -28,7 +28,7 @@ func writeRepo(t *testing.T) (string, string, func(args ...string) (fail.Code, s
 	writeFile(t, filepath.Join(clone, "repo", "categories.toml"), catalogFile, 0o644)
 	writeFile(t, filepath.Join(clone, "repo", "packs.toml"), "[pack.base]\na = { required = true }\n", 0o644)
 	for tool, out := range map[string]string{
-		"a": `{"result":"match","evidence":["f"],"message":"m"}`,
+		"a": `{"result":"match","evidence":["f"],"message":"m","projects":["."]}`,
 		"c": `{"result":"match","evidence":["g"],"message":"n"}`,
 	} {
 		body := keys
@@ -284,9 +284,9 @@ func TestDetectJSON(t *testing.T) {
 	if err := json.Unmarshal(e.Data, &d); err != nil {
 		t.Fatalf("data %s: %v", e.Data, err)
 	}
-	// A repo with no project has the root as one project, named repo_name;
-	// a tool of the category core links to no project (D8, D9, D25).
-	if len(d.Projects) != 1 || d.Projects["x"]["folder"] != "." || d.Links == nil || len(d.Links) != 0 {
+	// The script of a reports the root: the root is a project, named
+	// repo_name, linked to a; c reports no project (D1, D5 3).
+	if len(d.Projects) != 1 || d.Projects["x"]["folder"] != "." || len(d.Links) != 1 || len(d.Links["a"]) != 1 || d.Links["a"][0] != "x" {
 		t.Errorf("projects %v, links %v", d.Projects, d.Links)
 	}
 	if code != fail.Other || e.Command != "detect" || len(d.Detected) != 2 || len(e.Errors) != 1 {

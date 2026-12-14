@@ -28,6 +28,13 @@ func TestInputJSON(t *testing.T) {
 	if got != want {
 		t.Errorf("repo input = %s, want %s", got, want)
 	}
+	// A detect script gets the candidate folders and the declared folders
+	// of its tool; an empty list is [] (D2, D20).
+	got = string(Input{Tool: "go", Repo: &Repo{Root: "/r", Name: "n"}, Folders: []string{".", "api"}, Declared: []string{}}.JSON())
+	want = `{"tool":"go","values":{},"repo":{"root":"/r","name":"n","members":[]},"folders":[".","api"],"declared":[]}`
+	if got != want {
+		t.Errorf("detect input = %s, want %s", got, want)
+	}
 	got = string(Input{Tool: "fish", Home: "/h"}.JSON())
 	if want = `{"tool":"fish","values":{},"home":"/h"}`; got != want {
 		t.Errorf("mac input = %s, want %s", got, want)
@@ -43,6 +50,7 @@ func TestRun(t *testing.T) {
 	writeScript(t, dir, "d", Check, "cat > /dev/null; echo 'oops' >&2; exit 3\n")
 	writeScript(t, dir, "e", After, "cat > /dev/null; echo '{\"restart\": \"a new shell\"}'\n")
 	writeScript(t, dir, "f", After, "cat > /dev/null\n")
+	writeScript(t, dir, "g", Detect, "cat; echo; echo \"$PWD\"\n")
 	r := Runner{ToolsDir: dir, Shown: "repo/tools", Root: root}
 	res := r.Run([]Job{
 		{Tool: "a", Name: Derive, Input: []byte(`{"tool":"a"}`)},
@@ -52,8 +60,9 @@ func TestRun(t *testing.T) {
 		{Tool: "d", Name: Check},
 		{Tool: "e", Name: After},
 		{Tool: "f", Name: After},
+		{Tool: "g", Name: Detect, Input: Input{Tool: "g", Repo: &Repo{Root: root}, Folders: []string{".", "api"}, Declared: []string{"api"}}.JSON()},
 	})
-	if len(res) != 7 || res[0].Tool != "a" || res[2].Ran {
+	if len(res) != 8 || res[0].Tool != "a" || res[2].Ran {
 		t.Fatalf("results = %+v", res)
 	}
 	o, probs := r.Derived(res[0])
@@ -79,6 +88,12 @@ func TestRun(t *testing.T) {
 	}
 	if reason, probs := r.Restart(res[6]); reason != "" || probs != nil {
 		t.Errorf("after f = %q, %v", reason, probs)
+	}
+	// A detect script runs one time, in the root, with the folders and the
+	// declared folders on stdin (D2, D20).
+	if out := strings.Split(strings.TrimSpace(string(res[7].Stdout)), "\n"); res[7].Code != 0 || len(out) != 2 ||
+		!strings.HasSuffix(out[0], `"folders":[".","api"],"declared":["api"]}`) || (out[1] != root && out[1] != realRoot) {
+		t.Errorf("detect g = %d %q", res[7].Code, res[7].Stdout)
 	}
 }
 

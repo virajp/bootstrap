@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/virajp/bootstrap/cli/internal/source"
@@ -64,21 +65,51 @@ func TestCleanFolder(t *testing.T) {
 	}
 }
 
-// TestInFolder: a match counts in a folder only with an evidence path in
-// that folder itself (D27).
-func TestInFolder(t *testing.T) {
-	if !InFolder([]string{"app/build.gradle", "go.mod"}) || !InFolder([]string{"./go.mod"}) || !InFolder([]string{".github/"}) {
-		t.Error("a path in the folder does not count")
-	}
-	if InFolder([]string{"app/build.gradle"}) || InFolder(nil) {
-		t.Error("a path below the folder counts")
-	}
-}
-
-// TestInside: the root holds no other project (D15).
+// TestInside: a folder is inside itself and its parents; the root holds no
+// other project.
 func TestInside(t *testing.T) {
 	if !Inside("apps/web/src", "apps/web") || !Inside("apps/web", "apps/web") || Inside("apps/webx", "apps/web") || Inside("apps", Root) {
 		t.Error("Inside")
+	}
+}
+
+// TestRefused: a detect script that reports a project gives match or
+// mismatch; a root_only tool reports none; each folder is clean, relative and
+// one of the folders of its input (D5 5).
+func TestRefused(t *testing.T) {
+	folders := map[string]bool{".": true, "api": true, "apps/web": true}
+	for _, ok := range []struct {
+		result   string
+		reported []string
+		rootOnly bool
+	}{
+		{"match", []string{".", "api", "apps/web"}, false},
+		{"mismatch", []string{"api"}, false},
+		{"none", nil, false},
+		{"none", []string{}, true},
+		{"match", nil, true},
+	} {
+		if why := Refused(ok.result, ok.reported, ok.rootOnly, folders); why != "" {
+			t.Errorf("Refused(%+v) = %q", ok, why)
+		}
+	}
+	for want, bad := range map[string]struct {
+		result   string
+		reported []string
+		rootOnly bool
+	}{
+		"printed the result none with the projects api":        {"none", []string{"api"}, false},
+		"but its tool is root_only":                            {"match", []string{"."}, true},
+		"the project folder '/abs', which is not a clean":      {"match", []string{"/abs"}, false},
+		"the project folder '../x', which is not a clean":      {"match", []string{"../x"}, false},
+		"the project folder 'apps/web/', which is not a clean": {"match", []string{"apps/web/"}, false},
+		"the project folder './api', which is not a clean":     {"match", []string{"./api"}, false},
+		"the project folder '', which is not a clean":          {"match", []string{""}, false},
+		"the project folder 'web', which is not one of the":    {"match", []string{"web"}, false},
+	} {
+		if why := Refused(bad.result, bad.reported, bad.rootOnly, folders); !strings.Contains(why, want) {
+			t.Errorf("Refused(%+v) = %q, want %q", bad, why, want)
+		}
 	}
 }
 
@@ -121,5 +152,11 @@ func TestListedAndLinks(t *testing.T) {
 	}
 	if got := Links(raw, "go"); !reflect.DeepEqual(got, []string{"api"}) || Links(raw, "node") != nil {
 		t.Errorf("links %v", got)
+	}
+	if got := Declared(raw, "go"); !reflect.DeepEqual(got, []string{"apps/api"}) {
+		t.Errorf("declared %v", got)
+	}
+	if got := Declared(raw, "node"); got == nil || len(got) != 0 {
+		t.Errorf("declared of no list %#v", got)
 	}
 }

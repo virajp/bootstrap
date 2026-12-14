@@ -36,20 +36,29 @@ func isDir(p string) bool {
 }
 
 // linkResult is the part of the result of a detect script that the check of
-// a link reads.
+// the projects reads.
 type linkResult struct {
 	Result   string   `json:"result"`
-	Evidence []string `json:"evidence"`
+	Projects []string `json:"projects"`
 }
 
-func (r linkResult) in() bool { return r.Result == "match" && projects.InFolder(r.Evidence) }
-
-// projectLinks examines each name of the projects list of each tool, with
-// the clone: its detect script still gives match in the folder of the
-// project, or, for a tool with a workspace reader, the reader still gives
-// the folder as a member of a workspace. A link that passes neither test is
-// a warning. A reader that fails is an error (code 2). A root_only tool, and
-// a project whose folder is not there, are skipped.
+// projectLinks runs the detect script of each selected tool that is not
+// root_only and that has a detect script and a projects list, one time, in
+// the root, with the candidate folders of the repo and the declared folders
+// of the tool. It gives two warnings:
+//
+//   - the link warning: a project of the list whose folder the script does
+//     not report, that is not a member of a workspace of the reader of the
+//     tool, and that is not the root of a workspace of a reader with a
+//     member that the script reports;
+//   - the uncovered warning: a folder that the script reports and that no
+//     run folder of the tool covers: a declared folder of the tool, or a
+//     workspace of a reader with that member whose root is a declared folder
+//     of the tool.
+//
+// A script that fails or that prints no valid result, and a reader that
+// fails, are an error (code 2). A project whose folder is not there gets no
+// link warning.
 func (s *state) projectLinks() fail.Code {
 	if s.idx == nil || s.vals == nil {
 		return fail.OK
@@ -63,83 +72,139 @@ func (s *state) projectLinks() fail.Code {
 		return fail.OK
 	}
 	r := s.runner()
-	type link struct{ tool, name, folder string }
-	var links []link
-	var jobs []scripts.Job
-	queued := map[string]bool{}
-	repo := s.repoInput()
-	queue := func(tool, dir string) {
-		if queued[tool+"\x00"+dir] {
-			return
-		}
-		queued[tool+"\x00"+dir] = true
-		vals, _ := s.vals.User.Get(tool).(*source.Obj)
-		in := scripts.Input{Tool: tool, Values: vals, Repo: repo}
-		jobs = append(jobs, scripts.Job{Tool: tool, Name: scripts.Detect, Input: in.JSON(), Dir: dir})
-	}
+	var run []string // The tools whose script runs.
 	for _, t := range tools.Keys() {
 		m := s.idx.Manifests[t]
-		if m == nil || m.RootOnly || !r.Has(t, scripts.Detect) {
+		if m == nil || m.RootOnly || !r.Has(t, scripts.Detect) || len(projects.Links(s.vals.Raw, t)) == 0 {
 			continue
 		}
+		run = append(run, t)
+	}
+	if len(run) == 0 {
+		return fail.OK
+	}
+	dirs, err := projects.Folders(s.root)
+	if err != nil {
+		dirs = map[string]bool{}
+	}
+	folders := projects.Candidates(dirs)
+	known := map[string]bool{}
+	for _, f := range folders {
+		known[f] = true
+	}
+	repo := s.repoInput()
+	var jobs []scripts.Job
+	for _, t := range run {
+		vals, _ := s.vals.User.Get(t).(*source.Obj)
+		in := scripts.Input{Tool: t, Values: vals, Repo: repo, Folders: folders, Declared: projects.Declared(s.vals.Raw, t)}
+		jobs = append(jobs, scripts.Job{Tool: t, Name: scripts.Detect, Input: in.JSON()})
+	}
+	got := map[string]linkResult{}
+	code := fail.OK
+	for _, res := range r.Run(jobs) {
+		var lr linkResult
+		if res.Code != 0 || json.Unmarshal(res.Stdout, &lr) != nil {
+			s.log(r.ShownPath(res.Tool, res.Name) + " gave no result - run bootstrap detect to see its error")
+			code = fail.Usage
+			continue
+		}
+		// run holds no root_only tool.
+		if why := projects.Refused(lr.Result, lr.Projects, false, known); why != "" {
+			s.log(r.ShownPath(res.Tool, res.Name) + " " + why)
+			code = fail.Usage
+			continue
+		}
+		got[res.Tool] = lr
+	}
+
+	// The links and the reported folders that the scripts alone do not pass
+	// need the workspace readers.
+	type link struct{ tool, name, folder string }
+	var links []link
+	need := false
+	for _, t := range run {
+		lr, ok := got[t]
+		if !ok {
+			continue
+		}
+		decl := projects.Declared(s.vals.Raw, t)
 		for _, n := range projects.Links(s.vals.Raw, t) {
 			f, ok := folderOf[n]
 			if !ok || !isDir(s.root+"/"+f) {
 				continue
 			}
 			links = append(links, link{t, n, f})
-			queue(t, f)
+			if !slices.Contains(lr.Projects, f) {
+				need = true
+			}
+		}
+		for _, f := range lr.Projects {
+			if !slices.Contains(decl, f) {
+				need = true
+			}
 		}
 	}
-	if len(links) == 0 {
-		return fail.OK
-	}
-	got := map[string]linkResult{}
-	code := fail.OK
-	for i, res := range r.Run(jobs) {
-		dir := jobs[i].Dir
-		var lr linkResult
-		if res.Code != 0 || json.Unmarshal(res.Stdout, &lr) != nil {
-			s.log(r.ShownPath(res.Tool, res.Name) + " in " + dir + " gave no result - run bootstrap detect to see its error")
-			code = fail.Usage
-			continue
+	ws := map[string][]projects.Workspace{}
+	if need {
+		var readers []string
+		for _, t := range tools.Keys() {
+			if _, _, ok := s.idx.WorkspaceReader(t); ok {
+				readers = append(readers, t)
+			}
 		}
-		got[res.Tool+"\x00"+dir] = lr
+		if len(readers) > 0 {
+			var msgs []string
+			ws, msgs = s.workspaces(readers)
+			if len(msgs) > 0 {
+				for _, m := range msgs {
+					s.log(m)
+				}
+				return fail.Usage // A reader failed: the error says so.
+			}
+		}
 	}
-	// The links that their detect script does not pass, of a tool with a
-	// workspace reader, pass when that reader gives the folder as a member.
-	var readTools []string
+	var all []projects.Workspace
+	for _, t := range tools.Keys() {
+		all = append(all, ws[t]...)
+	}
+	// rootOf tells if <f> is the root of a workspace with a member in
+	// <reported>.
+	rootOf := func(f string, reported []string) bool {
+		for _, w := range all {
+			if w.Root == f && slices.ContainsFunc(w.Members, func(m string) bool { return slices.Contains(reported, m) }) {
+				return true
+			}
+		}
+		return false
+	}
 	for _, l := range links {
-		if got[l.tool+"\x00"+l.folder].in() || slices.Contains(readTools, l.tool) {
+		reported := got[l.tool].Projects
+		if slices.Contains(reported, l.folder) || slices.Contains(projects.MembersOf(ws[l.tool]), l.folder) || rootOf(l.folder, reported) {
 			continue
 		}
-		if _, _, ok := s.idx.WorkspaceReader(l.tool); ok {
-			readTools = append(readTools, l.tool)
-		}
+		s.r.Warn("[tools." + l.tool + "].projects in " + s.showTools + " lists " + l.name + ", but the detect script of " + l.tool + " gives no match in " + l.folder + " - remove " + l.name + " from the list, or run bootstrap detect")
 	}
-	members := map[string][]string{}
-	read := map[string]bool{} // The tools whose reader gave a result.
-	if len(readTools) > 0 {
-		ws, msgs := s.workspaces(readTools)
-		for _, m := range msgs {
-			s.log(m)
-			code = fail.Usage
-		}
-		for t, w := range ws {
-			members[t] = projects.MembersOf(w)
-			read[t] = true
-		}
-	}
-	for _, l := range links {
-		if got[l.tool+"\x00"+l.folder].in() {
-			continue
-		}
-		if slices.Contains(readTools, l.tool) && !read[l.tool] {
-			continue // Its reader failed: the error says so.
-		}
-		ok := slices.Contains(members[l.tool], l.folder)
+	for _, t := range run {
+		lr, ok := got[t]
 		if !ok {
-			s.r.Warn("[tools." + l.tool + "].projects in " + s.showTools + " lists " + l.name + ", but the detect script of " + l.tool + " gives no match in " + l.folder + " - remove " + l.name + " from the list, or run bootstrap detect")
+			continue
+		}
+		decl := projects.Declared(s.vals.Raw, t)
+		for _, f := range lr.Projects {
+			covered := slices.Contains(decl, f)
+			for _, w := range all {
+				if !covered && slices.Contains(decl, w.Root) && slices.Contains(w.Members, f) {
+					covered = true
+				}
+			}
+			if covered {
+				continue
+			}
+			shown := f
+			if f == projects.Root {
+				shown = "the root"
+			}
+			s.r.Warn("the detect script of " + t + " reports the project folder " + shown + ", but no project of [tools." + t + "].projects in " + s.showTools + " covers it - run bootstrap detect --add")
 		}
 	}
 	return code

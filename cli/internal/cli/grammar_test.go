@@ -122,7 +122,7 @@ func detectRepo(t *testing.T) (string, string, func(args ...string) (fail.Code, 
 	writeFile(t, filepath.Join(clone, "repo", "categories.toml"), catalogFile, 0o644)
 	writeFile(t, filepath.Join(clone, "repo", "packs.toml"), "[pack.base]\na = { required = true }\n", 0o644)
 	for tool, out := range map[string]string{
-		"a": `{"result":"match","evidence":["f"],"message":"m"}`,
+		"a": `{"result":"match","evidence":["f"],"message":"m","projects":["."]}`,
 		"c": `{"result":"match","evidence":["g"],"message":"n"}`,
 	} {
 		body := keys

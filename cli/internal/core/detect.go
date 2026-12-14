@@ -18,6 +18,9 @@ type Detected struct {
 	Result   string   `json:"result"`
 	Evidence []string `json:"evidence"`
 	Message  string   `json:"message"`
+	// Projects are the folders that the detect script reports as projects
+	// of its tool, relative to the root ("." is the root).
+	Projects []string `json:"projects"`
 }
 
 // Proposal is a tool that matches and is not selected. A tool that is not
@@ -64,14 +67,11 @@ type Detection struct {
 	// reporter is the tool whose inventory script reported each installed
 	// package key (Mac side).
 	reporter map[Package]string
-	// folder holds the result of each tool in each project folder that the
-	// project pass ran, by folder.
-	folder map[string]map[string]Detected
-	// rootFound is Found before the project pass: the results at the root.
-	rootFound map[string]Detected
-	// members are the member folders of the workspaces of the reader of
-	// each tool that has one.
-	members map[string][]string
+	// folders are the candidate folders of the repo that each detect script
+	// and each workspace reader gets, the root first (repo side).
+	folders []string
+	// ws are the workspaces that the reader of each tool gives.
+	ws map[string][]projects.Workspace
 }
 
 // Link is the project names to add to the projects list of a tool.
@@ -108,13 +108,9 @@ func DetectState(st *State) (*Detection, error) {
 		if err := d.detectScripts(); err != nil || d.NoScripts {
 			return d, err
 		}
-		if err := d.detectProjects(); err != nil {
-			return d, err
-		}
 	}
 
-	// The evidence of the selected tools that match, at the root and in the
-	// project folders.
+	// The evidence of the selected tools that match.
 	selEvidence := map[string]string{}
 	for _, t := range d.Tools {
 		if !st.Selected(t) {
@@ -124,9 +120,6 @@ func DetectState(st *State) (*Detection, error) {
 			for _, e := range f.Evidence {
 				selEvidence[e] = t
 			}
-		}
-		for _, e := range d.folderEvidence(t) {
-			selEvidence[e] = t
 		}
 	}
 	var mismatch []error
@@ -157,13 +150,17 @@ func DetectState(st *State) (*Detection, error) {
 	}
 	d.Mismatch = join(mismatch)
 	if !sd.Mac {
+		if err := d.detectProjects(); err != nil {
+			return d, err
+		}
 		d.links()
 	}
 	return d, nil
 }
 
-// detectScripts runs the detect script of each tool that has one, and keeps
-// the tools and their results.
+// detectScripts runs the detect script of each tool that has one, one time,
+// in the root, with the candidate folders of the repo and the declared
+// folders of the tool, and keeps the tools and their results.
 func (d *Detection) detectScripts() error {
 	r := d.Runner()
 	for t := range d.Sel.Idx.Manifests {
@@ -176,14 +173,27 @@ func (d *Detection) detectScripts() error {
 		d.NoScripts = true
 		return nil
 	}
+	dirs, err := projects.Folders(d.Root)
+	if err != nil {
+		d.Warnings = append(d.Warnings, "cannot list the folders of the repository with git: "+err.Error())
+		dirs = map[string]bool{}
+	}
+	d.folders = projects.Candidates(dirs)
+	known := map[string]bool{}
+	for _, f := range d.folders {
+		known[f] = true
+	}
 	var jobs []scripts.Job
 	for _, t := range d.Tools {
-		jobs = append(jobs, scripts.Job{Tool: t, Name: scripts.Detect, Input: d.Input(t, t)})
+		in := d.input(t, t)
+		in.Folders, in.Declared = d.folders, projects.Declared(d.Raw, t)
+		jobs = append(jobs, scripts.Job{Tool: t, Name: scripts.Detect, Input: in.JSON()})
 	}
 	d.Found = map[string]Detected{}
 	var errs []error
 	for _, res := range r.Run(jobs) {
-		f, err := Result(r, res, "")
+		m := d.Manifest(res.Tool)
+		f, err := Result(r, res, m != nil && m.RootOnly, known)
 		if err != nil {
 			errs = append(errs, err)
 			continue
@@ -194,13 +204,11 @@ func (d *Detection) detectScripts() error {
 }
 
 // Result reads the result of the detect script of <res>, which ran in the
-// folder <dir> of the runner <r> ("" or . is the root). A script that
-// failed, or that printed no valid result, gives a problem with code 2.
-func Result(r scripts.Runner, res scripts.Result, dir string) (Detected, error) {
+// root with the candidate folders <folders>; <rootOnly> tells if its tool is
+// root_only. A script that failed, or that printed no valid result, gives a
+// problem with code 2: see projects.Refused for the projects list.
+func Result(r scripts.Runner, res scripts.Result, rootOnly bool, folders map[string]bool) (Detected, error) {
 	shown := r.ShownPath(res.Tool, res.Name)
-	if dir != "" && dir != "." {
-		shown += " in " + dir
-	}
 	var f Detected
 	if res.Code != 0 {
 		var errs []error
@@ -219,6 +227,9 @@ func Result(r scripts.Runner, res scripts.Result, dir string) (Detected, error) 
 	case "match", "none", "mismatch":
 	default:
 		return f, problem(fail.Usage, fmt.Sprintf("%s printed the result '%s'", shown, f.Result), "the results are match, none and mismatch")
+	}
+	if why := projects.Refused(f.Result, f.Projects, rootOnly, folders); why != "" {
+		return f, problem(fail.Usage, shown+" "+why, "")
 	}
 	return f, nil
 }

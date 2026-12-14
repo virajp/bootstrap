@@ -7,7 +7,8 @@
 // for each folder of a Run, in the target root, with one JSON object on
 // stdin. The jobs run in parallel, and the
 // results come back in the order of the jobs. A job can run in a folder
-// below the root (Job.Dir): detect runs there in each project folder.
+// below the root (Job.Dir); detect runs one time, in the root, with the
+// candidate folders of the repo in its input.
 // Contract: docs/design/cli.md ("The scripts of a tool").
 package scripts
 
@@ -62,9 +63,12 @@ type Input struct {
 	Values *source.Obj
 	Repo   *Repo
 	Home   string
-	// Folders are the candidate folders of a workspace reader; nil leaves
-	// the key out.
+	// Folders are the candidate folders of a workspace reader and of a
+	// detect script; nil leaves the key out.
 	Folders []string
+	// Declared are the folders of the declared projects of the tool, for a
+	// detect script; nil leaves the key out.
+	Declared []string
 	// Packages are the package keys of an inventory script; nil leaves the
 	// key out.
 	Packages []string
@@ -93,6 +97,10 @@ func (in Input) JSON() []byte {
 	if in.Folders != nil {
 		f, _ := json.Marshal(in.Folders)
 		b.WriteString(`,"folders":` + string(f))
+	}
+	if in.Declared != nil {
+		f, _ := json.Marshal(in.Declared)
+		b.WriteString(`,"declared":` + string(f))
 	}
 	if in.Packages != nil {
 		p, _ := json.Marshal(in.Packages)
