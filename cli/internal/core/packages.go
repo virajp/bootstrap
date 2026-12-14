@@ -1,8 +1,9 @@
 package core
 
 // The package scan of `bootstrap mac detect`. The Mac side runs no detect
-// script. It lists the installed packages of the Mac and maps each one to the
-// Mac tool that ships it, through the keys of [mise.bootstrap.packages] and
+// script. It runs the inventory script of each Mac tool that has one, lists
+// the installed global mise tools, and maps each package to the Mac tool
+// that ships it, through the keys of [mise.bootstrap.packages] and
 // [mise.tools] of each tools.toml. See docs/design/cli.md ("detect").
 
 import (
@@ -15,6 +16,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/virajp/bootstrap/cli/internal/scripts"
 	"github.com/virajp/bootstrap/cli/internal/source"
 	"github.com/virajp/bootstrap/cli/internal/tmpl"
 )
@@ -45,30 +47,6 @@ func (p Package) expr() string {
 	return ".mise.bootstrap.packages[" + q(p.Key) + "] = \"latest\""
 }
 
-// The prefixes of the keys of [mise.bootstrap.packages] that the scan lists.
-const (
-	prefixFormula = "brew:"
-	prefixCask    = "brew-cask:"
-	prefixApp     = "mas:"
-)
-
-// match gives the form of <p> that the scan compares. brew prints a formula
-// or a cask of a tap without its tap, so a brew: or brew-cask: key keeps only
-// the part after its last "/".
-func (p Package) match() Package {
-	if p.Kind == kindPackage {
-		for _, pre := range []string{prefixFormula, prefixCask} {
-			if name, ok := strings.CutPrefix(p.Key, pre); ok {
-				return Package{p.Kind, pre + name[strings.LastIndex(name, "/")+1:]}
-			}
-		}
-	}
-	return p
-}
-
-// The command of the App Store apps. The mas: entries of mise need it.
-const appStoreCommand = "mas"
-
 // packageKeys gives the keys of the [mise.bootstrap.packages] and the
 // [mise.tools] tables of a tools.toml or of the values file.
 func packageKeys(raw *source.Obj) []Package {
@@ -90,30 +68,6 @@ func packageKeys(raw *source.Obj) []Package {
 		}
 	}
 	return out
-}
-
-// parseLines gives the words of the lines of <out>, each with <prefix>.
-func parseLines(out, prefix string) []string {
-	var keys []string
-	for _, l := range strings.Split(out, "\n") {
-		if l = strings.TrimSpace(l); l != "" {
-			keys = append(keys, prefix+l)
-		}
-	}
-	return keys
-}
-
-// parseAppStore gives the mas: keys of the output of `mas list`. Each line
-// starts with the ID of the app.
-func parseAppStore(out string) []string {
-	var keys []string
-	for _, l := range strings.Split(out, "\n") {
-		f := strings.Fields(l)
-		if len(f) > 0 && strings.Trim(f[0], "0123456789") == "" {
-			keys = append(keys, prefixApp+f[0])
-		}
-	}
-	return keys
 }
 
 // parseMiseTools gives the tool names of the output of
@@ -148,57 +102,94 @@ func run(dir, name string, args ...string) ([]byte, error) {
 	return out, nil
 }
 
-// installedPackages lists the installed packages of the Mac, in the folder
-// <home>. A package manager that is not installed is skipped, with a note.
-// <deps> are the other installed formulae: a dependency, or a formula of a
-// tap that brew does not trust. They match a Mac tool, but they are never an
-// offer.
-func installedPackages(home string) (out, deps []Package, notes []string, err error) {
-	add := func(kind string, keys []string) {
-		for _, k := range keys {
-			out = append(out, Package{kind, k})
+// inventory is the result of the inventory scripts and of the mise tools
+// of the Mac.
+type inventory struct {
+	// installed are the package keys that the user installed, and the
+	// installed global mise tools: each one can be an offer.
+	installed []Package
+	// present are the other package keys on the machine: they match a Mac
+	// tool, but they are never an offer.
+	present []Package
+	// reporter is the tool whose inventory script reported each key of
+	// installed: the first one in the order of the tools of the side.
+	reporter map[Package]string
+	notes    []string
+}
+
+// installedPackages runs the inventory script of each Mac tool of <s> that
+// has one, also of a tool that is not selected, in the folder of the
+// runner, and lists the installed global mise tools. A key that two scripts
+// report is listed once, and installed wins over present. A script that
+// fails, or that prints no valid result, gives a problem with code 2.
+func installedPackages(s *State) (inventory, error) {
+	inv := inventory{reporter: map[Package]string{}}
+	pkgs := []string{}
+	seenKey := map[string]bool{}
+	for _, t := range s.Sel.Idx.Names {
+		for _, k := range toolKeys(s.Manifest(t).Raw, s.Home()) {
+			if k.Kind == kindPackage && !seenKey[k.Key] {
+				seenKey[k.Key] = true
+				pkgs = append(pkgs, k.Key)
+			}
 		}
 	}
-	if _, err := exec.LookPath("brew"); err != nil {
-		notes = append(notes, "brew is not installed, so Homebrew packages are not scanned")
-	} else {
-		f, err := run(home, "brew", "leaves", "--installed-on-request")
-		if err != nil {
-			return nil, nil, notes, err
+	r := s.Runner()
+	var jobs []scripts.Job
+	for _, t := range s.Sel.Idx.Names {
+		if !r.Has(t, scripts.Inventory) {
+			continue
 		}
-		add(kindPackage, parseLines(string(f), prefixFormula))
-		all, err := run(home, "brew", "list", "--formula")
-		if err != nil {
-			return nil, nil, notes, err
+		vals := source.NewObj()
+		if v, ok := s.Sel.User.Get(t).(*source.Obj); ok {
+			vals = v
 		}
-		for _, k := range parseLines(string(all), prefixFormula) {
-			deps = append(deps, Package{kindPackage, k})
-		}
-		c, err := run(home, "brew", "list", "--cask")
-		if err != nil {
-			return nil, nil, notes, err
-		}
-		add(kindPackage, parseLines(string(c), prefixCask))
+		in := scripts.Input{Tool: t, Values: vals, Home: os.Getenv("HOME"), Packages: pkgs}
+		jobs = append(jobs, scripts.Job{Tool: t, Name: scripts.Inventory, Input: in.JSON()})
 	}
-	if _, err := exec.LookPath(appStoreCommand); err != nil {
-		notes = append(notes, appStoreCommand+" is not installed, so App Store apps are not scanned")
-	} else {
-		m, err := run(home, appStoreCommand, "list")
-		if err != nil {
-			return nil, nil, notes, err
+	var errs []error
+	var present []string
+	for _, res := range r.Run(jobs) {
+		l, probs := r.Listing(res)
+		for _, p := range probs {
+			errs = append(errs, problem(p.Code, p.Msg, ""))
 		}
-		add(kindPackage, parseAppStore(string(m)))
+		if probs != nil {
+			continue
+		}
+		inv.notes = append(inv.notes, l.Notes...)
+		for _, k := range l.Installed {
+			p := Package{kindPackage, k}
+			if _, ok := inv.reporter[p]; !ok {
+				inv.reporter[p] = res.Tool
+				inv.installed = append(inv.installed, p)
+			}
+		}
+		present = append(present, l.Present...)
 	}
-	j, err := run(home, "mise", "ls", "--global", "--installed", "--json")
+	if err := join(errs); err != nil {
+		return inv, err
+	}
+	seen := map[Package]bool{}
+	for _, k := range present {
+		p := Package{kindPackage, k}
+		if _, ok := inv.reporter[p]; !ok && !seen[p] {
+			seen[p] = true
+			inv.present = append(inv.present, p)
+		}
+	}
+	j, err := run(s.Home(), "mise", "ls", "--global", "--installed", "--json")
 	if err != nil {
-		return nil, nil, notes, err
+		return inv, err
 	}
 	names, err := parseMiseTools(j)
 	if err != nil {
-		return nil, nil, notes, fmt.Errorf("mise ls --global --installed --json did not print a JSON object: %w", err)
+		return inv, fmt.Errorf("mise ls --global --installed --json did not print a JSON object: %w", err)
 	}
-	add(kindTool, names)
-	return out, deps, notes, nil
+	for _, n := range names {
+		inv.installed = append(inv.installed, Package{kindTool, n})
+	}
+	return inv, nil
 }
 
 // macScan is the result of the package scan.
@@ -315,7 +306,7 @@ func renderKey(key string, cfg map[string]any, home string) (string, bool) {
 func installedChoice(keys []choiceKey, have map[Package]bool) (Choice, bool) {
 	var first *Choice
 	for _, k := range keys {
-		if !have[k.match()] {
+		if !have[k.Package] {
 			continue
 		}
 		if k.def {
@@ -332,9 +323,10 @@ func installedChoice(keys []choiceKey, have map[Package]bool) (Choice, bool) {
 	return *first, true
 }
 
-// scanMac maps the installed packages <inst> and <deps> to the Mac tools of
-// <s>. Only <inst> gives the offers of the packages of no tool.
-func scanMac(s *State, inst, deps []Package) macScan {
+// scanMac maps the installed and present packages of <inv> to the Mac
+// tools of <s>. Only the installed packages give the offers of the
+// packages of no tool.
+func scanMac(s *State, inv inventory) macScan {
 	r := macScan{found: map[string]Detected{}, owner: map[Package]string{}, choice: map[string]Choice{}}
 	keys := map[string][]Package{}
 	rendered := map[string][]choiceKey{}
@@ -345,23 +337,22 @@ func scanMac(s *State, inst, deps []Package) macScan {
 			for _, k := range ks {
 				keys[t] = append(keys[t], k.Package)
 				r.owner[k.Package] = t
-				r.owner[k.match()] = t
 			}
 		}
 	}
 	sort.Strings(r.tools)
 	own := map[Package]bool{}
 	for _, k := range packageKeys(s.Raw) {
-		own[k.match()] = true
+		own[k] = true
 	}
 	have := map[Package]bool{}
-	for _, p := range append(append([]Package(nil), inst...), deps...) {
-		have[p.match()] = true
+	for _, p := range append(append([]Package(nil), inv.installed...), inv.present...) {
+		have[p] = true
 	}
 	for _, t := range r.tools {
 		var ev []string
 		for _, k := range keys[t] {
-			if have[k.match()] {
+			if have[k] {
 				ev = append(ev, k.Key)
 			}
 		}
@@ -376,55 +367,57 @@ func scanMac(s *State, inst, deps []Package) macScan {
 		}
 	}
 	seen := map[Package]bool{}
-	for _, p := range inst {
-		m := p.match()
-		if _, ok := r.owner[m]; ok || own[m] || seen[m] {
+	for _, p := range inv.installed {
+		if _, ok := r.owner[p]; ok || own[p] || seen[p] {
 			continue
 		}
-		seen[m] = true
+		seen[p] = true
 		r.unknown = append(r.unknown, p)
 	}
 	sort.Slice(r.unknown, func(i, j int) bool { return r.unknown[i].Key < r.unknown[j].Key })
 	return r
 }
 
-// appStoreTool gives the tool that installs the command of the App Store
-// apps, or "".
-func (r macScan) appStoreTool() string {
-	for _, p := range []Package{{kindPackage, prefixFormula + appStoreCommand}, {kindTool, appStoreCommand}} {
-		if t, ok := r.owner[p]; ok {
-			return t
-		}
-	}
-	return ""
+// AppKind is the kind of a Mac tool: the [kinds] entry of the side that its
+// package keys match.
+type AppKind struct {
+	// ConfigOnly: no package key of the tool matches a kind. The other
+	// fields are then empty.
+	ConfigOnly bool
+	Label      string // The text of the kind.
+	Note       string // The line for a removed tool; empty for none.
+	Rank       int64
+	// Order is the place of the entry in the kinds of the side: in the
+	// order of the tools of the side, then of the file.
+	Order int
 }
 
-// IsApp tells if <p> is an App Store app: a mas: key of
-// [mise.bootstrap.packages].
-func (p Package) IsApp() bool {
-	return p.Kind == kindPackage && strings.HasPrefix(p.Key, prefixApp)
-}
-
-// AppKind is the kind of a Mac tool: what its packages install.
-type AppKind int
-
-// The kinds of a Mac tool.
-const (
-	ConfigOnly  AppKind = iota // No package.
-	TerminalApp                // A brew: key, or a key of [mise.tools].
-	DesktopApp                 // A brew-cask: or a mas: key; also a tool with both kinds.
-)
-
-// KindOf gives the kind of the Mac tool of the tools.toml <raw>.
-func KindOf(raw *source.Obj) AppKind {
-	k := ConfigOnly
-	for _, p := range packageKeys(raw) {
-		switch {
-		case p.Kind == kindTool, strings.HasPrefix(p.Key, prefixFormula):
-			k = TerminalApp
-		case strings.HasPrefix(p.Key, prefixCask), strings.HasPrefix(p.Key, prefixApp):
-			return DesktopApp
+// KindOf gives the kind of the Mac tool <tool> of <s>. A [kinds] entry
+// matches each package key of the tool that starts with its prefix, as
+// toolKeys renders it with [defaults]; the entry MiseToolsKind matches each
+// key of [mise.tools]. Of two kinds, the higher rank wins; a tie takes the
+// first entry of the side.
+func KindOf(s *State, tool string) AppKind {
+	out := AppKind{ConfigOnly: true}
+	m := s.Manifest(tool)
+	if m == nil {
+		return out
+	}
+	kinds := s.Sel.Idx.Kinds()
+	for _, k := range toolKeys(m.Raw, s.Home()) {
+		if !k.def {
+			continue
+		}
+		for i, e := range kinds {
+			hit := e.Prefix == source.MiseToolsKind
+			if k.Kind == kindPackage {
+				hit = !hit && strings.HasPrefix(k.Key, e.Prefix)
+			}
+			if !hit || (!out.ConfigOnly && (e.Rank < out.Rank || e.Rank == out.Rank && i >= out.Order)) {
+				continue
+			}
+			out = AppKind{Label: e.Label, Note: e.Note, Rank: e.Rank, Order: i}
 		}
 	}
-	return k
+	return out
 }

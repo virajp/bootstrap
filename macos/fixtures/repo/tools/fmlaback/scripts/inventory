@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# The inventory script of the fixture formula backend: the formulae and the
+# casks of the fake command fmlalist (fmlalist leaves, all and casks). A name
+# matches the package key whose last / part is the name, as a formula of a
+# tap does; else the key is <prefix><name>.
+set -euo pipefail
+input=$(cat)
+if ! command -v fmlalist > /dev/null; then
+  echo '{"notes": ["fmlalist is not installed, so the formulae and casks are not scanned"]}'
+  exit 0
+fi
+leaves=$(fmlalist leaves)
+all=$(fmlalist all)
+casks=$(fmlalist casks)
+pkgs=$(jq -c '.packages' <<< "$input")
+# keys <prefix> <names>: the package key of each name, one JSON string a line.
+keys() {
+  jq -R --arg p "$1" --argjson pkgs "$pkgs" '
+    select(. != "") | . as $n
+    | ([$pkgs[] | select(startswith($p) and ((ltrimstr($p) | split("/") | last) == $n))] | first) // ($p + $n)' <<< "$2"
+}
+installed=$({
+  keys "brew:" "$leaves"
+  keys "brew-cask:" "$casks"
+} | jq -s -c .)
+present=$(keys "brew:" "$all" | jq -s -c .)
+jq -n -c --argjson i "$installed" --argjson p "$present" '{installed: $i, present: $p}'

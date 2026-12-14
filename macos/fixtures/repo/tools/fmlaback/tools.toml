@@ -1,0 +1,16 @@
+# The fmlaback tool of the fixture repo: the backend of the brew: and
+# brew-cask: keys, for the package scan of mac detect. Its inventory script
+# lists what the fake command fmlalist of e2e/mac lists. No pack has it.
+
+category = "dev"
+summary = "The formula backend of the fixture repo"
+
+[kinds."brew:"]
+kind = "terminal app"
+note = "stays installed until the backend prunes it."
+rank = 1
+
+[kinds."brew-cask:"]
+kind = "desktop app"
+note = "stays installed. Uninstall it yourself."
+rank = 2

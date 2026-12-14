@@ -228,25 +228,27 @@ func caseInitNothing(c *mcase) {
 
 // ---- the selection commands of the Mac side ----------------------------------
 
-// fakePackages: fake brew, mas and mise commands for the package scan of
-// mac detect. The fake mise is at .local/bin/mise, and it runs the real mise
-// for each command but ls. With <nobrew>, PATH has no brew and no mas.
-func (c *mcase) fakePackages(nobrew bool) {
+// fakePackages: fake fmlalist, applist and mise commands for the package
+// scan of mac detect. The inventory scripts of the fixture backends
+// fmlaback and appcmd call fmlalist and applist. The fake mise is at
+// .local/bin/mise, and it runs the real mise for each command but ls. With
+// <nolist>, PATH has no fmlalist and no applist.
+func (c *mcase) fakePackages(nolist bool) {
 	fake := c.dir + "/fake/.local/bin"
 	c.write(fake+"/mise", harness.Lines("#!/bin/sh",
 		`if [ "$1" = ls ]; then echo '{"pkgmise": [], "loosetool": []}'; exit 0; fi`,
 		"exec '"+harness.RealMise+`' "$@"`))
 	c.chmod(fake+"/mise", 0o755)
-	if nobrew {
+	if nolist {
 		c.setEnv("PATH=" + fake + ":/usr/bin:/bin")
 		return
 	}
-	c.write(fake+"/brew", harness.Lines("#!/bin/sh",
-		`case "$1 $2" in leaves*) printf "pkgfmla\nloosefmla\n" ;;`,
-		`"list --formula") printf "pkgfmla\nloosefmla\ndepfmla\n" ;; "list --cask") printf "loosecask\nchancask@nightly\nchancask@beta\n" ;; esac`))
-	c.write(fake+"/mas", harness.Lines("#!/bin/sh", `echo "123  Some App  (1.0)"`))
-	c.chmod(fake+"/brew", 0o755)
-	c.chmod(fake+"/mas", 0o755)
+	c.write(fake+"/fmlalist", harness.Lines("#!/bin/sh",
+		`case "$1" in leaves) printf "pkgfmla\nloosefmla\n" ;;`,
+		`all) printf "pkgfmla\nloosefmla\ndepfmla\n" ;; casks) printf "loosecask\nchancask@nightly\nchancask@beta\n" ;; esac`))
+	c.write(fake+"/applist", harness.Lines("#!/bin/sh", `echo "123  Some App  (1.0)"`))
+	c.chmod(fake+"/fmlalist", 0o755)
+	c.chmod(fake+"/applist", 0o755)
 	c.prependPath(fake)
 }
 
@@ -275,6 +277,7 @@ func caseMacDetectYes(c *mcase) {
 	c.exit(0)
 	c.check("macos.toml selects pkgtool", hasLine(c.values, "[tools.pkgtool]"))
 	c.check("macos.toml selects appcmd for the mas: app", hasLine(c.values, "[tools.appcmd]"))
+	c.check("macos.toml selects fmlaback for the formula and the cask", hasLine(c.values, "[tools.fmlaback]"))
 	c.check("macos.toml has the formula", hasLine(c.values, `"brew:loosefmla" = "latest"`))
 	c.check("macos.toml has the cask", hasLine(c.values, `"brew-cask:loosecask" = "latest"`))
 	c.check("macos.toml has the app", hasLine(c.values, `"mas:123" = "latest"`))
@@ -288,15 +291,44 @@ func caseMacDetectYes(c *mcase) {
 	c.exit(0)
 }
 
+// caseMacDetectNobrew: a backend whose inventory script finds no command
+// gives a note, and its packages are not offered.
 func caseMacDetectNobrew(c *mcase) {
 	c.useConfig("ok")
 	c.fakePackages(true)
 	c.mac("detect", "--no-bootstrap")
 	c.exit(1)
-	c.has("brew is not installed, so Homebrew packages are not scanned")
-	c.has("mas is not installed, so App Store apps are not scanned")
+	c.has("fmlalist is not installed, so the formulae and casks are not scanned")
+	c.has("applist is not installed, so the App Store apps are not scanned")
 	c.has("loosetool is installed, but no Mac tool has it")
 	c.lacks("brew:loosefmla")
+}
+
+// caseMacDetectInventoryFails: an inventory script that exits 1 stops
+// detect with code 2.
+func caseMacDetectInventoryFails(c *mcase) {
+	c.useConfig("ok")
+	c.fakePackages(false)
+	c.write(c.dir+"/fake/.local/bin/fmlalist", harness.Lines("#!/bin/sh", "echo 'fmlalist broke' >&2", "exit 1"))
+	c.mac("detect", "--no-bootstrap")
+	c.exit(2)
+	c.has("macos/tools/fmlaback/scripts/inventory: fmlalist broke")
+	c.has("macos/tools/fmlaback/scripts/inventory failed with exit code 1")
+}
+
+// caseMacDetectInventoryBadJSON: an inventory script that prints no JSON
+// object stops detect with code 2.
+func caseMacDetectInventoryBadJSON(c *mcase) {
+	c.useConfig("ok")
+	c.caseTree(func(c *mcase) {
+		script := filepath.Join(c.work, "tools", "appcmd", "scripts", "inventory")
+		c.write(script, harness.Lines("#!/usr/bin/env bash", "cat > /dev/null", "echo 'not json'"))
+		c.chmod(script, 0o755)
+	})
+	c.fakePackages(false)
+	c.mac("detect", "--no-bootstrap")
+	c.exit(2)
+	c.has("macos/tools/appcmd/scripts/inventory did not print a JSON object")
 }
 
 func caseMacDetectNotSelectable(c *mcase) {

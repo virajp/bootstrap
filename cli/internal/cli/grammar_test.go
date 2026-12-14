@@ -231,8 +231,10 @@ func TestDetectAdd(t *testing.T) {
 // TestMacDetectAdd: mac detect --add --yes writes a table for each detected
 // Mac tool, and each installed package of no Mac tool as an AddPackage item
 // to the own [mise] tables of macos.toml, in one write and one sync (D7,
-// D16 f). The fake brew, mas and mise give the installed packages; the fake
-// mise runs the real one for each command but ls.
+// D16 f). The inventory scripts of fmlaback and appcmd and the fake mise
+// give the installed packages; an offered package also adds the tool of
+// the script that reported it. The fake mise runs the real one for each
+// command but ls.
 func TestMacDetectAdd(t *testing.T) {
 	mise, err := exec.LookPath("mise")
 	if err != nil {
@@ -247,11 +249,12 @@ func TestMacDetectAdd(t *testing.T) {
 	writeFile(t, filepath.Join(clone, "macos", "packs.toml"), "[pack.base]\n", 0o644)
 	writeFile(t, filepath.Join(clone, "macos", "tools", "pkgtool", "tools.toml"),
 		catalogKeys+"\n[mise.bootstrap.packages]\n\"brew:pkgfmla\" = \"latest\"\n", 0o644)
-	writeFile(t, filepath.Join(clone, "macos", "tools", "appcmd", "tools.toml"),
-		catalogKeys+"\n[mise.bootstrap.packages]\n\"brew:mas\" = \"latest\"\n"+macRunnerTOML, 0o644)
-	writeFile(t, filepath.Join(bin, "brew"), "#!/bin/sh\ncase \"$1 $2\" in\n"+
-		"leaves*|\"list --formula\") printf 'pkgfmla\\nloosefmla\\n' ;;\n\"list --cask\") echo loosecask ;;\nesac\n", 0o755)
-	writeFile(t, filepath.Join(bin, "mas"), "#!/bin/sh\necho '123  Some App  (1.0)'\n", 0o755)
+	writeFile(t, filepath.Join(clone, "macos", "tools", "fmlaback", "tools.toml"), catalogKeys, 0o644)
+	writeFile(t, filepath.Join(clone, "macos", "tools", "fmlaback", "scripts", "inventory"),
+		"cat > /dev/null\necho '{\"installed\": [\"brew:pkgfmla\", \"brew:loosefmla\", \"brew-cask:loosecask\"]}'\n", 0o755)
+	writeFile(t, filepath.Join(clone, "macos", "tools", "appcmd", "tools.toml"), catalogKeys+macRunnerTOML, 0o644)
+	writeFile(t, filepath.Join(clone, "macos", "tools", "appcmd", "scripts", "inventory"),
+		"cat > /dev/null\necho '{\"installed\": [\"mas:123\"]}'\n", 0o755)
 	writeFile(t, filepath.Join(bin, "mise"), "#!/bin/sh\nif [ \"$1\" = ls ]; then echo '{\"loosetool\": []}'; exit 0; fi\n"+
 		"exec '"+mise+"' \"$@\"\n", 0o755)
 	values := filepath.Join(cfg, "macos.toml")
@@ -279,7 +282,7 @@ func TestMacDetectAdd(t *testing.T) {
 	}
 	b, _ := os.ReadFile(values)
 	for _, line := range []string{
-		"[tools.pkgtool]", "[tools.appcmd]", "[mise.tools.loosetool]",
+		"[tools.pkgtool]", "[tools.appcmd]", "[tools.fmlaback]", "[mise.tools.loosetool]",
 		`"brew:loosefmla" = "latest"`, `"brew-cask:loosecask" = "latest"`, `"mas:123" = "latest"`,
 	} {
 		if !strings.Contains(string(b), line+"\n") {

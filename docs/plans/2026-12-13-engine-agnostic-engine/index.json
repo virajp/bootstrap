@@ -143,17 +143,19 @@
         "cli/internal/tui/",
         "cli/internal/macos/macos.go",
         "macos/fixtures/",
-        "e2e/mac/"
+        "e2e/mac/",
+        "cli/internal/source/runnerkeys_test.go",
+        "cli/internal/selection/form_test.go"
       ],
       "depends_on": [
         "U2"
       ],
       "waits": "It edits cli/internal/source/manifest.go and check.go, which U2 edits.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-14T04:29:54.843Z",
+      "ended": "2026-12-14T05:47:52.236Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U4",
@@ -305,8 +307,8 @@
     },
     {
       "id": "W3",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-14T04:29:54.805Z",
       "ended": ""
     },
     {
@@ -486,6 +488,15 @@
       "ruling": "No. mise passes the arguments after the task name to the task, and the earlier plans of this repository (2026-12-09-mac-adoption-engine and -catalog, 2026-12-12-workspace-readers) ran these exact lines green. The lines stay as written.",
       "rejected": "mise run <task> -- --all.",
       "units": []
+    },
+    {
+      "id": "D14",
+      "decision": "Q1: The Mac-side message for an unknown top-level key does not list the new [kinds] table. Should it?",
+      "ruling": "Add [kinds] (Recommended): add [kinds] to the message and update the expected text in cli/internal/source/runnerkeys_test.go:230.",
+      "rejected": "Leave the message unchanged",
+      "units": [
+        "U3"
+      ]
     }
   ],
   "stages": {
@@ -514,7 +525,22 @@
       "ended": ""
     }
   },
-  "gaps": [],
+  "gaps": [
+    {
+      "id": "G1",
+      "unit": "U3",
+      "stage": "",
+      "text": "U3 Owns lacked cli/internal/source/runnerkeys_test.go, which asserts the Mac unknown-key message · widened under D14 (Q1 answer) to list [kinds] in the message",
+      "state": "closed"
+    },
+    {
+      "id": "G2",
+      "unit": "U3",
+      "stage": "",
+      "text": "U3 Q2: TestFormCases/macos-manifest-keys (cli/internal/selection/form_test.go:141) asserts the Mac unknown-key message that D14 changes · U3 Owns widened to that one file under D14, which needs every assertion of the message updated; no new ruling owed",
+      "state": "closed"
+    }
+  ],
   "overrides": [],
   "run": {
     "worktree": ".worktrees/engine-agnostic-engine",

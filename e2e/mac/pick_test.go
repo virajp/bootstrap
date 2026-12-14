@@ -325,17 +325,18 @@ func pickDerive(marker string, code int) func(c *mcase) {
 }
 
 // noPackages: a fake mise with no installed tool for the package scan of
-// mac detect, and a brew and a mas that list nothing, so detect offers
-// nothing. The fake mise hands each other call to the mise shim of the
-// harness.
+// mac detect, and an fmlalist and an applist that list nothing, so the
+// inventory scripts of the fixture backends report nothing and detect
+// offers nothing. The fake mise hands each other call to the mise shim of
+// the harness.
 func (c *mcase) noPackages() {
 	fake := c.dir + "/fake/.local/bin"
 	c.write(fake+"/mise", harness.Lines("#!/bin/sh",
 		`if [ "$1" = ls ]; then echo '{}'; exit 0; fi`,
 		"exec '"+filepath.Join(harness.ShimDir, "mise")+`' "$@"`))
-	c.write(fake+"/brew", harness.Lines("#!/bin/sh", "exit 0"))
-	c.write(fake+"/mas", harness.Lines("#!/bin/sh", "exit 0"))
-	for _, n := range []string{"mise", "brew", "mas"} {
+	c.write(fake+"/fmlalist", harness.Lines("#!/bin/sh", "exit 0"))
+	c.write(fake+"/applist", harness.Lines("#!/bin/sh", "exit 0"))
+	for _, n := range []string{"mise", "fmlalist", "applist"} {
 		c.chmod(fake+"/"+n, 0o755)
 	}
 	c.prependPath(fake)

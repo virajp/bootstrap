@@ -393,7 +393,7 @@ func (s *state) run(args []string) fail.Code {
 		return s.firstSetup(dryRun, bootstrap, manifestFile)
 	}
 	if firstRun {
-		s.r.Warn("no sync finished on this Mac yet: run bootstrap mac migrate first, so that mise bootstrap installs Homebrew, the shells and mise")
+		s.r.Warn("no sync finished on this Mac yet: run bootstrap mac migrate first, so that mise bootstrap installs the tools of the init stage")
 	}
 
 	// The sync writes the configs of each selected tool in one pass. It

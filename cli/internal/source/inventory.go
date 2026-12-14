@@ -28,6 +28,11 @@ const (
 // question-<name> that the detect of a question runs.
 var ScriptNames = []string{"derive", "check", "after", "detect"}
 
+// InventoryScript is the name of the inventory script of a Mac tool: mac
+// detect runs it to list the installed package keys. The repo side refuses
+// it.
+const InventoryScript = "inventory"
+
 // MigratePrefix starts the name of a migrate script: migrate-<old tool>.
 const MigratePrefix = "migrate-"
 
@@ -458,8 +463,16 @@ func (s Source) entries(shown, dir string, raw *Obj) ([]FileEntry, []*fail.Error
 		switch {
 		case f == "tools.toml":
 		case top == ScriptsDir:
-			if !scriptOK(strings.TrimPrefix(f, ScriptsDir+"/")) {
-				add("%s is not a script of a tool - the scripts are %s/%s, %s/%s<tool>, %s/%s<feature> and %s/%s<name>", f, ScriptsDir, strings.Join(ScriptNames, ", "+ScriptsDir+"/"), ScriptsDir, MigratePrefix, ScriptsDir, DefaultPrefix, ScriptsDir, QuestionPrefix)
+			name := strings.TrimPrefix(f, ScriptsDir+"/")
+			names := ScriptNames
+			if s.Side == Macos {
+				names = append(append([]string(nil), ScriptNames...), InventoryScript)
+			}
+			switch {
+			case name == InventoryScript && s.Side != Macos:
+				add("%s is for Mac tools only", f)
+			case name != InventoryScript && !scriptOK(name):
+				add("%s is not a script of a tool - the scripts are %s/%s, %s/%s<tool>, %s/%s<feature> and %s/%s<name>", f, ScriptsDir, strings.Join(names, ", "+ScriptsDir+"/"), ScriptsDir, MigratePrefix, ScriptsDir, DefaultPrefix, ScriptsDir, QuestionPrefix)
 			}
 		case top == FilesDir || top == TasksDir:
 			if !covered[f] {

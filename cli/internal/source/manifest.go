@@ -150,6 +150,9 @@ type Manifest struct {
 	MainEnv string
 	// Runner holds the keys of [runner].
 	Runner Runner
+	// Kinds holds the [kinds."<prefix>"] entries (Mac side), in the order
+	// of the file; nil when unset. Only a valid entry is kept.
+	Kinds []PackageKind
 
 	// keyBad holds the texts of the problems of the task keys.
 	keyBad []string
@@ -271,6 +274,7 @@ func (s Source) LoadManifest(tool string) (*Manifest, error) {
 	}
 	m.keyBad = m.taskKeys(s.Side)
 	m.keyBad = append(m.keyBad, m.runnerKeys(s.Side)...)
+	m.keyBad = append(m.keyBad, m.kindKeys(s.Side, kindsOrder(s.ToolDir(tool)+"/tools.toml"))...)
 	m.Files, m.probs = s.entries(s.ManifestShown(tool), s.ToolDir(tool), raw)
 	m.MiseOrder = miseOrder(s.ToolDir(tool) + "/tools.toml")
 	m.probs = append(m.probs, miseDependsKeys(s.ManifestShown(tool), raw)...)
@@ -766,4 +770,104 @@ func runnerPathOK(s string) bool {
 		return false
 	}
 	return rest != "." && rest != ".." && !strings.HasPrefix(rest, "../") && !strings.HasPrefix(rest, "/")
+}
+
+// MiseToolsKind is the reserved name of a [kinds] entry that matches each
+// key of [mise.tools], not a prefix of a key of [mise.bootstrap.packages].
+const MiseToolsKind = "[mise.tools]"
+
+// PackageKind is one [kinds."<prefix>"] entry of a Mac tool: the kind of each
+// package key that starts with Prefix, or of each key of [mise.tools] when
+// Prefix is MiseToolsKind.
+type PackageKind struct {
+	Prefix string
+	Label  string // `kind`: the text of the kind.
+	Rank   int64  // `rank`: the higher rank wins when a tool has two kinds.
+	Note   string // `note`: the line for a removed tool; empty for none.
+	Tool   string // The tool that declares it.
+}
+
+// kindsOrder gives the names of the [kinds] entries of the TOML file
+// <path>, in the order of the file.
+func kindsOrder(path string) []string {
+	var m map[string]any
+	md, err := toml.DecodeFile(path, &m)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	seen := map[string]bool{}
+	for _, k := range md.Keys() {
+		if len(k) >= 2 && k[0] == "kinds" && !seen[k[1]] {
+			seen[k[1]] = true
+			out = append(out, k[1])
+		}
+	}
+	return out
+}
+
+// kindKeys reads the [kinds] table of the manifest into Kinds (Mac side),
+// in the order <order> of the file, and gives the text of each problem. The
+// repo side refuses the table.
+func (m *Manifest) kindKeys(side Side, order []string) []string {
+	v, has := m.Raw.Lookup("kinds")
+	if !has {
+		return nil
+	}
+	if side == Repo {
+		return []string{"kinds is for Mac tools only"}
+	}
+	ks, ok := v.(*Obj)
+	if !ok {
+		return []string{"[kinds] must be a table of [kinds.\"<prefix>\"] tables"}
+	}
+	var bad []string
+	add := func(format string, args ...any) { bad = append(bad, fmt.Sprintf(format, args...)) }
+	names := append([]string(nil), order...)
+	for _, p := range ks.Keys() {
+		if !oneOf(p, names) {
+			names = append(names, p)
+		}
+	}
+	for _, p := range names {
+		if !ks.Has(p) {
+			continue
+		}
+		e, ok := ks.Get(p).(*Obj)
+		if !ok {
+			add("[kinds.\"%s\"] must be a table", p)
+			continue
+		}
+		k, good := PackageKind{Prefix: p, Tool: m.Tool}, true
+		for _, key := range e.Keys() {
+			if !oneOf(key, []string{"kind", "rank", "note"}) {
+				add("[kinds.\"%s\"] %s is not a key of a kind - the keys are kind, rank and note", p, key)
+				good = false
+			}
+		}
+		if s, ok := e.Get("kind").(string); ok && s != "" {
+			k.Label = s
+		} else {
+			add("[kinds.\"%s\"] kind must be a string that is not empty", p)
+			good = false
+		}
+		if r, ok := e.Get("rank").(int64); ok {
+			k.Rank = r
+		} else {
+			add("[kinds.\"%s\"] rank must be an integer", p)
+			good = false
+		}
+		if n, has := e.Lookup("note"); has {
+			if s, ok := n.(string); ok {
+				k.Note = s
+			} else {
+				add("[kinds.\"%s\"] note must be a string", p)
+				good = false
+			}
+		}
+		if good {
+			m.Kinds = append(m.Kinds, k)
+		}
+	}
+	return bad
 }
