@@ -11,8 +11,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "APPROVED",
-    "detail": "APPROVED 2026-12-13 by the user"
+    "state": "BLOCKED",
+    "detail": "BLOCKED before wave 1 — keep K1 failed: bootstrap@6.8.0 does not contain the engine landing 030253b; cut the release of the engine folder, then /vwf:execute docs/plans/2026-12-13-engine-agnostic-catalog — worktree .worktrees/engine-agnostic-catalog"
   },
   "consent": {
     "merge": true,
@@ -273,7 +273,15 @@
       "ended": ""
     }
   },
-  "gaps": [],
+  "gaps": [
+    {
+      "id": "G1",
+      "unit": "",
+      "stage": "",
+      "text": "K1 failed before wave 1: the landing 030253b of docs/plans/2026-12-13-engine-agnostic-engine is not an ancestor of the newest tag bootstrap@6.8.0 (cli/VERSION 6.8.0, installed engine 6.8.0) · no unit ran; the user must cut the release of the engine folder by hand, then re-run",
+      "state": "open"
+    }
+  ],
   "overrides": [],
   "run": {
     "worktree": ".worktrees/engine-agnostic-catalog",
