@@ -5,6 +5,7 @@
 package selection
 
 import (
+	"os"
 	"strings"
 
 	"github.com/virajp/bootstrap/cli/internal/fail"
@@ -30,8 +31,9 @@ func missing(format string, args ...any) *fail.Error {
 // Select is `_se_selected`: the required members of the pack <base>, then
 // each `tools` item of <sel>. The values file keeps no record of a pack, so a
 // `packs` item adds nothing. It examines every pack of the packs file first.
-// A packs file without the pack <base>, or no packs file, stops it with code
-// 3. The error is one message, with code 2 or 3.
+// A packs file without the pack <base> selects no pack member: it is no
+// error. No packs file stops it with code 3. The error is one message, with
+// code 2 or 3.
 func Select(src source.Source, base string, sel []values.Item) ([]Entry, error) {
 	packs, err := src.ReadPacks()
 	if err != nil {
@@ -40,7 +42,7 @@ func Select(src source.Source, base string, sel []values.Item) ([]Entry, error) 
 	if err := CheckPacks(src, packs); err != nil {
 		return nil, err
 	}
-	if !packs.HasPack(base) {
+	if st, err := os.Stat(src.PacksFile()); err != nil || !st.Mode().IsRegular() {
 		return nil, missing("%s is not a bootstrap pack (named in %s)", base, packs.Shown)
 	}
 	var out []Entry

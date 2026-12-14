@@ -1,4 +1,9 @@
-rc=3
+rc=0
 --- stderr
-bootstrap: base is not a bootstrap pack (named in macos/packs.toml)
 --- stdout
+tools:
+init:
+keep:
+
+values:
+{}

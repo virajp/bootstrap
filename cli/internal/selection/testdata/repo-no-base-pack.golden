@@ -1,4 +1,8 @@
-rc=3
+rc=0
 --- stderr
-repo-sync: base is not a bootstrap pack (named in repo/packs.toml)
 --- stdout
+tools:
+sel:
+deps:
+values:
+{}

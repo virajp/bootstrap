@@ -43,7 +43,11 @@ func TestMac(t *testing.T) {
 		{"config: an [overrides.mise_env.<env>.<path>] table", expect("override-env", 2, "[overrides.mise_env] in xdg/config/bootstrap/macos.toml: the Mac side has no environments", nil)},
 		{"config: a tool folder with no tools.toml", expect("ok", 2, "macos/tools/bad has no tools.toml", addBadTool)},
 		{"config: a repo with no macos/packs.toml", expect("ok", 3, "base is not a bootstrap pack (named in macos/packs.toml)", noPacks)},
-		{"config: a packs.toml with no [pack.base]", expect("ok", 3, "base is not a bootstrap pack (named in macos/packs.toml)", noBase)},
+		{"config: a packs.toml with no [pack.base]", func(c *mcase) {
+			passTree(noBase)(c)
+			c.lacks("base is not a bootstrap pack")
+			c.lacks(".config/merger/")
+		}},
 		{"config: required = true in a pack other than base", expect("ok", 2, "macos/packs.toml: [pack.more] opt: required = true is only for a tool of pack base", packs("[pack.more]", "opt = { required = true }"))},
 		{"config: the old member key default", expect("ok", 2, "macos/packs.toml: [pack.more] opt has the entry key 'default', the old form - each member is a default: write opt = {}", packs("[pack.more]", "opt = { default = true }"))},
 		{"config: an unknown key in a tools.toml", expect("ok", 2, "macos/tools/opt/tools.toml: depend is not a key of tools.toml - the keys are description, summary, category, selectable, stage, depends, parent, runtime, tasks_root, [defaults], [choices], [questions], [contributes], [files], [tasks], [mise], [runner], [hints] and [kinds]", prepend("opt", `depend = [ "core" ]`))},

@@ -648,6 +648,32 @@ func TestPlanInit(t *testing.T) {
 	}
 }
 
+// TestPlanInitNoBase: with no pack base, init on a new values file adds no
+// pack and no required table, and raises no error (D7).
+func TestPlanInitNoBase(t *testing.T) {
+	sd := fixture(t, source.Macos, map[string]string{"a": "", "b": ""}, "[pack.dev]\na = {}\n", "")
+	(&fakeSync{}).install(t, sd)
+	p, err := Plan(sd, List{Init: true}, Options{})
+	if err != nil {
+		t.Fatal(problems(err))
+	}
+	if want := []string{"create the values file"}; !reflect.DeepEqual(p.Notes, want) {
+		t.Errorf("notes = %v, want %v", p.Notes, want)
+	}
+	if next := string(p.Next); strings.Contains(next, "[tools.") {
+		t.Errorf("next:\n%s", next)
+	}
+
+	rd := fixture(t, source.Repo, map[string]string{"a": "default_envs = [ \"dev\" ]\ndepends = []\nroot_only = false\n"}, "[pack.dev]\na = {}\n", "")
+	(&fakeSync{}).install(t, rd)
+	if p, err = Plan(rd, List{Init: true}, Options{}); err != nil {
+		t.Fatal(problems(err))
+	}
+	if next := string(p.Next); !strings.Contains(next, "format = 3") || strings.Contains(next, "[tools.") {
+		t.Errorf("repo next:\n%s", next)
+	}
+}
+
 // TestCoreBranches: the core branches of a new repo.toml are the candidates
 // that exist, in the order of the list, else the current branch; a HEAD
 // that is not on a branch is an error that names no branch (D6).

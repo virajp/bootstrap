@@ -135,6 +135,36 @@ func TestSyncAndList(t *testing.T) {
 		Call: func(c *rc.Case) int { return c.Engine("ls") }, Message: "* required"})
 }
 
+// TestNoBasePack: a catalog with no pack base is no error, selects no pack
+// automatically, and a new values file gets no add pack base (D7).
+func TestNoBasePack(t *testing.T) {
+	// noBase renames the pack base to first, without its required marks.
+	noBase := func(c *rc.Case) {
+		f := c.ClonePath("repo/packs.toml")
+		text := strings.Replace(harness.ReadFile(f), "[pack.base]", "[pack.first]", 1)
+		harness.WriteFile(c.T, f, regexp.MustCompile(`\{ *required = true *\}`).ReplaceAllString(text, "{}"))
+	}
+	rc.Run(t, rc.Spec{Name: "no pack base: a new values file gets no pack", Values: devValues, Change: noBase,
+		Call: func(c *rc.Case) int {
+			if err := os.RemoveAll(c.Values); err != nil {
+				c.T.Fatal(err)
+			}
+			c.CommitConsumer()
+			return c.Engine("migrate", "--yes")
+		},
+		Check: func(c *rc.Case) {
+			c.CheckThat("no pack base: no add pack base", c.LogLacks("pack base"))
+			c.CheckThat("no pack base: no required table", c.LogLacks("required by the base pack"))
+			c.CheckThat("no pack base: no tool table", c.TomlQ(`(.tools // {}) | length == 0`, ""))
+		}})
+	rc.Run(t, rc.Spec{Name: "no pack base: a required member of another pack is an error", Code: 2, Values: devValues,
+		Change: func(c *rc.Case) {
+			noBase(c)
+			harness.AppendFile(c.T, c.ClonePath("repo/packs.toml"), harness.Lines("", "[pack.odd]", "node = { required = true }"))
+		},
+		Message: "repo/packs.toml: [pack.odd] node: required = true is only for a tool of pack base"})
+}
+
 // configBad writes a config file with <lines> and points BOOTSTRAP_CONFIG at
 // it.
 func configBad(c *rc.Case, lines ...string) {

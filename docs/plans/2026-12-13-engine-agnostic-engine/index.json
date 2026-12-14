@@ -172,18 +172,19 @@
         "cli/internal/tui/packs.go",
         "cli/internal/macos/macos.go",
         "cli/internal/repo/rules.go",
-        "e2e/repo/selection/selection_test.go"
+        "e2e/repo/selection/selection_test.go",
+        "e2e/mac/mac_test.go"
       ],
       "depends_on": [
         "U2",
         "U3"
       ],
       "waits": "It edits cli/internal/core/plan.go (U2) and cli/internal/macos/macos.go and cli/internal/tui/ (U3).",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-14T05:50:42.749Z",
+      "ended": "2026-12-14T16:10:41.461Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U5",
@@ -200,11 +201,11 @@
         "U3"
       ],
       "waits": "Its verification needs the engine literals that U2 and U3 remove (main, develop, mas, Homebrew, brew).",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-14T05:50:42.786Z",
+      "ended": "2026-12-14T16:10:41.538Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U6",
@@ -313,8 +314,8 @@
     },
     {
       "id": "W4",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-14T05:50:42.712Z",
       "ended": ""
     },
     {
@@ -497,6 +498,15 @@
       "units": [
         "U3"
       ]
+    },
+    {
+      "id": "D15",
+      "decision": "Q2: Should a side with no packs file at all also be allowed, with no error and no automatic pack, like a packs file without [pack.base]?",
+      "ruling": "Keep the stop (Recommended): a missing packs file still stops with code 3; the code, the goldens repo-no-packs-file and macos-no-packs-file and the e2e/mac case config: a repo with no macos/packs.toml stay as they are.",
+      "rejected": "Allow it too",
+      "units": [
+        "U4"
+      ]
     }
   ],
   "stages": {
@@ -538,6 +548,13 @@
       "unit": "U3",
       "stage": "",
       "text": "U3 Q2: TestFormCases/macos-manifest-keys (cli/internal/selection/form_test.go:141) asserts the Mac unknown-key message that D14 changes · U3 Owns widened to that one file under D14, which needs every assertion of the message updated; no new ruling owed",
+      "state": "closed"
+    },
+    {
+      "id": "G3",
+      "unit": "U4",
+      "stage": "",
+      "text": "U4 Q2 (its local): e2e/mac/mac_test.go:46 (config: a packs.toml with no [pack.base]) asserts the old code 3 that D7 removes · U4 Owns widened to that file under D7, which needs that case to expect exit 0 with no automatic pack; no new ruling owed",
       "state": "closed"
     }
   ],
