@@ -47,15 +47,18 @@
     },
     {
       "id": "2026-12-13-engine-agnostic-catalog",
-      "folder": "docs/plans/2026-12-13-engine-agnostic-catalog",
+      "folder": "docs/plans/archived/2026-12-13-engine-agnostic-catalog",
       "kind": "change",
       "title": "The Mac backend tools ship their inventory scripts and kinds",
       "target_repo": null,
       "priority": 40,
-      "status": "RUNNING",
+      "status": "COMPLETE",
       "started": "2026-12-14T18:18:37.446Z",
-      "ended": "",
-      "gaps": null,
+      "ended": "2026-12-14T19:37:49.326Z",
+      "gaps": {
+        "open": 0,
+        "moved_to": []
+      },
       "requires": [
         "2026-12-13-engine-agnostic-engine"
       ],
