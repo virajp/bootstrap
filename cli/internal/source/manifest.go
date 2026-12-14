@@ -131,6 +131,10 @@ type Manifest struct {
 	// TasksRoot is `tasks_root`: the folder of the task files in a target;
 	// empty when unset or not valid.
 	TasksRoot string
+	// CoreBranchCandidates is `core_branch_candidates` (repo side): the
+	// branches that a new repo.toml gets as core branches when they exist,
+	// in the order of the file; nil when unset or not valid.
+	CoreBranchCandidates []string
 	// PartPattern is `part_pattern` (repo side): the regular expression of
 	// the name of a part of a group; empty when unset or not valid.
 	PartPattern string

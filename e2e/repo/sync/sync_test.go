@@ -157,7 +157,7 @@ landing = "pr"
 merge_never = [ "develop" ]`})
 	rc.Run(t, rc.Spec{Name: "[tools.git.branch.main], the old place of the merge config", Code: 2, Values: `environments = [ "dev" ]
 [tools.git.branch.main]
-merge_model = "pr"`, Message: ".config/bootstrap/tools.toml is a key of repo.toml now - write it as branches.<branch> in repo.toml"})
+merge_model = "pr"`, Message: "[ERROR] [tools.git].branch in "})
 }
 
 func TestMembers(t *testing.T) {

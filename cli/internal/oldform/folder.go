@@ -175,7 +175,7 @@ func SplitRepo(in []byte, values, overrides string, exists, submodule func(strin
 			}
 			kept := source.NewObj()
 			for _, k := range e.Keys() {
-				if _, isMoved := schema.Moved[n+"."+k]; !isMoved {
+				if _, isMoved := moved[n+"."+k]; !isMoved {
 					kept.Set(k, e.Get(k))
 				}
 			}
@@ -253,10 +253,18 @@ func hasKey(raw *source.Obj, tool, key string) bool {
 	return ok && e.Has(key)
 }
 
-// sortedMoved gives the keys of schema.Moved, sorted.
+// moved are the keys of an old `[tools.<name>]` table that live in
+// `repo.toml` in the values folder, with their new key.
+var moved = map[string]string{
+	"git.commit_scopes":   "commits.scopes",
+	"git.branch":          "branches.<branch>",
+	"mise.worktree_files": "worktree.files",
+}
+
+// sortedMoved gives the keys of moved, sorted.
 func sortedMoved() []string {
-	out := make([]string, 0, len(schema.Moved))
-	for k := range schema.Moved {
+	out := make([]string, 0, len(moved))
+	for k := range moved {
 		out = append(out, k)
 	}
 	sort.Strings(out)

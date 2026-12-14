@@ -66,21 +66,6 @@ func TestReadRepoSelection(t *testing.T) {
 	}
 }
 
-// TestReadRepoCompat: the keys of repo.toml that a tool read in its table
-// before the values folder reach its values under their old names.
-func TestReadRepoCompat(t *testing.T) {
-	repo := repoHead + "[commits]\nscopes = [ \"api\" ]\n[worktree]\nfiles = [ \"a.toml\" ]\n" +
-		"[branches.main]\nlanding = \"pr\"\nmerge_from = [ \"develop\" ]\n[branches.develop]\nlanding = \"direct-commit\"\n"
-	v, err := ReadRepo(folder(t, repo, "format = 3\n[tools.git]\n"), "bootstrap", "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := `{"git":{"branch":{"develop":{"direct_commit":true,"merge_model":"direct"},"main":{"merge_from":["develop"],"merge_model":"pr"}},"commit_scopes":["api"]},"mise":{"worktree_files":["a.toml"]}}`
-	if j := source.JSON(v.User); j != want {
-		t.Errorf("User = %s\nwant   %s", j, want)
-	}
-}
-
 // TestReadFolder: the rules of the files of the values folder.
 func TestReadFolder(t *testing.T) {
 	cases := []struct{ name, repo, tools, want string }{
@@ -91,7 +76,7 @@ func TestReadFolder(t *testing.T) {
 		{"old format", repoHead, "format = 2\n", "format = 2 in bootstrap/tools.toml is not valid - the format of a values file is 3"},
 		{"unknown repo key", repoHead + "colour = 1\n", "format = 3\n", "colour in bootstrap/repo.toml is not a key of repo.toml"},
 		{"unknown tools key", repoHead, "format = 3\n[packs.x]\n", "packs is not a key of bootstrap/tools.toml - the top-level keys are format, [tools.<name>] and [overrides.*]"},
-		{"moved key", repoHead, "format = 3\n[overrides.tools.git]\ncommit_scopes = []\n", "[overrides.tools.git].commit_scopes in bootstrap/tools.toml is a key of repo.toml now - write it as commits.scopes in repo.toml"},
+		{"old override key", repoHead, "format = 3\n[overrides.tools.git]\ncommit_scopes = []\n", ""},
 		{"missing repo_name", "format = 3\ncore_branches = [ \"main\" ]\n", "format = 3\n", "bootstrap/repo.toml has no repo_name - it is a required key of repo.toml"},
 	}
 	for _, c := range cases {

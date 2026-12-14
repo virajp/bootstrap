@@ -115,11 +115,11 @@
         "U1"
       ],
       "waits": "Its e2e cases of the three new git checks need the check script of U1, and they pass only once U2 removes the engine rules that stop the run before the script.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-14T04:19:17.088Z",
+      "ended": "2026-12-14T04:26:59.053Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U3",
@@ -299,8 +299,8 @@
     },
     {
       "id": "W2",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-14T04:19:17.048Z",
       "ended": ""
     },
     {

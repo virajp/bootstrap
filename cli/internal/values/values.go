@@ -61,8 +61,7 @@ type Repo struct {
 	// Sel holds the `[tools.*]` entries and then the `[packs.*]` entries, each
 	// group in name order.
 	Sel []Item
-	// User holds each `[tools.<name>]` table without `env`, with the keys of
-	// repo.toml that a tool reads under their old names (see compat).
+	// User holds each `[tools.<name>]` table without `env`.
 	User *source.Obj
 	// Over holds the `[overrides.tools.<name>]` tables of tools.toml, or nil.
 	Over *source.Obj
@@ -184,7 +183,6 @@ func ReadRepo(dir, shown, main string) (*Repo, error) {
 	if o, ok := tools.Get("overrides").(*source.Obj); ok {
 		v.Over, _ = o.Get("tools").(*source.Obj)
 	}
-	compat(v.User, repo)
 	return v, nil
 }
 
@@ -227,63 +225,6 @@ func SubmoduleMember(raw *source.Obj, git func() bool) bool {
 		}
 	}
 	return git()
-}
-
-// compat gives the tools the keys of repo.toml <repo> that they read in
-// their tables before the values folder, under their old names, so their
-// templates and scripts read them as before: [commits].scopes as
-// [tools.git].commit_scopes, [branches.<b>] as [tools.git.branch.<b>] (with
-// merge_model and direct_commit from landing), and [worktree].files as
-// [tools.mise].worktree_files.
-func compat(user, repo *source.Obj) {
-	table := func(tool string) *source.Obj {
-		t, ok := user.Get(tool).(*source.Obj)
-		if !ok {
-			t = source.NewObj()
-			user.Set(tool, t)
-			user.Sort()
-		}
-		return t
-	}
-	defer func() {
-		for _, k := range user.Keys() {
-			if t, ok := user.Get(k).(*source.Obj); ok {
-				t.Sort()
-			}
-		}
-	}()
-	if c, ok := repo.Get("commits").(*source.Obj); ok && c.Has("scopes") {
-		table("git").Set("commit_scopes", c.Get("scopes"))
-	}
-	if bs, ok := repo.Get("branches").(*source.Obj); ok && bs.Len() > 0 {
-		out := source.NewObj()
-		for _, b := range bs.Keys() {
-			t, _ := bs.Get(b).(*source.Obj)
-			e := source.NewObj()
-			if t != nil {
-				for _, k := range []string{"merge_from", "merge_never"} {
-					if t.Has(k) {
-						e.Set(k, t.Get(k))
-					}
-				}
-				switch l, _ := t.Get("landing").(string); l {
-				case schema.LandingPR:
-					e.Set("merge_model", "pr")
-				case schema.LandingDirectMerge:
-					e.Set("merge_model", "direct")
-				case schema.LandingDirectCommit:
-					e.Set("merge_model", "direct")
-					e.Set("direct_commit", true)
-				}
-			}
-			e.Sort()
-			out.Set(b, e)
-		}
-		table("git").Set("branch", out)
-	}
-	if w, ok := repo.Get("worktree").(*source.Obj); ok && w.Has("files") {
-		table("mise").Set("worktree_files", w.Get("files"))
-	}
 }
 
 // omit removes the keys <keys> from <o>.
