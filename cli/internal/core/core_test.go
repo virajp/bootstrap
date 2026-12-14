@@ -647,3 +647,105 @@ func TestPlanInit(t *testing.T) {
 		t.Errorf("changes %v next:\n%s", p.Changes, p.Next)
 	}
 }
+
+// TestPlanInitNoBase: with no pack base, init on a new values file adds no
+// pack and no required table, and raises no error (D7).
+func TestPlanInitNoBase(t *testing.T) {
+	sd := fixture(t, source.Macos, map[string]string{"a": "", "b": ""}, "[pack.dev]\na = {}\n", "")
+	(&fakeSync{}).install(t, sd)
+	p, err := Plan(sd, List{Init: true}, Options{})
+	if err != nil {
+		t.Fatal(problems(err))
+	}
+	if want := []string{"create the values file"}; !reflect.DeepEqual(p.Notes, want) {
+		t.Errorf("notes = %v, want %v", p.Notes, want)
+	}
+	if next := string(p.Next); strings.Contains(next, "[tools.") {
+		t.Errorf("next:\n%s", next)
+	}
+
+	rd := fixture(t, source.Repo, map[string]string{"a": "default_envs = [ \"dev\" ]\ndepends = []\nroot_only = false\n"}, "[pack.dev]\na = {}\n", "")
+	(&fakeSync{}).install(t, rd)
+	if p, err = Plan(rd, List{Init: true}, Options{}); err != nil {
+		t.Fatal(problems(err))
+	}
+	if next := string(p.Next); !strings.Contains(next, "format = 3") || strings.Contains(next, "[tools.") {
+		t.Errorf("repo next:\n%s", next)
+	}
+}
+
+// TestCoreBranches: the core branches of a new repo.toml are the candidates
+// that exist, in the order of the list, else the current branch; a HEAD
+// that is not on a branch is an error that names no branch (D6).
+func TestCoreBranches(t *testing.T) {
+	root := t.TempDir()
+	git := func(args ...string) {
+		t.Helper()
+		if out, err := exec.Command("git", append([]string{"-C", root}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %s", args, out)
+		}
+	}
+	git("init", "-q", "-b", "work")
+	if got, err := CoreBranches(root, []string{"trunk"}); err != nil || !reflect.DeepEqual(got, []string{"work"}) {
+		t.Errorf("unborn = %v %v", got, err)
+	}
+	git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x")
+	git("branch", "trunk")
+	git("branch", "next")
+	if got, err := CoreBranches(root, []string{"next", "gone", "trunk"}); err != nil || !reflect.DeepEqual(got, []string{"next", "trunk"}) {
+		t.Errorf("candidates = %v %v", got, err)
+	}
+	if got, err := CoreBranches(root, nil); err != nil || !reflect.DeepEqual(got, []string{"work"}) {
+		t.Errorf("no candidates = %v %v", got, err)
+	}
+	git("checkout", "-q", "--detach")
+	for _, c := range []struct {
+		cands []string
+		want  string
+	}{
+		{[]string{"gone"}, root + " has no branch of core_branch_candidates, and HEAD is not on a branch"},
+		{nil, root + ": HEAD is not on a branch"},
+	} {
+		_, err := CoreBranches(root, c.cands)
+		if fail.CodeOf(err) != fail.Usage || !strings.Contains(err.Error(), c.want) || problemFix(err) != "check out a branch, then run bootstrap migrate again" {
+			t.Errorf("detached %v: %v", c.cands, err)
+		}
+	}
+}
+
+// TestPlanInitCandidates: init writes the core_branch_candidates of the
+// catalog that exist; with no clone or a catalog that opens with a problem,
+// the list is empty, so CoreBranches gives the current branch.
+func TestPlanInitCandidates(t *testing.T) {
+	tool := "default_envs = [ \"dev\" ]\ndepends = []\nroot_only = false\ncore_branch_candidates = [ \"trunk\", \"next\" ]\n"
+	rd := fixture(t, source.Repo, map[string]string{"a": tool}, "[pack.base]\na = { required = true }\n", "")
+	for _, args := range [][]string{{"-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"}, {"branch", "next"}} {
+		if out, err := exec.Command("git", append([]string{"-C", rd.Root}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git: %s", out)
+		}
+	}
+	(&fakeSync{}).install(t, rd)
+	p, err := Plan(rd, List{Init: true}, Options{})
+	if err != nil {
+		t.Fatal(problems(err))
+	}
+	if want := `core_branches = [ "next" ]`; !strings.Contains(string(p.RepoNew), want) {
+		t.Errorf("repo.toml lacks %s:\n%s", want, p.RepoNew)
+	}
+	if got := initCandidates(rd.Clone); !reflect.DeepEqual(got, []string{"trunk", "next"}) {
+		t.Errorf("initCandidates = %v", got)
+	}
+	if got := initCandidates(""); got != nil {
+		t.Errorf("initCandidates without a clone = %v", got)
+	}
+	bad := filepath.Join(rd.Clone, "repo", "tools", "b", "tools.toml")
+	if err := os.MkdirAll(filepath.Dir(bad), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(bad, []byte("summary = 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := initCandidates(rd.Clone); got != nil {
+		t.Errorf("initCandidates of an index with a problem = %v", got)
+	}
+}

@@ -10,9 +10,9 @@ import (
 	"github.com/virajp/bootstrap/cli/internal/fail"
 )
 
-// The task keys of a tools.toml: ports, tasks_root, part_pattern and
-// [hints] at the top level, and dispatches on a [tasks] entry. Contract:
-// docs/design/tools.md.
+// The task keys of a tools.toml: ports, tasks_root, part_pattern,
+// core_branch_candidates and [hints] at the top level, and dispatches on a
+// [tasks] entry. Contract: docs/design/tools.md.
 
 // portRe is a task port: segments joined by ':', each a name or a <name>
 // part that core.PortMatch matches with one segment of a task.
@@ -37,9 +37,9 @@ func tasksRootOK(p string) bool {
 }
 
 // taskKeys reads the top-level task keys of the manifest into its fields,
-// and gives the text of each problem. Only a valid value is kept. ports and
-// part_pattern are read on the repo side only: macosRules refuses them on
-// the Mac side.
+// and gives the text of each problem. Only a valid value is kept. ports,
+// part_pattern and core_branch_candidates are read on the repo side only:
+// macosRules refuses them on the Mac side.
 func (m *Manifest) taskKeys(side Side) []string {
 	t := m.Raw
 	var bad []string
@@ -75,6 +75,28 @@ func (m *Manifest) taskKeys(side Side) []string {
 				add("part_pattern '%s' is not a regular expression: %v", p, err)
 			} else {
 				m.PartPattern, m.partRe = p, re
+			}
+		}
+		if v, has := t.Lookup("core_branch_candidates"); has {
+			items, good := checkedList(v)
+			if !good {
+				add("core_branch_candidates must be a non-empty list of branch names")
+			} else {
+				seen, ok := map[string]bool{}, true
+				for _, b := range items {
+					switch {
+					case b == "":
+						add("core_branch_candidates has an empty name - each item is a branch name")
+						ok = false
+					case seen[b]:
+						add("core_branch_candidates has '%s' twice", b)
+						ok = false
+					}
+					seen[b] = true
+				}
+				if ok {
+					m.CoreBranchCandidates = items
+				}
 			}
 		}
 	}
@@ -136,10 +158,11 @@ func dispatchesOf(v any) ([]string, []string) {
 }
 
 // taskKeyOwners collects the task keys of the tools of the index: the owner
-// of each port, of tasks_root, of part_pattern and of each hint, and the
-// task entries of each group of dispatches. A second owner of one of them is
-// an error that names both tools. When a tool declares tasks_root, each
-// [tasks] target moves below it; else each [tasks] entry is an error (D16).
+// of each port, of tasks_root, of part_pattern, of core_branch_candidates
+// and of each hint, and the task entries of each group of dispatches. A
+// second owner of one of them is an error that names both tools. When a
+// tool declares tasks_root, each [tasks] target moves below it; else each
+// [tasks] entry is an error (D16).
 func (x *Index) taskKeyOwners() []*fail.Error {
 	shown := x.Source.ToolsShown()
 	var out []*fail.Error
@@ -167,6 +190,13 @@ func (x *Index) taskKeyOwners() []*fail.Error {
 				dup("tasks_root", x.TasksRootOwner, tool)
 			} else {
 				x.TasksRootOwner, x.tasksRoot = tool, m.TasksRoot
+			}
+		}
+		if m.CoreBranchCandidates != nil {
+			if x.CandidatesOwner != "" {
+				dup("core_branch_candidates", x.CandidatesOwner, tool)
+			} else {
+				x.CandidatesOwner, x.candidates = tool, m.CoreBranchCandidates
 			}
 		}
 		if m.PartPattern != "" {
@@ -264,6 +294,12 @@ func (x *Index) DispatchGroupsOf(tools []string) []string {
 // it.
 func (x *Index) TasksRoot() (string, bool) {
 	return x.tasksRoot, x.TasksRootOwner != ""
+}
+
+// CoreBranchCandidates gives the core_branch_candidates that a tool of the
+// side declares, in the order of its list, else nil.
+func (x *Index) CoreBranchCandidates() []string {
+	return x.candidates
 }
 
 // PartRule gives the compiled part_pattern and the tool that declares it, or

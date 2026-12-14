@@ -98,7 +98,7 @@ var Repo = []Key{
 	{Path: "release.*.*.type", Type: String, Enum: []string{ReleaseTag, ReleaseTask}, Sync: true},
 	{Path: "release.*.*.tag", Type: String, Sync: true},
 	{Path: "release.*.*.version", Type: String, Sync: true, Default: ReleaseVersionTag},
-	{Path: "release.*.*.branch", Type: String, Sync: true, Default: "main"},
+	{Path: "release.*.*.branch", Type: String, Sync: true},
 	{Path: "release.*.*.from", Type: String, Sync: true},
 	{Path: "release.*.*.preflight", Type: StringList, Sync: true, Default: []any{}},
 	{Path: "release.*.*.workflow", Type: String, Sync: true},
@@ -119,15 +119,6 @@ const (
 var Releases = []Key{
 	{Path: "format", Type: Integer, Enum: []string{fmt.Sprint(Format)}, Required: true},
 	{Path: "*", Type: String, Enum: []string{"NONE", "PATCH", "MINOR", "MAJOR"}, Default: "NONE"},
-}
-
-// Moved are the keys of a `[tools.<name>]` table that live in `repo.toml`
-// now, with their new key. A `[tools.*]` or `[overrides.tools.*]` table
-// cannot have them.
-var Moved = map[string]string{
-	"git.commit_scopes":   "commits.scopes",
-	"git.branch":          "branches.<branch>",
-	"mise.worktree_files": "worktree.files",
 }
 
 // Find gives the key of <keys> at the path <segs>, or nil. A literal segment
@@ -270,9 +261,7 @@ func Landing(raw *source.Obj, b string) string {
 }
 
 // branchRules are the rules between the keys of the branches: each
-// `[branches.<b>]` names a core branch, with main as direct-commit a core
-// branch develop is direct-commit too, and default_branch is a core branch
-// that a branch from it can land on.
+// `[branches.<b>]` names a core branch, and default_branch is a core branch.
 func branchRules(raw *source.Obj, shown string) []*fail.Error {
 	var probs []*fail.Error
 	core := map[string]bool{}
@@ -287,29 +276,10 @@ func branchRules(raw *source.Obj, shown string) []*fail.Error {
 			}
 		}
 	}
-	if core["main"] && core["develop"] && Landing(raw, "main") == LandingDirectCommit && Landing(raw, "develop") != LandingDirectCommit {
-		probs = append(probs, usage("[branches.main] in %s has landing = %q, but [branches.develop] does not - set landing = %q for develop too, or change main", shown, LandingDirectCommit, LandingDirectCommit))
-	}
-	if d, ok := raw.Get("default_branch").(string); ok {
-		if !core[d] {
-			probs = append(probs, usage("default_branch = %q in %s is not in core_branches - add it there, or change default_branch", d, shown))
-		} else if d == "main" && core["develop"] && !branchHasList(raw, "main") {
-			// The defaults of a merge into main with develop let only develop in,
-			// so a branch from main, for example the sync branch, cannot land.
-			probs = append(probs, usage("default_branch = \"main\" in %s, but only develop merges into main - set merge_from or merge_never in [branches.main], or change default_branch", shown))
-		}
+	if d, ok := raw.Get("default_branch").(string); ok && !core[d] {
+		probs = append(probs, usage("default_branch = %q in %s is not in core_branches - add it there, or change default_branch", d, shown))
 	}
 	return probs
-}
-
-// branchHasList tells whether [branches.<b>] has merge_from or merge_never.
-func branchHasList(raw *source.Obj, b string) bool {
-	if bs, ok := raw.Get("branches").(*source.Obj); ok {
-		if t, ok := bs.Get(b).(*source.Obj); ok {
-			return t.Has("merge_from") || t.Has("merge_never")
-		}
-	}
-	return false
 }
 
 // memberRules are the rules between the keys of the members and of
@@ -467,7 +437,7 @@ func releaseRules(raw *source.Obj, shown string) []*fail.Error {
 				bad(p, k, "has branch = %q, which is not in core_branches - use a core branch", b)
 			}
 			if v, ok := e.Get("version").(string); ok && v != ReleaseVersionTag && !versionFileOK(v) {
-				bad(p, k, "has version = %q - use %q, a .json file or a Cargo.toml, relative to the folder of the project", v, ReleaseVersionTag)
+				bad(p, k, "has version = %q - use %q, or a file relative to the folder of the project", v, ReleaseVersionTag)
 			}
 			from, hasFrom := e.Get("from").(string)
 			if !hasFrom {
@@ -492,8 +462,9 @@ func releaseRules(raw *source.Obj, shown string) []*fail.Error {
 	return probs
 }
 
-// versionFileOK tells if <v> is a version file: a .json file or a
-// Cargo.toml, at a relative path with no .. part.
+// versionFileOK tells if <v> is a version file: a relative path in the
+// folder of the project with no empty, . or .. part. The check script of the
+// tool that reads the file checks its form.
 func versionFileOK(v string) bool {
 	if v == "" || strings.HasPrefix(v, "/") {
 		return false
@@ -503,7 +474,7 @@ func versionFileOK(v string) bool {
 			return false
 		}
 	}
-	return strings.HasSuffix(v, ".json") && !strings.HasSuffix(v, "/.json") && v != ".json" || v == "Cargo.toml" || strings.HasSuffix(v, "/Cargo.toml")
+	return true
 }
 
 // CheckProjects examines the projects list of each [tools.<name>] table of
@@ -555,10 +526,10 @@ func CheckReleases(raw *source.Obj, shown string) error {
 const toolsKeys = "format, [tools.<name>] and [overrides.*]"
 
 // CheckToolsShape examines the `tools.toml` <raw>, shown as <shown>,
-// without the catalog: its top-level keys, the key format, the
-// `[overrides.tools.<name>]` tables, and the keys that live in `repo.toml`
-// now. The `[tools.<name>]` tables and the other `[overrides.*]` keys have
-// their own checks. The error holds a message (code 2) for each problem.
+// without the catalog: its top-level keys, the key format and the
+// `[overrides.tools.<name>]` tables. The `[tools.<name>]` tables and the
+// other `[overrides.*]` keys have their own checks. The error holds a
+// message (code 2) for each problem.
 func CheckToolsShape(raw *source.Obj, shown string) error {
 	var probs []*fail.Error
 	for _, k := range raw.Keys() {
@@ -569,9 +540,6 @@ func CheckToolsShape(raw *source.Obj, shown string) error {
 				probs = append(probs, usage("format = %s in %s is not valid - the format of a values file is %d", strings.TrimSpace(source.JSON(v)), shown, Format))
 			}
 		case "tools":
-			if t, ok := v.(*source.Obj); ok {
-				probs = append(probs, moved(t, "tools", shown)...)
-			}
 		case "overrides":
 			o, ok := v.(*source.Obj)
 			if !ok {
@@ -591,7 +559,6 @@ func CheckToolsShape(raw *source.Obj, shown string) error {
 					probs = append(probs, usage("[overrides.tools.%s] in %s must be a table", n, shown))
 				}
 			}
-			probs = append(probs, moved(t, "overrides.tools", shown)...)
 		default:
 			probs = append(probs, usage("%s is not a key of %s - the top-level keys are %s", k, shown, toolsKeys))
 		}
@@ -600,24 +567,6 @@ func CheckToolsShape(raw *source.Obj, shown string) error {
 		probs = append(probs, usage("%s has no format - it is a required key of tools.toml", shown))
 	}
 	return source.Problems(probs)
-}
-
-// moved gives a problem for each key of the tables <t> (`[<prefix>.<name>]`)
-// that lives in `repo.toml` now.
-func moved(t *source.Obj, prefix, shown string) []*fail.Error {
-	var probs []*fail.Error
-	for _, n := range t.Keys() {
-		e, ok := t.Get(n).(*source.Obj)
-		if !ok {
-			continue
-		}
-		for _, k := range e.Keys() {
-			if to, ok := Moved[n+"."+k]; ok {
-				probs = append(probs, usage("[%s.%s].%s in %s is a key of repo.toml now - write it as %s in repo.toml", prefix, n, k, shown, to))
-			}
-		}
-	}
-	return probs
 }
 
 // ToolKey tells if <key> is a key of the `[tools.<tool>]` table of
@@ -666,9 +615,6 @@ func CheckTools(idx *source.Index, raw *source.Obj, shown string) error {
 			continue
 		}
 		for _, k := range e.Keys() {
-			if _, isMoved := Moved[n+"."+k]; isMoved {
-				continue // CheckToolsShape names it.
-			}
 			if !ToolKey(idx, n, k) {
 				probs = append(probs, usage("[tools.%s].%s in %s is not a key of the tool %s - its keys are env, files, projects, and its questions and defaults", n, k, shown, n))
 			}

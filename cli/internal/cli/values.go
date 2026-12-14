@@ -522,7 +522,7 @@ func (a *app) toolKey(idx *source.Index, k *valuesKey) fail.Code {
 func valueText(idx *source.Index, k *valuesKey, v string) (string, error) {
 	asJSON := func() (string, error) {
 		if !json.Valid([]byte(v)) {
-			return "", fmt.Errorf("%s needs a JSON value, for example '[\"main\",\"develop\"]', not %s", k.text, v)
+			return "", fmt.Errorf("%s needs a JSON value, for example '[\"trunk\",\"next\"]', not %s", k.text, v)
 		}
 		return v, nil
 	}

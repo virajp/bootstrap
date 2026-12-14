@@ -449,7 +449,7 @@ func (m *Model) toolLines(sign string, st lipgloss.Style, names, all []string) [
 		if keys := m.answerKeys(n); len(keys) > 0 {
 			note = "answers: " + strings.Join(keys, ", ")
 		} else if sign == "-" && m.opt.Side.Mac {
-			note = kindName(core.KindOf(m.manifest(n).Raw))
+			note = kindName(core.KindOf(m.state, n))
 		}
 		out = append(out, changeLine(sign, st, n, note))
 	}
@@ -463,40 +463,51 @@ func (m *Model) toolLines(sign string, st lipgloss.Style, names, all []string) [
 }
 
 // uninstallNotes gives the lines under a change that removes the Mac tools
-// <removed> (ruling 42): the Mac sync uninstalls no app, so a desktop app
-// stays installed, and a terminal app leaves at the next upgrade:brew. A
+// <removed> (ruling 42): one line for each pair of kind and note of the
+// removed tools, `<tools> — <kind>: <note>`, from the highest rank down,
+// then in the order of the kinds of the side. A kind with no note, a
 // config-only tool and the repo side get no line.
 func (m *Model) uninstallNotes(removed []string) []line {
 	if !m.opt.Side.Mac {
 		return nil
 	}
-	var desk, term []string
+	type group struct {
+		kind  core.AppKind
+		tools []string
+	}
+	var groups []*group
 	for _, t := range removed {
-		switch core.KindOf(m.manifest(t).Raw) {
-		case core.DesktopApp:
-			desk = append(desk, t)
-		case core.TerminalApp:
-			term = append(term, t)
+		k := core.KindOf(m.state, t)
+		if k.ConfigOnly || k.Note == "" {
+			continue
 		}
+		var g *group
+		for _, e := range groups {
+			if e.kind.Label == k.Label && e.kind.Note == k.Note {
+				g = e
+				break
+			}
+		}
+		if g == nil {
+			g = &group{kind: k}
+			groups = append(groups, g)
+		} else if k.Rank > g.kind.Rank || k.Rank == g.kind.Rank && k.Order < g.kind.Order {
+			g.kind = k
+		}
+		g.tools = append(g.tools, t)
 	}
-	var notes []string
-	switch len(desk) {
-	case 0:
-	case 1:
-		notes = append(notes, desk[0]+" is a desktop app. It stays installed. Uninstall it yourself.")
-	default:
-		notes = append(notes, andList(desk)+" are desktop apps. They stay installed. Uninstall them yourself.")
-	}
-	switch len(term) {
-	case 0:
-	case 1:
-		notes = append(notes, term[0]+" stays installed until the next upgrade:brew, which prunes it.")
-	default:
-		notes = append(notes, andList(term)+" stay installed until the next upgrade:brew, which prunes them.")
-	}
+	slices.SortStableFunc(groups, func(a, b *group) int {
+		switch {
+		case a.kind.Rank > b.kind.Rank:
+			return -1
+		case a.kind.Rank < b.kind.Rank:
+			return 1
+		}
+		return a.kind.Order - b.kind.Order
+	})
 	var out []line
-	for _, n := range notes {
-		for _, l := range wrap(n, m.lay.w-7) {
+	for _, g := range groups {
+		for _, l := range wrap(andList(g.tools)+" — "+g.kind.Label+": "+g.kind.Note, m.lay.w-7) {
 			out = append(out, line{styled("     "+l, stDim)})
 		}
 	}

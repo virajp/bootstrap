@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# The inventory script of the fixture app backend: the apps of the fake
+# command applist, whose lines start with the ID of the app.
+set -euo pipefail
+cat > /dev/null
+if ! command -v applist > /dev/null; then
+  echo '{"notes": ["applist is not installed, so the App Store apps are not scanned"]}'
+  exit 0
+fi
+applist | awk '$1 ~ /^[0-9]+$/ { print "mas:" $1 }' | jq -R -s -c '{installed: (split("\n") | map(select(. != "")))}'

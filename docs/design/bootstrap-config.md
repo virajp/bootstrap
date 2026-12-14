@@ -197,13 +197,14 @@ and the message names the key and the file.
   tool that the clone does not have stops the
   selection with
   code 3. The keys of `[overrides.tools.*]` keep the rules of
-  [cli.md](cli.md#the-values-of-a-tool). A key that lives in `repo.toml` now
-  (`[tools.git].commit_scopes`, `[tools.git.branch.*]`,
-  `[tools.mise].worktree_files`) stops the command in `[tools.*]` and in
-  `[overrides.tools.*]`, and the message names its new key.
+  [cli.md](cli.md#the-values-of-a-tool). An old key that lives in `repo.toml`
+  now (`[tools.git].commit_scopes`, `[tools.git.branch.*]`,
+  `[tools.mise].worktree_files`) gets in `[tools.*]` the error of each key
+  that is not a key of the tool, and no reader uses it in
+  `[overrides.tools.*]`. Only the migration of an old form moves these keys
+  (see [Old forms](#old-forms)).
 - The rules between keys of `repo.toml`: each `[branches.<b>]` names a branch
-  of `core_branches`; when `main` and `develop` are both core branches and
-  `main` has `landing = "direct-commit"`, `develop` has it too; each
+  of `core_branches`; `default_branch` is a core branch; each
   `[members.<name>]` has a `type` and a name of letters, digits, `-` and `_`;
   a `sibling` member has a `url`; `[home]` has `folder` and `type`; each
   `[projects.<name>]` has a lowercase kebab-case name and a `folder` of the
@@ -260,9 +261,11 @@ Without the key, the templates write no links.
 The core branches of the repository, in order, for example
 `["main", "develop"]`. Each one must exist in git, locally or on origin: the
 check script of `git` stops the sync when one does not. A new `repo.toml` gets
-the `main` and `develop` that exist, in that order. With neither, it gets the
-current branch, born or unborn, of any name. With a detached `HEAD` and neither
-branch, `migrate` stops with code 2 and the hint "check out a branch, then run
+each branch of `core_branch_candidates` of the catalog that exists, in the
+order of the list: the `git` tool declares `["main", "develop"]` (see
+[tools.md](tools.md#the-task-keys)). With none, it gets the current branch,
+born or unborn, of any name. With a detached `HEAD` and no such branch,
+`migrate` stops with code 2 and the hint "check out a branch, then run
 bootstrap migrate again".
 
 - `branch_pair` of `git` is true when the list has both `main` and `develop`.
@@ -286,9 +289,10 @@ first core branch. `helpers.default_branch()` gives it to the tasks.
   [repo.md](repo.md#the-worktree-tasks).
 - `git:pull` brings it up to date with the core branches.
 
-The schema refuses `default_branch = "main"` when `develop` is a core branch
-and `[branches.main]` has neither `merge_from` nor `merge_never`: the defaults
-let only `develop` merge into `main`, so a branch from `main` cannot land.
+The check script of `git` refuses `default_branch = "main"` when `develop` is
+a core branch and `[branches.main]` has neither `merge_from` nor
+`merge_never`: the defaults let only `develop` merge into `main`, so a branch
+from `main` cannot land.
 
 ### `[branches.<branch>].landing`
 
@@ -304,6 +308,10 @@ Each repository reads only the `[branches.<branch>]` of its own `repo.toml`,
 with `bootstrap config get`. This applies to a repository without submodules,
 to the root of a repository with submodules, and to each member. The merge
 rules are in [repo.md](repo.md#the-branch-model-and-the-merge-tasks).
+
+The check script of `git` refuses `landing = "direct-commit"` on
+`[branches.main]` when `main` and `develop` are both core branches and
+`[branches.develop]` does not have it.
 
 ### `[branches.<branch>].merge_from`
 
@@ -525,7 +533,7 @@ type = "task"
 | `type`      | Both  | Yes       |         | `tag`: the release is a tag, and CI starts on it. `task`: an own task does the release, for example a build on this machine.         |
 | `tag`       | tag   | Yes       |         | The name of the tag, with `{version}`, for example `"v{version}"`. Two tables of one file cannot have the same tag.                  |
 | `version`   | tag   | No        | `tag`   | The source of the version: `tag`, the last tag of `tag`, or a `.json` file or a `Cargo.toml`, relative to the folder of the project. |
-| `branch`    | tag   | No        | `main`  | The core branch of the release commit and of the tag.                                                                                |
+| `branch`    | tag   | No        |         | The core branch of the release commit and of the tag. Without it, the release task of `git` uses `main`.                             |
 | `from`      | tag   | No        |         | Another tag kind of the project: the table promotes the last version of that kind. It has no `version`.                              |
 | `preflight` | Both  | No        | `[]`    | The tasks that run first, for example `["p:check"]`.                                                                                 |
 | `workflow`  | tag   | No        |         | The workflow file that the tag starts, for example `"release.yml"`. With `--push`, the task watches its run with `gh run watch`.     |
@@ -536,10 +544,13 @@ type = "task"
 `[projects.<name>]` table, the kind is not kebab case, a table has no type or a
 key of the other type, a `tag` table has no `tag` or a `tag` without
 `{version}`, two tables have one `tag`, `branch` is not a core branch,
-`version` is not a version source, `from` is not another tag kind without
-`from`, a table has both `from` and `version`, or a project has more than one
-tag kind without `from`. A change of a table needs a sync, because the sync
-writes the tasks.
+`version` is not `tag` or a relative path in the folder of the project with no
+empty, `.` or `..` part, `from` is not another tag kind without `from`, a
+table has both `from` and `version`, or a project has more than one tag kind
+without `from`. The engine checks only the path of a version file: the check
+script of `git` refuses a version file that is not a `.json` file or a
+`Cargo.toml`, and a file whose name is only `.json`. A change of a table needs
+a sync, because the sync writes the tasks.
 
 ## The keys of `tools.toml`
 
@@ -653,12 +664,9 @@ of the selected tools and the derived values, and a template reads the result
 as `.config` or `.all`. See
 [cli.md](cli.md#the-values-of-a-tool).
 
-The sync also gives the tools the keys of `repo.toml` that they read in their
-tables before the values folder, under their old names: `[commits].scopes` as
-`[tools.git].commit_scopes`, `[branches.<b>]` as `[tools.git.branch.<b>]`
-(with `merge_model` and `direct_commit` from `landing`), and
-`[worktree].files` as `[tools.mise].worktree_files`. A user never writes them
-in `tools.toml`.
+A template reads a key of `repo.toml` at its own path, for example
+`.commits.scopes` or `.worktree.files`. The sync gives the tools no key of
+`repo.toml` under an old name.
 
 ### `[tools.<folder>.files."<target>"]`
 

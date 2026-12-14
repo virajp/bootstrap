@@ -89,8 +89,8 @@ func TestExamples(t *testing.T) {
 }
 
 // TestOldKeys: an old key of the values file. A top-level key or a table of
-// the old form is not a key of repo.toml, and a key of a [tools.*] table that
-// lives in repo.toml now names its new place.
+// the old form is not a key of repo.toml, and an old key of a [tools.*] table
+// is not a key of the tool (D5).
 func TestOldKeys(t *testing.T) {
 	rc.Run(t, rc.Spec{Name: "an old key: commit_scopes at the top", Code: 2, Values: devValues + `
 commit_scopes = [ "api" ]`, Message: "[ERROR] commit_scopes in "})
@@ -103,13 +103,10 @@ worktree_files = [ ".env" ]`, Message: "[ERROR] worktree_files in "})
 merge_model = "pr"`, Message: "[ERROR] branch in "})
 	rc.Run(t, rc.Spec{Name: "an old key: commit_scopes of [tools.git]", Code: 2, Values: devValues + `
 [tools.git]
-commit_scopes = [ "api" ]`, Message: ".config/bootstrap/tools.toml is a key of repo.toml now - write it as commits.scopes in repo.toml"})
+commit_scopes = [ "api" ]`, Message: "[ERROR] [tools.git].commit_scopes in "})
 	rc.Run(t, rc.Spec{Name: "an old key: worktree_files of [tools.mise]", Code: 2, Values: devValues + `
 [tools.mise]
-worktree_files = [ ".env" ]`, Message: ".config/bootstrap/tools.toml is a key of repo.toml now - write it as worktree.files in repo.toml"})
-	rc.Check(t, rc.Spec{Name: "--check, an old key: [overrides.tools.git] commit_scopes", Code: 2, Values: devValues + `
-[overrides.tools.git]
-commit_scopes = [ "api" ]`, Message: ".config/bootstrap/tools.toml is a key of repo.toml now - write it as commits.scopes in repo.toml"})
+worktree_files = [ ".env" ]`, Message: "[ERROR] [tools.mise].worktree_files in "})
 }
 
 // TestCommits: the scopes of [commits] in repo.toml reach the template of
@@ -164,6 +161,34 @@ func TestBranches(t *testing.T) {
 	rc.Run(t, rc.Spec{Name: "the git check: the unborn branch of HEAD", Dirty: true, Values: devValues, Change: consumerUnborn})
 	rc.Check(t, rc.Spec{Name: "--check, core_branches with the unborn branch of HEAD", Dirty: true, Values: devValues,
 		Change: consumerUnborn, Message: " is valid"})
+	// The rules of the branches and of the version files are in the git
+	// check script (D4, D6).
+	rc.Run(t, rc.Spec{Name: "the git check: main direct-commit without develop direct-commit", Code: 2, Values: bothCore + `
+[branches.main]
+landing = "direct-commit"`, Change: precommitBothBranches,
+		Message: `[branches.main] in .config/bootstrap/repo.toml has landing = "direct-commit", but [branches.develop] does not`})
+	rc.Run(t, rc.Spec{Name: "the git check: main and develop direct-commit", Values: bothCore + `
+[branches.main]
+landing = "direct-commit"
+[branches.develop]
+landing = "direct-commit"`, Change: precommitBothBranches})
+	rc.Run(t, rc.Spec{Name: "the git check: default_branch main that only develop merges into", Code: 2, Values: bothCore + `
+default_branch = "main"`, Change: precommitBothBranches,
+		Message: `default_branch = "main" in .config/bootstrap/repo.toml, but only develop merges into main`})
+	rc.Run(t, rc.Spec{Name: "the git check: default_branch main with merge_never", Values: bothCore + `
+default_branch = "main"
+[branches.main]
+merge_never = []`, Change: precommitBothBranches})
+	const release = `
+[projects.web]
+folder = "web"
+[release.web.prod]
+type = "tag"
+tag = "v{version}"`
+	rc.Run(t, rc.Spec{Name: "the git check: a version file that is not .json or Cargo.toml", Code: 2, Values: devValues + release + `
+version = "VERSION"`, Message: `[release.web.prod] in .config/bootstrap/repo.toml has version = "VERSION" - use "tag", a .json file or a Cargo.toml`})
+	rc.Run(t, rc.Spec{Name: "the git check: a .json version file", Values: devValues + release + `
+version = "package.json"`})
 }
 
 // TestAliases: the derive script of mise gives the aliases of the submodule

@@ -38,6 +38,9 @@ type Index struct {
 	PortOwner map[string]string
 	// TasksRootOwner is the tool that declares `tasks_root`, or empty.
 	TasksRootOwner string
+	// CandidatesOwner is the tool that declares `core_branch_candidates`, or
+	// empty (repo side).
+	CandidatesOwner string
 	// PartPatternOwner is the tool that declares `part_pattern`, or empty
 	// (repo side).
 	PartPatternOwner string
@@ -52,12 +55,14 @@ type Index struct {
 	// RunnerOwner maps each key of [runner] to the tool that declares it.
 	RunnerOwner map[string]string
 
-	tasksRoot string
-	envNames  []string
-	mainEnv   string
-	runner    Runner
-	partRe    *regexp.Regexp
-	hints     map[string]string
+	tasksRoot  string
+	candidates []string
+	kinds      []PackageKind
+	envNames   []string
+	mainEnv    string
+	runner     Runner
+	partRe     *regexp.Regexp
+	hints      map[string]string
 }
 
 // Has tells if the index has the tool <name>.
@@ -400,6 +405,7 @@ func (s Source) openMacos() (*Index, error) {
 	x.Categories = cats
 	probs = append(probs, x.taskKeyOwners()...)
 	probs = append(probs, owners...)
+	probs = append(probs, x.kindOwners()...)
 	for _, name := range x.Names {
 		probs = append(probs, x.macosRules(name)...)
 		probs = append(probs, x.catalogRules(name)...)
@@ -528,16 +534,49 @@ func (x *Index) macosRules(tool string) []*fail.Error {
 			// See taskKeys.
 		case "runner":
 			// See runnerKeys.
-		case "default_envs", "root_only", "mise_env", "formatter", "hosts", "ports", "part_pattern", "env_names", "main_env", ReaderKey:
+		case "kinds":
+			// See kindKeys.
+		case "default_envs", "root_only", "mise_env", "formatter", "hosts", "ports", "part_pattern", "env_names", "main_env", "core_branch_candidates", ReaderKey:
 			bad("%s is for repo tools only", k)
 		default:
-			bad("%s is not a key of tools.toml - the keys are description, summary, category, selectable, stage, depends, parent, runtime, tasks_root, [defaults], [choices], [questions], [contributes], [files], [tasks], [mise], [runner] and [hints]", k)
+			bad("%s is not a key of tools.toml - the keys are description, summary, category, selectable, stage, depends, parent, runtime, tasks_root, [defaults], [choices], [questions], [contributes], [files], [tasks], [mise], [runner], [hints] and [kinds]", k)
 		}
 	}
 	for _, text := range m.keyBad {
 		bad("%s", text)
 	}
 	return out
+}
+
+// kindOwners collects the [kinds] entries of the tools of the index, in the
+// order of the tools, then of each file. A prefix that two tools declare is
+// an error that names both tools.
+func (x *Index) kindOwners() []*fail.Error {
+	var out []*fail.Error
+	owner := map[string]string{}
+	x.kinds = nil
+	for _, tool := range x.Names {
+		m := x.Manifests[tool]
+		if m == nil {
+			continue
+		}
+		for _, k := range m.Kinds {
+			if other, has := owner[k.Prefix]; has {
+				shown := x.Source.ToolsShown()
+				out = append(out, fail.New(fail.Usage, "[kinds.\"%s\"] is declared in %s/%s and in %s/%s - keep one", k.Prefix, shown, other, shown, tool))
+				continue
+			}
+			owner[k.Prefix] = tool
+			x.kinds = append(x.kinds, k)
+		}
+	}
+	return out
+}
+
+// Kinds gives the [kinds] entries of the tools of the side (Mac side), in
+// the order of the tools, then of each file.
+func (x *Index) Kinds() []PackageKind {
+	return x.kinds
 }
 
 // parentRule examines `parent`: the name of another tool of the clone.

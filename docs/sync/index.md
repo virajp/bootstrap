@@ -447,13 +447,15 @@ The name of a merge task is its destination: the sync writes
 `git:merge:<branch>` for each core branch.
 
 The branches are `core_branches` of `.config/bootstrap/repo.toml`. A new
-`repo.toml` gets the `main` and `develop` that exist, in that order. With
-neither, a fresh `bootstrap migrate` writes the current branch, born or unborn,
-of any name, and it stops with code 2 only when HEAD is not on a branch. A
-migration of older copies stops with code 2 when it finds neither. The check
-script of the `git` tool stops the sync with code 2 when a core branch does
-not exist locally or on `origin`, and is not the unborn branch that HEAD names.
-In a repository whose only core branch is neither `main` nor `develop`, the
+`repo.toml` gets the `main` and `develop` that exist, in that order: the
+`core_branch_candidates` of the `git` tool. With neither, a fresh
+`bootstrap migrate` writes the current branch, born or unborn, of any name,
+and it stops with code 2 only when HEAD is not on a branch. A migration of
+older copies stops with code 2 when it finds neither. The check script of the
+`git` tool stops the sync with code 2 when a core branch does not exist
+locally or on `origin`, and is not the unborn branch that HEAD names, and when
+`main` is `direct-commit` but `develop` is not (see item 4 below). In a
+repository whose only core branch is neither `main` nor `develop`, the
 sync writes no merge task until `main` or `develop` is a core branch.
 
 1. Find the branches:

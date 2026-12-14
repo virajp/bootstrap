@@ -140,12 +140,13 @@ func ValuesSkip(vals string) map[string]bool {
 }
 
 // CoreBranches gives the core branches of a new repo.toml of the repository
-// <root>: main and develop, in that order, when each exists locally or on
-// origin; with neither, the current branch, born or unborn. A HEAD that is
-// not on a branch gives a problem with code 2.
-func CoreBranches(root string) ([]string, error) {
+// <root>: each branch of <candidates> (core_branch_candidates of the
+// catalog), in that order, that exists locally or on origin; with none, the
+// current branch, born or unborn. A HEAD that is not on a branch gives a
+// problem with code 2.
+func CoreBranches(root string, candidates []string) ([]string, error) {
 	var out []string
-	for _, b := range []string{"main", "develop"} {
+	for _, b := range candidates {
 		if BranchExists(root, b) {
 			out = append(out, b)
 		}
@@ -156,7 +157,11 @@ func CoreBranches(root string) ([]string, error) {
 	if b, ok := Git("-C", root, "symbolic-ref", "--quiet", "--short", "HEAD"); ok && b != "" {
 		return []string{b}, nil
 	}
-	return nil, problem(fail.Usage, root+" has no branch main or develop, and HEAD is not on a branch", "check out a branch, then run bootstrap migrate again")
+	const fix = "check out a branch, then run bootstrap migrate again"
+	if len(candidates) > 0 {
+		return nil, problem(fail.Usage, root+" has no branch of core_branch_candidates, and HEAD is not on a branch", fix)
+	}
+	return nil, problem(fail.Usage, root+": HEAD is not on a branch", fix)
 }
 
 // Gitmodules gives the paths of the git submodules in the .gitmodules file

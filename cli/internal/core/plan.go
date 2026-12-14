@@ -849,7 +849,7 @@ func (p *PlanResult) initValues() error {
 // tools.toml (p.Next) and repo.toml (p.RepoNew), each with format = 3. A new
 // repo.toml has the name of the folder as repo_name, the main environment of
 // the catalog as its environment (initEnv), and the core branches of
-// CoreBranches.
+// CoreBranches with the candidates of the catalog (initCandidates).
 func (p *PlanResult) initFolder() error {
 	sd := p.Side
 	format := fmt.Sprintf("%s = %d\n", oldform.FormatKey, values.Format)
@@ -861,7 +861,7 @@ func (p *PlanResult) initFolder() error {
 	if Exists(repoFile) {
 		return nil
 	}
-	branches, err := CoreBranches(sd.Root)
+	branches, err := CoreBranches(sd.Root, initCandidates(sd.Clone))
 	if err != nil {
 		return err
 	}
@@ -896,6 +896,20 @@ func initEnv(clone string) string {
 		}
 	}
 	return ""
+}
+
+// initCandidates gives core_branch_candidates of the catalog of the clone
+// <clone>; none with no clone or with an index that opened with a problem:
+// CoreBranches then gives the current branch (D6).
+func initCandidates(clone string) []string {
+	if clone == "" {
+		return nil
+	}
+	x, err := (source.Source{Root: clone, Side: source.Repo}).Open()
+	if x == nil || err != nil {
+		return nil
+	}
+	return x.CoreBranchCandidates()
 }
 
 // OldValuesOf gives the old values file of the repository <root>.

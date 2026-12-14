@@ -1,8 +1,15 @@
-# The appcmd tool of the fixture repo: it installs the command of the App Store
-# apps, so mac detect adds it with a mas: app. No pack has it.
+# The appcmd tool of the fixture repo: the backend of the mas: keys, for the
+# package scan of mac detect. Its inventory script lists the apps of the fake
+# command applist of e2e/mac, and mac detect adds it with a mas: app. No pack
+# has it.
 
 category = "dev"
 summary = "The App Store command of the fixture repo"
+
+[kinds."mas:"]
+kind = "desktop app"
+note = "stays installed. Uninstall it yourself."
+rank = 2
 
 [mise.bootstrap.packages]
 "brew:mas" = "latest"

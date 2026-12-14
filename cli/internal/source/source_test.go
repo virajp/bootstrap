@@ -223,3 +223,47 @@ requires = [ "/abs" ]
 		t.Errorf("repo messages = %v, want %s", msgs, want)
 	}
 }
+
+// TestCoreBranchCandidates: core_branch_candidates is a repo key, a list of
+// branch names with no empty name and no name twice, that one tool of the
+// side declares; the index gives it in the order of the list.
+func TestCoreBranchCandidates(t *testing.T) {
+	x, got := openSide(t, Repo, map[string]string{"a/tools.toml": lspTool("core_branch_candidates = [ \"trunk\", \"next\" ]\n")})
+	if got != nil {
+		t.Fatalf("messages: %v", got)
+	}
+	if c := x.CoreBranchCandidates(); !reflect.DeepEqual(c, []string{"trunk", "next"}) || x.CandidatesOwner != "a" {
+		t.Errorf("candidates = %v %q", c, x.CandidatesOwner)
+	}
+	x, _ = openSide(t, Repo, map[string]string{"a/tools.toml": lspTool("")})
+	if c := x.CoreBranchCandidates(); c != nil {
+		t.Errorf("candidates with no key = %v", c)
+	}
+	const at = "repo/tools/a/tools.toml: "
+	const listMsg = "core_branch_candidates must be a non-empty list of branch names"
+	cases := []struct {
+		name  string
+		side  Side
+		files map[string]string
+		want  []string
+	}{
+		{"empty list", Repo, map[string]string{"a/tools.toml": lspTool("core_branch_candidates = []\n")}, []string{at + listMsg}},
+		{"not a list", Repo, map[string]string{"a/tools.toml": lspTool("core_branch_candidates = \"trunk\"\n")}, []string{at + listMsg}},
+		{"not strings", Repo, map[string]string{"a/tools.toml": lspTool("core_branch_candidates = [ 1 ]\n")}, []string{at + listMsg}},
+		{"empty name", Repo, map[string]string{"a/tools.toml": lspTool("core_branch_candidates = [ \"trunk\", \"\" ]\n")}, []string{at + "core_branch_candidates has an empty name - each item is a branch name"}},
+		{"twice", Repo, map[string]string{"a/tools.toml": lspTool("core_branch_candidates = [ \"trunk\", \"trunk\" ]\n")}, []string{at + "core_branch_candidates has 'trunk' twice"}},
+		{"second tool", Repo, map[string]string{
+			"a/tools.toml": lspTool("core_branch_candidates = [ \"trunk\" ]\n"),
+			"b/tools.toml": lspTool("core_branch_candidates = [ \"next\" ]\n"),
+		}, []string{"core_branch_candidates is declared in repo/tools/a and in repo/tools/b - keep one"}},
+		{"mac side", Macos, map[string]string{"a/tools.toml": macTool("core_branch_candidates = [ \"trunk\" ]\n")}, []string{"macos/tools/a/tools.toml: core_branch_candidates is for repo tools only"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, got := openSide(t, c.side, c.files)
+			if !reflect.DeepEqual(got, c.want) {
+				t.Errorf("messages:\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(c.want, "\n"))
+			}
+		})
+	}
+}

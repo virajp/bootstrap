@@ -39,6 +39,12 @@ var formCases = []formCase{
 	{name: "repo-required-not-base", side: source.Repo,
 		over: tree{"repo/packs.toml": "[pack.base]\na = { required = true }\n[pack.p]\nb = { required = true }\n"},
 		want: "rc=2\n--- stderr\nrepo-sync: repo/packs.toml: [pack.p] b: required = true is only for a tool of pack base\n--- stdout\n"},
+	{name: "repo-no-base-ok", side: source.Repo,
+		over: tree{"repo/packs.toml": "[pack.p]\na = {}\n"},
+		want: "rc=0\n--- stderr\n--- stdout\ntools:\nsel:\ndeps:\nvalues:\n{}\n"},
+	{name: "repo-required-no-base", side: source.Repo,
+		over: tree{"repo/packs.toml": "[pack.p]\na = { required = true }\n"},
+		want: "rc=2\n--- stderr\nrepo-sync: repo/packs.toml: [pack.p] a: required = true is only for a tool of pack base\n--- stdout\n"},
 	{name: "repo-required-type", side: source.Repo,
 		over: tree{"repo/packs.toml": "[pack.base]\na = { required = 1 }\n"},
 		want: "rc=2\n--- stderr\nrepo-sync: repo/packs.toml: [pack.base] a: required must be true or false, not int64\n--- stdout\n"},
@@ -134,11 +140,14 @@ var formCases = []formCase{
 	{name: "macos-required-not-base", side: source.Macos,
 		over: tree{"macos/packs.toml": "[pack.base]\nm1 = { required = true }\n[pack.p]\nm2 = { required = true }\n"},
 		want: "rc=2\n--- stderr\nbootstrap: macos/packs.toml: [pack.p] m2: required = true is only for a tool of pack base\n--- stdout\n"},
+	{name: "macos-required-no-base", side: source.Macos,
+		over: tree{"macos/packs.toml": "[pack.p]\nm1 = { required = true }\n"},
+		want: "rc=2\n--- stderr\nbootstrap: macos/packs.toml: [pack.p] m1: required = true is only for a tool of pack base\n--- stdout\n"},
 	{name: "macos-manifest-keys", side: source.Macos,
 		over: tree{"macos/tools/m1/tools.toml": "description = 1\nparent = \"m2\"\nfoo = 1\n[tasks.\"x\"]\nsource = \"x\"\nrequires_found = [ \"a\" ]\n", "macos/tools/m1/tasks/x": "x"},
 		want: "rc=2\n--- stderr\n" +
 			"bootstrap: macos/tools/m1/tools.toml: description must be a string\n" +
-			"bootstrap: macos/tools/m1/tools.toml: foo is not a key of tools.toml - the keys are description, summary, category, selectable, stage, depends, parent, runtime, tasks_root, [defaults], [choices], [questions], [contributes], [files], [tasks], [mise], [runner] and [hints]\n" +
+			"bootstrap: macos/tools/m1/tools.toml: foo is not a key of tools.toml - the keys are description, summary, category, selectable, stage, depends, parent, runtime, tasks_root, [defaults], [choices], [questions], [contributes], [files], [tasks], [mise], [runner], [hints] and [kinds]\n" +
 			"bootstrap: macos/tools/m1/tools.toml: [tasks.\"x\"] requires_found is for repo tools only\n" +
 			"--- stdout\n"},
 }
@@ -163,6 +172,20 @@ func TestFormCases(t *testing.T) {
 				t.Errorf("%s:\n--- got\n%s\n--- want\n%s", c.name, got, c.want)
 			}
 		})
+	}
+}
+
+// TestMissingTablesNoBase: with no pack base, no member is required, so no
+// table is missing.
+func TestMissingTablesNoBase(t *testing.T) {
+	clone := writeTree(t, repoBase.with(withCatalog(tree{"repo/packs.toml": "[pack.p]\na = {}\n"})))
+	idx, err := source.Source{Root: clone, Side: source.Repo}.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := MissingTables(idx, BasePack, nil, false)
+	if err != nil || len(got) != 0 {
+		t.Errorf("MissingTables: %v %v, want none", got, err)
 	}
 }
 

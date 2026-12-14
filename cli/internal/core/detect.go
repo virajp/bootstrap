@@ -60,8 +60,10 @@ type Detection struct {
 	Links []Link
 	// Warnings are the lines of the project pass, for example a folder
 	// whose name has no letter or digit.
-	Warnings  []string
-	storeTool string
+	Warnings []string
+	// reporter is the tool whose inventory script reported each installed
+	// package key (Mac side).
+	reporter map[Package]string
 	// folder holds the result of each tool in each project folder that the
 	// project pass ran, by folder.
 	folder map[string]map[string]Detected
@@ -94,13 +96,13 @@ func DetectState(st *State) (*Detection, error) {
 	sd := st.Side
 	d := &Detection{State: st}
 	if sd.Mac {
-		inst, deps, notes, err := installedPackages(sd.Home())
-		d.Notes = notes
+		inv, err := installedPackages(st)
+		d.Notes = inv.notes
 		if err != nil {
 			return d, err
 		}
-		scan := scanMac(st, inst, deps)
-		d.Tools, d.Found, d.Unknown, d.storeTool = scan.tools, scan.found, scan.unknown, scan.appStoreTool()
+		scan := scanMac(st, inv)
+		d.Tools, d.Found, d.Unknown, d.reporter = scan.tools, scan.found, scan.unknown, inv.reporter
 		d.Choices = scan.choice
 	} else {
 		if err := d.detectScripts(); err != nil || d.NoScripts {
@@ -222,16 +224,13 @@ func Result(r scripts.Runner, res scripts.Result, dir string) (Detected, error) 
 }
 
 // Items gives the items of the change list that add the tools <tools> and
-// the own packages <pkgs>. An App Store app also adds the tool of the
-// command of the App Store apps, when it is not selected: the own [mise]
-// tables have no depends.
+// the own packages <pkgs>. A package also adds the tool whose inventory
+// script reported it, when it is not selected: the own [mise] tables have no
+// depends.
 func (d *Detection) Items(tools []string, pkgs []Package) []Item {
-	if t := d.storeTool; t != "" && !d.Selected(t) && !slices.Contains(tools, t) {
-		for _, p := range pkgs {
-			if p.IsApp() {
-				tools = append(append([]string(nil), tools...), t)
-				break
-			}
+	for _, p := range pkgs {
+		if t := d.reporter[p]; t != "" && !d.Selected(t) && !slices.Contains(tools, t) {
+			tools = append(append([]string(nil), tools...), t)
 		}
 	}
 	var items []Item

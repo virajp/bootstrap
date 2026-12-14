@@ -1,5 +1,5 @@
 // Package scripts runs the scripts of a tool: the files `derive`, `check`,
-// `after`, `detect`, `migrate-<tool>` and `default-<feature>` in
+// `after`, `detect`, `inventory`, `migrate-<tool>` and `default-<feature>` in
 // `<side>/tools/<tool>/scripts/` of
 // the clone. The engine never copies them. Each one runs as `bash <path>`
 // with the environment of the exec prefix of [runner] (`mise x`) in its
@@ -33,6 +33,9 @@ const (
 	Check  = "check"
 	After  = "after"
 	Detect = "detect"
+	// Inventory lists the installed package keys of a Mac tool (mac
+	// detect).
+	Inventory = source.InventoryScript
 )
 
 // Dir is the folder of the scripts in a tool folder.
@@ -62,6 +65,9 @@ type Input struct {
 	// Folders are the candidate folders of a workspace reader; nil leaves
 	// the key out.
 	Folders []string
+	// Packages are the package keys of an inventory script; nil leaves the
+	// key out.
+	Packages []string
 }
 
 // JSON gives the text of the input.
@@ -87,6 +93,10 @@ func (in Input) JSON() []byte {
 	if in.Folders != nil {
 		f, _ := json.Marshal(in.Folders)
 		b.WriteString(`,"folders":` + string(f))
+	}
+	if in.Packages != nil {
+		p, _ := json.Marshal(in.Packages)
+		b.WriteString(`,"packages":` + string(p))
 	}
 	b.WriteString("}")
 	return []byte(b.String())
@@ -355,6 +365,57 @@ func (r Runner) Restart(res Result) (string, []*fail.Error) {
 		return "", r.failed(res, "printed a restart that is not a string")
 	}
 	return s, nil
+}
+
+// Listed is the result of an inventory script: the package keys that the
+// user installed, the other package keys on the machine, and the lines for
+// the user.
+type Listed struct {
+	Installed, Present, Notes []string
+}
+
+// Listing reads the result of an inventory script: one JSON object with the
+// optional keys installed, present and notes, each a list of strings; a
+// missing list is empty. An exit code that is not 0, or stdout that is not
+// such an object, gives problems with code 2. A script that did not run
+// gives nothing.
+func (r Runner) Listing(res Result) (Listed, []*fail.Error) {
+	var out Listed
+	if !res.Ran {
+		return out, nil
+	}
+	if res.Code != 0 {
+		return out, r.failed(res, fmt.Sprintf("failed with exit code %d", res.Code))
+	}
+	o, err := FromJSON(res.Stdout)
+	if err != nil {
+		return out, r.failed(res, "did not print a JSON object: "+err.Error())
+	}
+	for _, k := range o.Keys() {
+		var dst *[]string
+		switch k {
+		case "installed":
+			dst = &out.Installed
+		case "present":
+			dst = &out.Present
+		case "notes":
+			dst = &out.Notes
+		default:
+			return Listed{}, r.failed(res, "printed the key "+k+" - the keys are installed, present and notes")
+		}
+		list, ok := o.Get(k).([]any)
+		if !ok {
+			return Listed{}, r.failed(res, "printed "+k+" that is not a list of strings")
+		}
+		for _, e := range list {
+			s, ok := e.(string)
+			if !ok {
+				return Listed{}, r.failed(res, "printed "+k+" that is not a list of strings")
+			}
+			*dst = append(*dst, s)
+		}
+	}
+	return out, nil
 }
 
 // Feature reads the result of a feature script (default-<feature>). A

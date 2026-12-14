@@ -27,7 +27,7 @@ repo/tools/<tool>/
 ├── tools.toml   necessary
 ├── files/       optional: the config files and merge specs, one entry each in [files]
 ├── tasks/       optional: the task files, one entry each in [tasks]
-└── scripts/     optional: derive, check, after, detect, migrate-<tool>, default-<feature>, question-<name>
+└── scripts/     optional: derive, check, after, detect, inventory (Mac only), migrate-<tool>, default-<feature>, question-<name>
 ```
 
 Each file below `files/` and `tasks/` has an entry. The entry gives its target.
@@ -71,16 +71,20 @@ sync.
 | `ports`                                         | Optional  | Refused   | A list: the task ports of the tasks of the tool. See [The task keys](#the-task-keys).                                                                                                                                                                                                                                       |
 | `tasks_root`                                    | Optional  | Optional  | The folder of the task files in the target. See [The task keys](#the-task-keys).                                                                                                                                                                                                                                            |
 | `part_pattern`                                  | Optional  | Refused   | The name rule of a part of a group. See [The task keys](#the-task-keys).                                                                                                                                                                                                                                                    |
+| `core_branch_candidates`                        | Optional  | Refused   | The core branches of a new `repo.toml`, when they exist. See [The task keys](#the-task-keys).                                                                                                                                                                                                                               |
 | `[hints]`                                       | Optional  | Optional  | The commands of the messages of the engine. See [The task keys](#the-task-keys).                                                                                                                                                                                                                                            |
 | `env_names`                                     | Optional  | Refused   | The names of the mise environments. See [The mise keys](#the-mise-keys).                                                                                                                                                                                                                                                    |
 | `main_env`                                      | Optional  | Refused   | The main mise environment. See [The mise keys](#the-mise-keys).                                                                                                                                                                                                                                                             |
 | `[runner]`                                      | Optional  | Optional  | The mise commands of the engine and its own folder. See [The mise keys](#the-mise-keys).                                                                                                                                                                                                                                    |
+| `[kinds."<prefix>"]`                            | Refused   | Optional  | The kind of the Mac tools whose package keys start with `<prefix>`. See [The `[kinds]` table](#the-kinds-table).                                                                                                                                                                                                            |
 
 The sync examines the `tools.toml` of each tool of the clone, selected or not.
 
 On the Mac side, "refused" means that the key stops the sync, with the message
 `is for
-repo tools only`. "Unknown" means that the Mac side does not know the key: it
+repo tools only`. On the repo side, `[kinds]` stops the sync with the message
+`kinds is for Mac tools only`. "Unknown" means that the Mac side does not know
+the key: it
 stops the sync with the message `is not a key of tools.toml`, as any other
 top-level key does. Any other top-level key also stops the sync, for example a
 typo such
@@ -103,10 +107,11 @@ file does not select.
 
 ### The task keys
 
-`ports`, `tasks_root`, `part_pattern` and `[hints]` at the top level, and
-`dispatches` on a `[tasks]` entry, are the task keys. They tell the engine the
-task groups, the task ports, the task root, the name rule of a part and the
-commands of its messages. The engine names no task: it reads these keys.
+`ports`, `tasks_root`, `part_pattern`, `core_branch_candidates` and `[hints]`
+at the top level, and `dispatches` on a `[tasks]` entry, are the task keys.
+They tell the engine the task groups, the task ports, the task root, the name
+rule of a part, the core branches of a new `repo.toml` and the commands of its
+messages. The engine names no task and no branch: it reads these keys.
 
 - `ports`: a non-empty list of the task ports of the tasks that the tool
   ships, for example `["code:lint", "git:merge:<branch>"]`. A port is
@@ -123,6 +128,11 @@ commands of its messages. The engine names no task: it reads these keys.
   for example `"^[0-9][0-9]-."` (two digits, a dash and at least one more
   character, the rule of `own_tasks`). `bootstrap check` warns about a part
   that does not match it (see [The task files](#the-tasks-table)).
+- `core_branch_candidates` (repo side): a non-empty list of branch names, for
+  example `["main", "develop"]` in the `git` tool. `migrate` writes into a new
+  `repo.toml` each of them that exists locally or on `origin`, in the order of
+  the list, else the current branch (see [cli.md](cli.md#migrate)). With no
+  tool that declares the key, a new `repo.toml` gets the current branch.
 - `[hints]`: one key, `next`, the command after a sync. On the repo side, the
   TUI shows it in its `Next:` line. On the Mac side, a sync that needs a new
   terminal ends with `open a new terminal, then run: <next>`. With no `next`,
@@ -141,13 +151,16 @@ These stop the sync with code 2:
   in one list.
 - A `tasks_root` that is not clean, and an empty `part_pattern` or one that
   does not compile.
+- A `core_branch_candidates` that is not a non-empty list of strings, that
+  has an empty name, or that has a name two times.
 - A key of `[hints]` other than `next`, and an empty `next`. An empty
   `[hints]` table is the same as no table.
-- Two tools of a side that declare one port, `tasks_root`, `part_pattern` or
-  the hint `next`, with the message
+- Two tools of a side that declare one port, `tasks_root`, `part_pattern`,
+  `core_branch_candidates` or the hint `next`, with the message
   `<what> is declared in <tool folder> and in <tool folder> - keep one`.
-- On the Mac side, `ports`, `part_pattern` and `dispatches`, with the message
-  `is for repo tools only`: the Mac side has no group and no port.
+- On the Mac side, `ports`, `part_pattern`, `core_branch_candidates` and
+  `dispatches`, with the message `is for repo tools only`: the Mac side has no
+  group, no port and no branch.
 - A `[tasks]` entry on a side where no tool declares `tasks_root`, with the
   message `[tasks."<path>"] has no task root, because no tool declares
   tasks_root - the clone is older than the engine, or the mise tool lacks
@@ -259,6 +272,42 @@ Linux still syncs a repository that has a macOS-only tool. These commands
 examine `selectable` and `hosts` only for the names that the command gives,
 not for their dependencies.
 
+### The `[kinds]` table
+
+A Mac tool can declare the kinds of the package keys of the side, one
+`[kinds."<prefix>"]` table for each kind. The TUI shows the kind of each Mac
+tool, and the uninstall lines of a change that removes Mac tools (see
+[cli.md](cli.md#the-tui)). The engine names no kind and no prefix: it reads
+these tables.
+
+```toml
+[kinds."brew-cask:"]
+kind = "desktop app"
+note = "stays installed. Uninstall it yourself."
+rank = 2
+```
+
+- `kind`: a string that is not empty, the label of the kind.
+- `rank`: an integer. When the keys of a tool match two kinds, the kind with
+  the higher rank wins; a tie takes the first entry in the order of the tools
+  of the side, then of the file.
+- `note`: an optional string, the line of the TUI for a removed tool of the
+  kind. A kind with no note gives no line.
+- An entry matches each key of `[mise.bootstrap.packages]` of a tool that
+  starts with `<prefix>`, as the scan renders it with the `[defaults]` of the
+  tool. The reserved name `"[mise.tools]"` matches each key of
+  `[mise.tools]`. A tool with no key that matches a kind is `config only`.
+
+These stop the sync with code 2:
+
+- A `[kinds]` that is not a table of tables, a key of an entry other than
+  `kind`, `rank` and `note`, an empty or missing `kind`, a `rank` that is not
+  an integer, and a `note` that is not a string.
+- Two tools of the side that declare one prefix, with the message
+  `[kinds."<prefix>"] is declared in <tool folder> and in <tool folder> -
+  keep one`.
+- `[kinds]` on the repo side, with the message `kinds is for Mac tools only`.
+
 ### The categories file
 
 Each side has one categories file: `repo/categories.toml` and
@@ -310,10 +359,12 @@ The sync never copies the categories file.
   form of a tool folder, and it stops the sync.
 - A file of `scripts/` must be `derive`, `check`, `after`, `detect`,
   `migrate-<tool>`, `default-<feature>` or `question-<name>`, where
-  `<feature>` and `<name>` match `[a-z0-9][a-z0-9-]*`. Any other file there
-  stops the sync. The Mac side runs no `detect` script, and only the Mac side
-  runs a `default-<feature>` script (see
-  [The `from` choices](#the-from-choices)).
+  `<feature>` and `<name>` match `[a-z0-9][a-z0-9-]*`, or on the Mac side
+  `inventory`. Any other file there stops the sync, and on the repo side
+  `scripts/inventory` stops it with `is for Mac tools only`. The Mac side runs
+  no `detect` script, and only the Mac side runs a `default-<feature>` and an
+  `inventory` script (see [The `from` choices](#the-from-choices) and
+  [cli.md](cli.md#the-package-scan-of-mac-detect)).
   The sync never runs a `question-<name>` script: the `detect` of a question
   runs it as `"$BOOTSTRAP_TOOL_DIR/scripts/question-<name>"`, on both sides.
 - Each file below `files/` and `tasks/` has an entry: the entry names it in

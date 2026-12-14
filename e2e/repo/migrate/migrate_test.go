@@ -239,7 +239,12 @@ func TestMigrateNew(t *testing.T) {
 			git(c, "checkout", "--quiet", "--detach")
 			git(c, "branch", "-m", "main", "trunk")
 		}, Call: initNew,
-		Message: "has no branch main or develop, and HEAD is not on a branch - check out a branch, then run bootstrap migrate again"})
+		Message: "has no branch of core_branch_candidates, and HEAD is not on a branch - check out a branch, then run bootstrap migrate again"})
+	// D6: the candidates that exist, in the order of the list.
+	rc.Run(t, rc.Spec{Name: "init without a values file with develop only", Values: devValues,
+		Change: func(c *rc.Case) { git(c, "branch", "-m", "main", "develop") }, Call: initNew, Message: "Synced: ", Check: func(c *rc.Case) {
+			c.CheckThat("init on develop only: core_branches", c.TomlQ(`(.core_branches | join(",")) == "develop"`, c.RepoValues))
+		}})
 	rc.Run(t, rc.Spec{Name: "init creates a missing tools.toml", Values: devValues, Call: func(c *rc.Case) int {
 		_ = os.Remove(c.ToolsValues)
 		c.CommitConsumer()
