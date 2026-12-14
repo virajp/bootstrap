@@ -1,0 +1,566 @@
+{
+  "format": 1,
+  "type": "vwf-change-plan",
+  "title": "The engine names no catalog tool, package backend or branch",
+  "requires": [
+    "docs/plans/2026-12-13-project-tasks"
+  ],
+  "source": [],
+  "backlog": [],
+  "backlog_pieces": [],
+  "gaps_of": [],
+  "execution": "teams",
+  "status": {
+    "state": "COMPLETE",
+    "detail": "COMPLETE 2026-12-14 — 24b0eae 307b4ec c5efcf7 6c2a814 2aab25f 4f990c6 7692a0f"
+  },
+  "consent": {
+    "merge": true,
+    "end_all_run": false
+  },
+  "gates": {
+    "unit": [
+      "mise x -- mise run code:format --all"
+    ],
+    "wave": [
+      "mise x -- mise run code:lint --all"
+    ],
+    "plan": [
+      "mise x -- mise run code:precommit --all",
+      "env CLAUDE_PLUGINS_CLONE=$HOME/Projects/github.com/virajp/claude-plugins mise x -- mise run test"
+    ],
+    "keeps": [
+      {
+        "id": "K1",
+        "check": "Before wave 1: docs/plans/index.json reads COMPLETE or ARCHIVED for 2026-12-13-project-tasks, and cli/internal/projects/projects.go has no Manifests, Members or IsManifest function.",
+        "pass": "Both hold. Else stop: the B21 plan must land first, because it owns cli/ and removes the Go reader."
+      },
+      {
+        "id": "K2",
+        "check": "After the plan gate: with the installed released engine (mise x -- bootstrap, not the tree's build), run bootstrap check in the worktree, with BOOTSTRAP_CLONE set to the worktree.",
+        "pass": "No message names core_branch_candidates: the released engine ignores the new repo-side key, so a consumer that syncs between the landing and the release does not break."
+      }
+    ]
+  },
+  "after_landing": [
+    {
+      "id": "A1",
+      "step": "In the main checkout, on a clean main after the landing: mise run setup:configs",
+      "mode": "run",
+      "notes": "The self-sync of CLAUDE.md step 4 (standing consent). It writes the new setup-worktree task into this repository. The engine runs the git check script from the clone and never copies it."
+    },
+    {
+      "id": "A2",
+      "step": "plan-management archive docs/plans/2026-12-13-engine-agnostic-engine, only when the gaps list of this folder has no open entry",
+      "mode": "run",
+      "notes": "The standing consent: archive only with no open gap. The release of the engine is a hand step after this, before the catalog folder runs."
+    }
+  ],
+  "release_levels": [
+    {
+      "id": "bootstrap",
+      "level": "MINOR",
+      "reason": "New engine behaviour that the catalog folder needs: the inventory script, the kinds table and core_branch_candidates; the pack base becomes optional."
+    }
+  ],
+  "dependencies": [],
+  "units": [
+    {
+      "id": "U1",
+      "title": "The catalog parts that the current engine accepts",
+      "wave": 1,
+      "file": "01-catalog-first.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "repo/tools/git/scripts/check",
+        "repo/tools/git/tools.toml",
+        "repo/tools/mise/tasks/setup-worktree.py.tmpl"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "green",
+      "started": "2026-12-14T04:12:33.199Z",
+      "ended": "2026-12-14T04:17:30.962Z",
+      "commit": "24b0eae",
+      "rounds": 1
+    },
+    {
+      "id": "U2",
+      "title": "The values, the schema and the core branches",
+      "wave": 2,
+      "file": "02-values-schema-branches.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "cli/internal/values/",
+        "cli/internal/schema/",
+        "cli/internal/oldform/",
+        "cli/internal/core/git.go",
+        "cli/internal/core/plan.go",
+        "cli/internal/core/core_test.go",
+        "cli/internal/core/migrate_test.go",
+        "cli/internal/source/manifest.go",
+        "cli/internal/source/check.go",
+        "cli/internal/source/taskkeys.go",
+        "cli/internal/source/source_test.go",
+        "cli/internal/cli/values.go",
+        "cli/internal/cli/values_test.go",
+        "e2e/repo/migrate/migrate_test.go",
+        "e2e/repo/migrate/b2_test.go",
+        "e2e/repo/config/config_test.go",
+        "e2e/repo/sync/sync_test.go"
+      ],
+      "depends_on": [
+        "U1"
+      ],
+      "waits": "Its e2e cases of the three new git checks need the check script of U1, and they pass only once U2 removes the engine rules that stop the run before the script.",
+      "status": "green",
+      "started": "2026-12-14T04:19:17.088Z",
+      "ended": "2026-12-14T04:26:59.053Z",
+      "commit": "307b4ec",
+      "rounds": 2
+    },
+    {
+      "id": "U3",
+      "title": "The inventory script and the kinds of the Mac packages",
+      "wave": 3,
+      "file": "03-mac-inventory.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "cli/internal/source/inventory.go",
+        "cli/internal/source/manifest.go",
+        "cli/internal/source/check.go",
+        "cli/internal/source/inventory_test.go",
+        "cli/internal/scripts/",
+        "cli/internal/core/packages.go",
+        "cli/internal/core/packages_test.go",
+        "cli/internal/core/choices_test.go",
+        "cli/internal/core/detect.go",
+        "cli/internal/cli/select.go",
+        "cli/internal/cli/grammar_test.go",
+        "cli/internal/tui/",
+        "cli/internal/macos/macos.go",
+        "macos/fixtures/",
+        "e2e/mac/",
+        "cli/internal/source/runnerkeys_test.go",
+        "cli/internal/selection/form_test.go"
+      ],
+      "depends_on": [
+        "U2"
+      ],
+      "waits": "It edits cli/internal/source/manifest.go and check.go, which U2 edits.",
+      "status": "green",
+      "started": "2026-12-14T04:29:54.843Z",
+      "ended": "2026-12-14T05:47:52.236Z",
+      "commit": "c5efcf7",
+      "rounds": 1
+    },
+    {
+      "id": "U4",
+      "title": "The pack base is optional",
+      "wave": 4,
+      "file": "04-base-optional.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "cli/internal/selection/",
+        "cli/internal/core/plan.go",
+        "cli/internal/core/state.go",
+        "cli/internal/core/core_test.go",
+        "cli/internal/tui/packs.go",
+        "cli/internal/macos/macos.go",
+        "cli/internal/repo/rules.go",
+        "e2e/repo/selection/selection_test.go",
+        "e2e/mac/mac_test.go"
+      ],
+      "depends_on": [
+        "U2",
+        "U3"
+      ],
+      "waits": "It edits cli/internal/core/plan.go (U2) and cli/internal/macos/macos.go and cli/internal/tui/ (U3).",
+      "status": "green",
+      "started": "2026-12-14T05:50:42.749Z",
+      "ended": "2026-12-14T16:10:41.461Z",
+      "commit": "6c2a814",
+      "rounds": 1
+    },
+    {
+      "id": "U5",
+      "title": "TestEngineNamesNoTool splits words, folds case and examines the git values",
+      "wave": 4,
+      "file": "05-notools-test.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "cli/internal/source/notools_test.go"
+      ],
+      "depends_on": [
+        "U2",
+        "U3"
+      ],
+      "waits": "Its verification needs the engine literals that U2 and U3 remove (main, develop, mas, Homebrew, brew).",
+      "status": "green",
+      "started": "2026-12-14T05:50:42.786Z",
+      "ended": "2026-12-14T16:10:41.538Z",
+      "commit": "2aab25f",
+      "rounds": 1
+    },
+    {
+      "id": "U6",
+      "title": "Review: the catalog parts, the engine and the test",
+      "wave": 5,
+      "file": "06-review.md",
+      "kind": "review",
+      "model": "opus",
+      "owns": [],
+      "depends_on": [
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U5"
+      ],
+      "waits": "",
+      "status": "green",
+      "started": "2026-12-14T16:14:05.819Z",
+      "ended": "2026-12-14T16:15:57.326Z",
+      "commit": "",
+      "rounds": 1,
+      "range": {
+        "from": "d78c4bf",
+        "to": "a7c8017"
+      }
+    },
+    {
+      "id": "U7",
+      "title": "Docs",
+      "wave": 6,
+      "file": "07-docs.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "docs/design/cli.md",
+        "docs/design/tools.md",
+        "docs/design/bootstrap-config.md",
+        "docs/design/mac.md",
+        "docs/design/packs.md",
+        "docs/design/repo.md",
+        "docs/sync/tools/git.md",
+        "docs/sync/tools/mise.md",
+        "docs/sync/index.md",
+        "docs/setup/tools.md",
+        "docs/memory/decisions/2026-12-13-base-pack-frame-name.md",
+        "docs/memory/decisions/2026-11-28-engine-names-no-domain-knowledge.md",
+        "docs/memory/gaps/2026-12-13-notools-b21-allow-entries-parked.md",
+        "CLAUDE.md",
+        "README.md"
+      ],
+      "depends_on": [
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U6"
+      ],
+      "waits": "",
+      "status": "green",
+      "started": "2026-12-14T16:16:51.754Z",
+      "ended": "2026-12-14T16:23:46.405Z",
+      "commit": "4f990c6",
+      "rounds": 2
+    },
+    {
+      "id": "U8",
+      "title": "Gates",
+      "wave": 7,
+      "file": "08-gates.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "cli/internal/source/testdata/toml-yq.golden"
+      ],
+      "depends_on": [
+        "U7"
+      ],
+      "waits": "",
+      "status": "green",
+      "started": "2026-12-14T16:29:19.839Z",
+      "ended": "2026-12-14T17:04:06.205Z",
+      "commit": "7692a0f",
+      "rounds": 1
+    }
+  ],
+  "waves": [
+    {
+      "id": "W1",
+      "status": "green",
+      "started": "2026-12-14T04:12:33.155Z",
+      "ended": "2026-12-14T04:18:56.981Z"
+    },
+    {
+      "id": "W2",
+      "status": "green",
+      "started": "2026-12-14T04:19:17.048Z",
+      "ended": "2026-12-14T04:29:38.265Z"
+    },
+    {
+      "id": "W3",
+      "status": "green",
+      "started": "2026-12-14T04:29:54.805Z",
+      "ended": "2026-12-14T05:50:25.731Z"
+    },
+    {
+      "id": "W4",
+      "status": "green",
+      "started": "2026-12-14T05:50:42.712Z",
+      "ended": "2026-12-14T16:13:29.289Z"
+    },
+    {
+      "id": "W5",
+      "status": "green",
+      "started": "2026-12-14T16:14:05.779Z",
+      "ended": "2026-12-14T16:16:13.473Z"
+    },
+    {
+      "id": "W6",
+      "status": "green",
+      "started": "2026-12-14T16:16:51.713Z",
+      "ended": "2026-12-14T16:28:59.798Z"
+    },
+    {
+      "id": "W7",
+      "status": "green",
+      "started": "2026-12-14T16:29:19.800Z",
+      "ended": "2026-12-14T17:05:09.641Z"
+    }
+  ],
+  "shared_files": [
+    {
+      "id": "S1",
+      "file": "cli/internal/source/testdata/toml-yq.golden",
+      "why": "generated: the golden hashes each TOML file of repo/ and macos/, and U1 changes repo/tools/git/tools.toml and U3 the fixture catalog of macos/fixtures/",
+      "owner": "U8"
+    },
+    {
+      "id": "S2",
+      "file": "docs/design/*.md, docs/sync/**, docs/setup/tools.md, docs/memory/decisions/, CLAUDE.md, README.md",
+      "why": "each unit falsifies passages of the docs",
+      "owner": "U7"
+    },
+    {
+      "id": "S3",
+      "file": "cli/internal/core/plan.go, cli/internal/core/core_test.go",
+      "why": "U2 (initFolder, core_branch_candidates) and U4 (the pack base) both edit it, in different waves",
+      "owner": "U2"
+    },
+    {
+      "id": "S4",
+      "file": "cli/internal/source/manifest.go, cli/internal/source/check.go",
+      "why": "U2 (core_branch_candidates) and U3 (kinds, inventory) both edit them, in different waves",
+      "owner": "U2"
+    },
+    {
+      "id": "S5",
+      "file": "cli/internal/macos/macos.go, cli/internal/tui/packs.go",
+      "why": "U3 (the message of the init stage, the kinds) and U4 (the pack base) both edit them, in different waves",
+      "owner": "U3"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "decision": "Who removes the tool knowledge of cli/internal/projects/projects.go, and what the test does with its allow entries?",
+      "ruling": "The user: \"Yes, leave projects.go to B21 plan 3\". B21 plan 3 became docs/plans/2026-12-13-project-tasks, which removes the Go reader; this folder requires it. U5 deletes the allow entries uv, pnpm and aube of internal/projects/projects.go if any of them is still there, and adds none.",
+      "rejected": "This plan takes all of projects.go and overrides D2 of the B21 chain; the B21 plan adds the - split of words.",
+      "units": [
+        "U5"
+      ]
+    },
+    {
+      "id": "D2",
+      "decision": "How does the catalog give the Mac package scan?",
+      "ruling": "The user: \"Yes, use an inventory script for each backend tool\". A new script name inventory, Mac side only (the repo side refuses it with 'is for Mac tools only'). On mac detect the engine runs scripts/inventory of each tool of the catalog that has one, also an unselected tool. Stdin is the usual JSON input plus a key packages: the rendered package keys of [mise.bootstrap.packages] of all the tools of the side. Stdout is one JSON object {\"installed\": [...], \"present\": [...], \"notes\": [...]}: installed are the keys that the user installed (the engine offers them), present are the other keys on the machine (they can match a tool, the engine does not offer them), notes are lines for the user. A script that exits non-zero or prints bad JSON stops detect with code 2, as a detect script does. mise ls --global --installed --json stays in the engine (mise is a frame tool). When the engine offers a package key, it also adds the tool whose inventory script reported it; this replaces appStoreTool. The engine names no prefix and no command. The packages list holds the keys as toolKeys renders them today (with [defaults], then with each other [choices] value). A key that two scripts report is offered once; installed wins over present, and the auto-added tool is the first script's tool in the order of the tools of the side. An offered key adds the tool of the script that reported it as installed. The values field of the input of an unselected tool is what a detect script of an unselected tool gets today (core/state.go Input): its table of the values file, else {}.",
+      "rejected": "A detect script for each Mac tool (no unowned-package offers, about 100 scripts); one inventory script in the mise tool (the mise tool then knows brew and mas).",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D3",
+      "decision": "Where do the kind of a Mac tool and the uninstall note come from?",
+      "ruling": "The user: \"Yes, use the kinds table with one line per kind\". A new top-level table [kinds.\"<prefix>\"], Mac side only (the repo side refuses it with 'is for Mac tools only'), with the keys kind (string, the label), rank (integer) and note (string, optional). An entry matches each key of [mise.bootstrap.packages] that starts with <prefix>. The reserved name \"[mise.tools]\" matches each key of [mise.tools]. When the keys of a tool match two kinds, the kind with the highest rank wins; a tie takes the first entry in the order of the tools of the side, then of the file. A tool with no matching key is 'config only' (engine text). Two tools that declare one prefix are an error of the catalog. The TUI prints one line for each kind of the removed tools: '<tools> — <kind>: <note>', with no line for a kind with no note and no line for config only. The entries (catalog folder): homebrew \"brew:\" terminal app, rank 1, note 'stays installed until the next upgrade:brew, which prunes it.'; homebrew \"brew-cask:\" desktop app, rank 2, note 'stays installed. Uninstall it yourself.'; mas \"mas:\" desktop app, rank 2, same note; mise (Mac) \"[mise.tools]\" terminal app, rank 1, no note. A kind matches the keys as toolKeys renders them with [defaults] (a key that starts with <% then matches by its rendered form). The user: \"Yes, group by label and note\". The TUI groups the removed tools by the pair of kind label and note: one line for each pair that has a note. Two entries can share a label with different notes (homebrew brew: and mise [mise.tools] are both terminal app); a removed tool whose kind has no note gets no line. The TUI prints the uninstall lines from the highest rank down, then in the order of the tools of the side, then of the file (today the desktop line comes before the terminal line).",
+      "rejected": "Drop the kinds and the notes (reverses rulings 41 and 42 of the TUI); note_one and note_many keys for singular and plural sentences.",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D4",
+      "decision": "Who checks the form of the release version file?",
+      "ruling": "The user: \"Yes, engine checks the path, git check script the form\". The engine accepts a version of [release.<project>.<kind>] that is \"tag\" or a relative path in the project folder with no empty, . or .. part. repo/tools/git/scripts/check refuses a version file that is not a .json file or a Cargo.toml (the forms of today), with a message that names the two forms. The check script also refuses a path whose last part is only .json (for example sub/.json), as the engine does today.",
+      "rejected": "A version_files key on the git tool; keep the rule in the engine as a frame rule.",
+      "units": [
+        "U1",
+        "U2"
+      ]
+    },
+    {
+      "id": "D5",
+      "decision": "What happens to compat and to schema.Moved?",
+      "ruling": "compat goes completely: its git outputs (commit_scopes, branch, merge_model, direct_commit) have no reader, and setup-worktree.py.tmpl reads .worktree.files of repo.toml (as the commit template reads .commits.scopes) instead of .config.worktree_files. The user: \"Yes, move Moved into oldform\". The Moved map moves into cli/internal/oldform, its one reader that stays. CheckToolsShape drops the message 'is a key of repo.toml now'; an old key in [tools.git] or [tools.mise] then gets the generic error of an unknown tool key. CheckTools no longer skips the moved keys. An old key in [overrides.tools.git] or [overrides.tools.mise] gets no error: the overrides keep their own rules and no reader uses the key; the b2_test case of that key goes.",
+      "rejected": "A moved key for each tool (the start of plan 8 of the old chain); keep Moved in schema with an allow entry.",
+      "units": [
+        "U1",
+        "U2"
+      ]
+    },
+    {
+      "id": "D6",
+      "decision": "How does the engine stop naming main and develop?",
+      "ruling": "The user: \"Yes, add core_branch_candidates to the git tool\". The repo git tool gets the top-level key core_branch_candidates = [\"main\", \"develop\"]. The key is repo side only (the Mac side refuses it with 'is for repo tools only'), a list of strings, and only one tool of a side can declare it. On migrate and init, the engine writes into a new repo.toml each candidate that exists (locally or on origin), in the order of the list, else the current branch (born or unborn); a detached HEAD stays an error. With no tool that declares the key, the engine writes the current branch. The default \"main\" of release.*.*.branch goes (release.py applies its own). The two rules of branchRules that name branches ('main direct-commit needs develop direct-commit', 'default_branch main with develop needs merge_from or merge_never on main') move into repo/tools/git/scripts/check. The generic rules stay in the engine: each [branches.<b>] is a core branch, default_branch is a core branch, a release branch is a core branch. The example '[\"main\",\"develop\"]' of the usage message in cli/values.go becomes a neutral example. The current engine ignores an unknown top-level key on the repo side (only macosRules refuses one), so U1 adds the key in this folder; keep K2 proves it. With no clone, or with an index that opened with a problem (the cases initEnv handles), the list is empty, so the engine writes the current branch. The detached-HEAD error names no branch: '<root> has no branch of core_branch_candidates, and HEAD is not on a branch' with a key, '<root>: HEAD is not on a branch' with no key, and the same fix line as today. schema.Landing stays: oldform uses it. The migrate of an old values file goes through oldform, which keeps main and develop (out of scope, D9); that path ignores core_branch_candidates, and this is accepted. An empty list core_branch_candidates = [] is refused: the list has at least one non-empty string. The user: \"refuse duplicates\". The source check refuses a name that the list core_branch_candidates holds twice.",
+      "rejected": "No key, the current branch only; a detect script of the git tool that prints the core branches.",
+      "units": [
+        "U1",
+        "U2"
+      ]
+    },
+    {
+      "id": "D7",
+      "decision": "Does the engine keep the pack name base?",
+      "ruling": "The user: \"Keep `base` as a frame name of the engine\" and \"Yes, confirm the reversal for base\" — a reversal of the 2026-11-28 decision and of CLAUDE.md, which list pack names as domain knowledge. The amendment of the user: \"ensure that if there is no pack with `base` as name, it must be allowed and engine must not raise an error\". selection.BasePack stays. If a side has no pack base, the engine raises no error and selects no pack automatically, and the TUI shows no locked row. A new values file gets add pack base only when that pack exists. A required = true member outside the pack base stays an error; with no pack base no member can be required. U7 writes docs/memory/decisions/2026-12-13-base-pack-frame-name.md and changes the passages of CLAUDE.md and of the 2026-11-28 decision.",
+      "rejected": "The base pack is the pack with the required members (no name); an explicit always = true key on the pack.",
+      "units": [
+        "U4",
+        "U7"
+      ]
+    },
+    {
+      "id": "D8",
+      "decision": "What does TestEngineNamesNoTool examine?",
+      "ruling": "The user: \"agree with the scope\". Each word of a literal is tested whole and also split on - (a : already splits words). The allow entry mas of internal/core/packages.go goes. A second pass reads core_branch_candidates, [defaults] and [choices] of repo/tools/git/tools.toml and macos/tools/git/tools.toml (every string leaf and list item) and fails a literal word that equals one of these values, with the stop list remote, folder, both. Allow entries for main: internal/selection/repo.go, internal/macos/macos.go and internal/macos/plan.go (the Mac stage main), internal/core/clone.go (the branch of the clone of bootstrap itself). The word git stays a frame tool. The user: \"Yes, read the kinds prefixes\". The second pass also reads the [kinds] prefixes of every tools.toml of macos/tools/ and fails a literal word that equals a prefix without its trailing : (for example brew, brew-cask, mas). Until the catalog folder lands no tool has [kinds], so this source is empty and does not count for the rule that the pass fails with no value at all (that rule holds for the git values).",
+      "rejected": "All string values of both git tools.toml files (a long stop list); only core_branch_candidates.",
+      "units": [
+        "U5"
+      ]
+    },
+    {
+      "id": "D9",
+      "decision": "What else comes into scope, and what stays out?",
+      "ruling": "The user: \"Yes, agree with the non-goals and both small items\". In scope: the test compares words without case (a tool name in any case fails), and the message of the init stage in internal/macos/macos.go ('installs Homebrew, the shells and mise') names no tool, for example 'installs the tools of the init stage'. Out of scope: cli/internal/oldform (plan 8 of the old chain), the rest of projects.go (the B21 plan), the formatter conventions (T9), the tool keys of repo.toml (T11), the backup folder dotfiles, the mise bootstrap packages lift of misegen (mise is a frame tool).",
+      "rejected": "A case-sensitive test that misses Homebrew.",
+      "units": [
+        "U3",
+        "U5"
+      ]
+    },
+    {
+      "id": "D10",
+      "decision": "Does this change plan need a review unit?",
+      "ruling": "Yes, one review unit after the last code unit: the plan lands runnable code, the Go engine and a bash check script.",
+      "rejected": "No review unit (the wave review only).",
+      "units": [
+        "U6"
+      ]
+    },
+    {
+      "id": "D11",
+      "decision": "The execution mode.",
+      "ruling": "teams, the stated default; no technical reason forces solo.",
+      "rejected": "solo.",
+      "units": []
+    },
+    {
+      "id": "D12",
+      "decision": "The order of the chain.",
+      "ruling": "Two folders with a release by hand between them (D8 of the 2026-11-28 decision): this engine folder, the release, then docs/plans/2026-12-13-engine-agnostic-catalog. The catalog changes that the released engine accepts (the git check script, core_branch_candidates, the worktree template) land in this folder, before the engine units. The Mac keys kinds and the script name inventory wait for the release, because the released engine refuses them. Between the release and the catalog landing, mac detect offers no Homebrew or App Store package and the TUI shows every Mac tool as config only.",
+      "rejected": "One folder with no release between the engine and the catalog; a fallback to the hardcoded scan (rejected by D10 of the 2026-11-28 decision).",
+      "units": [
+        "U1",
+        "U2",
+        "U3"
+      ]
+    },
+    {
+      "id": "D13",
+      "decision": "Do the gate lines need -- before --all (mise run <task> -- --all)?",
+      "ruling": "No. mise passes the arguments after the task name to the task, and the earlier plans of this repository (2026-12-09-mac-adoption-engine and -catalog, 2026-12-12-workspace-readers) ran these exact lines green. The lines stay as written.",
+      "rejected": "mise run <task> -- --all.",
+      "units": []
+    },
+    {
+      "id": "D14",
+      "decision": "Q1: The Mac-side message for an unknown top-level key does not list the new [kinds] table. Should it?",
+      "ruling": "Add [kinds] (Recommended): add [kinds] to the message and update the expected text in cli/internal/source/runnerkeys_test.go:230.",
+      "rejected": "Leave the message unchanged",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D15",
+      "decision": "Q2: Should a side with no packs file at all also be allowed, with no error and no automatic pack, like a packs file without [pack.base]?",
+      "ruling": "Keep the stop (Recommended): a missing packs file still stops with code 3; the code, the goldens repo-no-packs-file and macos-no-packs-file and the e2e/mac case config: a repo with no macos/packs.toml stay as they are.",
+      "rejected": "Allow it too",
+      "units": [
+        "U4"
+      ]
+    }
+  ],
+  "stages": {
+    "renders": {
+      "state": "skipped",
+      "detail": "skipped: the plan has no covers (change plan, no blueprint slice)",
+      "started": "",
+      "ended": "2026-12-14T16:16:46.224Z"
+    },
+    "acceptance": {
+      "state": "skipped",
+      "detail": "skipped: the plan has no covers (change plan, no blueprint slice)",
+      "started": "",
+      "ended": "2026-12-14T16:16:45.979Z"
+    },
+    "ux": {
+      "state": "skipped",
+      "detail": "skipped: the plan has no covers (change plan, no blueprint slice)",
+      "started": "",
+      "ended": "2026-12-14T16:16:46.101Z"
+    },
+    "reconcile": {
+      "state": "skipped",
+      "detail": "skipped: no covers (no stamps) and no code unit (nothing to persist); no Reconcile commit",
+      "started": "",
+      "ended": "2026-12-14T16:16:46.384Z"
+    }
+  },
+  "gaps": [
+    {
+      "id": "G1",
+      "unit": "U3",
+      "stage": "",
+      "text": "U3 Owns lacked cli/internal/source/runnerkeys_test.go, which asserts the Mac unknown-key message · widened under D14 (Q1 answer) to list [kinds] in the message",
+      "state": "closed"
+    },
+    {
+      "id": "G2",
+      "unit": "U3",
+      "stage": "",
+      "text": "U3 Q2: TestFormCases/macos-manifest-keys (cli/internal/selection/form_test.go:141) asserts the Mac unknown-key message that D14 changes · U3 Owns widened to that one file under D14, which needs every assertion of the message updated; no new ruling owed",
+      "state": "closed"
+    },
+    {
+      "id": "G3",
+      "unit": "U4",
+      "stage": "",
+      "text": "U4 Q2 (its local): e2e/mac/mac_test.go:46 (config: a packs.toml with no [pack.base]) asserts the old code 3 that D7 removes · U4 Owns widened to that file under D7, which needs that case to expect exit 0 with no automatic pack; no new ruling owed",
+      "state": "closed"
+    }
+  ],
+  "overrides": [],
+  "run": {
+    "worktree": ".worktrees/engine-agnostic-engine",
+    "log": "~/Library/Caches/vwf/bootstrap/2026-12-13-engine-agnostic-engine.jsonl"
+  }
+}
