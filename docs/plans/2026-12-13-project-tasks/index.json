@@ -53,7 +53,7 @@
     {
       "id": "bootstrap",
       "level": "MINOR",
-      "reason": "cli/ changes: detect and check run the readers, the Go reader goes away, the Mac side refuses workspace_reader, check has a new warning. The engine change reaches consumers only with the engine release, which the user cuts by hand after the landing (a signed tag bootstrap@X.Y.Z on main, docs/design/cli.md 'The release of the engine'); the tasks of this plan run with the engine of today."
+      "reason": "cli/ changes: detect and check run the readers, the Go reader goes away, the Mac side refuses workspace_reader. The engine change reaches consumers only with the engine release, which the user cuts by hand after the landing (a signed tag bootstrap@X.Y.Z on main, docs/design/cli.md 'The release of the engine'); the tasks of this plan run with the engine of today."
     }
   ],
   "dependencies": [],
