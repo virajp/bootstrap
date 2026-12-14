@@ -128,11 +128,11 @@
         "U2"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-14T18:54:29.782Z",
+      "ended": "2026-12-14T18:56:18.400Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U4",
@@ -170,8 +170,8 @@
     },
     {
       "id": "W3",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-14T18:54:29.712Z",
       "ended": ""
     },
     {
@@ -249,28 +249,28 @@
   ],
   "stages": {
     "renders": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "skipped: the plan has no covers, so it has no blueprint slice, acceptance criteria or Screens contract",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-14T18:54:29.324Z"
     },
     "acceptance": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "skipped: the plan has no covers, so it has no blueprint slice, acceptance criteria or Screens contract",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-14T18:54:29.429Z"
     },
     "ux": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "skipped: the plan has no covers, so it has no blueprint slice, acceptance criteria or Screens contract",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-14T18:54:29.533Z"
     },
     "reconcile": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "skipped: no covers (no stamps) and no code unit (nothing to persist); no Reconcile commit",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-14T18:54:29.639Z"
     }
   },
   "gaps": [

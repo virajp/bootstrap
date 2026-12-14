@@ -297,6 +297,8 @@ rank = 2
   starts with `<prefix>`, as the scan renders it with the `[defaults]` of the
   tool. The reserved name `"[mise.tools]"` matches each key of
   `[mise.tools]`. A tool with no key that matches a kind is `config only`.
+- Today `homebrew` (`brew:` and `brew-cask:`), `mas` (`mas:`) and `mise`
+  (`"[mise.tools]"`) of `macos/tools/` declare the kinds.
 
 These stop the sync with code 2:
 
@@ -364,7 +366,8 @@ The sync never copies the categories file.
   `scripts/inventory` stops it with `is for Mac tools only`. The Mac side runs
   no `detect` script, and only the Mac side runs a `default-<feature>` and an
   `inventory` script (see [The `from` choices](#the-from-choices) and
-  [cli.md](cli.md#the-package-scan-of-mac-detect)).
+  [cli.md](cli.md#the-package-scan-of-mac-detect)). Today the `homebrew` and
+  `mas` tools of `macos/tools/` ship an `inventory` script.
   The sync never runs a `question-<name>` script: the `detect` of a question
   runs it as `"$BOOTSTRAP_TOOL_DIR/scripts/question-<name>"`, on both sides.
 - Each file below `files/` and `tasks/` has an entry: the entry names it in
