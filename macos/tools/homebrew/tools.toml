@@ -18,6 +18,17 @@ shells = []
 [contributes.mise.skill.lines]
 homebrew = "Homebrew: a formula is `brew:<name>` and a cask is `brew-cask:<name>`."
 
+# The kinds of the Homebrew package keys, for the TUI.
+[kinds."brew:"]
+kind = "terminal app"
+note = "stays installed until the next upgrade:brew, which prunes it."
+rank = 1
+
+[kinds."brew-cask:"]
+kind = "desktop app"
+note = "stays installed. Uninstall it yourself."
+rank = 2
+
 [mise.env]
 # Homebrew behaviour (HOMEBREW_PREFIX stays in shell config: `brew shellenv`
 # needs it before mise activates)

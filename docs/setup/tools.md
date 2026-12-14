@@ -95,6 +95,12 @@ gives its own `sign_program`. The tools `git` and `ssh` read the pick (see
 (`brew:<name>`), the casks (`brew-cask:<name>`) and the Mac App Store apps
 (`mas:<adam id>`). A dev tool that mise installs goes in `[mise.tools]`, for
 example `usage` of `mise`. mise, not a Brewfile, installs these packages.
+`bootstrap mac detect` finds the installed packages with the `inventory`
+scripts of `homebrew` (the `brew:` and `brew-cask:` keys) and `mas` (the `mas:`
+keys), and the `[kinds]` tables of `homebrew`, `mas` and `mise` give the kind
+of each Mac tool: a `brew:` key or a key of `[mise.tools]` is a
+`terminal app`, and a `brew-cask:` or `mas:` key is a `desktop app`, which
+wins.
 `upgrade:brew` upgrades them with `mise bootstrap packages upgrade` and
 `mise bootstrap packages apply`. The Brewfile holds only the VS Code
 extensions. Each tool with a `mas:` package depends on `mas`. A tool holds one
@@ -144,7 +150,8 @@ Each section below gives these items for one tool:
 - **Tasks:** each task file below `~/.config/mise/tasks/`. `library` marks a
   library, on any path, which is not a task.
 - **Scripts:** the scripts in `scripts/` of the tool. The sync runs them, and
-  does not copy them.
+  does not copy them. The exception is `inventory`: `bootstrap mac detect`
+  runs it, and the sync does not.
 - **Contributes to `<tool>`:** the keys that the tool adds to the values of
   the tool `<tool>` (`[contributes.<tool>]`), for example `extensions` of
   `visual-studio-code`, or its line of `skill.lines`, a line of the skill of
@@ -155,6 +162,11 @@ Each section below gives these items for one tool:
   is the default.
 - **Mise sections:** the `[mise.*]` tables of `tools.toml`. They become
   `~/.config/mise/conf.d/<tool>/mise.toml`, which the sync generates.
+- **Kinds:** the `[kinds."<prefix>"]` tables of `tools.toml`: the kind of the
+  Mac tools whose package keys start with `<prefix>`, its `rank`, and its
+  `note`, the line of the TUI for a removed tool of the kind. The TUI shows
+  the kind of each Mac tool, else `config only`. See
+  [`docs/design/tools.md`](../design/tools.md#the-kinds-table).
 - **Runtime:** the `runtime` paths of `tools.toml`: the files and folders
   below `$HOME` that the program of the tool writes. They must not go into
   git, so the backup clone does not link a folder that holds one: it links the
@@ -962,7 +974,9 @@ whole.
 `upgrade:brew` updates Homebrew and runs `upgrade:tailscale` when that task
 exists. Then it runs `mise bootstrap packages prune`, which removes each
 package that no tool and no `[mise.bootstrap.packages]` of `macos.toml`
-declares, and it upgrades and applies the declared packages. `updateall` runs
+declares, and it upgrades and applies the declared packages. Thus the TUI
+tells, for a removed tool with a `brew:` key, that its formula stays installed
+until the next `upgrade:brew`. `updateall` runs
 `upgrade:brew` under `fnox exec --profile brew` when fnox is on `PATH`, else
 without the token, with a warning. Its other `mise bootstrap` step gets no
 token from fnox. `brew:casks` runs by hand only: it installs the Brewfile, and
@@ -978,11 +992,26 @@ removes each cask and VS Code extension that the Brewfile does not hold.
 - **Tasks:**
   - `~/.config/mise/tasks/brew/casks.py`
   - `~/.config/mise/tasks/upgrade/brew.py`
+- **Scripts:** `inventory`. `bootstrap mac detect` runs it, also when the tool
+  is not selected. The formulas of `brew leaves --installed-on-request` and
+  the casks of `brew list --cask` are installed, and each formula of
+  `brew list --formula`, the dependencies included, is present. A brew name
+  matches each package key of its prefix with the same short name, the part
+  after the last `/`, so `terraform` matches `brew:hashicorp/tap/terraform`.
+  A name with no key gives `brew:<name>` or `brew-cask:<name>`. Without
+  `brew`, the script gives the note `brew is not installed, so Homebrew
+  packages are not scanned`. A `brew` command that fails stops `mac detect`.
+  The script reads and writes its JSON with the `jq` of `PATH`, else
+  `mise x jq@latest`.
 - **Contributes to `mise`:** the line `homebrew` of `skill.lines` (the skill
   `mac-setup`)
 - **Defaults:** `shells = []`. `bash`, `zsh` and `fish` add their paths.
 - **Mise sections:** `[mise.env]`, `[mise.shell_alias]`,
   `[mise.bootstrap.files]`
+- **Kinds:** `brew:` is a `terminal app` (rank 1), with the note
+  `stays installed until the next upgrade:brew, which prunes it.`;
+  `brew-cask:` is a `desktop app` (rank 2), with the note
+  `stays installed. Uninstall it yourself.`
 
 ### `httping`
 
@@ -1086,9 +1115,19 @@ Mac App Store command-line interface.
 
 - **Packs:** `base` (required)
 - **Files:** none
+- **Scripts:** `inventory`. `bootstrap mac detect` runs it, also when the tool
+  is not selected. The leading number of each line of `mas list`, after its
+  leading white space, gives `mas:<id>` as installed. A line with no leading
+  number, for example a warning, is skipped. Without `mas`, the script gives
+  the note `mas is not installed, so App Store apps are not scanned`. A
+  `mas list` that fails stops `mac detect`, except when it prints nothing and
+  says `No installed apps found`: then the list is empty. The script reads
+  and writes its JSON with the `jq` of `PATH`, else `mise x jq@latest`.
 - **Contributes to `mise`:** the line `mas` of `skill.lines` (the skill
   `mac-setup`)
 - **Mise sections:** `[mise.bootstrap.packages]`
+- **Kinds:** `mas:` is a `desktop app` (rank 2), with the note
+  `stays installed. Uninstall it yourself.`
 
 ### `microsoft-edge`
 
@@ -1208,6 +1247,8 @@ pick exists. The place of `macos.toml` is fixed, at
   (`{ from = "features.<feature>" }`)
 - **Mise sections:** `[mise.tools]`, `[mise.bootstrap.packages]`,
   `[mise.shell_alias]`
+- **Kinds:** `"[mise.tools]"`, the reserved name for each key of
+  `[mise.tools]`, is a `terminal app` (rank 1), with no note.
 - **Skill `mac-setup`:** to install or remove a tool or an app, or to change a
   setting, edit `macos.toml` and run `mise run updateall:configs`.
   `mise run updateall` also installs the packages. Never run `brew install`,

@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# The inventory script of mas: bootstrap mac detect runs it. It lists the App
+# Store apps of the Mac as package keys: the leading number of each line of
+# mas list, after its leading white space, gives mas:<id> in installed. A line
+# with no leading number, a warning, is skipped. Without mas it prints one
+# note and exits 0. A mas list that fails exits 1, with its stderr, except when
+# it prints nothing and says 'No installed apps found': then the list is empty.
+# It changes nothing on the Mac, except that mise can install jq when jq is not
+# on the PATH.
+
+# jq of the PATH, else the jq of mise.
+jq_() {
+  if command -v jq > /dev/null 2>&1; then
+    jq "$@"
+  else
+    mise x jq@latest -- jq "$@"
+  fi
+}
+
+cat > /dev/null
+cd "$HOME" || exit 1
+
+if ! command -v mas > /dev/null 2>&1; then
+  printf '%s\n' '{"installed": [], "present": [], "notes": ["mas is not installed, so App Store apps are not scanned"]}'
+  exit 0
+fi
+
+err="$(mktemp)" || exit 1
+trap 'rm -f "$err"' EXIT
+
+if ! apps="$(mas list 2> "$err")"; then
+  if [[ -n "$apps" ]] || ! grep -q 'No installed apps found' "$err"; then
+    cat "$err" >&2
+    exit 1
+  fi
+  apps=""
+fi
+
+jq_ -R -s -c '
+  { installed: [ split("\n")[] | capture("^\\s*(?<id>[0-9]+)(\\s|$)") | "mas:" + .id ],
+    present: [],
+    notes: [] }' <<< "$apps" || exit 1

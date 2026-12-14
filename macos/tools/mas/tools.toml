@@ -8,5 +8,11 @@ summary = "mas, the Mac App Store CLI"
 [contributes.mise.skill.lines]
 mas = "Mac App Store: an app is `mas:<id>`, for example `mas:361285480`."
 
+# The kind of the App Store package keys, for the TUI.
+[kinds."mas:"]
+kind = "desktop app"
+note = "stays installed. Uninstall it yourself."
+rank = 2
+
 [mise.bootstrap.packages]
 "brew:mas" = "latest" # Mac App Store command-line interface

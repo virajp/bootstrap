@@ -862,7 +862,15 @@ the module of the test (see "The test cache" below).
   of `macos.toml` into `conf.d/zz-macos/`. The question key case runs the
   script `question-ssh-key` of `git` with a scratch `ssh-agent`, key files in
   a scratch `HOME` and a fake `gh`: the forge key comes first, an agent key
-  shows each source, and no key prints nothing.
+  shows each source, and no key prints nothing. The inventory cases
+  (`TestInventoryHomebrew`, `TestInventoryMas`) run the `inventory` script of
+  `homebrew` and of `mas` directly, with a fake `brew` or `mas`, the `jq` of
+  PATH (skipped with one line when jq is not on PATH) and a scratch `HOME`:
+  the installed and present keys (a tapped catalog key matches its short brew
+  name, a tapped brew line with no key keeps its tap, and two keys with one
+  short name both match), an indented `mas list` line and a line with no
+  leading number, `No installed apps found` (an empty list), a missing command
+  (one note, exit 0), and a command that fails (exit 1 with its stderr).
 
 Each check of a case logs one line `CHECK <name>`, and each step of a case one
 line `TIMING <step> <seconds>s`. The cases run in parallel (`t.Parallel`), and

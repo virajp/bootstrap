@@ -964,7 +964,8 @@ Projects, not written
 `mac detect` runs no detect script. It lists the installed packages of the
 Mac with the inventory scripts of the catalog, and the installed mise tools
 itself. The engine names no package manager, no command and no prefix of a
-package key:
+package key. Today the `homebrew` and `mas` tools of `macos/tools/` ship an
+`inventory` script (see [the Mac tools](../setup/tools.md)):
 
 | Source                                            | Key                                               |
 | ------------------------------------------------- | ------------------------------------------------- |

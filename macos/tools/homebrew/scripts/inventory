@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# The inventory script of homebrew: bootstrap mac detect runs it. It lists the
+# Homebrew packages of the Mac as package keys. The formulas that the user
+# installed (brew leaves --installed-on-request) and the casks (brew list
+# --cask) are installed, and each formula (brew list --formula, the
+# dependencies included) is present. A brew name matches each package key of
+# its prefix on stdin with the same short name, the part after the last /;
+# else its key is brew:<line> or brew-cask:<line>. Without brew it prints one
+# note and exits 0. A brew command that fails exits 1, with its stderr. It
+# changes nothing on the Mac, except that mise can install jq when jq is not on
+# the PATH.
+
+# jq of the PATH, else the jq of mise.
+jq_() {
+  if command -v jq > /dev/null 2>&1; then
+    jq "$@"
+  else
+    mise x jq@latest -- jq "$@"
+  fi
+}
+
+input="$(cat)"
+cd "$HOME" || exit 1
+
+if ! command -v brew > /dev/null 2>&1; then
+  printf '%s\n' '{"installed": [], "present": [], "notes": ["brew is not installed, so Homebrew packages are not scanned"]}'
+  exit 0
+fi
+
+leaves="$(brew leaves --installed-on-request)" || exit 1
+formulas="$(brew list --formula)" || exit 1
+casks="$(brew list --cask)" || exit 1
+
+jq_ -c --arg leaves "$leaves" --arg formulas "$formulas" --arg casks "$casks" '
+  def short: split("/") | last;
+  # keys(prefix; output; packages): the package keys of the lines of output.
+  def keys($p; $out; $pkgs):
+    [ $out | split("\n")[] | gsub("^\\s+|\\s+$"; "") | select(. != "")
+      | . as $line | short as $n
+      | [ $pkgs[] | select(startswith($p) and ((ltrimstr($p) | short) == $n)) ] as $m
+      | if ($m | length) > 0 then $m[] else $p + $line end ];
+  (.packages // []) as $pkgs
+  | { installed: (keys("brew:"; $leaves; $pkgs) + keys("brew-cask:"; $casks; $pkgs)),
+      present: keys("brew:"; $formulas; $pkgs),
+      notes: [] }' <<< "$input" || exit 1

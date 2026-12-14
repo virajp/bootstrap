@@ -42,6 +42,11 @@ ssh-agent = "" # The SSH agent: its socket and its signing program
 [contributes.visual-studio-code]
 extensions = [ "hverlin.mise-vscode", "redhat.vscode-yaml", "tamasfe.even-better-toml" ]
 
+# The kind of the keys of [mise.tools], for the TUI. It has no note.
+[kinds."[mise.tools]"]
+kind = "terminal app"
+rank = 1
+
 # MISE tools
 [mise.tools.usage]
 version = "latest"
