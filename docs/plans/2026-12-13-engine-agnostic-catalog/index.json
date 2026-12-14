@@ -11,8 +11,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "BLOCKED",
-    "detail": "BLOCKED before wave 1 — keep K1 failed: bootstrap@6.8.0 does not contain the engine landing 030253b; cut the release of the engine folder, then /vwf:execute docs/plans/2026-12-13-engine-agnostic-catalog — worktree .worktrees/engine-agnostic-catalog"
+    "state": "RUNNING",
+    "detail": "RUNNING since 2026-12-14T18:46:42Z in .worktrees/engine-agnostic-catalog"
   },
   "consent": {
     "merge": true,
@@ -82,11 +82,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-14T18:47:07.864Z",
+      "ended": "2026-12-14T18:50:15.292Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U2",
@@ -158,8 +158,8 @@
   "waves": [
     {
       "id": "W1",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-14T18:47:07.796Z",
       "ended": ""
     },
     {
@@ -278,8 +278,15 @@
       "id": "G1",
       "unit": "",
       "stage": "",
-      "text": "K1 failed before wave 1: the landing 030253b of docs/plans/2026-12-13-engine-agnostic-engine is not an ancestor of the newest tag bootstrap@6.8.0 (cli/VERSION 6.8.0, installed engine 6.8.0) · no unit ran; the user must cut the release of the engine folder by hand, then re-run",
-      "state": "open"
+      "text": "K1 failed before wave 1: the landing 030253b of docs/plans/2026-12-13-engine-agnostic-engine is not an ancestor of the newest tag bootstrap@6.8.0 (cli/VERSION 6.8.0, installed engine 6.8.0) · no unit ran; the user must cut the release of the engine folder by hand, then re-run · settled: the user released bootstrap@6.9.0; K1 passed on resume",
+      "state": "closed"
+    },
+    {
+      "id": "G2",
+      "unit": "U3",
+      "stage": "",
+      "text": "R1 rule 5: CLAUDE.md:835 (the e2e/macostools paragraph) does not name the TestInventoryHomebrew and TestInventoryMas cases of e2e/macostools/inventory_test.go · handed to U3 (owns CLAUDE.md) as a DOCS FALSIFIED line",
+      "state": "closed"
     }
   ],
   "overrides": [],
