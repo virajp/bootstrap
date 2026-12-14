@@ -11,8 +11,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "APPROVED",
-    "detail": "APPROVED 2026-12-13 by the user"
+    "state": "RUNNING",
+    "detail": "RUNNING since 2026-12-14T04:11:49Z in /Users/virajpatel/Projects/github.com/virajp/bootstrap/.worktrees/engine-agnostic-engine"
   },
   "consent": {
     "merge": true,
@@ -79,11 +79,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-14T04:12:33.199Z",
+      "ended": "2026-12-14T04:17:30.962Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U2",
@@ -293,8 +293,8 @@
   "waves": [
     {
       "id": "W1",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-14T04:12:33.155Z",
       "ended": ""
     },
     {

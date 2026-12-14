@@ -15,7 +15,7 @@ import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, f"{os.environ['MISE_PROJECT_ROOT']}/.config/mise/tasks/_scripts")
-<% if has .config "worktree_files" -%>
+<% if and (has . "worktree") (has .worktree "files") -%>
 import checks  # noqa: E402
 <% end -%>
 import helpers  # noqa: E402
@@ -38,14 +38,14 @@ root = os.environ["MISE_PROJECT_ROOT"]
 
 helpers.print_header("Checking out submodules ...")
 run("git", "-C", root, "submodule", "update", "--init", "--recursive")
-<% if has .config "worktree_files" %>
+<% if and (has . "worktree") (has .worktree "files") %>
 # The gitignored files a checkout needs but git never brings, copied from the
 # main worktree. An existing file is never overwritten. In the main checkout
 # itself there is nothing to copy from.
 if checks.is_git_worktree():
   helpers.print_header("Copying local files from the main worktree ...")
   main_worktree_path = checks.get_main_worktree_path()
-  files = [<% range $i, $f := .config.worktree_files %><% if $i %>, <% end %>"<% $f %>"<% end %>]
+  files = [<% range $i, $f := .worktree.files %><% if $i %>, <% end %>"<% $f %>"<% end %>]
   for file in files:
     if os.path.exists(f"{root}/{file}"):
       helpers.print_info(f"{file}: already present")

@@ -2,9 +2,11 @@
 # The check script of the git tool. The sync runs it in the root of the
 # repository before it writes a file, and never copies it. It examines that
 # each branch of core_branches in .config/bootstrap/repo.toml exists here or on
-# origin, or is the unborn branch of HEAD. The schema of the values examines
-# the [branches.<name>] tables. Each problem is a line on stdout, and then the
-# exit code is 2.
+# origin, or is the unborn branch of HEAD, the rules of the branches main and
+# develop, and the form of each version file of [release.<project>.<kind>].
+# The schema of the values examines the rest of the [branches.<name>] and
+# [release.<project>.<kind>] tables. Each problem is a line on stdout, and then
+# the exit code is 2.
 
 set -euo pipefail
 
@@ -37,21 +39,30 @@ branch_exists() {
   [[ ${head} == "$1" ]]
 }
 
-# The branches of core_branches, one on each line. Without an engine that
-# answers, the problem is the message, with code 2; a read failure stops the
-# script with code 1.
-rc=0
+# Each value comes from the engine. Without an engine that answers, the
+# problem is the message, with code 2; a read failure stops the script with
+# code 1.
 if [[ -z ${BOOTSTRAP_BIN:-} ]] && ! mise x -- which bootstrap > /dev/null 2>&1; then
-  rc=2
-else
-  out=$("${bin[@]}" config get repo.core_branches --format json) || rc=$?
-fi
-((rc != 1)) || exit 1
-if ((rc != 0)); then
   printf '%s\n' "bootstrap config get repo.core_branches failed - it needs bootstrap 4.0.0 or newer: mise use -g github:virajp/bootstrap"
   exit 2
 fi
-core=$(jq_ -r '(.value // [])[]' <<< "${out}")
+
+# get <key>: the JSON value of the key repo.<key> in the variable value, null
+# when the key is not set.
+get() {
+  local out rc=0
+  out=$("${bin[@]}" config get "repo.$1" --format json) || rc=$?
+  ((rc != 1)) || exit 1
+  if ((rc != 0)); then
+    printf '%s\n' "bootstrap config get repo.$1 failed - it needs bootstrap 4.0.0 or newer: mise use -g github:virajp/bootstrap"
+    exit 2
+  fi
+  value=$(jq_ -c '.value' <<< "${out}")
+}
+
+get core_branches
+core_json=${value}
+core=$(jq_ -r '(. // [])[]' <<< "${core_json}")
 
 rc=0
 while IFS= read -r name; do
@@ -61,4 +72,37 @@ while IFS= read -r name; do
     rc=2
   fi
 done <<< "${core}"
+
+# The rules of the branches main and develop, and the form of each version
+# file: one message on each line.
+get default_branch
+default_json=${value}
+get branches
+branches_json=${value}
+get release
+release_json=${value}
+problems=$(jq_ -nr \
+  --arg shown "${values}" \
+  --argjson core "${core_json}" \
+  --argjson default "${default_json}" \
+  --argjson branches "${branches_json}" \
+  --argjson release "${release_json}" '
+  def core($b): ($core // []) | index($b) != null;
+  def landing($b): ($branches // {})[$b].landing // "direct-merge";
+  (if core("main") and core("develop") and landing("main") == "direct-commit" and landing("develop") != "direct-commit" then
+    "[branches.main] in \($shown) has landing = \"direct-commit\", but [branches.develop] does not - set landing = \"direct-commit\" for develop too, or change main"
+  else empty end),
+  (if $default == "main" and core("main") and core("develop") and ((($branches // {}).main // {}) | has("merge_from") or has("merge_never") | not) then
+    "default_branch = \"main\" in \($shown), but only develop merges into main - set merge_from or merge_never in [branches.main], or change default_branch"
+  else empty end),
+  (($release // {}) | to_entries[] | .key as $p | (.value // {}) | objects | to_entries[]
+    | .key as $k | .value.version? // empty | strings
+    | select(. != "tag")
+    | select(((split("/") | last) as $last | ($last | endswith(".json")) and $last != ".json" or $last == "Cargo.toml") | not)
+    | "[release.\($p).\($k)] in \($shown) has version = \(tojson) - use \"tag\", a .json file or a Cargo.toml, relative to the folder of the project")
+')
+if [[ -n ${problems} ]]; then
+  printf '%s\n' "${problems}"
+  rc=2
+fi
 exit "${rc}"
