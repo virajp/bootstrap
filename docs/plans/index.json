@@ -52,8 +52,8 @@
       "title": "The Mac backend tools ship their inventory scripts and kinds",
       "target_repo": null,
       "priority": 40,
-      "status": "APPROVED",
-      "started": "",
+      "status": "RUNNING",
+      "started": "2026-12-14T18:18:37.446Z",
       "ended": "",
       "gaps": null,
       "requires": [

@@ -275,5 +275,8 @@
   },
   "gaps": [],
   "overrides": [],
-  "run": {}
+  "run": {
+    "worktree": ".worktrees/engine-agnostic-catalog",
+    "log": "~/Library/Caches/vwf/bootstrap/2026-12-13-engine-agnostic-catalog.jsonl"
+  }
 }
