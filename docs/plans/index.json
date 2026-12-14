@@ -72,8 +72,8 @@
       "title": "Detect runs each script one time in the root, and the scripts report their projects",
       "target_repo": null,
       "priority": 50,
-      "status": "APPROVED",
-      "started": "",
+      "status": "RUNNING",
+      "started": "2026-12-14T19:41:40.988Z",
       "ended": "",
       "gaps": null,
       "requires": [
