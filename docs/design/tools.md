@@ -488,18 +488,18 @@ The rules of the task files:
 - The `mise` tool ships each orchestrator `_default.py`, for example
   `code/format/_default.py`. Each other tool ships its own task files below it.
 - An orchestrator runs the leaf tasks of its group with `own_tasks`, which
-  returns the names sorted. The groups are the `dispatches` of the task
-  entries, and the name rule of a part is `part_pattern` (see
-  [The task keys](#the-task-keys)). The `mise` tool declares the groups
-  `code/format`, `code/lint`, `code/sec`, `setup/deps`, `setup/secrets`,
-  `test`, `test/e2e` and `test/golden`, and the rule `^[0-9][0-9]-.`. Thus a
-  leaf task of a group has a number prefix for its run order: an order
-  number; tens by convention, for example `code/lint/70-ruff.py`.
-  `own_tasks` skips a task of the repository without a prefix, and
-  `bootstrap check` warns about an executable file of a group folder whose
-  file name and task name do not match the rule, and whose name does not
-  start with `_`. As mise does, `own_tasks` takes a Python part
-  `NN-<name>.py` as the task `NN-<name>` when no `NN-<name>` exists.
+  returns the names sorted. The groups are the `dispatches` of the task entries,
+  and the name rule of a part is `part_pattern` (see [The task
+  keys](#the-task-keys)). The `mise` tool declares the groups `code/check`,
+  `code/format`, `code/lint`, `code/sec`, `setup/deps`, `setup/secrets`, `test`,
+  `test/e2e` and `test/golden`, and the rule `^[0-9][0-9]-.`. Thus a leaf task
+  of a group has a number prefix for its run order: an order number; tens by
+  convention, for example `code/lint/70-ruff.py`. `own_tasks` skips a task of
+  the repository without a prefix, and `bootstrap check` warns about an
+  executable file of a group folder whose file name and task name do not match
+  the rule, and whose name does not start with `_`. As mise does, `own_tasks`
+  takes a Python part `NN-<name>.py` as the task `NN-<name>` when no `NN-<name>`
+  exists.
 - A task that a user or another task calls by its name has no prefix, for
   example `git:merge:develop` and `setup:dprint`.
 - Each task file is a Python uv script with the `.py` extension, and a
@@ -508,7 +508,7 @@ The rules of the task files:
   of the `python` tool, and on the Mac side the block `ruff` of the global
   config of `macos/tools/dprint/`. No tool ships a `ruff format` gate, and
   `code:format:40-ruff` is gone. The gates `code:lint:70-ruff` and
-  `code:lint:50-pyrefly` run only with a `pyproject.toml` (`requires_found`),
+  `code:check:50-pyrefly` run only with a `pyproject.toml` (`requires_found`),
   and their `# FILES` header excludes `.config/mise/tasks/**`.
 - An entry with `each` gives one file for each table at its path, in key
   order, and none when the path has no table. Each `{name}` of the key becomes
@@ -528,7 +528,7 @@ The rules of the task files:
 
 ### The `#FILES` header of a gate
 
-A `code:format:*` or `code:lint:*` gate gets its files from
+A `code:format:*`, `code:lint:*` or `code:check:*` gate gets its files from
 `helpers.gate_files` of `helpers.py` (see
 [mise.md](mise.md#the-file-sets-of-the-gates)). Its `# FILES` header names the
 files of its language, right after its `# USAGE` lines:
@@ -807,29 +807,23 @@ a shared file of a format with comments. See
 
 ## The `[defaults]`, `[questions]` and `[contributes]` tables
 
-A `tools.toml` can have four optional tables for the values of a tool:
-these three and `[choices]`. A
-template reads
-the values as `.config` (the values of its tool) and `.all` (the values of each
-selected
-tool, by tool name). The `pre-commit`, `dprint`, `vscode`, `mise` and `claude`
-tools of
-`repo/tools/` use `[defaults]`, and many repo tools use `[contributes]` for the
-hooks of `pre-commit`, the blocks of `dprint`, the extensions of `vscode` and
-the lines of the `CLAUDE.md` section of `claude`
-(`[contributes.claude.claude_md.deps]` and
-`[contributes.claude.claude_md.gates]`). A
-tool can also add `code_files` patterns of `mise` there.
-Mac tools such as
-`fish`, `git`, `ssh`, `gh` and `macos-defaults` use `[defaults]` or
-`[questions]`. The
-Mac tools `1password`, `bitwarden`, `orbstack`, `bash`, `zsh`, `fish` and the
-Chromium browsers (`google-chrome`, `brave-browser`, `microsoft-edge`, `opera`,
-`thebrowsercompany-dia`, `comet`) use `[contributes]`, and the contributors
-of a Mac skill add their lines in `[contributes.<owner>.skill.lines]` (see
-[Skills](#skills)). The merge of these
-values is
-in [cli.md](cli.md#the-values-of-a-tool).
+A `tools.toml` can have four optional tables for the values of a tool: these
+three and `[choices]`. A template reads the values as `.config` (the values of
+its tool) and `.all` (the values of each selected tool, by tool name). The
+`pre-commit`, `dprint`, `vscode`, `mise` and `claude` tools of `repo/tools/` use
+`[defaults]`, and so do `go`, `rust`, `swift`, `kotlin` and `android` for
+`check_tests`, and many repo tools use `[contributes]` for the hooks of
+`pre-commit`, the blocks of `dprint`, the extensions of `vscode` and the lines
+of the `CLAUDE.md` section of `claude` (`[contributes.claude.claude_md.deps]`
+and `[contributes.claude.claude_md.gates]`). A tool can also add `code_files`
+patterns of `mise` there. Mac tools such as `fish`, `git`, `ssh`, `gh` and
+`macos-defaults` use `[defaults]` or `[questions]`. The Mac tools `1password`,
+`bitwarden`, `orbstack`, `bash`, `zsh`, `fish` and the Chromium browsers
+(`google-chrome`, `brave-browser`, `microsoft-edge`, `opera`,
+`thebrowsercompany-dia`, `comet`) use `[contributes]`, and the contributors of a
+Mac skill add their lines in `[contributes.<owner>.skill.lines]` (see
+[Skills](#skills)). The merge of these values is in
+[cli.md](cli.md#the-values-of-a-tool).
 
 ```toml
 [defaults]
@@ -1131,13 +1125,13 @@ name in the registry.
 
 - `repo/tools/flutter/tools.toml` has `depends = ["android"]`, so the mise tool
   `flutter` depends on `android-sdk`. `repo/tools/android/tools.toml` has
-  `depends = ["java", "kotlin"]`. `java` stays a direct dependency, because
-  the mise `depends` of a tool come from its direct `depends` only, and
+  `depends = ["java", "kotlin"]`. `java` stays a direct dependency, because the
+  mise `depends` of a tool come from its direct `depends` only, and
   `android-sdk` needs the JDK of `java`. Thus each Flutter consumer gets
   `android`, `java` and `kotlin`, also a web-only or a desktop-only app.
   `flutter` gets `kotlin` through `android`: the ktlint and detekt gates, the
-  seeds `.config/detekt.yml` and `.config/ktlint.editorconfig`,
-  `setup:deps:30-kotlin` and the Kotlin LSP.
+  compile gate `code:check:30-kotlin`, the seeds `.config/detekt.yml` and
+  `.config/ktlint.editorconfig`, `setup:deps:30-kotlin` and the Kotlin LSP.
 - Gradle does not come from mise. The Android tasks use the `gradlew` wrapper
   of the project. The `kotlin` tool ships `ktlint`, `detekt` and `kotlin-lsp`.
 

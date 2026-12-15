@@ -1,8 +1,8 @@
 # The `python` tool
 
 Python and uv. dprint formats the Python files. In a repository with a
-`pyproject.toml`, also ruff (lint) and pyrefly (types), with their `code:lint`
-tasks.
+`pyproject.toml`, also ruff (lint), with its `code:lint` task, and pyrefly
+(types), with its `code:check` task.
 
 | Property     | Value                  |
 | ------------ | ---------------------- |
@@ -37,7 +37,7 @@ environments of a dependency are in
 | Path in the repository                            | Kind      | Use                                                                                                 |
 | ------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------- |
 | `.config/mise/tasks/setup/deps/50-python.py`      | Synced    | The task `setup:deps:50-python`. Only with a `pyproject.toml` (`requires_found`).                   |
-| `.config/mise/tasks/code/lint/50-pyrefly.py`      | Synced    | The task `code:lint:50-pyrefly`. Only with a `pyproject.toml` (`requires_found`).                   |
+| `.config/mise/tasks/code/check/50-pyrefly.py`     | Synced    | The task `code:check:50-pyrefly`. Only with a `pyproject.toml` (`requires_found`).                  |
 | `.config/pyrefly.toml`                            | Seed      | The pyrefly config of the gate and of the editors. Only with a `pyproject.toml` (`requires_found`). |
 | `.config/mise/tasks/code/lint/70-ruff.py`         | Synced    | The task `code:lint:70-ruff`. Only with a `pyproject.toml` (`requires_found`).                      |
 | `.config/mise/tasks/code/lint/90-uv.py`           | Synced    | The task `code:lint:90-uv`. Only with a `pyproject.toml` (`requires_found`).                        |
@@ -158,12 +158,12 @@ extension then uses its `basic` preset, with no error.
 
 ## Tasks
 
-| Task                   | Use                                                                                                                                                                                                                    |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `setup:deps:50-python` | In each run folder: install from `uv.lock` (`uv sync --locked`). `--upgrade` runs `uv sync --upgrade`: the newest versions that the ranges allow. Then the outdated report. It skips without a run folder.             |
-| `code:lint:50-pyrefly` | Type check the `.py` and `.pyi` files with `pyrefly check -c <root>/.config/pyrefly.toml`, in the run folder of each file.                                                                                             |
-| `code:lint:70-ruff`    | Lint the `.py` and `.pyi` files with `ruff check`, in the run folder of each file. `--fix` applies the fixes.                                                                                                          |
-| `code:lint:90-uv`      | Fail when a `uv.lock` does not agree with its `pyproject.toml` (`uv lock --check`), in each run folder of the list that has a `uv.lock`. It has no fix: `mise run setup:deps:50-python --upgrade` writes the lockfile. |
+| Task                    | Use                                                                                                                                                                                                                    |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `setup:deps:50-python`  | In each run folder: install from `uv.lock` (`uv sync --locked`). `--upgrade` runs `uv sync --upgrade`: the newest versions that the ranges allow. Then the outdated report. It skips without a run folder.             |
+| `code:check:50-pyrefly` | Type check the `.py` and `.pyi` files with `pyrefly check -c <root>/.config/pyrefly.toml`, in the run folder of each file. No `--fix`.                                                                                 |
+| `code:lint:70-ruff`     | Lint the `.py` and `.pyi` files with `ruff check`, in the run folder of each file. `--fix` applies the fixes.                                                                                                          |
+| `code:lint:90-uv`       | Fail when a `uv.lock` does not agree with its `pyproject.toml` (`uv lock --check`), in each run folder of the list that has a `uv.lock`. It has no fix: `mise run setup:deps:50-python --upgrade` writes the lockfile. |
 
 The run folders: each task gets them from `helpers.project_folders("python",
 ("pyproject.toml",), reader="workspace_python")`. With a `projects` list in
@@ -189,35 +189,37 @@ does not change `uv.lock`, when the lockfile does not agree with
 `pyproject.toml`. `--upgrade` never takes a version outside a range, and never
 changes a range.
 
-`code:lint` runs the three gates. When the mise config does not declare ruff,
-pyrefly or uv, the gate skips. When the tool is declared but mise cannot find
-it, for example after a failed install in CI, the gate fails with code 1.
-The tool has no format gate: dprint (`code:format:05-dprint`, with the block
-`ruff` of `dprint.jsonc`) is the one formatter of each `.py` and `.pyi` file,
-also the Python task files. Each gate gets its files from `gate_files`: the
-given files, else with `--all` every file, else the uncommitted files. The
-ruff and pyrefly gates use only the `.py` and `.pyi` files, and skip without
-one. Their `# FILES` header excludes `.config/mise/tasks/**`: the synced
-Python task files import the libraries of `_scripts/` at run time, and are not
-for these gates. Each tool gets only that list: a path exclude of the ruff or
-pyrefly config does not act in a gate run, so put it in `code_files.excludes`
-of `[tools.mise]`.
+`code:lint` runs the ruff and uv gates, and `code:check` runs the pyrefly gate.
+When the mise config does not declare ruff, pyrefly or uv, the gate skips. When
+the tool is declared but mise cannot find it, for example after a failed install
+in CI, the gate fails with code 1. The tool has no format gate: dprint
+(`code:format:05-dprint`, with the block `ruff` of `dprint.jsonc`) is the one
+formatter of each `.py` and `.pyi` file, also the Python task files. Each gate
+gets its files from `gate_files`: the given files, else with `--all` every file,
+else the uncommitted files. The ruff and pyrefly gates use only the `.py` and
+`.pyi` files, and skip without one. Their `# FILES` header excludes
+`.config/mise/tasks/**`: the synced Python task files import the libraries of
+`_scripts/` at run time, and are not for these gates. Each tool gets only that
+list: a path exclude of the ruff or pyrefly config does not act in a gate run,
+so put it in `code_files.excludes` of `[tools.mise]`, or for the type check only
+in `code_files.check.excludes`. These lists also decide whether the type check
+examines the test code: the tool has no `check_tests`.
 
 Each gate maps each file of its list with `helpers.project_of` to the nearest
 run folder that holds it. A file outside each run folder is not checked; with
 `--debug`, the gate prints `drop <file>: outside each run folder` on stderr.
-`--debug` gives no verbose flag to the tool. The ruff and pyrefly gates run
-once in each run folder, under the header `Linting with ruff ...` or
-`Linting with pyrefly ...`. They give each file as `./<path>`, relative to
-the run folder, so a file name that starts with `-` is not an option of the
-tool. xargs gives the files to the tool, so a failed check exits with the code
-of xargs (1 on macOS, 123 with GNU xargs), not the code of the tool. pyrefly
-gets the absolute path of `.config/pyrefly.toml` of the root. ruff reads the
-`[tool.ruff]` config of the run folder. `code:lint:90-uv` (header
+`--debug` gives no verbose flag to the tool. The ruff and pyrefly gates run once
+in each run folder, under the header `Linting with ruff ...` or
+`Checking the types with pyrefly ...`. They give each file as `./<path>`,
+relative to the run folder, so a file name that starts with `-` is not an option
+of the tool. xargs gives the files to the tool, so a failed check exits with the
+code of xargs (1 on macOS, 123 with GNU xargs), not the code of the tool.
+pyrefly gets the absolute path of `.config/pyrefly.toml` of the root. ruff reads
+the `[tool.ruff]` config of the run folder. `code:lint:90-uv` (header
 `Linting with uv ...`) runs `uv lock --check` once in each run folder of its
 list that has a `uv.lock`, with the subheader
 `Checking the uv.lock in <folder> ...`. A change that only deletes files gives
-an empty list: run `code:lint --all` then. See
+an empty list: run `code:lint --all` and `code:check --all` then. See
 [`mise.md`](mise.md#the-file-sets-of-the-gates).
 
 ## Scripts
@@ -231,12 +233,12 @@ The sync runs the scripts of the tool from the clone, and never copies them.
 
 ## Contributions
 
-| Tool     | Shared file               | Items                                                                                                                                                                                                   |
-| -------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `vscode` | `.vscode/extensions.json` | `meta.pyrefly`.                                                                                                                                                                                         |
-| `vscode` | `.vscode/settings.json`   | The key `python.pyrefly.configPath` = `.config/pyrefly.toml` (`[[contributes_items.vscode.".vscode/settings.json".item]]`).                                                                             |
-| `dprint` | `dprint.jsonc`            | The block `ruff` (`indentWidth = 2`, `lineLength = 120`) and the plugin `@dprint/ruff`.                                                                                                                 |
-| `claude` | `CLAUDE.md`               | The gate lines of `code:lint:50-pyrefly`, `code:lint:70-ruff` and `code:lint:90-uv` (`[contributes.claude.claude_md.gates]`), and the dependency line `python` (`[contributes.claude.claude_md.deps]`). |
+| Tool     | Shared file               | Items                                                                                                                                                                                                    |
+| -------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vscode` | `.vscode/extensions.json` | `meta.pyrefly`.                                                                                                                                                                                          |
+| `vscode` | `.vscode/settings.json`   | The key `python.pyrefly.configPath` = `.config/pyrefly.toml` (`[[contributes_items.vscode.".vscode/settings.json".item]]`).                                                                              |
+| `dprint` | `dprint.jsonc`            | The block `ruff` (`indentWidth = 2`, `lineLength = 120`) and the plugin `@dprint/ruff`.                                                                                                                  |
+| `claude` | `CLAUDE.md`               | The gate lines of `code:check:50-pyrefly`, `code:lint:70-ruff` and `code:lint:90-uv` (`[contributes.claude.claude_md.gates]`), and the dependency line `python` (`[contributes.claude.claude_md.deps]`). |
 
 The `claude` tool writes each line into the bootstrap section of
 `CLAUDE.md`, only when the repository selects `claude`. See
@@ -270,4 +272,6 @@ Only `env`. No questions. The keys of the values file are in
 - Remove python and uv from the repository-owned mise files.
 - Move the old `UV_*` variables (M7 of `migrate.md`).
 - The old `code:check:uv` task of stackgen is now `code:lint:90-uv` (M19 of
+  `migrate.md`).
+- The pyrefly gate moved from `code:lint` to `code:check:50-pyrefly` (M75 of
   `migrate.md`).

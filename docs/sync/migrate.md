@@ -15,63 +15,64 @@ into `.config/bootstrap/`.
 
 ## Find the items that apply
 
-| The repository has                                                                                                                               | Do                                                                                                                                                         |
-| ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.config/bootstrap.toml` with a `tools` list                                                                                                     | The list stops `bootstrap`, and `bootstrap migrate` does not migrate it. Write one `[tools.<name>]` table for each tool by hand. Then do M17, M16 and M34. |
-| `.config/repo-config.toml` with a `tools` list                                                                                                   | M15. Its M15.4 includes the row above.                                                                                                                     |
-| No values file, but older shared files or a mise config                                                                                          | The steps of `index.md`. Its step 5 sends you here for M1 to M14. Write the new name directly.                                                             |
-| `.config/mise/conf.d/_repo/`, or an `env` without `dev`                                                                                          | M17, before the first sync.                                                                                                                                |
-| `.config/repo-sync/gitignore`                                                                                                                    | M18, before the next sync.                                                                                                                                 |
-| Files from the stackgen `tool-config` skill or packs                                                                                             | M19, before the next sync.                                                                                                                                 |
-| `[tools.vscode]` without values, or no `vscode` in the root                                                                                      | M20.                                                                                                                                                       |
-| `@askviraj/linter` in a file of the repository                                                                                                   | M21, before the next sync.                                                                                                                                 |
-| A core branch that must allow direct commits                                                                                                     | M22. Optional.                                                                                                                                             |
-| A sync that adds `code:lint:repo-sync`                                                                                                           | M23, after the sync.                                                                                                                                       |
-| `[overrides.graphifyignore]`, `.graphifyignore` or `code:graph`                                                                                  | M24, before the next sync.                                                                                                                                 |
-| `.config/fnox.toml` with a top-level `[secrets]` or no profile                                                                                   | M25, before the next sync.                                                                                                                                 |
-| A git submodule without a `[member.<name>]` table                                                                                                | M26, before the next sync.                                                                                                                                 |
-| A sync that adds `sync-engine/`                                                                                                                  | M27, after the sync.                                                                                                                                       |
-| A values file that selects one scanner, or a repository that read `required`                                                                     | M28. Nothing to do.                                                                                                                                        |
-| A sync that writes the first `.config/repo-generated.tsv`                                                                                        | M29, after the sync.                                                                                                                                       |
-| `.config/mise/tasks/setup/configs/sync`                                                                                                          | M31, after the sync.                                                                                                                                       |
-| `SYNC_ENGINE_` in a file or a script, or a folder `~/.cache/sync-engine/`                                                                        | M32, after the sync.                                                                                                                                       |
-| A file or a script that names a task of the table in M33                                                                                         | M33, after the sync.                                                                                                                                       |
-| A `setup:configs` that does not run `bootstrap sync`, or an old form that `bootstrap` reports                                                    | M34, before the next sync.                                                                                                                                 |
-| `version_prefix = "cli-v"` or `version_prefix="cli-v"` in a file of the repository                                                               | M35, before the next sync.                                                                                                                                 |
-| A Mac with `[tools.gem]` or `[packs.security]` in `macos.toml`                                                                                   | M36, before the next Mac sync.                                                                                                                             |
-| `[tools._security_base]` in the values file                                                                                                      | M37.                                                                                                                                                       |
-| A values file without `format = 2`, or with `[packs.*]`, also `macos.toml`                                                                       | M38, after the release `bootstrap@3.0.0`.                                                                                                                  |
-| `[tools.go]`, or `.config/mise/tasks/code/format/20-gofmt`                                                                                       | M39, after the sync.                                                                                                                                       |
-| An `exec` block in `dprint.jsonc`, for example from `[tools.rust]` or `[tools.go]`                                                               | M40, after the sync.                                                                                                                                       |
-| `.config/bootstrap.toml`, `.config/bootstrap.overrides.toml` or `.config/repo-generated.tsv`                                                     | M41, after the release `bootstrap@4.0.0`, and after each other item.                                                                                       |
-| A task `test`, `test:e2e` or `test:golden` of the repository, or a task without `NN-` in a task group                                            | M42, with M41.                                                                                                                                             |
-| `code:merge`, `setup:worktree` or `code:worktrees` in a file, a script or a hook of the repository                                               | M43, with M41.                                                                                                                                             |
-| A vwf line in `.gitignore`, `vwf@virajp-plugins`, or a use of the `pnpx` install of `setup:ai`                                                   | M44, before the next sync.                                                                                                                                 |
-| Excludes in `.config/linter.yaml`, `dprint.jsonc`, `[tools.dprint] excludes` or a tool config, or an own gate                                    | M45, after the sync.                                                                                                                                       |
-| `UV_NO_CACHE` in `[overrides.mise.env]` of the values                                                                                            | M46, before the next sync.                                                                                                                                 |
-| `[tool.ruff]` or `[tool.ruff.format]` format settings in a `pyproject.toml`, or `.config/mise/tasks/code/format/40-ruff`                         | M47, after the sync.                                                                                                                                       |
-| An own task that sources a shell library of `.config/mise/tasks/_scripts/`, or an own part that calls a shell function of `helpers`              | M48, after the sync.                                                                                                                                       |
-| `main` and `develop` in `core_branches`, and `main` with a commit that `develop` does not have                                                   | M49, before the next `git:merge:main`.                                                                                                                     |
-| A script, a hook or a habit that runs `setup:configs` on a dirty tree, or commits its result by hand                                             | M50, after the release with `default_branch`.                                                                                                              |
-| An own task that is not a Python uv script, or own shell functions in `.config/mise/tasks/_scripts/local`                                        | M51, after M48.                                                                                                                                            |
-| `release_env` or a `[deploy.<env>]` table in `.config/bootstrap/repo.toml`                                                                       | M52, before the next sync.                                                                                                                                 |
-| An own task that bumps a version, commits a release or makes a release tag, for example `p:release`                                              | M53, after the release with the release tasks.                                                                                                             |
-| `type = "local"` in a `[release.<project>.<kind>]` table of `.config/bootstrap/repo.toml`                                                        | M54, before the next sync.                                                                                                                                 |
-| `settings` or `lists` in `[tools.claude-cli]` of `macos.toml`, or a `~/.claude/CLAUDE.md` that bootstrap wrote as a seed                         | M55, before the next Mac sync.                                                                                                                             |
-| `macos.toml` at the root of a clone, `config_path` in `[tools.mise]`, or `MACOS_SETUP_REPO_PATH` in a script                                     | M56, before the next Mac sync.                                                                                                                             |
-| A work branch that tracks its base, or a `git branch --unset-upstream` after `git:worktree:create` in a script or a skill                        | M58, before the next `git:merge:<branch>` of that branch.                                                                                                  |
-| An `[[IgnoredVulns]]` entry or a `[[PackageOverrides]]` entry of `.config/osv-scanner.toml` for an image of `.tools/docker-compose.yaml`         | M59, after the sync.                                                                                                                                       |
-| `[tools.claude]`, or stackgen copies in `.claude/skills/` or `.claude/hooks/npm-normalize.sh`                                                    | M62, before the next sync.                                                                                                                                 |
-| A CI job or a hook that passes a gate although its tool did not install, or a `code:sec --staged` hook that scans nothing                        | M63, after the sync.                                                                                                                                       |
-| A task in a task group folder without `NN-` and without `_`, which a `#MISE depends` line runs                                                   | M64, after the release.                                                                                                                                    |
-| The `rust` tool and a `Cargo.toml`                                                                                                               | M65, after the sync.                                                                                                                                       |
-| The `vscode` tool, or the `python` tool and a `pyproject.toml`                                                                                   | M66, after the sync.                                                                                                                                       |
-| The `github` tool and a workflow or an `action.yml` that uses a tag                                                                              | M67, before the landing of the sync.                                                                                                                       |
-| `[overrides.mise.tools.python]` or `[overrides.mise_env.<env>.tools.python]` below 3.11, or not a version number                                 | M68, before the next sync.                                                                                                                                 |
-| A script, a skill or an agent that runs `git:worktree:create` for a branch that exists only on `origin`                                          | M71, after the sync.                                                                                                                                       |
-| A Mac with `email_github`, `email_gitlab` or `signing_key` in `[tools.git]` of `macos.toml`, or `CHROME_EXECUTABLE` in `[overrides.mise.env]`    | M72, before the next Mac sync.                                                                                                                             |
-| `audit` in `[tools.node]` or `[tools.go]`, a language tool with project folders, or a script that reads the output of `setup` or a language task | M73, before the next sync.                                                                                                                                 |
-| A `projects` list in `[tools.<tool>]` of `.config/bootstrap/tools.toml`                                                                          | M74, after the update of the engine.                                                                                                                       |
+| The repository has                                                                                                                                                          | Do                                                                                                                                                         |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.config/bootstrap.toml` with a `tools` list                                                                                                                                | The list stops `bootstrap`, and `bootstrap migrate` does not migrate it. Write one `[tools.<name>]` table for each tool by hand. Then do M17, M16 and M34. |
+| `.config/repo-config.toml` with a `tools` list                                                                                                                              | M15. Its M15.4 includes the row above.                                                                                                                     |
+| No values file, but older shared files or a mise config                                                                                                                     | The steps of `index.md`. Its step 5 sends you here for M1 to M14. Write the new name directly.                                                             |
+| `.config/mise/conf.d/_repo/`, or an `env` without `dev`                                                                                                                     | M17, before the first sync.                                                                                                                                |
+| `.config/repo-sync/gitignore`                                                                                                                                               | M18, before the next sync.                                                                                                                                 |
+| Files from the stackgen `tool-config` skill or packs                                                                                                                        | M19, before the next sync.                                                                                                                                 |
+| `[tools.vscode]` without values, or no `vscode` in the root                                                                                                                 | M20.                                                                                                                                                       |
+| `@askviraj/linter` in a file of the repository                                                                                                                              | M21, before the next sync.                                                                                                                                 |
+| A core branch that must allow direct commits                                                                                                                                | M22. Optional.                                                                                                                                             |
+| A sync that adds `code:lint:repo-sync`                                                                                                                                      | M23, after the sync.                                                                                                                                       |
+| `[overrides.graphifyignore]`, `.graphifyignore` or `code:graph`                                                                                                             | M24, before the next sync.                                                                                                                                 |
+| `.config/fnox.toml` with a top-level `[secrets]` or no profile                                                                                                              | M25, before the next sync.                                                                                                                                 |
+| A git submodule without a `[member.<name>]` table                                                                                                                           | M26, before the next sync.                                                                                                                                 |
+| A sync that adds `sync-engine/`                                                                                                                                             | M27, after the sync.                                                                                                                                       |
+| A values file that selects one scanner, or a repository that read `required`                                                                                                | M28. Nothing to do.                                                                                                                                        |
+| A sync that writes the first `.config/repo-generated.tsv`                                                                                                                   | M29, after the sync.                                                                                                                                       |
+| `.config/mise/tasks/setup/configs/sync`                                                                                                                                     | M31, after the sync.                                                                                                                                       |
+| `SYNC_ENGINE_` in a file or a script, or a folder `~/.cache/sync-engine/`                                                                                                   | M32, after the sync.                                                                                                                                       |
+| A file or a script that names a task of the table in M33                                                                                                                    | M33, after the sync.                                                                                                                                       |
+| A `setup:configs` that does not run `bootstrap sync`, or an old form that `bootstrap` reports                                                                               | M34, before the next sync.                                                                                                                                 |
+| `version_prefix = "cli-v"` or `version_prefix="cli-v"` in a file of the repository                                                                                          | M35, before the next sync.                                                                                                                                 |
+| A Mac with `[tools.gem]` or `[packs.security]` in `macos.toml`                                                                                                              | M36, before the next Mac sync.                                                                                                                             |
+| `[tools._security_base]` in the values file                                                                                                                                 | M37.                                                                                                                                                       |
+| A values file without `format = 2`, or with `[packs.*]`, also `macos.toml`                                                                                                  | M38, after the release `bootstrap@3.0.0`.                                                                                                                  |
+| `[tools.go]`, or `.config/mise/tasks/code/format/20-gofmt`                                                                                                                  | M39, after the sync.                                                                                                                                       |
+| An `exec` block in `dprint.jsonc`, for example from `[tools.rust]` or `[tools.go]`                                                                                          | M40, after the sync.                                                                                                                                       |
+| `.config/bootstrap.toml`, `.config/bootstrap.overrides.toml` or `.config/repo-generated.tsv`                                                                                | M41, after the release `bootstrap@4.0.0`, and after each other item.                                                                                       |
+| A task `test`, `test:e2e` or `test:golden` of the repository, or a task without `NN-` in a task group                                                                       | M42, with M41.                                                                                                                                             |
+| `code:merge`, `setup:worktree` or `code:worktrees` in a file, a script or a hook of the repository                                                                          | M43, with M41.                                                                                                                                             |
+| A vwf line in `.gitignore`, `vwf@virajp-plugins`, or a use of the `pnpx` install of `setup:ai`                                                                              | M44, before the next sync.                                                                                                                                 |
+| Excludes in `.config/linter.yaml`, `dprint.jsonc`, `[tools.dprint] excludes` or a tool config, or an own gate                                                               | M45, after the sync.                                                                                                                                       |
+| `UV_NO_CACHE` in `[overrides.mise.env]` of the values                                                                                                                       | M46, before the next sync.                                                                                                                                 |
+| `[tool.ruff]` or `[tool.ruff.format]` format settings in a `pyproject.toml`, or `.config/mise/tasks/code/format/40-ruff`                                                    | M47, after the sync.                                                                                                                                       |
+| An own task that sources a shell library of `.config/mise/tasks/_scripts/`, or an own part that calls a shell function of `helpers`                                         | M48, after the sync.                                                                                                                                       |
+| `main` and `develop` in `core_branches`, and `main` with a commit that `develop` does not have                                                                              | M49, before the next `git:merge:main`.                                                                                                                     |
+| A script, a hook or a habit that runs `setup:configs` on a dirty tree, or commits its result by hand                                                                        | M50, after the release with `default_branch`.                                                                                                              |
+| An own task that is not a Python uv script, or own shell functions in `.config/mise/tasks/_scripts/local`                                                                   | M51, after M48.                                                                                                                                            |
+| `release_env` or a `[deploy.<env>]` table in `.config/bootstrap/repo.toml`                                                                                                  | M52, before the next sync.                                                                                                                                 |
+| An own task that bumps a version, commits a release or makes a release tag, for example `p:release`                                                                         | M53, after the release with the release tasks.                                                                                                             |
+| `type = "local"` in a `[release.<project>.<kind>]` table of `.config/bootstrap/repo.toml`                                                                                   | M54, before the next sync.                                                                                                                                 |
+| `settings` or `lists` in `[tools.claude-cli]` of `macos.toml`, or a `~/.claude/CLAUDE.md` that bootstrap wrote as a seed                                                    | M55, before the next Mac sync.                                                                                                                             |
+| `macos.toml` at the root of a clone, `config_path` in `[tools.mise]`, or `MACOS_SETUP_REPO_PATH` in a script                                                                | M56, before the next Mac sync.                                                                                                                             |
+| A work branch that tracks its base, or a `git branch --unset-upstream` after `git:worktree:create` in a script or a skill                                                   | M58, before the next `git:merge:<branch>` of that branch.                                                                                                  |
+| An `[[IgnoredVulns]]` entry or a `[[PackageOverrides]]` entry of `.config/osv-scanner.toml` for an image of `.tools/docker-compose.yaml`                                    | M59, after the sync.                                                                                                                                       |
+| `[tools.claude]`, or stackgen copies in `.claude/skills/` or `.claude/hooks/npm-normalize.sh`                                                                               | M62, before the next sync.                                                                                                                                 |
+| A CI job or a hook that passes a gate although its tool did not install, or a `code:sec --staged` hook that scans nothing                                                   | M63, after the sync.                                                                                                                                       |
+| A task in a task group folder without `NN-` and without `_`, which a `#MISE depends` line runs                                                                              | M64, after the release.                                                                                                                                    |
+| The `rust` tool and a `Cargo.toml`                                                                                                                                          | M65, after the sync.                                                                                                                                       |
+| The `vscode` tool, or the `python` tool and a `pyproject.toml`                                                                                                              | M66, after the sync.                                                                                                                                       |
+| The `github` tool and a workflow or an `action.yml` that uses a tag                                                                                                         | M67, before the landing of the sync.                                                                                                                       |
+| `[overrides.mise.tools.python]` or `[overrides.mise_env.<env>.tools.python]` below 3.11, or not a version number                                                            | M68, before the next sync.                                                                                                                                 |
+| A script, a skill or an agent that runs `git:worktree:create` for a branch that exists only on `origin`                                                                     | M71, after the sync.                                                                                                                                       |
+| A Mac with `email_github`, `email_gitlab` or `signing_key` in `[tools.git]` of `macos.toml`, or `CHROME_EXECUTABLE` in `[overrides.mise.env]`                               | M72, before the next Mac sync.                                                                                                                             |
+| `audit` in `[tools.node]` or `[tools.go]`, a language tool with project folders, or a script that reads the output of `setup` or a language task                            | M73, before the next sync.                                                                                                                                 |
+| A `projects` list in `[tools.<tool>]` of `.config/bootstrap/tools.toml`                                                                                                     | M74, after the update of the engine.                                                                                                                       |
+| An own task `code:check` or another own task with the name of a shipped task, a file or a line that names `code:lint:50-pyrefly`, or a tool of a language with a type check | M75, before the next sync.                                                                                                                                 |
 
 **WARNING:** Do not delete a file before you move its repository-owned
 content. The sync never restores repository content.
@@ -106,18 +107,18 @@ each task in `setup/deps/`. An old task there runs too, and it can fail.
 
 ## M3: Rename the old tasks
 
-| Old task                           | New task                   | Action                                                                            |
-| ---------------------------------- | -------------------------- | --------------------------------------------------------------------------------- |
-| `setup:all` (`setup/all`)          | `setup` (`setup/_default`) | Delete the old file. `mise` ships the new one. Members are called with `setup`.   |
-| `code:all` (`code/all`)            | `code` (`code/_default`)   | Delete the old file. Keep `code:check` and `code:test` as repository-owned tasks. |
-| `code:format` (`code/format`)      | `code/format/_default`     | Delete the old file. Move each extra formatter step to `code/format/<name>`.      |
-| `code:lint` (`code/lint`)          | `code/lint/_default`       | Delete the old file. Move each extra linter step to `code/lint/<name>`.           |
-| `setup:secrets` (fnox)             | `setup:secrets:fnox`       | Delete the old file. Select the `fnox` tool.                                      |
-| `setup:secrets` (Doppler)          | `setup:secrets:doppler`    | Delete the old file. Select the `doppler` tool. It needs a `doppler.yaml`.        |
-| `setup:secrets` (stub)             | none                       | Delete it.                                                                        |
-| `setup:deps:check`                 | `setup:external:check`     | Delete it. The `docker` tool ships the new one.                                   |
-| `setup:git-config`                 | `code:git-config`          | Delete it.                                                                        |
-| top-level `count`, `leaks`, `lint` | `code:*`                   | Delete them.                                                                      |
+| Old task                           | New task                   | Action                                                                                             |
+| ---------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------- |
+| `setup:all` (`setup/all`)          | `setup` (`setup/_default`) | Delete the old file. `mise` ships the new one. Members are called with `setup`.                    |
+| `code:all` (`code/all`)            | `code` (`code/_default`)   | Delete the old file. Keep `code:test` as a repository-owned task. For an own `code:check`, do M75. |
+| `code:format` (`code/format`)      | `code/format/_default`     | Delete the old file. Move each extra formatter step to `code/format/<name>`.                       |
+| `code:lint` (`code/lint`)          | `code/lint/_default`       | Delete the old file. Move each extra linter step to `code/lint/<name>`.                            |
+| `setup:secrets` (fnox)             | `setup:secrets:fnox`       | Delete the old file. Select the `fnox` tool.                                                       |
+| `setup:secrets` (Doppler)          | `setup:secrets:doppler`    | Delete the old file. Select the `doppler` tool. It needs a `doppler.yaml`.                         |
+| `setup:secrets` (stub)             | none                       | Delete it.                                                                                         |
+| `setup:deps:check`                 | `setup:external:check`     | Delete it. The `docker` tool ships the new one.                                                    |
+| `setup:git-config`                 | `code:git-config`          | Delete it.                                                                                         |
+| top-level `count`, `leaks`, `lint` | `code:*`                   | Delete them.                                                                                       |
 
 Update each shell alias that calls an old name. Remove a repository-owned
 `setup` alias: `mise` ships `setup = "mise run setup"`.
@@ -484,19 +485,19 @@ have the bootstrap header, so the sync does not remove them.
 
 1. Find the old files and show the user the list:
 
-   | Old file                                      | Do                                                                                                                                                                           |
-   | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-   | `.config/mise/conf.d/ktlint/mise.toml`        | Delete it. The `kotlin` tool installs ktlint.                                                                                                                                |
-   | `.config/mise/conf.d/detekt/mise.toml`        | Delete it. The `kotlin` tool installs detekt.                                                                                                                                |
-   | `.config/mise/conf.d/swiftlint/mise.toml`     | Delete it. The `swift` tool installs SwiftLint.                                                                                                                              |
-   | `.config/mise/conf.d/swiftui/mise.toml`       | Move each value of its `[env]` that the user wants to keep to the `[env]` of `conf.d/zz-repo/mise.dev.toml`. Then delete it. `_scripts/xcode` finds a value that is not set. |
-   | `.config/mise/tasks/code/lint/ktlint`         | Delete it. `code:format:ktlint` reports the same problems.                                                                                                                   |
-   | `.config/mise/tasks/code/lint/swift-format`   | Delete it. `code:format:swift-format` reports the same problems.                                                                                                             |
-   | `.config/mise/tasks/code/check/uv`            | Delete it. `code:lint:uv` of the `python` tool does the same check. If `code/check/all` runs only this task, delete `code/check/all` too.                                    |
-   | `.config/mise/tasks/code/count`               | Delete it, unless the user wants to keep it. bootstrap does not ship it.                                                                                                     |
-   | A ruff or pyrefly pin in `pyproject.toml`     | Tell the user. The gates of the `python` tool use the mise version.                                                                                                          |
-   | `.graphifyignore`                             | Keep it. bootstrap does not ship it, and the sync does not change it.                                                                                                        |
-   | `.gitattributes` with lines of the repository | Tell the user. The sync replaces the file, and it has no overrides.                                                                                                          |
+   | Old file                                      | Do                                                                                                                                                                                      |
+   | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | `.config/mise/conf.d/ktlint/mise.toml`        | Delete it. The `kotlin` tool installs ktlint.                                                                                                                                           |
+   | `.config/mise/conf.d/detekt/mise.toml`        | Delete it. The `kotlin` tool installs detekt.                                                                                                                                           |
+   | `.config/mise/conf.d/swiftlint/mise.toml`     | Delete it. The `swift` tool installs SwiftLint.                                                                                                                                         |
+   | `.config/mise/conf.d/swiftui/mise.toml`       | Move each value of its `[env]` that the user wants to keep to the `[env]` of `conf.d/zz-repo/mise.dev.toml`. Then delete it. `_scripts/xcode` finds a value that is not set.            |
+   | `.config/mise/tasks/code/lint/ktlint`         | Delete it. `code:format:ktlint` reports the same problems.                                                                                                                              |
+   | `.config/mise/tasks/code/lint/swift-format`   | Delete it. `code:format:swift-format` reports the same problems.                                                                                                                        |
+   | `.config/mise/tasks/code/check/uv`            | Delete it. `code:lint:uv` of the `python` tool does the same check. If `code/check/all` runs only this task, delete `code/check/all` too. For each other file of `code/check/`, do M75. |
+   | `.config/mise/tasks/code/count`               | Delete it, unless the user wants to keep it. bootstrap does not ship it.                                                                                                                |
+   | A ruff or pyrefly pin in `pyproject.toml`     | Tell the user. The gates of the `python` tool use the mise version.                                                                                                                     |
+   | `.graphifyignore`                             | Keep it. bootstrap does not ship it, and the sync does not change it.                                                                                                                   |
+   | `.gitattributes` with lines of the repository | Tell the user. The sync replaces the file, and it has no overrides.                                                                                                                     |
 
 2. Keep these files. The sync writes the same path, but only when it is
    missing, or it does not write the path:
@@ -1380,12 +1381,12 @@ For the Mac, see [`docs/setup/index.md`](../setup/index.md).
 ## M47: dprint is the one formatter of the Python files
 
 The `python` tool no longer ships the gate `code:format:40-ruff`. The block
-`ruff` of `dprint.jsonc` (the dprint ruff plugin) formats each `.py` and
-`.pyi` file. The sync removes the synced file
-`.config/mise/tasks/code/format/40-ruff` itself. `ruff format` no longer runs,
-so the format settings of `[tool.ruff]` and `[tool.ruff.format]` in
-`pyproject.toml` no longer act. The lint gate `code:lint:70-ruff` and the type
-gate `code:lint:50-pyrefly` do not change, and still run only with a
+`ruff` of `dprint.jsonc` (the dprint ruff plugin) formats each `.py` and `.pyi`
+file. The sync removes the synced file `.config/mise/tasks/code/format/40-ruff`
+itself. `ruff format` no longer runs, so the format settings of `[tool.ruff]`
+and `[tool.ruff.format]` in `pyproject.toml` no longer act. The lint gate
+`code:lint:70-ruff` and the type gate `code:lint:50-pyrefly` (now
+`code:check:50-pyrefly`, M75) do not change, and still run only with a
 `pyproject.toml`. Both now skip `.config/mise/tasks/`.
 
 Do these steps in each repository with a `pyproject.toml`, after the sync:
@@ -1857,7 +1858,8 @@ adds the `kotlin` tool to each `android` and `flutter` repository: the ktlint
 and detekt gates, the seeds `.config/detekt.yml` and
 `.config/ktlint.editorconfig`, `setup:deps:30-kotlin` and the Kotlin LSP.
 `kotlin` gets the environments of `android` (dev and ci), so CI now installs
-ktlint and detekt and runs the two gates. See `tools/kotlin.md`.
+ktlint and detekt and runs the two gates. M75 adds a third gate, the compile
+gate `code:check:30-kotlin`. See `tools/kotlin.md`.
 
 1. Run `mise run setup:configs`.
 2. If the new gates fail on existing Kotlin code (for example the
@@ -2014,13 +2016,14 @@ new majors.
 
 ## M66: The pyrefly config, and a shared `settings.json`
 
-The `python` tool ships the seed `.config/pyrefly.toml` (preset `strict`),
-only with a `pyproject.toml`. The gate `code:lint:50-pyrefly` passes it with
-`-c`, VS Code reads it through `python.pyrefly.configPath`, and `bootstrap lsp`
-gives it to the language server in `initializationOptions`. Before, pyrefly
-found no config of `bootstrap`, and without a `[tool.pyrefly]` table it used
-its `basic` preset, which reports only a few error kinds. See
-[`tools/python.md`](tools/python.md) ("The pyrefly config").
+The `python` tool ships the seed `.config/pyrefly.toml` (preset `strict`), only
+with a `pyproject.toml`. The gate `code:lint:50-pyrefly` (now
+`code:check:50-pyrefly`, M75) passes it with `-c`, VS Code reads it through
+`python.pyrefly.configPath`, and `bootstrap lsp` gives it to the language server
+in `initializationOptions`. Before, pyrefly found no config of `bootstrap`, and
+without a `[tool.pyrefly]` table it used its `basic` preset, which reports only
+a few error kinds. See [`tools/python.md`](tools/python.md) ("The pyrefly
+config").
 
 `.vscode/settings.json` of the `vscode` tool is now a shared file, not a
 synced file: the sync adds each missing key, and a value of the repository
@@ -2045,7 +2048,7 @@ errors than `basic`.
    the old table or file. Write each path relative to `.config/`, for example
    `../src`. The gate, VS Code and the language server read only
    `.config/pyrefly.toml`.
-4. Run `mise run code:lint:50-pyrefly --all`. Fix each new error, or set the
+4. Run `mise run code:check:50-pyrefly --all`. Fix each new error, or set the
    rules of `.config/pyrefly.toml` for the repository, for example a weaker
    `preset` or an `[errors]` table.
 5. Commit the changed files.
@@ -2344,3 +2347,76 @@ Do these steps in each repository with a `projects` list in
    name.
 6. Run `bootstrap check` again: it must give no project warning. Then commit
    the changed files.
+
+## M75: The group `code:check`, the type checks
+
+`bootstrap` now ships a third group of gates beside `code:format` and
+`code:lint`: `code:check`, the type check of each language. See
+[`tools/mise.md`](tools/mise.md#the-file-sets-of-the-gates) and the file of each
+tool.
+
+The changes:
+
+- The new gates:
+
+  | Tool      | Gate                    | Command                                                    |
+  | --------- | ----------------------- | ---------------------------------------------------------- |
+  | `node`    | `code:check:80-tsc`     | `tsc --noEmit`                                             |
+  | `python`  | `code:check:50-pyrefly` | `pyrefly check`                                            |
+  | `go`      | `code:check:40-go`      | `go vet`                                                   |
+  | `rust`    | `code:check:70-cargo`   | `cargo check`                                              |
+  | `flutter` | `code:check:20-dart`    | `dart analyze --no-fatal-warnings`                         |
+  | `swift`   | `code:check:60-swift`   | `xcodebuild` or `swift build`                              |
+  | `kotlin`  | `code:check:30-kotlin`  | `./gradlew`, the modules without the Android Gradle plugin |
+  | `android` | `code:check:10-android` | `./gradlew`, the Android modules                           |
+
+- `code:lint:50-pyrefly` is now `code:check:50-pyrefly`. The sync removes the
+  old task file.
+- The `rust` tool has the new lint gate `code:lint:75-clippy`. A warning of
+  clippy fails it.
+- `code` runs `code:format`, `code:check`, `code:lint` and `code:sec`, and stops
+  at the first failure.
+- The `mise` tool adds the pre-commit hook `check`, which runs `code:check` on
+  the files of a commit. `git:merge:<branch>` runs it on every file. The first
+  sync adds it to `.config/pre-commit-config.yaml`.
+- `code:format`, `code:lint` and `code:check` now print a warning, and exit 0,
+  when no gate had a file to examine. Before, they printed a success line. On a
+  clean tree, a run without `--all` examines nothing.
+- `[tools.mise]` has three more pairs of lists: `code_files.format`,
+  `code_files.lint` and `code_files.check`, each with `includes` and `excludes`.
+  They apply after the global lists of `code_files`, to the gates of one group.
+- `go`, `rust`, `swift`, `kotlin` and `android` have the value `check_tests`.
+  The default `true` also checks the test code. `code:lint` does not read it.
+- The pin `npm:typescript` of `node` is now in dev and ci.
+
+No real Android build tested `code:check:10-android`, only a fake `gradlew` did.
+If it does wrong work in a repository, tell the `bootstrap` owner.
+
+`setup:configs` lands its sync with `git:merge:<branch>`, which runs the hooks
+on every file. Thus the landing can stop on a type error that no gate found
+before: the task keeps the branch `ops/bootstrap-sync` checked out, with the
+sync commit, and merges and pushes nothing.
+
+Do steps 1 and 2 before the sync:
+
+1. Do the steps of ["Own tasks with the name of a shipped
+   task"](index.md#own-tasks-with-the-name-of-a-shipped-task) of `index.md`, for
+   each task name. An own `code:check` is the usual conflict. For example,
+   delete an own `code:check` that only runs `tsc`, and move an own check that
+   no shipped gate does to `code/check/50-<name>.py`.
+2. If a type check needs a build first, for example the build of a shared
+   package, write a part with a lower number than the gate, for example
+   `code/check/10-<name>.py`. It must print its header with
+   `helpers.print_header`, and only when it has work.
+3. Run `mise run setup:configs`.
+4. Run `mise install` and `mise run setup`, then `mise run code:check --all`
+   and `mise run code:lint --all`. Fix each error in the code. If the landing
+   of step 3 stopped, do this step on the branch `ops/bootstrap-sync`.
+5. If a folder cannot pass its type check, for example an old sample, ask the
+   user, then add it to `code_files.check.excludes` of `[tools.mise]`. If only
+   the test code cannot pass, ask the user, then set `check_tests = false` in
+   the table of the tool. For TypeScript, change `tsconfig.json`.
+6. Commit the changed files. If the landing of step 3 stopped, commit on
+   `ops/bootstrap-sync`, run `mise run git:merge:<branch> ops/bootstrap-sync`
+   with the default branch of the repository as `<branch>`, switch to that
+   branch, and run `git branch -d ops/bootstrap-sync`.

@@ -190,8 +190,8 @@ nested submodules: each submodule has its own check.
 
 - The member flags (`--all`, `--<name>`) of `setup` and `setup:configs` are
   only for the submodule and sibling members that have a `[members.<name>]`
-  table. A folder member is part of the root tree. `code:format` and
-  `code:lint` have no member flags: their `--all` means every file of the
+  table. A folder member is part of the root tree. `code:format`, `code:lint`
+  and `code:check` have no member flags: their `--all` means every file of the
   current repository, not the members. Each repository and each submodule runs
   its own, and a task runs in a member only through `mise run --cd`.
 - A task that runs in a member uses its folder.

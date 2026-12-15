@@ -280,6 +280,13 @@ the caller. Do not commit or discard the changes yourself.
 Each command that writes needs `--yes`, because the agent has no terminal.
 The instruction is the consent, so give `--yes` after the dry run.
 
+A command that writes can bring a shipped task with the name of an own task of
+the repository, for example `code:check`. Before an `init` or an `add`, do the
+steps of ["Own tasks with the name of a shipped
+task"](index.md#own-tasks-with-the-name-of-a-shipped-task) of `index.md`. Ask
+the user when the choice is not clear. The changes of these steps must be
+committed before the command, so tell the caller when they are not.
+
 ## Init
 
 1. Read `docs/sync/index.md` in the clone, and do its steps in each

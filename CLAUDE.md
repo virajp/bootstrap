@@ -281,20 +281,19 @@ entry in its `tools.toml`. The key is the path below `.config/mise/tasks/` in a
 consumer. mise uses that path as the task name, for example
 `git/merge/develop.py` is `git:merge:develop`. A `_default.py` file is the task
 for the directory name. The `mise` tool ships each `_default.py`. A leaf task of
-a group that an orchestrator runs with `own_tasks` (`code:format`, `code:lint`,
-`code:sec`, `setup:deps`, `setup:secrets`, `test`, `test:e2e`, `test:golden`)
-has a number prefix for its run order, for example `code:lint:70-ruff`. The
-groups come from `dispatches` on the task entries of the `mise` tool, and a
-leaf part matches its `part_pattern` (`^[0-9][0-9]-.`). `own_tasks` skips a
-file without the prefix, and a helper file of a group folder starts with
-`_`. Each task file is a Python uv
-script with the `.py` extension, and a template is `<name>.py.tmpl`. mise
-removes `.py` from the task name when no file without the extension has that
-name, so the part `70-ruff.py` is the task `code:lint:70-ruff`, and
-`_default.py` is the task for the directory name. The `mise` tool ships `test`,
-`test:e2e` and `test:golden` as dispatchers: each passes its arguments unchanged
-to each part, and with no part it prints one line and exits 0. See
-`docs/design/tools.md` ("The `[tasks]` table").
+a group that an orchestrator runs with `own_tasks` (`code:format`, `code:check`,
+`code:lint`, `code:sec`, `setup:deps`, `setup:secrets`, `test`, `test:e2e`,
+`test:golden`) has a number prefix for its run order, for example
+`code:lint:70-ruff`. The groups come from `dispatches` on the task entries of
+the `mise` tool, and a leaf part matches its `part_pattern` (`^[0-9][0-9]-.`).
+`own_tasks` skips a file without the prefix, and a helper file of a group folder
+starts with `_`. Each task file is a Python uv script with the `.py` extension,
+and a template is `<name>.py.tmpl`. mise removes `.py` from the task name when
+no file without the extension has that name, so the part `70-ruff.py` is the
+task `code:lint:70-ruff`, and `_default.py` is the task for the directory name.
+The `mise` tool ships `test`, `test:e2e` and `test:golden` as dispatchers: each
+passes its arguments unchanged to each part, and with no part it prints one line
+and exits 0. See `docs/design/tools.md` ("The `[tasks]` table").
 
 The rules of this section are for the tasks of `repo/tools/`, of
 `macos/tools/<tool>/tasks/` and the own tasks of this repository. A Mac task
@@ -322,95 +321,95 @@ differs in these points:
     `print_wait`, and others), `bootstrap_get`, `tool_value`, `members`,
     `gate_files`, `usage_files`, `tool`, `has_tool`, `gate_tool`,
     `has_own_task`, `own_tasks`, `tool_projects`, `tracked_folders`,
-    `glob_members`, `project_folders`, `project_of`, `run_tool`,
-    `build_root` and `in_flutter_project`. Use these functions for all task
-    output. `bold=True` makes a status line bold, and `file=sys.stderr` writes
-    it on stderr. Each print function flushes its stream. A value of
-    `.config/bootstrap/` has two readers. `bootstrap` is for a developer machine
-    only, and CI does not install it (`disable_tools` of the `ci` layer of the
-    `mise` tool), so a task that runs in CI uses `tool_value`. `tool_value(tool,
-    key, default=None)` reads `tools.toml` of the values folder
-    (`BOOTSTRAP_VALUES`, else `.config/bootstrap/`) with `tomllib`:
-    `[overrides.tools.<tool>]` wins over `[tools.<tool>]`, else it returns
-    `default`, which the caller gives as the `[defaults]` value of the tool.
-    It applies no contribution and no derived value. A `tools.toml` that is
-    missing or not valid TOML stops the task with `sys.exit(2)`. Today
-    `setup:deps:70-pinact` and `code:sec:30-osv-scanner` use it.
+    `glob_members`, `project_folders`, `project_of`, `run_tool`, `build_root`
+    and `in_flutter_project`. Use these functions for all task output.
+    `bold=True` makes a status line bold, and `file=sys.stderr` writes it on
+    stderr. Each print function flushes its stream. `print_header` also creates
+    the file that `BOOTSTRAP_GATE_RAN` names, when the variable is set and not
+    empty (see rule 14 of "Task output"). A value of `.config/bootstrap/` has
+    two readers. `bootstrap` is for a developer machine only, and CI does not
+    install it (`disable_tools` of the `ci` layer of the `mise` tool), so a task
+    that runs in CI uses `tool_value`. `tool_value(tool, key, default=None)`
+    reads `tools.toml` of the values folder (`BOOTSTRAP_VALUES`, else
+    `.config/bootstrap/`) with `tomllib`: `[overrides.tools.<tool>]` wins over
+    `[tools.<tool>]`, else it returns `default`, which the caller gives as the
+    `[defaults]` value of the tool. It applies no contribution and no derived
+    value. A `tools.toml` that is missing or not valid TOML stops the task with
+    `sys.exit(2)`. Today `setup:deps:70-pinact`, `code:sec:30-osv-scanner` and
+    the `code:check` gates with the value `check_tests` use it.
     `bootstrap_get(key, repo=None)` is the reader of each other value, for a
     task that runs on a developer machine only: it returns the JSON answer of
-    `bootstrap config get` as a dict (read `["value"]`), with
-    `BOOTSTRAP_BIN`, else `mise x -- bootstrap`. A read failure stops the
-    task with `sys.exit(1)`. No engine that answers (none, or one older than
-    4.0.0), an engine that refuses the read with code 2 (for example a
-    `tools.*` key with no catalog, because `get` never fetches), another
-    code or an answer that is not JSON stop it with `sys.exit(2)`.
-    `core_branches(repo=None)` returns the list `core_branches`, and
-    `default_branch(repo=None)` the base of each change: `default_branch`,
-    else `develop` or `main` when it is a core branch, else the first core
-    branch. `members(repo=None)` returns the submodule and sibling members of
-    `[members.*]` as a list of `(name, folder, label, url)` tuples, and stops
-    the task in the same way. `gate_files(gate, *args)` runs `gate_files.py`
-    with `sys.executable` and returns the path of the list file.
+    `bootstrap config get` as a dict (read `["value"]`), with `BOOTSTRAP_BIN`,
+    else `mise x -- bootstrap`. A read failure stops the task with
+    `sys.exit(1)`. No engine that answers (none, or one older than 4.0.0), an
+    engine that refuses the read with code 2 (for example a `tools.*` key with
+    no catalog, because `get` never fetches), another code or an answer that is
+    not JSON stop it with `sys.exit(2)`. `core_branches(repo=None)` returns the
+    list `core_branches`, and `default_branch(repo=None)` the base of each
+    change: `default_branch`, else `develop` or `main` when it is a core branch,
+    else the first core branch. `members(repo=None)` returns the submodule and
+    sibling members of `[members.*]` as a list of `(name, folder, label, url)`
+    tuples, and stops the task in the same way. `gate_files(gate, *args)` runs
+    `gate_files.py` with `sys.executable` and returns the path of the list file.
     `usage_files()` returns the variadic `[files]` argument as a list
-    (`shlex.split`). `tool(*args, **kwargs)` and `has_tool(name)` are the
-    `mise x --` rule (see below).
-    `tool_projects(tool)` returns the declared projects of a tool as a sorted
-    list of `(name, folder)` tuples: each name of `[tools.<tool>].projects` of
-    `tools.toml`, with the folder of `[projects.<name>]` of `repo.toml`, read
-    with `tomllib` as `tool_value` reads; a bad file, list or name, and a
-    folder that is absolute or has a `..` part after `posixpath.normpath`,
-    stop the task with one `print_error` line and `sys.exit(2)`.
-    `tracked_folders(folders, root=None)` returns the folders of the list that
-    hold a file that `git ls-files -z --cached --others --exclude-standard`
-    lists in `root`, else in `MISE_PROJECT_ROOT`, with no part `.git`,
-    `.config`, `node_modules` or `vendor`, in the order of the list; a git
-    failure stops the task with the code of git.
-    `glob_members(root, folder, patterns, marker)` returns the members of a
-    workspace: the folders below `folder` of that git file list that the
-    patterns name (a pattern that starts with `!` excludes; `*`, `?`, `[...]`
-    and `\` of Go `path.Match` within one path part, and `**` across parts) and
-    that have `<member>/<marker>` in the list, sorted and relative to `root`. It
-    never walks the file system.
-    `project_folders(tool, names, reader=None, gradlew=True,
-    skip_flutter=False)` returns the run folders of a language task and its
-    warnings as a tuple `(folders, warnings)`: `folders` is a sorted list of
-    POSIX paths relative to the root (`.` for the root), and it prints
-    nothing, so the task prints each warning with `print_warn` after its
-    header. `names` is a tuple of manifest names, matched against the git
-    file list, never the file system; a name with `*` matches a file or
-    folder name of the folder (`*.xcodeproj`). With the declared projects of
+    (`shlex.split`). `tool(*args, **kwargs)` and `has_tool(name)` are the `mise
+    x --` rule (see below). `tool_projects(tool)` returns the declared projects
+    of a tool as a sorted list of `(name, folder)` tuples: each name of
+    `[tools.<tool>].projects` of `tools.toml`, with the folder of
+    `[projects.<name>]` of `repo.toml`, read with `tomllib` as `tool_value`
+    reads; a bad file, list or name, and a folder that is absolute or has a `..`
+    part after `posixpath.normpath`, stop the task with one `print_error` line
+    and `sys.exit(2)`. `tracked_folders(folders, root=None)` returns the folders
+    of the list that hold a file that `git ls-files -z --cached --others
+    --exclude-standard` lists in `root`, else in `MISE_PROJECT_ROOT`, with no
+    part `.git`, `.config`, `node_modules` or `vendor`, in the order of the
+    list; a git failure stops the task with the code of git. `glob_members(root,
+    folder, patterns, marker)` returns the members of a workspace: the folders
+    below `folder` of that git file list that the patterns name (a pattern that
+    starts with `!` excludes; `*`, `?`, `[...]` and `\` of Go `path.Match`
+    within one path part, and `**` across parts) and that have
+    `<member>/<marker>` in the list, sorted and relative to `root`. It never
+    walks the file system. `project_folders(tool, names, reader=None,
+    gradlew=True, skip_flutter=False)` returns the run folders of a language
+    task and its warnings as a tuple `(folders, warnings)`: `folders` is a
+    sorted list of POSIX paths relative to the root (`.` for the root), and it
+    prints nothing, so the task prints each warning with `print_warn` after its
+    header. `names` is a tuple of manifest names, matched against the git file
+    list, never the file system; a name with `*` matches a file or folder name
+    of the folder (`*.xcodeproj`). With the declared projects of
     `tool_projects(tool)`, the candidates are their folders (a folder with no
     manifest name gives one warning and is skipped); else (the fallback) the
-    root and each folder of the git file list down to 4 levels with a
-    manifest name, without a part `testdata`, `fixtures` or `__fixtures__`
-    and not inside a `.xcodeproj` or `.xcworkspace` bundle. With a Gradle
-    settings name in `names`, a declared folder gives its build root, and a
-    declared Flutter project also its `android/` folder; with `gradlew`, a
-    Gradle run folder needs an executable `gradlew` (an included build
-    without one is dropped with no warning; another folder gives one warning
-    and is skipped), and `gradlew=False` (the ktlint and detekt gates) skips
-    that check. `skip_flutter` drops each folder inside a Flutter project
-    (`setup:deps:30-kotlin`, `setup:deps:10-android`, `setup:deps:60-swift`
-    and `test:golden:40-swift`). With `reader` (the module name
-    `workspace_<tool>`), each member of a workspace that the reader returns
-    for the folders and their parent folders is replaced by its workspace
-    root; a reader `ValueError` stops the task with one `print_error` line
-    and `sys.exit(2)`. `project_of(file, folders)` returns the deepest folder
-    of `folders` that holds `file` (relative to the root), else `None`.
-    `run_tool(*args, cwd=None, label=None, mise=True, **kwargs)` runs
-    `mise x -- <args>` (with `mise=False`, the command directly, for
-    example `./gradlew`, `swift`, `xcodebuild` or `pod`) in `cwd`. On a code
+    root and each folder of the git file list down to 4 levels with a manifest
+    name, without a part `testdata`, `fixtures` or `__fixtures__` and not inside
+    a `.xcodeproj` or `.xcworkspace` bundle. With a Gradle settings name in
+    `names`, a declared folder gives its build root, and a declared Flutter
+    project also its `android/` folder; with `gradlew`, a Gradle run folder
+    needs an executable `gradlew` (an included build without one is dropped with
+    no warning; another folder gives one warning and is skipped), and
+    `gradlew=False` (the ktlint and detekt gates) skips that check; the two
+    Gradle `code:check` gates also use it, to find a changed file of a build
+    with no `gradlew`. `skip_flutter` drops each folder inside a Flutter project
+    (`setup:deps:30-kotlin`, `setup:deps:10-android`, `setup:deps:60-swift`,
+    `code:check:30-kotlin`, `code:check:60-swift` and `test:golden:40-swift`).
+    With `reader` (the module name `workspace_<tool>`), each member of a
+    workspace that the reader returns for the folders and their parent folders
+    is replaced by its workspace root; a reader `ValueError` stops the task with
+    one `print_error` line and `sys.exit(2)`. `project_of(file, folders)`
+    returns the deepest folder of `folders` that holds `file` (relative to the
+    root), else `None`. `run_tool(*args, cwd=None, label=None, mise=True,
+    **kwargs)` runs `mise x -- <args>` (with `mise=False`, the command directly,
+    for example `./gradlew`, `swift`, `xcodebuild` or `pod`) in `cwd`. On a code
     that is not 0 it prints one `print_error` line with the command (`label`,
-    else the arguments), the folder (`the root` for `.`) and the exit code,
-    and returns the code: a negative code (a signal) becomes 1, and a
-    command that does not start gives 127. The caller exits with it.
-    `build_root(folder)` returns the folder, else its nearest parent folder,
-    with `settings.gradle.kts` or `settings.gradle` in the git file list, else
+    else the arguments), the folder (`the root` for `.`) and the exit code, and
+    returns the code: a negative code (a signal) becomes 1, and a command that
+    does not start gives 127. The caller exits with it. `build_root(folder)`
+    returns the folder, else its nearest parent folder, with
+    `settings.gradle.kts` or `settings.gradle` in the git file list, else
     `None`. `in_flutter_project(folder)` tells whether the folder or a parent
-    folder holds a `pubspec.yaml` with a top-level `flutter:` key or the
-    flutter SDK dependency.
-  - `gate_files.py`: the file list of one `code:format` or `code:lint` gate.
-    See the gate rules below.
+    folder holds a `pubspec.yaml` with a top-level `flutter:` key or the flutter
+    SDK dependency.
+  - `gate_files.py`: the file list of one `code:format`, `code:lint` or
+    `code:check` gate. See the gate rules below.
   - `checks.py`: git predicates. They return a bool only and print nothing.
     The one exception is `get_main_worktree_path`, which returns the path of
     the main worktree; for a submodule, the checkout of `core.worktree`.
@@ -448,11 +447,11 @@ differs in these points:
   To find whether a tool is available, use `mise x -- which <tool>`, not
   `command -v`. System commands (`git`, `awk`, `sed`) and `mise` itself do not
   get the prefix. The tools that mise does not install also do not get it, for
-  example `xcodebuild`, `swift`, `pod`, `./gradlew` and the VS Code `code`
-  command. In a Python task, `helpers.tool(*args, **kwargs)` runs
-  `mise x -- <args>` with `subprocess.run`, and `helpers.has_tool(name)`
-  runs `mise x -- which <name>` and returns a bool. A system command runs
-  with `subprocess` directly.
+  example `xcodebuild`, `swift`, `pod`, `./gradlew`, the `tsc` of a
+  `node_modules` folder and the VS Code `code` command. In a Python task,
+  `helpers.tool(*args, **kwargs)` runs `mise x -- <args>` with `subprocess.run`,
+  and `helpers.has_tool(name)` runs `mise x -- which <name>` and returns a bool.
+  A system command runs with `subprocess` directly.
 - Exception: a tool that a task must have in every repository and environment
   gets a place in the one `# MISE tools={...}` line of that task, for example
   `# MISE tools={uv="latest", pre-commit="latest"}`, and the
@@ -551,60 +550,69 @@ differs in these points:
 - Only the `init` task is in mise config (`[mise.tasks.init]` of
   `repo/tools/mise/tools.toml`, always dev). It makes the task scripts
   executable. The task files load in every environment.
-- A gate of a language is a `code:lint:<gate>` or `code:format:<gate>` task
-  in the tool of that language, for example `code:lint:70-ruff` in `python`.
-  `code:lint:60-bootstrap` of `mise` follows the same rules for the files of
-  the values folder `.config/bootstrap/`:
+- A gate of a language is a `code:format:<gate>`, `code:lint:<gate>` or
+  `code:check:<gate>` task in the tool of that language, for example
+  `code:lint:70-ruff` in `python`. A `code:check` gate is the type check of the
+  language. `code:lint:60-bootstrap` of `mise` follows the same rules for the
+  files of the values folder `.config/bootstrap/`:
   - When the mise config does not declare its tool, or without a file of its
-    language, the gate prints nothing and exits 0. The gate finds its tool
-    with `helpers.gate_tool(<command>, <key>)`: True when
-    `mise x -- which <command>` finds it, False when `mise ls --current` has
-    no tool key `<key>`. A declared tool that mise cannot find stops the gate
-    with code 1, because a gate that skips a failed install passes with no
-    check. A gate of a language also does not apply when its tool has no run
-    folder (`helpers.project_folders`). The task files load in every
-    environment, also where the tool is not installed.
+    language, the gate prints nothing and exits 0. The gate finds its tool with
+    `helpers.gate_tool(<command>, <key>)`: True when `mise x -- which <command>`
+    finds it, False when `mise ls --current` has no tool key `<key>`. A declared
+    tool that mise cannot find stops the gate with code 1, because a gate that
+    skips a failed install passes with no check. `code:check:10-android`,
+    `code:check:30-kotlin` and `code:check:60-swift` have no `gate_tool` call,
+    because `gradlew` is in the repository and `swift` is on the host.
+    `code:check:80-tsc` calls it only when no `node_modules` folder has `tsc`. A
+    gate of a language also does not apply when its tool has no run folder
+    (`helpers.project_folders`; for `code:check:80-tsc`, the folders with a
+    `tsconfig.json`). The task files load in every environment, also where the
+    tool is not installed.
   - It gets its files only from `helpers.gate_files`, called as
-    `helpers.gate_files(__file__, <its flags>, *helpers.usage_files())`,
-    which returns the path of the list. The gate deletes the list in a
-    `finally` block. The list is a temporary file with one path for each
-    line, and an empty file means that the gate does not apply. The base set is
-    the given files, else with `--all` every file of the repository, else the
-    uncommitted files (staged, changed and new). Then
-    three filters remove files, in this order: the repository filter (a
-    submodule, a nested repository, a symlink, a deleted file, a path that
-    git does not list or ignores, and a name with a line break or a leading
-    `-`), the global lists `code_files` of the `mise` tool
-    (`.config/bootstrap/config-files.toml`), and the `# FILES` header of the
-    gate. In a gate run, `gate_files` is the only filter of the file names:
-    a gate has no own filter and no `--force-exclude`, and each tool gets
-    only that list (dprint with `--stdin-files`, detekt through its argument
-    file, each other tool through `xargs -0` with the list on stdin, its line
-    breaks changed to NUL). `--debug` prints each removed file on stderr. A
-    gate of a language then maps each file with `helpers.project_of` to a
-    run folder of its tool, and skips a file outside each run folder; with
-    `--debug` it prints `drop <file>: outside each run folder` on stderr. A
-    file-list gate (dart, ruff, pyrefly, detekt, ktlint, swiftlint,
-    swift-format) runs once in each run folder of its files, and gives its
-    tool each path relative to that folder with a `./` prefix, so a name that
-    starts with `-` is never a flag; a config path goes to the tool as an
-    absolute path. A gate through `xargs -0` exits with the code of `xargs`
-    (1 on BSD, 123 on GNU) when the tool fails, not with the code of the
-    tool. `--debug` passes no verbose flag to the tool.
+    `helpers.gate_files(__file__, <its flags>, *helpers.usage_files())`, which
+    returns the path of the list. The gate deletes the list in a `finally`
+    block. The list is a temporary file with one path for each line, and an
+    empty file means that the gate does not apply. The base set is the given
+    files, else with `--all` every file of the repository, else the uncommitted
+    files (staged, changed and new). Then four filters remove files, in this
+    order: the repository filter (a submodule, a nested repository, a symlink, a
+    deleted file, a path that git does not list or ignores, and a name with a
+    line break or a leading `-`), the global lists `code_files` of the `mise`
+    tool (`.config/bootstrap/config-files.toml`), the lists of the group of the
+    gate (`code_files.format`, `code_files.lint` or `code_files.check`, from the
+    folder `code/<group>/` of the gate file), and the `# FILES` header of the
+    gate. In a gate run, `gate_files` is the only filter of the file names: a
+    gate has no own filter and no `--force-exclude`, and each tool gets only
+    that list (dprint with `--stdin-files`, detekt through its argument file,
+    each other tool through `xargs -0` with the list on stdin, its line breaks
+    changed to NUL). A gate that examines a whole project, for example a
+    compiler, gives its tool no list: the list decides only whether the gate
+    runs, so a pattern cannot hide a file from a compiler. `--debug` prints each
+    removed file on stderr. A gate of a language then maps each file with
+    `helpers.project_of` to a run folder of its tool, and skips a file outside
+    each run folder; with `--debug` it prints `drop <file>: outside each run
+    folder` on stderr. A file-list gate (dart, ruff, pyrefly, detekt, ktlint,
+    swiftlint, swift-format) runs once in each run folder of its files, and
+    gives its tool each path relative to that folder with a `./` prefix, so a
+    name that starts with `-` is never a flag; a config path goes to the tool as
+    an absolute path. A gate through `xargs -0` exits with the code of `xargs`
+    (1 on BSD, 123 on GNU) when the tool fails, not with the code of the tool.
+    `--debug` passes no verbose flag to the tool.
   - The `# FILES` header of a gate, right after its `# USAGE` lines, names
     the files of its language: `# FILES include="..." exclude="..."` and, for
     ShellCheck, `shebang="..."`. See `docs/design/tools.md` ("The `#FILES`
     header of a gate").
-  - Each gate declares `--all`, `--fix`, `--debug` and the variadic
-    `[files]`, with one help text for each: `--all` "check every file of the
-    repository", `--fix` "fix the problems that the tool can fix", `--debug`
-    "print each file that the gate drops, on stderr", `[files]` "the files
-    to check". A gate of a module (android, go, gomod, uv, and the lockfile
-    gates `91-node`, `92-cargo` and `93-pub`) maps each file of its list to
-    the nearest run folder that holds it, and runs once in each such folder.
-    A lockfile gate has no fix: with `--fix` it prints one `print_info`
-    line. The lockfile gates and `90-uv` and `45-gomod` can need the
-    network.
+  - Each `code:format` and `code:lint` gate declares `--all`, `--fix`, `--debug`
+    and the variadic `[files]`. A `code:check` gate declares the same, but no
+    `--fix`, because a type check fixes nothing. Each has one help text: `--all`
+    "check every file of the repository", `--fix` "fix the problems that the
+    tool can fix", `--debug` "print each file that the gate drops, on stderr",
+    `[files]` "the files to check". A gate of a module (android, go, gomod, uv,
+    clippy, the lockfile gates `91-node`, `92-cargo` and `93-pub`, and each
+    `code:check` gate except `20-dart` and `50-pyrefly`) maps each file of its
+    list to the nearest run folder that holds it, and runs once in each such
+    folder. A lockfile gate has no fix: with `--fix` it prints one `print_info`
+    line. The lockfile gates and `90-uv` and `45-gomod` can need the network.
   - Without `--fix`, a format task is the check of its tool. Do not add a
     lint task that runs the same check, for example `code:lint:ktlint` next
     to `code:format:30-ktlint`.
@@ -621,8 +629,6 @@ without a new reason:
   folder fragments `conf.d/<tool>/mise.<env>.toml`, and that setting does not
   apply to them. The `mise` tool of `macos/tools/` ships the user-level
   `.config/mise/miserc.toml` with that setting.
-- A `code:check` task group: a check of a language is a `code:lint:<name>`
-  task, for example `code:lint:90-uv` for `uv lock --check`.
 
 ## Task output: headers and subheaders
 
@@ -671,8 +677,16 @@ task that runs only commands.
     `print_warn` line and never changes the exit code. No `setup:deps` task
     prints a success line. A gate header names its tool: "Linting with
     <tool> ...", or for a format gate "Checking the format with <tool> ..."
-    and with `--fix` "Formatting with <tool> ...". The warnings of
+    and with `--fix` "Formatting with <tool> ...", or for a `code:check`
+    gate "Checking the types with <tool> ...". The warnings of
     `project_folders` come after the header.
+14. Exception to rules 1 and 5: `code:format`, `code:lint` and `code:check`
+    print one `print_warn` line, `<group>: no gate had a file to examine.`, and
+    exit 0 when no gate examined a file, also when the group has no gate.
+    Without `--all` and without files, ` Use --all to examine every file.`
+    follows it. The task gives its gates a file path in `BOOTSTRAP_GATE_RAN`,
+    and `print_header` creates that file, so a gate must print its header only
+    when it has work. A single gate that a user runs stays silent.
 
 ## Tests
 
@@ -760,10 +774,10 @@ the module of the test (see "The test cache" below).
   timeout of a git call; the LSP cases run `code:lsp:check`, the setup:ai cases
   `setup:ai`, the setup case `setup`, the scan cases (`TestSetupScan`) `setup`
   with a mise shim that logs each `mise run` (`setup:ai` in each run, with
-  `--upgrade` only when `setup` has it, `code:sec` last, and a failed
-  `code:sec` that still runs the member, then exits with its code) and
-  `git:worktree:setup` (`code:sec` last, and a failed `code:sec`), the precommit
-  cases `code:precommit` with and without `--all`, the setup precommit cases
+  `--upgrade` only when `setup` has it, `code:sec` last, and a failed `code:sec`
+  that still runs the member, then exits with its code) and `git:worktree:setup`
+  (`code:sec` last, and a failed `code:sec`), the precommit cases
+  `code:precommit` with and without `--all`, the setup precommit cases
   `setup:precommit` with a `core.hooksPath` of `.git/config`, of an included
   file and of `GIT_CONFIG_*`, the pull cases `git:pull` with and without
   `--all`, the pull failure cases `git:pull --all` with a branch of `origin`
@@ -782,41 +796,47 @@ the module of the test (see "The test cache" below).
   tool; the gitleaks cases run `code:sec:10-gitleaks --staged` with and without
   a staged secret, and with `usage_debug` the log of a found secret shows no
   part of it; the orchestrator case runs `code:lint` with `--all` and files, and
-  expects exit 2; the Python part cases run `own_tasks`, `has_own_task` and the
-  `--all` search with `.py` parts; the workspace helper cases
-  (`TestWorkspaceHelpers`) run `tool_projects` (two projects, none, an unknown
-  name, no `repo.toml`, `BOOTSTRAP_VALUES`, a bad list and a name two times),
-  `tracked_folders` (with `MISE_PROJECT_ROOT`, with `root` and outside git) and
-  `glob_members` (in the root and in a subfolder); the workspace reader cases
-  (`TestWorkspaceNode` for pnpm and aube, `TestWorkspacePython`,
-  `TestWorkspaceRust`, `TestWorkspaceFlutter` and `TestWorkspaceGo`) run each
-  reader as a script in a scratch repository: the members of its manifest
-  (with the `!` patterns of pnpm and aube, the `exclude` of uv and Cargo, a
-  plain Cargo member below an `exclude` path, and the `use` forms of
-  `go.work`), a member with no marker, an ignored member, a manifest with no
-  workspace, an ignored `go.work`, a folder 5 levels down and a manifest that
-  does not parse (exit 2); the project helper cases (`TestProjectHelpers`)
+  expects exit 2; the group cases run `code:format`, `code:lint` and
+  `code:check` with a probe gate: the warning when no gate had a file
+  (`TestGroupWarning`), the order of `code` and its stop at the first failure
+  (`TestGroupOrder`), the lists of each group in `gate_files`
+  (`TestGroupFiles`), and the synced lists, `dprint.jsonc` and the hook `check`
+  with pre-commit, also with a file named `--help` (`TestGroupSync`); the Python
+  part cases run `own_tasks`, `has_own_task` and the `--all` search with `.py`
+  parts; the workspace helper cases (`TestWorkspaceHelpers`) run `tool_projects`
+  (two projects, none, an unknown name, no `repo.toml`, `BOOTSTRAP_VALUES`, a
+  bad list and a name two times), `tracked_folders` (with `MISE_PROJECT_ROOT`,
+  with `root` and outside git) and `glob_members` (in the root and in a
+  subfolder); the workspace reader cases (`TestWorkspaceNode` for pnpm and aube,
+  `TestWorkspacePython`, `TestWorkspaceRust`, `TestWorkspaceFlutter` and
+  `TestWorkspaceGo`) run each reader as a script in a scratch repository: the
+  members of its manifest (with the `!` patterns of pnpm and aube, the `exclude`
+  of uv and Cargo, a plain Cargo member below an `exclude` path, and the `use`
+  forms of `go.work`), a member with no marker, an ignored member, a manifest
+  with no workspace, an ignored `go.work`, a folder 5 levels down and a manifest
+  that does not parse (exit 2); the project helper cases (`TestProjectHelpers`)
   run `project_folders` (the fallback with the root, a nested manifest, no
   manifest, the ignored and fixture folders, a name with `*` and the git list
   only; the declared projects, a declared folder with no manifest, a declared
-  fixture folder and a bad projects value; a reader with a workspace, a
-  declared member and a `ValueError`; the Gradle fallback, no `gradlew`, a
-  gate with `gradlew=False`, `skip_flutter` and a declared Flutter project),
-  `project_of`, `run_tool`, `build_root`, `in_flutter_project`, and a reader
-  that runs from the layout of the clone.
+  fixture folder and a bad projects value; a reader with a workspace, a declared
+  member and a `ValueError`; the Gradle fallback, no `gradlew`, a gate with
+  `gradlew=False`, `skip_flutter` and a declared Flutter project), `project_of`,
+  `run_tool`, `build_root`, `in_flutter_project`, and a reader that runs from
+  the layout of the clone.
 - `e2e/repo/langtasks`: the language tasks of `node`, `python`, `flutter`,
-  `swift`, `kotlin`, `android`, `go` and `rust`. The harness
-  (`harness_test.go`) makes a scratch consumer: a git repository with a
-  values folder, the task files of the tools and the libraries of the `mise`
-  tool below `.config/mise/tasks/`, and a fake bin folder first on PATH with a
-  fake command for each name that the case gives (for example `pnpm`, `uv`,
-  `cargo`, `go`, `flutter`, `swift`, `gradlew` or `pod`). Each fake command
-  logs its arguments and its folder, and exits with a code from an
-  environment variable. The cases of each tool (`<tool>_test.go`) examine the
-  run folders (the fallback, the declared projects, the workspace members
-  skipped), `--upgrade` within the ranges, the outdated report as a warning,
-  a declared tool that is missing (exit 1), the error line and the exit code,
-  and the gates with the map of the files to the run folders.
+  `swift`, `kotlin`, `android`, `go` and `rust`. The harness (`harness_test.go`)
+  makes a scratch consumer: a git repository with a values folder, the task
+  files of the tools and the libraries of the `mise` tool below
+  `.config/mise/tasks/`, and a fake bin folder first on PATH with a fake command
+  for each name that the case gives (for example `pnpm`, `uv`, `cargo`, `go`,
+  `flutter`, `swift`, `tsc`, `gradlew` or `pod`). Each fake command logs its
+  arguments and its folder, and exits with a code from an environment variable.
+  The cases of each tool (`<tool>_test.go`) examine the run folders (the
+  fallback, the declared projects, the workspace members skipped), `--upgrade`
+  within the ranges, the outdated report as a warning, a declared tool that is
+  missing (exit 1), the error line and the exit code, the gates with the map of
+  the files to the run folders, and the command of each `code:check` gate, also
+  with `check_tests = false` where the tool has it.
 - `e2e/repo/pylib`: the Python libraries against fixed results. Each case
   copies the libraries of the working tree's `repo/` into a scratch
   `_scripts/`, runs a Python probe that imports a module, and compares the

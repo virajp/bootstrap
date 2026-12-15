@@ -132,20 +132,24 @@ This file holds the instructions. Each rule of the sync has one place in
   - tasks: any task name that no tool ships. Each task is a Python uv script
     `<name>.py` that imports `helpers`, as the shared tasks are (M48 and M51
     of `migrate.md`).
-  - formatters and linters: a task `code:format:NN-<name>` or
-    `code:lint:NN-<name>` (`.config/mise/tasks/code/format/NN-<name>.py`).
-    `code:format` and `code:lint` run each of them in number order with the
-    same `--fix`, `--debug` and files, and `--all` when the task declares it.
+  - formatters, linters and type checks: a task `code:format:NN-<name>`,
+    `code:lint:NN-<name>` or `code:check:NN-<name>`
+    (`.config/mise/tasks/code/format/NN-<name>.py`). `code:format`, `code:lint`
+    and `code:check` run each of them in number order with the same `--fix` (not
+    `code:check`), `--debug` and files, and `--all` when the task declares it.
     They skip a task without the `NN-` prefix. Without files and without
     `--all`, a gate examines only the uncommitted files of the repository. A
-    gate gets its files from `helpers.gate_files` and names its file types in
-    a `# FILES` header (see
-    [`tools/mise.md`](tools/mise.md#the-file-sets-of-the-gates)). A
-    pre-commit hook only calls a task, so do not call a formatter or a linter
+    gate gets its files from `helpers.gate_files` and names its file types in a
+    `# FILES` header (see
+    [`tools/mise.md`](tools/mise.md#the-file-sets-of-the-gates)). A pre-commit
+    hook only calls a task, so do not call a formatter, a linter or a type check
     from a hook.
   - the files that no gate examines: `code_files.excludes` of `[tools.mise]`
     in `tools.toml` (`code_files.includes` limits every gate to the files that
-    it names). The sync also writes these excludes into `dprint.jsonc`.
+    it names). For the gates of one group only, use `code_files.format`,
+    `code_files.lint` or `code_files.check`, each with `excludes` and
+    `includes`. The sync also writes the global excludes and the excludes of
+    `format` into `dprint.jsonc`.
 - A shared file is different. The sync merges the items of the selected tools
   into it, and it keeps the other items. Thus put the repository-owned items
   directly in the file: ignore lines in `.gitignore`, hooks in
@@ -309,6 +313,7 @@ that the repository does not select, is a task of the repository:
    | Check                                                                                                                       | Kind       | If it fails, do     |
    | --------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------------- |
    | No item of `migrate.md` applies, and no "Migration" item of a selected tool applies.                                        | bootstrap  | Step 4              |
+   | No own task has the name of a shipped task: see "Own tasks with the name of a shipped task" of step 4.                      | repository | Step 4              |
    | No path of "Files that bootstrap no longer ships" exists.                                                                   | bootstrap  | Step 4              |
    | `bootstrap migrate --dry-run` shows no change. It shows the migration of an old form, a new question and each file to sync. | bootstrap  | Step 3, then step 5 |
    | `bootstrap check` shows no error in the values.                                                                             | repository | Step 6              |
@@ -342,6 +347,7 @@ repository: keep it.
 | `.config/bootstrap.toml`, `.config/bootstrap.overrides.toml` and `.config/repo-generated.tsv`                                                                                    | `bootstrap migrate` moves them (M41).                                                                                                                                         |
 | `.config/mise/tasks/code/merge/_default`, `code/merge/develop`, `code/merge/main`, `code/worktrees` and `setup/worktree`                                                         | The sync removes them (M43).                                                                                                                                                  |
 | `.config/mise/tasks/code/format/40-ruff`                                                                                                                                         | The sync removes it. Move the ruff format settings of `pyproject.toml` (M47).                                                                                                 |
+| `.config/mise/tasks/code/lint/50-pyrefly.py`: `code/check/50-pyrefly.py` replaces it                                                                                             | The sync removes it. Change each caller of the old task (M75).                                                                                                                |
 | `.config/mise/tasks/_scripts/helpers`: `_scripts/helpers.py` replaces it                                                                                                         | The sync removes it. Move a task of the repository that sources it to Python (M48).                                                                                           |
 | `.config/mise/tasks/_scripts/checks`: `_scripts/checks.py` replaces it                                                                                                           | The sync removes it. Move a task of the repository that sources it to Python (M48).                                                                                           |
 | `.config/mise/tasks/_scripts/placeholder`: `_scripts/placeholder.py` replaces it                                                                                                 | The sync removes it. Move a task of the repository that sources it to Python (M48).                                                                                           |
@@ -404,11 +410,11 @@ of a `tools.toml` are in [`docs/design/tools.md`](../design/tools.md). The
 `[mise.*]` tables and the environments of each tool are in
 [`docs/design/mise.md`](../design/mise.md).
 
-A file with `requires` or `requires_found` in its `[files]` or `[tasks]`
-table needs a file in the repository. For example, the `python` tool writes
-`code:lint:70-ruff` and `code:lint:50-pyrefly` only in a repository with a
-`pyproject.toml`. If the repository adds its first
-`pyproject.toml` later, run `mise run setup:configs` again.
+A file with `requires` or `requires_found` in its `[files]` or `[tasks]` table
+needs a file in the repository. For example, the `python` tool writes
+`code:lint:70-ruff` and `code:check:50-pyrefly` only in a repository with a
+`pyproject.toml`. If the repository adds its first `pyproject.toml` later, run
+`mise run setup:configs` again.
 
 In a tool file, the "Environments" column of "mise tools" shows the environments
 that each mise tool allows. If a tool gets an environment that one of its mise
@@ -525,7 +531,8 @@ tool of the `base` pack. If the repository has no mise config and no task
 files, skip this step.
 
 1. Find the items that apply. For an update, find only the items of the
-   checks of "A repository that already has its values".
+   checks of "A repository that already has its values". Also find each conflict
+   of "Own tasks with the name of a shipped task".
 2. Show the user the list, with the files that each item changes.
 3. Ask one question: do all the items? The user can name the items to leave
    out.
@@ -534,6 +541,49 @@ files, skip this step.
    delete a file.
 5. `bootstrap` writes no target that has changes that are not committed.
    Thus ask the user to commit the changes of this step before step 5.
+
+### Own tasks with the name of a shipped task
+
+A task of the repository can have the name of a task that `bootstrap` ships, for
+example `code:check`. Then only one of the two runs, and mise gives no error. Do
+these steps before each sync that can bring a new shipped task: the adoption, an
+update, and the add of a tool.
+
+1. Compare the name of each own task with the names of the shipped tasks:
+
+   - An own task is a file below `.config/mise/tasks/` without the bootstrap
+     header, or a `[tasks]` entry of a mise TOML file, for example in
+     `.config/mise/conf.d/zz-repo/`.
+   - The shipped tasks are the keys of the `[tasks."<path>"]` tables in
+     `repo/tools/<tool>/tools.toml` of the clone, for each selected tool and
+     each tool of its `depends`. The task name is the path without `.py` and
+     without `/_default`, with `:` in place of `/`.
+
+   What happens without these steps:
+
+   | The own task                                                                    | The effect                                                                            |
+   | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+   | A file `<name>.py` beside the shipped `<name>/_default.py`                      | mise runs the shipped task, and lists the own task as `<name>.py`, with no error.     |
+   | A `[tasks]` entry of a TOML file                                                | mise runs the own task in place of the shipped file, so the shipped group never runs. |
+   | A file `<name>` without an extension, where the sync needs the folder `<name>/` | The sync stops for that file, and tells you to move it.                               |
+   | A file at the path of the shipped task                                          | The sync replaces it.                                                                 |
+
+2. For each conflict, do the first of these actions that applies. Ask the user
+   when the choice is not clear:
+
+   1. Delete the own task, when a shipped gate or task does its work.
+   2. Move it to a numbered part of the group, for example
+      `.config/mise/tasks/code/check/50-<name>.py`, when the shipped task is a
+      group. The task of the group then runs it.
+   3. Rename it.
+
+3. Change each caller of the old task: the aliases, the other tasks, the CI
+   jobs, the docs and the gate lines of plans. A gate line that runs on a clean
+   tree needs `--all`, for example `mise run code:check --all`, because a group
+   without `--all` examines only the uncommitted files.
+
+`bootstrap migrate` does this itself only for `test`, `test:e2e` and
+`test:golden` (M42).
 
 ## Step 5: Run `bootstrap migrate` and `bootstrap add tool <tool…>`
 

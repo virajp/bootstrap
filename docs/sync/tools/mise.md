@@ -22,7 +22,7 @@ A `[tools.mise]` table gives values.
 
 | Path in the repository                          | Kind      | Use                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | ----------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.config/bootstrap/config-files.toml`           | Template  | The global file lists of the `code:format` and `code:lint` gates, from the key `code_files`. `gate_files` reads it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `.config/bootstrap/config-files.toml`           | Template  | The file lists of the `code:format`, `code:lint` and `code:check` gates, global and for each group, from the key `code_files`. `gate_files` reads it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `.config/mise.toml`                             | Template  | The shared `[settings]`, and the `[env]` values `MEMBERS` and `REPO_NAME` from `.config/bootstrap/repo.toml`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `.config/mise/conf.d/mise/mise.<env>.toml`      | Generated | The mise config of this tool, one file for each environment.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `.config/mise/conf.d/zz-repo/mise.<env>.toml`   | Seed      | The mise config and the `[env]` values of the repository, one file for `dev` and one for `ci`. The folder name sorts last, so this config wins over each tool config.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -36,6 +36,7 @@ A `[tools.mise]` table gives values.
 | `.config/mise/tasks/setup/mise.py`              | Synced    | The task `setup:mise`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `.config/mise/tasks/git/worktree/setup.py`      | Template  | The task `git:worktree:setup`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `.config/mise/tasks/code/_default.py`           | Synced    | The task `code`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `.config/mise/tasks/code/check/_default.py`     | Template  | The task `code:check`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `.config/mise/tasks/code/format/_default.py`    | Template  | The task `code:format`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `.config/mise/tasks/code/lint/_default.py`      | Template  | The task `code:lint`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `.config/mise/tasks/code/lint/60-bootstrap.py`  | Synced    | The gate `code:lint:60-bootstrap`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
@@ -67,13 +68,13 @@ The `tools.toml` of the tool declares the task keys that the engine reads
 - `tasks_root = ".config/mise/tasks"`: the folder of the task files.
 - `part_pattern = "^[0-9][0-9]-."`: the rule of a part, the rule of
   `own_tasks`.
-- `dispatches` on each orchestrator entry: `code/format`, `code/lint`,
-  `code/sec`, `test`, `test/e2e` and `test/golden`, and
+- `dispatches` on each orchestrator entry: `code/check`, `code/format`,
+  `code/lint`, `code/sec`, `test`, `test/e2e` and `test/golden`, and
   `["setup/deps", "setup/secrets"]` on `setup/_default.py` and
   `git/worktree/setup.py`.
-- `ports`: `code:format`, `code:lint`, `code:lsp:check`, `code:sec`,
-  `git:worktree:setup`, `p:<id>:deploy` (no tool ships it), `setup`, `test`,
-  `test:e2e` and `test:golden`.
+- `ports`: `code:check`, `code:format`, `code:lint`, `code:lsp:check`,
+  `code:sec`, `git:worktree:setup`, `p:<id>:deploy` (no tool ships it), `setup`,
+  `test`, `test:e2e` and `test:golden`.
 - `[hints]` `next = "MISE_ENV=dev mise run setup"`: the `Next:` line of the
   TUI after a sync.
 
@@ -121,8 +122,9 @@ The tool also sets:
 | `setup:configs`          | Sync the shared files with the content of the current branch: on a core branch, on `ops/bootstrap-sync`, committed and landed on that core branch; on another branch, in place and uncommitted. `--dry-run` shows the changes. `--no-git` syncs in place, also on a core branch, and keeps the changes uncommitted. `--verbose` lists each file. With members, `--all` and `--<member>` also sync those members.                                                                                                                                                                                                                                                                                                    |
 | `setup:mise`             | Reshim, doctor and install. `--upgrade` also upgrades.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `git:worktree:setup`     | Prepare a new git worktree. `git:worktree:create` and worktrunk run it. It copies the `[worktree].files` of `repo.toml` from the main worktree, runs the `worktree_install` of each member as `mise x --cd <folder> -- bash -c <command>`, and it does less than `setup`. Its last step is `code:sec`: on a failure, it prints one error line and exits with the code of `code:sec`, and it prints `Worktree ready!` only when the code is 0.                                                                                                                                                                                                                                                                       |
-| `code`                   | Run `code:format`, `code:lint` and `code:sec`. `--debug` goes to each of them, and `--all` to `code:format` and `code:lint`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `code`                   | Run `code:format`, `code:check`, `code:lint` and `code:sec`, in this order, and stop at the first failure. `--debug` goes to each of them, and `--all` to the first three.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `code:format`            | Run each `code:format:<name>` task in number order, on the given files, else with `--all` on every file of the repository, else on the uncommitted files. `--fix` applies the fixes.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `code:check`             | Run each `code:check:<name>` task, the type checks, in number order, on the given files, else with `--all` on every file of the repository, else on the uncommitted files. It has no `--fix`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `code:lint`              | Run each `code:lint:<name>` task in number order, on the given files, else with `--all` on every file of the repository, else on the uncommitted files. `--fix` applies the fixes.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `code:lint:60-bootstrap` | Validate the files of `.config/bootstrap/` with `bootstrap check`, when the file list has a values file. Hidden. See below.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `code:lsp:check`         | Check that the LSP server of each selected tool resolves in the dev env. See below.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
@@ -133,12 +135,12 @@ The tool also sets:
 | `test:golden`            | Run each `test:golden:NN-<name>` task, as `test` does, for example `mise run test:golden --update`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 `setup:configs` gets the same member flags as `setup`. Only a submodule or a
-sibling member with a `[members.<name>]` table gets a flag. A folder member of
-a monorepo is part of the root tree, so it gets no flag. `code:format` and
-`code:lint` have no member flags: each repository and each submodule runs its
-own, and a task runs in a member only through `mise run --cd`. The same holds
-for `test`, `test:e2e` and `test:golden`, for example
-`mise run --cd <member> test`.
+sibling member with a `[members.<name>]` table gets a flag. A folder member of a
+monorepo is part of the root tree, so it gets no flag. `code:format`,
+`code:check` and `code:lint` have no member flags: each repository and each
+submodule runs its own, and a task runs in a member only through
+`mise run --cd`. The same holds for `test`, `test:e2e` and `test:golden`, for
+example `mise run --cd <member> test`.
 
 `setup`, `setup:configs` and `git:worktree:list` read the members with
 `bootstrap config get repo.members` through `helpers.members()`. They need
@@ -206,10 +208,20 @@ but mise cannot find it, the gate fails.
 ### The file sets of the gates
 
 `code:format` and `code:lint` take `--all`, `--fix`, `--debug` and files, and
-pass them to each gate. `--all` goes only to a gate whose file has a
-`# USAGE flag "--all"` line (or `#USAGE`). `--all` with files
-stops with a usage error, exit 2.
-`code:sec` keeps its own file lists.
+pass them to each gate. `code:check` does the same without `--fix`, because a
+type check fixes nothing. `--all` goes only to a gate whose file has a
+`# USAGE flag "--all"` line (or `#USAGE`). `--all` with files stops with a usage
+error, exit 2. `code:sec` keeps its own file lists.
+
+When no gate of the group examined a file, `code:format`, `code:lint` and
+`code:check` print the warning `<group>: no gate had a file to examine.` and
+exit 0. Without `--all` and without files, ` Use --all to examine every file.`
+follows it. Thus a run on a clean tree checks nothing: a script or a CI job
+needs `--all`. The dispatcher finds this through `print_header` of `helpers`,
+which creates the file that `BOOTSTRAP_GATE_RAN` names. So a gate of the
+repository must print its header with `helpers.print_header`, and only when it
+has work. A gate that does not use it does not count. A single gate that a
+user runs stays silent.
 
 Each gate gets its files from `helpers.gate_files`, which runs
 `_scripts/gate_files.py` with the Python of the task (`sys.executable`):
@@ -227,7 +239,7 @@ finally:
 
 The list is a temporary file, one path for each line. The base set is the
 given files, else with `--all` every file of the repository, else the
-uncommitted files (staged, changed and new). Three filters then remove files:
+uncommitted files (staged, changed and new). Four filters then remove files:
 
 1. The repository filter. It drops, in this order: a path with a line break or
    a leading `-` (`repo unsafe-name`), a path that git does not list, for
@@ -238,10 +250,14 @@ uncommitted files (staged, changed and new). Three filters then remove files:
 2. The global filter: `code_files` of `[tools.mise]`, rendered to
    `.config/bootstrap/config-files.toml` (`global include`,
    `global exclude "<pattern>"`).
-3. The `# FILES` header of the gate (`gate include`,
-   `gate exclude "<pattern>"`, `gate shebang`), for example
-   `# FILES include="*.py *.pyi"`. `gate_files` also accepts `#FILES`. A gate
-   without a header gets every file.
+3. The filter of the group: `code_files.format`, `code_files.lint` or
+   `code_files.check` of `[tools.mise]`, rendered to the tables `[format]`,
+   `[lint]` and `[check]` of the same file (`group include`,
+   `group exclude "<pattern>"`). The group is the name of the folder of the
+   gate file, `code/<group>/`.
+4. The `# FILES` header of the gate (`gate include`, `gate exclude "<pattern>"`,
+   `gate shebang`), for example `# FILES include="*.py *.pyi"`. `gate_files`
+   also accepts `#FILES`. A gate without a header gets every file.
 
 In a gate run, `gate_files` is the only filter of the file names: a gate has
 no own filter and no `--force-exclude`. `--debug` prints each removed file on
@@ -279,10 +295,17 @@ The sync runs these scripts from the clone, and never copies them.
 
 ## Contributions
 
-| Tool     | Shared file               | Items                                                                               |
-| -------- | ------------------------- | ----------------------------------------------------------------------------------- |
-| `vscode` | `.vscode/extensions.json` | `hverlin.mise-vscode`, `redhat.vscode-yaml`, `tamasfe.even-better-toml`.            |
-| `claude` | `CLAUDE.md`               | The gate line of `code:lint:60-bootstrap` (`[contributes.claude.claude_md.gates]`). |
+| Tool         | Shared file                      | Items                                                                               |
+| ------------ | -------------------------------- | ----------------------------------------------------------------------------------- |
+| `pre-commit` | `.config/pre-commit-config.yaml` | The hook block `check`, which calls `code:check` with the files of the commit.      |
+| `vscode`     | `.vscode/extensions.json`        | `hverlin.mise-vscode`, `redhat.vscode-yaml`, `tamasfe.even-better-toml`.            |
+| `claude`     | `CLAUDE.md`                      | The gate line of `code:lint:60-bootstrap` (`[contributes.claude.claude_md.gates]`). |
+
+The hook `check` has `exclude = "^-"`: mise reads a file name such as `--help`
+as a flag, prints the help and exits 0, so pre-commit does not give such a name
+to the hook. `git:merge:<branch>` runs the hook on all files, as it does each
+hook. The place of a hook follows the order of the tools, so `check` can run
+before `format`.
 
 The `claude` tool writes each line into the bootstrap section of
 `CLAUDE.md`, only when the repository selects `claude`. See
@@ -292,18 +315,29 @@ The `claude` tool writes each line into the bootstrap section of
 
 The keys of `[tools.mise]` in `.config/bootstrap/tools.toml`:
 
-| Key                   | Use                                                                                                                                              |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `env`                 | The environments of the tool.                                                                                                                    |
-| `code_files.excludes` | The patterns of the files that no `code:format` or `code:lint` gate examines. The default: `**/*-lock.yaml`, `**/*.svg`, `**/package-lock.json`. |
-| `code_files.includes` | The patterns of the only files that the gates examine. The default `[]` means every file.                                                        |
+| Key                           | Use                                                                                                                                                            |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `env`                         | The environments of the tool.                                                                                                                                  |
+| `code_files.excludes`         | The patterns of the files that no `code:format`, `code:lint` or `code:check` gate examines. The default: `**/*-lock.yaml`, `**/*.svg`, `**/package-lock.json`. |
+| `code_files.includes`         | The patterns of the only files that the gates examine. The default `[]` means every file.                                                                      |
+| `code_files.<group>.excludes` | More excludes for the gates of one group: `format`, `lint` or `check`. The default: `[]`.                                                                      |
+| `code_files.<group>.includes` | The patterns of the only files that the gates of that group examine. The default `[]` means every file.                                                        |
 
 A pattern has the gitignore glob form, without negation. A `]` right after `[`,
 `[!` or `[^` is a literal `]` of the class. A pattern that does not compile
 stops `gate_files` with exit 2. Another tool adds patterns in
-`[contributes.mise]`. The sync renders both lists to
-`.config/bootstrap/config-files.toml`, and the `dprint` tool renders the
-excludes into `dprint.jsonc`.
+`[contributes.mise]`. The sync renders the lists to
+`.config/bootstrap/config-files.toml`, and the `dprint` tool renders the global
+excludes and the excludes of `format` into `dprint.jsonc`. For example, to keep
+a folder out of the type checks only:
+
+```toml
+[tools.mise.code_files.check]
+excludes = [ "legacy/" ]
+```
+
+A gate that compiles a project uses the lists only to decide whether it runs
+for a changed file: a pattern cannot hide a file from a compiler.
 
 The tool reads these keys of `.config/bootstrap/repo.toml`:
 
@@ -348,3 +382,6 @@ None.
   A task of the repository that sources one of them moves to Python.
 - M51 of `migrate.md`: each own task of the repository is a Python uv script
   too, also a task that sources no shell library.
+- M75 of `migrate.md`: the new group `code:check`, its hook, the lists of each
+  group and the warning of a group with no file. An own `code:check` task of the
+  repository moves before the sync.

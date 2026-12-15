@@ -38,19 +38,21 @@ into the file item by item:
   command of a tool that went. A command that the repository adds for other
   `exts` stays.
 - Each item of `excludes`: first the patterns of `code_files.excludes` of the
-  `mise` tool, the one global exclude list of the gates, then the `excludes`
-  of this tool. Each pattern has the gitignore form and gets the dprint form:
-  a leading `/` is removed; a pattern `p` without `/` gives `**/p` and
-  `**/p/**`; a pattern whose only `/` is trailing (`build/`) gives
+  `mise` tool, the global exclude list of the gates, then the patterns of
+  `code_files.format.excludes`, the list of the `code:format` gates, then the
+  `excludes` of this tool. Each pattern has the gitignore form and gets the
+  dprint form: a leading `/` is removed; a pattern `p` without `/` gives `**/p`
+  and `**/p/**`; a pattern whose only `/` is trailing (`build/`) gives
   `**/build/**`; any other trailing `/` gets `**` after it.
 - Each item of `plugins`, found by its name with any version. Thus the
   version that `setup:dprint` writes stays.
 
-The repository keeps its own keys and plugins directly in the file, and the
-sync keeps them. An own exclude also stays, but `code:format` never sees it:
-put the excludes of the repository in `code_files.excludes` of `[tools.mise]`,
-so `gate_files` drops those files first and `--debug` names them. To remove or
-skip an item of `bootstrap`, write an override in the values file:
+The repository keeps its own keys and plugins directly in the file, and the sync
+keeps them. An own exclude also stays, but `code:format` never sees it: put the
+excludes of the repository in `code_files.excludes` of `[tools.mise]`, or in
+`code_files.format.excludes` for the format only, so `gate_files` drops those
+files first and `--debug` names them. To remove or skip an item of `bootstrap`,
+write an override in the values file:
 
 ```toml
 [tools.dprint.files."dprint.jsonc".markdown]
@@ -118,14 +120,14 @@ excludes in `[contributes.mise]` (`code_files`).
 
 The keys of `[tools.dprint]` in `.config/bootstrap/tools.toml`:
 
-| Key                                   | Use                                                                                                                                                                       |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `env`                                 | The environments of the tool.                                                                                                                                             |
-| `settings`                            | The top-level settings. The default is `newLineKind = "lf"`.                                                                                                              |
-| `blocks.<plugin>`                     | The keys of a plugin block. The defaults are `toml`, `json`, `markdown`, `yaml` and `shuck`.                                                                              |
-| `excludes`                            | More excludes of `dprint.jsonc` only, after `code_files.excludes` of `[tools.mise]`. The default is `[]`. A list adds its items. Use `code_files.excludes` for the gates. |
-| `plugins`                             | More plugins. A list adds its items.                                                                                                                                      |
-| `[tools.dprint.files."dprint.jsonc"]` | The overrides of the items of `bootstrap` (see "What the tool ships").                                                                                                    |
+| Key                                   | Use                                                                                                                                                                                                        |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `env`                                 | The environments of the tool.                                                                                                                                                                              |
+| `settings`                            | The top-level settings. The default is `newLineKind = "lf"`.                                                                                                                                               |
+| `blocks.<plugin>`                     | The keys of a plugin block. The defaults are `toml`, `json`, `markdown`, `yaml` and `shuck`.                                                                                                               |
+| `excludes`                            | More excludes of `dprint.jsonc` only, after `code_files.excludes` and `code_files.format.excludes` of `[tools.mise]`. The default is `[]`. A list adds its items. Use `code_files.excludes` for the gates. |
+| `plugins`                             | More plugins. A list adds its items.                                                                                                                                                                       |
+| `[tools.dprint.files."dprint.jsonc"]` | The overrides of the items of `bootstrap` (see "What the tool ships").                                                                                                                                     |
 
 No questions. The rules of the keys are in
 [`docs/design/bootstrap-config.md`](../../design/bootstrap-config.md).
