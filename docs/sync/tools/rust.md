@@ -1,7 +1,8 @@
 # The `rust` tool
 
 Rust and the zola site generator. In a repository with a `Cargo.toml`, also
-cargo-edit, `setup:deps:55-rust` and `code:lint:92-cargo`.
+cargo-edit, `setup:deps:55-rust`, `code:check:70-cargo`, `code:lint:75-clippy`
+and `code:lint:92-cargo`.
 
 | Property     | Value   |
 | ------------ | ------- |
@@ -31,6 +32,8 @@ site.
 | ----------------------------------------------- | --------- | -------------------------------------------------------------- |
 | `.config/mise/conf.d/rust/mise.<env>.toml`      | Generated | The mise config of this tool.                                  |
 | `.config/mise/tasks/setup/deps/55-rust.py`      | Synced    | The task `setup:deps:55-rust`. Only with a `Cargo.toml`.       |
+| `.config/mise/tasks/code/check/70-cargo.py`     | Synced    | The task `code:check:70-cargo`. Only with a `Cargo.toml`.      |
+| `.config/mise/tasks/code/lint/75-clippy.py`     | Synced    | The task `code:lint:75-clippy`. Only with a `Cargo.toml`.      |
 | `.config/mise/tasks/code/lint/92-cargo.py`      | Synced    | The task `code:lint:92-cargo`. Only with a `Cargo.toml`.       |
 | `.config/mise/tasks/_scripts/workspace_rust.py` | Library   | The workspace reader: the members of each Cargo `[workspace]`. |
 
@@ -74,10 +77,12 @@ run.
 
 ## Tasks
 
-| Task                 | Use                                                                                                                                                                          |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `setup:deps:55-rust` | In each run folder: fetch the crates from `Cargo.lock`, then report the outdated ones. `--upgrade` runs `cargo update`: the newest versions that the ranges allow, no major. |
-| `code:lint:92-cargo` | Fail when a `Cargo.lock` does not agree with its `Cargo.toml` (`cargo metadata --locked`), in each run folder of the list.                                                   |
+| Task                  | Use                                                                                                                                                                          |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `setup:deps:55-rust`  | In each run folder: fetch the crates from `Cargo.lock`, then report the outdated ones. `--upgrade` runs `cargo update`: the newest versions that the ranges allow, no major. |
+| `code:check:70-cargo` | Type check with `cargo check`, in each run folder of the list. No `--fix`.                                                                                                   |
+| `code:lint:75-clippy` | Lint with `cargo clippy`, in each run folder of the list. A warning fails the gate. `--fix` applies the fixes that clippy can make.                                          |
+| `code:lint:92-cargo`  | Fail when a `Cargo.lock` does not agree with its `Cargo.toml` (`cargo metadata --locked`), in each run folder of the list.                                                   |
 
 `setup` runs `setup:deps:55-rust`. Without a run folder, the task prints
 nothing and exits 0. When the mise config does not declare `rust`, the task
@@ -131,6 +136,23 @@ an error when it must change `Cargo.lock`. The gate has no fix: with `--fix`,
 it prints one info line, and `mise run setup --upgrade` writes the lockfile.
 The check can need the network, as `code:lint:90-uv` does.
 
+`code:check:70-cargo` and `code:lint:75-clippy` are gates of a module too, with
+the same map of the files to the run folders. Their `# FILES` header takes the
+`.rs` files, `Cargo.toml` and `Cargo.lock`. Each runs one time in each selected
+run folder, under the header `Checking the types with cargo ...` or
+`Linting with clippy ...`:
+
+- The type check is `cargo check --workspace --all-targets --locked`. With
+  `check_tests = false` of `[tools.rust]`, it has no `--all-targets`, so it
+  leaves out the tests, the benches and the examples.
+- The lint is `cargo clippy --workspace --all-targets --locked -- -D warnings`.
+  `--fix` adds `--fix --allow-dirty --allow-staged`. It does not read
+  `check_tests`.
+- `--locked` fails when cargo must change `Cargo.lock`.
+- cargo writes the folder `target/` in the folder of the workspace. The shared
+  `.gitignore` ignores only `/target/` of the root, so a repository with a
+  nested workspace must ignore the `target/` of that workspace itself.
+
 ## Scripts
 
 The sync runs the scripts of the tool from the clone, and never copies them.
@@ -141,10 +163,10 @@ The sync runs the scripts of the tool from the clone, and never copies them.
 
 ## Contributions
 
-| Tool     | Shared file    | Items                                                                                                                                                   |
-| -------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dprint` | `dprint.jsonc` | The plugin `@dprint/exec`, and an `exec` command for the `rs` files: `mise x -- rustfmt --edition 2024`.                                                |
-| `claude` | `CLAUDE.md`    | The gate line of `code:lint:92-cargo` (`[contributes.claude.claude_md.gates]`), and the dependency line `rust` (`[contributes.claude.claude_md.deps]`). |
+| Tool     | Shared file    | Items                                                                                                                                                                                                     |
+| -------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dprint` | `dprint.jsonc` | The plugin `@dprint/exec`, and an `exec` command for the `rs` files: `mise x -- rustfmt --edition 2024`.                                                                                                  |
+| `claude` | `CLAUDE.md`    | The gate lines of `code:check:70-cargo`, `code:lint:75-clippy` and `code:lint:92-cargo` (`[contributes.claude.claude_md.gates]`), and the dependency line `rust` (`[contributes.claude.claude_md.deps]`). |
 
 The `claude` tool writes each line into the bootstrap section of
 `CLAUDE.md`, only when the repository selects `claude`. See
@@ -152,22 +174,33 @@ The `claude` tool writes each line into the bootstrap section of
 
 ## Values
 
-Only `env`. No questions. The keys of the values file are in
+The keys of `[tools.rust]` in `.config/bootstrap/tools.toml`:
+
+| Key           | Use                                                                                                                                     |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `env`         | The environments of the tool.                                                                                                           |
+| `projects`    | The declared projects of the tool (see "Tasks").                                                                                        |
+| `check_tests` | Whether `code:check:70-cargo` also checks the tests, the benches and the examples. The default is `true`. `code:lint` does not read it. |
+
+No questions. The keys of the values file are in
 [`docs/design/bootstrap-config.md`](../../design/bootstrap-config.md).
 
 ## Files the repository supplies
 
-| File         | Used by                                                   |
-| ------------ | --------------------------------------------------------- |
-| `Cargo.toml` | `setup:deps:55-rust`, `code:lint:92-cargo`, and the sync. |
-| `Cargo.lock` | `setup:deps:55-rust` and `code:lint:92-cargo`. Commit it. |
+| File         | Used by                                              |
+| ------------ | ---------------------------------------------------- |
+| `Cargo.toml` | `setup:deps:55-rust`, the three gates, and the sync. |
+| `Cargo.lock` | `setup:deps:55-rust` and the three gates. Commit it. |
 
 ## Adapt to the repository
 
 1. If the repository has `rust-toolchain.toml`, tell the user. It can select
    a different toolchain than mise.
-2. If the repository needs a Rust linter in `code:lint`, for example clippy,
-   write a task `code:lint:NN-<name>`.
+2. If the repository has its own clippy task, delete it: `code:lint:75-clippy`
+   does its work. Keep the lint levels of the repository in `[lints]` of
+   `Cargo.toml`.
+3. If a Cargo workspace is not in the root, add its `target/` to the
+   `.gitignore` of the repository.
 
 ## Migration
 
@@ -179,3 +212,5 @@ Only `env`. No questions. The keys of the values file are in
 - `--upgrade` no longer runs `cargo upgrade --incompatible`, so it no longer
   writes a new major version into `Cargo.toml`. Edit a range by hand to take a
   new major version.
+- `code:check:70-cargo` and `code:lint:75-clippy` are new gates: see M75 of
+  [`migrate.md`](../migrate.md).

@@ -273,8 +273,8 @@ func repoFilter(t *testing.T) *gf {
 	return g
 }
 
-// TestGateFiles: gate_files.py, the file list of a code:format or code:lint
-// gate. Each case runs the working tree's script in its own scratch
+// TestGateFiles: gate_files.py, the file list of a code:format, code:lint or
+// code:check gate. Each case runs the working tree's script in its own scratch
 // repository, with the gate file outside it, and compares the exit code, the
 // list and the --debug lines on stderr.
 func TestGateFiles(t *testing.T) {

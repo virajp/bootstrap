@@ -1,8 +1,8 @@
 # The `swift` tool
 
 Swift and SwiftPM from the host Xcode or Command Line Tools (macOS only), the
-SwiftLint and swift-format gates, and the Xcode and simulator lookup of the
-Xcode tasks.
+SwiftLint and swift-format gates, the compile gate `code:check:60-swift`, and
+the Xcode and simulator lookup of the Xcode tasks.
 
 | Property     | Value                                                                                                                       |
 | ------------ | --------------------------------------------------------------------------------------------------------------------------- |
@@ -24,21 +24,20 @@ job still syncs a repository that has the tool.
 - The repository has `Package.swift` or an `*.xcodeproj`.
 - The repository has the `ios/` or `macos/` folder of a Flutter app.
 
-`bootstrap detect` runs the detect script of the tool one time, in the root.
-It reads the candidate folders of the repository (down to 4 levels below the
-root, without a part `testdata`, `fixtures` or `__fixtures__`), and no folder
-inside a `.xcodeproj` or `.xcworkspace`
-bundle. It gives `match` when a folder has `Package.swift` or an
-`*.xcodeproj`, and reports each such folder as a project of the tool (see
-"Scripts"). Setup and
-`test:golden` skip each folder inside a Flutter app, for example `ios/` and
-`macos/` (see "Tasks").
+`bootstrap detect` runs the detect script of the tool one time, in the root. It
+reads the candidate folders of the repository (down to 4 levels below the root,
+without a part `testdata`, `fixtures` or `__fixtures__`), and no folder inside a
+`.xcodeproj` or `.xcworkspace` bundle. It gives `match` when a folder has
+`Package.swift` or an `*.xcodeproj`, and reports each such folder as a project
+of the tool (see "Scripts"). Setup, `code:check:60-swift` and `test:golden` skip
+each folder inside a Flutter app, for example `ios/` and `macos/` (see "Tasks").
 
 ## What the tool ships
 
 | Path in the repository                              | Kind      | Use                                                                               |
 | --------------------------------------------------- | --------- | --------------------------------------------------------------------------------- |
 | `.config/mise/tasks/setup/deps/60-swift.py`         | Synced    | The task `setup:deps:60-swift`.                                                   |
+| `.config/mise/tasks/code/check/60-swift.py`         | Synced    | The task `code:check:60-swift`.                                                   |
 | `.config/mise/tasks/code/lint/80-swiftlint.py`      | Synced    | The task `code:lint:80-swiftlint`.                                                |
 | `.config/mise/tasks/code/format/50-swift-format.py` | Synced    | The task `code:format:50-swift-format`.                                           |
 | `.config/mise/tasks/test/golden/40-swift.py`        | Synced    | The part `test:golden:40-swift`.                                                  |
@@ -83,6 +82,7 @@ this value wins.
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `setup:deps:60-swift`         | Resolve the SwiftPM and Xcode package dependencies from `Package.resolved` in each run folder, then report the outdated ones. `--upgrade` resolves them again within the ranges. |
 | `code:format:50-swift-format` | Check the format of the `.swift` files with `swift format lint --strict`, in the run folder of each file. `--fix` formats them.                                                  |
+| `code:check:60-swift`         | The type check: compile each run folder that holds a file of the list, with `xcodebuild` for an Xcode project, else with `swift build`. No `--fix`.                              |
 | `code:lint:80-swiftlint`      | Lint the `.swift` files with `swiftlint lint --strict`, in the run folder of each file. A warning is a failure.                                                                  |
 | `test:golden:40-swift`        | A part of `test:golden`. Compare the views of each Xcode app against their golden images. `--record` records them again, then compares.                                          |
 
@@ -94,12 +94,12 @@ The run folders of each task come from `helpers.project_folders("swift",
 (`[tools.swift].projects`), else each folder with a `Package.swift` or an
 `*.xcodeproj` in the git file list, down to 4 levels, without a `testdata`,
 `fixtures` or `__fixtures__` part. A folder inside an `.xcodeproj` or
-`.xcworkspace` bundle is not a candidate, and `*.xcworkspace` is not a
-manifest name. A declared project with neither name gives one warning, and the
-task skips it. The tool has no workspace reader. `setup:deps:60-swift` and
-`test:golden:40-swift` skip each folder inside a Flutter project, for
-example `ios/` and `macos/`: `setup:deps:20-flutter` owns it. The gates check
-the `.swift` files of that folder.
+`.xcworkspace` bundle is not a candidate, and `*.xcworkspace` is not a manifest
+name. A declared project with neither name gives one warning, and the task skips
+it. The tool has no workspace reader. `setup:deps:60-swift`,
+`code:check:60-swift` and `test:golden:40-swift` skip each folder inside a
+Flutter project, for example `ios/` and `macos/`: `setup:deps:20-flutter` owns
+it. SwiftLint and swift-format check the `.swift` files of that folder.
 
 `setup:deps:60-swift` prints the header "Installing the Swift dependencies
 ..." ("Upgrading the Swift dependencies ..." with `--upgrade`), then one
@@ -129,25 +129,58 @@ only the Command Line Tools, and the task fails when `swift` is not
 available. A failed command prints one error line with the command, the
 folder and the exit code, and the task exits with that code.
 
-`code:lint` and `code:format` run the two gates. A gate skips without its tool
-(SwiftLint from mise, swift-format from the host) and without a `.swift` file.
-The SwiftLint gate skips only when the mise config does not declare SwiftLint.
-A declared tool that mise cannot find fails the gate.
-Each gate gets its files from `gate_files`: the given files, else with
+`code:lint` and `code:format` run SwiftLint and swift-format. Each of the two
+gates skips without its tool (SwiftLint from mise, swift-format from the host)
+and without a `.swift` file. The SwiftLint gate skips only when the mise config
+does not declare SwiftLint. A declared tool that mise cannot find fails the
+gate. Each of them gets its files from `gate_files`: the given files, else with
 `--all` every file, else the uncommitted files. Its `# FILES` header takes the
-`.swift` files and skips `*.generated.swift`, `.build/`, `.swiftpm/`,
-`Derived/` and `DerivedData/`. Each file goes to the deepest run folder that
-holds it (`helpers.project_of`). A file outside each run folder is not
-checked; with `--debug`, the gate prints the line
-`drop <file>: outside each run folder` on stderr. The gate runs once in each
-run folder, with the subheader "in <folder> ...". Each path is relative to the
-run folder and starts with `./`, so the tool does not read a file name that
-starts with `-` as an option. The tool gets the list through `xargs -0`, so a
-failure exits with the code of `xargs`. SwiftLint and swift-format get only
-that list and the config file of the root, so the `excluded` paths of the
-seed `.config/swiftlint.yml` do not act in a gate run: put a path exclude in
-`code_files.excludes` of `[tools.mise]`. See
+`.swift` files and skips `*.generated.swift`, `.build/`, `.swiftpm/`, `Derived/`
+and `DerivedData/`. Each file goes to the deepest run folder that holds it
+(`helpers.project_of`). A file outside each run folder is not checked; with
+`--debug`, the gate prints the line `drop <file>: outside each run folder` on
+stderr. The gate runs once in each run folder, with the subheader "in <folder>
+...". Each path is relative to the run folder and starts with `./`, so the tool
+does not read a file name that starts with `-` as an option. The tool gets the
+list through `xargs -0`, so a failure exits with the code of `xargs`. SwiftLint
+and swift-format get only that list and the config file of the root, so the
+`excluded` paths of the seed `.config/swiftlint.yml` do not act in a gate run:
+put a path exclude in `code_files.excludes` of `[tools.mise]`. See
 [`mise.md`](mise.md#the-file-sets-of-the-gates).
+
+`code:check:60-swift` compiles projects, not files. It gets its list from
+`gate_files` too, and its `# FILES` header also takes `Package.resolved` and
+`*.pbxproj`. Each file selects the deepest run folder that holds it, and the
+gate compiles each selected folder one time, under the header "Checking the
+types with swift ..." and the subheader "in <folder> ...". It gives no file list
+to the tool. Without the `swift` command, it prints nothing and exits 0.
+
+- A folder with an `*.xcodeproj`, also when it has a `Package.swift`, runs
+  `xcodebuild build-for-testing` with the project, the scheme `XCODE_SCHEME`
+  (else the name of the project) and a generic destination of
+  `SIMULATOR_PLATFORM` (else the iOS simulator), so it needs no simulator
+  device. It builds in `.build/` of the folder, without code signing, and with
+  the package versions of `Package.resolved`. With `check_tests = false` of
+  `[tools.swift]`, the action is `build`.
+- It compiles only the test targets that are in the test action of the scheme.
+  With Xcode 27.2, `build-for-testing` exits 0 for a scheme with no tests. Thus
+  the gate does not find a type error in a test target outside the scheme.
+- More than one `*.xcodeproj` in a folder, no full Xcode, or another Xcode than
+  `XCODE_VERSION` stops the gate with code 1.
+- The gate builds with `-project`, as `test:golden:40-swift` does. A project
+  that compiles only through an `*.xcworkspace` fails. Exclude its folder with
+  `code_files.check.excludes` of `[tools.mise]`.
+- Another folder with a `Package.swift` runs `swift build --build-tests
+  --force-resolved-versions`, or with `check_tests = false` `swift build
+  --force-resolved-versions`. A package with dependencies needs a current
+  `Package.resolved`: the gate fails on a lockfile that is out of date, and
+  never changes it.
+- `swift build` compiles for the Mac. A package that builds only for iOS fails:
+  exclude its folder with `code_files.check.excludes`.
+- When a build with the tests fails, the gate also prints one info line that
+  names `check_tests = false`. A Mac with only the Command Line Tools has no
+  XCTest, so a package with XCTest tests fails there. The gate does not build
+  again without the tests.
 
 `test:golden:40-swift` has only the flag `--record`, because `test:golden`
 passes the same arguments to each part. The other options are env values,
@@ -172,17 +205,20 @@ with a default:
   then compares against the new ones. The failed comparisons leave their
   images in `.build/snapshot-artifacts` of the run folder.
 
+`code:check:60-swift` reads `XCODE_SCHEME` and `SIMULATOR_PLATFORM` too, with
+the same defaults.
+
 The library `_scripts/xcode.py` is for the Xcode tasks, for example
 `test:golden:40-swift`. `require_xcode(task)` fails when no Xcode is selected.
 Then it sets the four values in `os.environ` and returns them as a dict. A value
 that the repository sets wins:
 
-| Value                | Without a value of the repository                                                                                          |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `XCODE_VERSION`      | The selected Xcode. If the repository sets it, the selected Xcode must be that version, else the task fails.               |
-| `SIMULATOR_PLATFORM` | `iOS`                                                                                                                      |
-| `SIMULATOR_OS`       | The newest available iOS runtime that has an iPhone of the rule below.                                                     |
-| `SIMULATOR_DEVICE`   | The available iPhone of that runtime with the highest model number and no other word in its name, for example `iPhone 17`. |
+| Value                | Without a value of the repository                                                                                                                                              |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `XCODE_VERSION`      | The selected Xcode. If the repository sets it, the selected Xcode must be that version, else the task fails. `code:check:60-swift` has the same rule, without `require_xcode`. |
+| `SIMULATOR_PLATFORM` | `iOS`                                                                                                                                                                          |
+| `SIMULATOR_OS`       | The newest available iOS runtime that has an iPhone of the rule below.                                                                                                         |
+| `SIMULATOR_DEVICE`   | The available iPhone of that runtime with the highest model number and no other word in its name, for example `iPhone 17`.                                                     |
 
 `find_xcodeproj(task, folder=None)` returns the one `*.xcodeproj` of the
 folder (a path relative to the root), as a path relative to the root. Without
@@ -199,10 +235,10 @@ The sync runs the scripts of the tool from the clone, and never copies them.
 
 ## Contributions
 
-| Tool     | Shared file               | Items                                                                                                                                                                                           |
-| -------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `vscode` | `.vscode/extensions.json` | `swiftlang.swift-vscode`                                                                                                                                                                        |
-| `claude` | `CLAUDE.md`               | The gate lines of `code:format:50-swift-format` and `code:lint:80-swiftlint` (`[contributes.claude.claude_md.gates]`), and the dependency line `swift` (`[contributes.claude.claude_md.deps]`). |
+| Tool     | Shared file               | Items                                                                                                                                                                                                                  |
+| -------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vscode` | `.vscode/extensions.json` | `swiftlang.swift-vscode`                                                                                                                                                                                               |
+| `claude` | `CLAUDE.md`               | The gate lines of `code:check:60-swift`, `code:format:50-swift-format` and `code:lint:80-swiftlint` (`[contributes.claude.claude_md.gates]`), and the dependency line `swift` (`[contributes.claude.claude_md.deps]`). |
 
 The `claude` tool writes each line into the bootstrap section of
 `CLAUDE.md`, only when the repository selects `claude`. See
@@ -210,7 +246,15 @@ The `claude` tool writes each line into the bootstrap section of
 
 ## Values
 
-Only `env`. No questions. The keys of the values file are in
+The keys of `[tools.swift]` in `.config/bootstrap/tools.toml`:
+
+| Key           | Use                                                                                                             |
+| ------------- | --------------------------------------------------------------------------------------------------------------- |
+| `env`         | The environments of the tool.                                                                                   |
+| `projects`    | The declared projects of the tool (see "Tasks").                                                                |
+| `check_tests` | Whether `code:check:60-swift` also compiles the test code. The default is `true`. `code:lint` does not read it. |
+
+No questions. The keys of the values file are in
 [`docs/design/bootstrap-config.md`](../../design/bootstrap-config.md).
 
 ## Files the repository supplies
@@ -230,8 +274,9 @@ Only `env`. No questions. The keys of the values file are in
    `xcode-select --install`.
 3. Commit `Package.resolved` (for an `*.xcodeproj`, the file in
    `<project>/project.xcworkspace/xcshareddata/swiftpm/`). A normal run of
-   `setup:deps:60-swift` installs only the versions that it names. The task does
-   not read an `*.xcworkspace` or its `Package.resolved`.
+   `setup:deps:60-swift` installs only the versions that it names, and
+   `code:check:60-swift` builds with them. The task does not read an
+   `*.xcworkspace` or its `Package.resolved`.
 4. In a Flutter app, `setup:deps:20-flutter` handles the `ios/` and `macos/`
    folders, and `setup:deps:60-swift` skips them. If the repository has more
    than one Swift project, declare them in `[tools.swift].projects`, or let the
@@ -242,7 +287,7 @@ Only `env`. No questions. The keys of the values file are in
    `.config/mise/conf.d/zz-repo/mise.dev.toml`. A golden image is correct for
    one device only, and two machines can find two different simulators.
 6. If the repository has its own SwiftLint or swift-format config, tell the
-   user. The gates read only `.config/swiftlint.yml` and
+   user. SwiftLint and swift-format read only `.config/swiftlint.yml` and
    `.config/swift-format.json`.
 7. To run the gates in CI, set `env = ["dev", "ci"]` in `[tools.swift]`.
 
@@ -265,3 +310,4 @@ Only `env`. No questions. The keys of the values file are in
   stay as they are: the sync does not write a seed that exists.
 - Delete the old stackgen copy of `.claude/skills/swift/` before the next sync
   (M62 of `migrate.md`).
+- See M75 of `migrate.md` for the new gate `code:check:60-swift`.

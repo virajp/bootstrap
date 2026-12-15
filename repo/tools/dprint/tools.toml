@@ -11,9 +11,9 @@ summary = "The formatter and the shared dprint.jsonc"
 # the base formats and their plugins. A tool adds its blocks and plugins in
 # [contributes.dprint]. setup:dprint updates the version of each plugin in the
 # file, and the next sync keeps it. The excludes of dprint.jsonc come from
-# code_files.excludes of the mise tool; excludes stays here, empty, so a value
-# [tools.dprint] excludes is still a known key, and the merge spec renders it
-# after that list.
+# code_files.excludes and code_files.format.excludes of the mise tool; excludes
+# stays here, empty, so a value [tools.dprint] excludes is still a known key,
+# and the merge spec renders it after those lists.
 [defaults]
 excludes = []
 plugins = [
@@ -84,8 +84,9 @@ configs = [
 
 # The gate hooks are tool-neutral: each names a task and nothing else. Which
 # formatters run is decided inside the task, so a hook and CI cannot drift
-# apart. `code:format` runs before `code:lint` and `code:sec` (the pack order),
-# because it rewrites the files that they read.
+# apart. The place of a hook follows the order of the tools: `code:format` runs
+# before `code:lint` and `code:sec`, because it rewrites the files that they
+# read, but the hook of `code:check` can run before it.
 [[contributes.pre-commit.repos]]
 id = "format"
 repo = "local"

@@ -24,7 +24,8 @@ result. `require` and `check` are for a programmer error only.
 Kover for the coverage.
 
 **The bootstrap tasks own the gates and the dependencies.** `mise run code`
-runs ktlint and detekt. `mise run setup` checks the lockfiles, and
+runs ktlint and detekt, and compiles the modules of the changed files and their
+tests with Gradle. `mise run setup` checks the lockfiles, and
 `mise run setup --upgrade` writes them.
 
 **A library reads no environment.** The caller gives the configuration as a

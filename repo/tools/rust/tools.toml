@@ -1,17 +1,25 @@
 # Rust and the zola site generator. In a repository with a Cargo.toml, also
-# cargo-edit, setup:deps:55-rust and code:lint:92-cargo.
+# cargo-edit, setup:deps:55-rust, code:check:70-cargo, code:lint:75-clippy and
+# code:lint:92-cargo.
 category = "languages"
 default_envs = [ "dev", "ci" ]
 depends = []
-description = "Rust and the zola site generator. In a repository with a Cargo.toml, also cargo-edit, setup:deps:55-rust and code:lint:92-cargo."
+description = "Rust and the zola site generator. In a repository with a Cargo.toml, also cargo-edit, setup:deps:55-rust, code:check:70-cargo, code:lint:75-clippy and code:lint:92-cargo."
 root_only = false
 summary = "Rust and the zola site generator"
 # The [tasks] key of the workspace reader of the tool. The engine (from plan 3)
 # and the tasks read it.
 workspace_reader = "_scripts/workspace_rust.py"
 
+# check_tests = false leaves the tests, the benches and the examples out of
+# code:check:70-cargo.
+[defaults]
+check_tests = true
+
 # The gate lines of the bootstrap section of CLAUDE.md.
 [contributes.claude.claude_md.gates]
+"code:check:70-cargo" = "cargo check compiles each Cargo workspace and its tests."
+"code:lint:75-clippy" = "clippy lints each Cargo workspace, and a warning fails the gate."
 "code:lint:92-cargo" = "each Cargo.lock must agree with its Cargo.toml (`cargo metadata --locked`)."
 
 # The dependency line of the bootstrap section of CLAUDE.md.
@@ -64,6 +72,16 @@ source = "aqua:rust-lang/rust-analyzer"
 [tasks."setup/deps/55-rust.py"]
 requires_found = [ "Cargo.toml" ]
 source = "setup-deps-rust.py"
+
+# The type-check gate: cargo check in each workspace.
+[tasks."code/check/70-cargo.py"]
+requires_found = [ "Cargo.toml" ]
+source = "code-check-cargo.py"
+
+# The lint gate: clippy in each workspace.
+[tasks."code/lint/75-clippy.py"]
+requires_found = [ "Cargo.toml" ]
+source = "code-lint-clippy.py"
 
 # The lockfile gate: each Cargo.lock agrees with its Cargo.toml.
 [tasks."code/lint/92-cargo.py"]

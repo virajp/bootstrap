@@ -1,6 +1,7 @@
 # The `android` tool
 
-The Android SDK command-line tools.
+The Android SDK command-line tools, the Android lint gate and the compile gate
+`code:check:10-android`.
 
 | Property     | Value            |
 | ------------ | ---------------- |
@@ -15,7 +16,7 @@ The Android SDK command-line tools.
 - The repository has an Android build: a Gradle build with the Android Gradle
   plugin, in the Kotlin DSL (`settings.gradle.kts`) or the Groovy DSL
   (`settings.gradle`), or the `android/` folder of a Flutter app. The sync
-  writes the four tasks only when it finds `settings.gradle.kts` or
+  writes the five tasks only when it finds `settings.gradle.kts` or
   `settings.gradle` (`requires_found`).
 - The `flutter` tool adds it: `flutter` has `android` in its `depends`.
 
@@ -34,6 +35,7 @@ leaves out its build root (see "Scripts").
 | Path in the repository                         | Kind      | Use                                                                  |
 | ---------------------------------------------- | --------- | -------------------------------------------------------------------- |
 | `.config/mise/tasks/setup/deps/10-android.py`  | Synced    | The task `setup:deps:10-android`. Only with a Gradle settings file.  |
+| `.config/mise/tasks/code/check/10-android.py`  | Synced    | The task `code:check:10-android`. Only with a Gradle settings file.  |
 | `.config/mise/tasks/code/lint/10-android.py`   | Synced    | The task `code:lint:10-android`. Only with a Gradle settings file.   |
 | `.config/mise/tasks/test/e2e/40-android.py`    | Synced    | The part `test:e2e:40-android`. Only with a Gradle settings file.    |
 | `.config/mise/tasks/test/golden/40-android.py` | Synced    | The part `test:golden:40-android`. Only with a Gradle settings file. |
@@ -46,13 +48,13 @@ leaves out its build root (see "Scripts").
 | `android-sdk` | `23`    | dev, ci      | Runs on the JDK of `java`. Sets `ANDROID_HOME` and `ANDROID_SDK_ROOT`. |
 
 The tool has `java` and `kotlin` in its `depends`, and `kotlin` has `java`.
-`java` stays a direct dependency, because the mise `depends` of a tool come
-from its direct `depends` only, and `android-sdk` needs the JDK of `java`.
-`flutter` gets `kotlin` through `android`: the ktlint and detekt gates, the
-seeds `.config/detekt.yml` and `.config/ktlint.editorconfig`,
-`setup:deps:30-kotlin` and the Kotlin LSP. The sync adds both tools, in the
-environments of `android` (dev and ci). Thus the CI of the repository installs
-ktlint and detekt and runs the two gates. See
+`java` stays a direct dependency, because the mise `depends` of a tool come from
+its direct `depends` only, and `android-sdk` needs the JDK of `java`. `flutter`
+gets `kotlin` through `android`: the ktlint and detekt gates, the compile gate
+`code:check:30-kotlin`, the seeds `.config/detekt.yml` and
+`.config/ktlint.editorconfig`, `setup:deps:30-kotlin` and the Kotlin LSP. The
+sync adds both tools, in the environments of `android` (dev and ci). Thus the CI
+of the repository installs ktlint and detekt and runs the gates. See
 [`java.md`](java.md) and [`kotlin.md`](kotlin.md).
 
 ## Tasks
@@ -60,6 +62,7 @@ ktlint and detekt and runs the two gates. See
 | Task                     | Use                                                                                                                                                                                                  |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `setup:deps:10-android`  | In each run folder: install `platform-tools`, the platform of `compileSdk`, `emulator` and the emulator image. `--upgrade` prints one info line and installs the same packages.                      |
+| `code:check:10-android`  | The type check: compile the debug variants of the Android modules of the changed files, in the run folder of each file. No `--fix`.                                                                  |
 | `code:lint:10-android`   | Run Android lint on the Gradle modules of the given files, in the run folder of each file. `--fix` runs `lintFix`.                                                                                   |
 | `test:e2e:40-android`    | A part of `test:e2e`. In each run folder: run the instrumented tests on a Gradle managed device, or on the connected device.                                                                         |
 | `test:golden:40-android` | A part of `test:golden`. In each run folder: verify the screens against their golden images with Roborazzi or Paparazzi. `--record` records them again, then verifies against the new golden images. |
@@ -69,17 +72,17 @@ The run folders: each task gets the Gradle run folders of
 `settings.gradle`, as `setup:deps:30-kotlin` does (see
 [`kotlin.md`](kotlin.md)). With a `projects` list in `[tools.android]`, each
 declared project gives its Gradle build root, and a declared Flutter project
-also gives its `android/` folder. Without a `projects` list, each folder with
-a settings file, to a depth of 4, is a run folder. A run folder needs a
-`gradlew` that is executable on the disk: an included build without it is
-dropped with no line, and each other folder without it gives one warning.
-Then an android run folder is a Gradle run folder below which git lists an
-`AndroidManifest.xml`. A plain Kotlin/JVM Gradle build is not an android run
-folder. The lint and the two test parts also use the `android/` folder of a
-Flutter app. `setup:deps:10-android` skips each run folder inside a Flutter
-project, because `setup:deps:20-flutter` handles it. Without a run folder, a
-task prints nothing. Each task prints the warnings after its header, and each
-run folder gets a subheader that names it ("the root" for the root).
+also gives its `android/` folder. Without a `projects` list, each folder with a
+settings file, to a depth of 4, is a run folder. A run folder needs a `gradlew`
+that is executable on the disk: an included build without it is dropped with no
+line, and each other folder without it gives one warning. Then an android run
+folder is a Gradle run folder below which git lists an `AndroidManifest.xml`. A
+plain Kotlin/JVM Gradle build is not an android run folder. The type check, the
+lint and the two test parts also use the `android/` folder of a Flutter app.
+`setup:deps:10-android` skips each run folder inside a Flutter project, because
+`setup:deps:20-flutter` handles it. Without a run folder, a task prints nothing.
+Each task prints the warnings after its header, and each run folder gets a
+subheader that names it ("the root" for the root).
 
 `setup:deps:10-android` applies only to a run folder where a `*.gradle.kts`
 or `*.gradle` file, `build-logic/` or `gradle/libs.versions.toml` applies
@@ -157,6 +160,43 @@ plugin has none and is skipped. A failure of `./gradlew` prints one error line
 with the command, the folder and the exit code, and the gate exits with that
 code.
 
+**CAUTION:** No real Android build tested `code:check:10-android`. Only the
+tests with a fake `gradlew` did. If it does wrong work in a repository, tell the
+`bootstrap` owner.
+
+`code:check:10-android` compiles under the header "Checking the types with
+Gradle ...". It takes the same files as the lint, and finds the modules in the
+same way:
+
+- A module is for this gate when it has an Android Gradle plugin
+  (`com.android.base`). `code:check:30-kotlin` of the [`kotlin`](kotlin.md) tool
+  compiles each other module, so no module compiles two times. A change of
+  `gradle.properties` starts only the Kotlin gate.
+- It runs `./gradlew` one time in each run folder, with a temporary init script,
+  `--no-configuration-cache` and `--no-configure-on-demand`. The script runs
+  each `compile<Variant>DebugSources` task of the modules, and also
+  `compile<Variant>DebugUnitTestSources` and
+  `compile<Variant>DebugAndroidTestSources`. With `check_tests = false` of
+  `[tools.android]`, it leaves out the two test tasks. It does not compile the
+  release variants.
+- The init script skips `buildSrc/` and each included build: the gate runs none
+  of their tasks itself.
+- It does not compile the Android target of the plugin
+  `com.android.kotlin.multiplatform.library`.
+- An Android module with none of these tasks gives one warning, and the gate
+  skips it. A multiplatform module whose `compileKotlinJvm` the Kotlin gate runs
+  gives no warning.
+- Without an Android SDK (`ANDROID_HOME` with a `platforms/` folder), the gate
+  prints its header and one warning for each run folder, and skips it. The lint
+  prints nothing then.
+- The gate runs only in a build with an `AndroidManifest.xml`. For another
+  build, the Kotlin gate warns about each Android module, which neither gate
+  compiles.
+- When a changed file belongs to an Android build with no executable `gradlew`,
+  the gate prints its header and the warning, and exits 0.
+- A failure of `./gradlew` prints one error line, and the gate exits with its
+  code.
+
 The two test parts run in each android run folder, also the `android/` folder
 of a Flutter app. `test:e2e` and
 `test:golden` pass the same arguments to each part, so `test:e2e:40-android`
@@ -196,9 +236,9 @@ The sync runs the scripts of the tool from the clone, and never copies them.
 
 ## Contributions
 
-| Tool     | Shared file | Items                                                                                                                                                        |
-| -------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `claude` | `CLAUDE.md` | The gate line of `code:lint:10-android` (`[contributes.claude.claude_md.gates]`), and the dependency line `android` (`[contributes.claude.claude_md.deps]`). |
+| Tool     | Shared file | Items                                                                                                                                                                                     |
+| -------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `claude` | `CLAUDE.md` | The gate lines of `code:check:10-android` and `code:lint:10-android` (`[contributes.claude.claude_md.gates]`), and the dependency line `android` (`[contributes.claude.claude_md.deps]`). |
 
 The `claude` tool writes each line into the bootstrap section of
 `CLAUDE.md`, only when the repository selects `claude`. See
@@ -206,7 +246,15 @@ The `claude` tool writes each line into the bootstrap section of
 
 ## Values
 
-Only `env`. No questions. The keys of the values file are in
+The keys of `[tools.android]` in `.config/bootstrap/tools.toml`:
+
+| Key           | Use                                                                                                                                     |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `env`         | The environments of the tool.                                                                                                           |
+| `projects`    | The declared projects of the tool (see "Tasks").                                                                                        |
+| `check_tests` | Whether `code:check:10-android` also compiles the unit tests and the device tests. The default is `true`. `code:lint` does not read it. |
+
+No questions. The keys of the values file are in
 [`docs/design/bootstrap-config.md`](../../design/bootstrap-config.md).
 
 ## Files the repository supplies
@@ -243,3 +291,5 @@ Only `env`. No questions. The keys of the values file are in
   it with the part, and delete it when the part does its job, else both run.
 - If the Gradle build uses the Groovy DSL (`*.gradle`), do the migration of
   [`kotlin-dsl.md`](../kotlin-dsl.md) when the user agrees.
+- See M75 of [`migrate.md`](../migrate.md) for the new gate
+  `code:check:10-android`.

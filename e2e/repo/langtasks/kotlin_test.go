@@ -340,3 +340,195 @@ func TestKotlinGates(t *testing.T) {
 			harness.Lines(".: detekt-cli --version", "app: detekt-cli @<argfile>"))
 	})
 }
+
+// gradleCheckFake writes a fake gradlew at <rel> that also prints the
+// environment of a compile gate, as one line "env modules=<a,b> tests=<...>",
+// examines its init script, and writes FAKE_NO_TASK to the report file of the
+// gate and FAKE_ANDROID to its report file of the Android modules, when the
+// gate names one.
+func gradleCheckFake(t *testing.T, c *Consumer, rel string) {
+	t.Helper()
+	script := strings.Replace(fakeScript("gradlew"), "exit \"${FAKE_EXIT_GRADLEW:-0}\"", harness.Lines(
+		`printf 'env modules=%s tests=%s\n' "$(printf '%s' "$BOOTSTRAP_CHECK_MODULES" | tr '\n' ',')" "$BOOTSTRAP_CHECK_TESTS"`,
+		`for a in "$@"; do case "$a" in *.gradle) grep -q bootstrapCheck "$a" && echo "init script found";; esac; done`,
+		`if [ -n "${FAKE_NO_TASK:-}" ]; then printf '%s\n' "$FAKE_NO_TASK" > "$BOOTSTRAP_CHECK_REPORT"; fi`,
+		`if [ -n "${FAKE_ANDROID:-}" ] && [ -n "${BOOTSTRAP_CHECK_ANDROID_REPORT:-}" ]; then`,
+		`  printf '%s\n' "$FAKE_ANDROID" > "$BOOTSTRAP_CHECK_ANDROID_REPORT"`,
+		`fi`,
+		`exit "${FAKE_EXIT_GRADLEW:-0}"`), 1)
+	path := filepath.Join(c.Root, filepath.FromSlash(rel))
+	harness.WriteFile(t, path, script)
+	if err := os.Chmod(path, 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// gradleCheckCalls gives the fake calls of <c> as lines, with the init script
+// of a compile gate as <init>.
+func gradleCheckCalls(c *Consumer) string {
+	var b strings.Builder
+	for _, call := range c.Calls() {
+		for i, a := range call.Args {
+			if strings.HasSuffix(a, "/check.gradle") {
+				call.Args[i] = "<init>"
+			}
+		}
+		b.WriteString(call.String() + "\n")
+	}
+	return b.String()
+}
+
+// gradleCheckCall is the call of a compile gate in the run folder <dir>.
+func gradleCheckCall(dir string) string {
+	return dir + ": gradlew --no-configuration-cache --no-configure-on-demand --init-script <init> :bootstrapCheck"
+}
+
+// gradleCheckRun checks the exit code, the lines of the output, the lines that
+// the output lacks and the fake calls of one run of a compile gate.
+func gradleCheckRun(t *testing.T, c *Consumer, name string, got, want int, log string, has, lacks []string,
+	calls string) {
+	t.Helper()
+	ok := got == want && gradleCheckCalls(c) == calls
+	for _, line := range has {
+		ok = ok && strings.Contains(log, line)
+	}
+	for _, line := range lacks {
+		ok = ok && !strings.Contains(log, line)
+	}
+	harness.Check(t, name, ok, fmt.Sprintf("exit %d, want %d\n%s\ncalls:\n%s", got, want, log, gradleCheckCalls(c)))
+}
+
+// TestKotlinCheck: code:check:30-kotlin compiles the modules of the changed
+// files in each Gradle run folder of the kotlin tool.
+func TestKotlinCheck(t *testing.T) {
+	t.Parallel()
+	const header = "Checking the types with Gradle ..."
+	const task = "code:check:30-kotlin"
+	// The build app/ with the modules lib and web/ui, the build droid/ with an
+	// AndroidManifest.xml, the android/ build of a Flutter project, the build
+	// bare/ with no gradlew, and a file outside each run folder.
+	layout := func(t *testing.T, extra ...string) *Consumer {
+		files := append(kotlinBuild("app", "settings.gradle.kts"),
+			"app/lib/build.gradle.kts", "plugins {}\n", "app/lib/src/main/kotlin/A.kt", "class A\n",
+			"app/web/ui/build.gradle", "plugins {}\n", "app/web/ui/src/main/java/B.java", "class B {}\n",
+			"app/gradle.properties", "a=b\n", "app/gradle/libs.versions.toml", "[versions]\n",
+			"app/build-logic/src/main/kotlin/P.kt", "class P\n", "app/scripts/s.kts", "println(1)\n",
+			"droid/settings.gradle", "include ':app'\n", "droid/app/build.gradle", "plugins {}\n",
+			"droid/app/src/main/AndroidManifest.xml", "<manifest/>\n", "droid/app/src/main/kotlin/D.kt", "class D\n",
+			"fl/pubspec.yaml", "name: fl\ndependencies:\n  flutter:\n    sdk: flutter\n",
+			"fl/android/settings.gradle", "include ':app'\n", "fl/android/app/src/F.kt", "class F\n",
+			"bare/settings.gradle", "rootProject.name = 'x'\n", "bare/src/C.kt", "class C\n",
+			"other/O.kt", "class O\n")
+		c := NewConsumer(t, []string{"kotlin"}, append(files, extra...)...)
+		for _, rel := range []string{"app/gradlew", "droid/gradlew", "fl/android/gradlew"} {
+			gradleCheckFake(t, c, rel)
+		}
+		return c
+	}
+	lib := "usage_files=app/lib/src/main/kotlin/A.kt"
+
+	t.Run("modules", func(t *testing.T) {
+		t.Parallel()
+		c := layout(t)
+		got, log := c.Run(task, lib+" app/web/ui/src/main/java/B.java other/O.kt fl/android/app/src/F.kt")
+		gradleCheckRun(t, c, "kotlin check: only the modules of the files are compiled, with their tests", got, 0, log,
+			[]string{header, "Compiling the Kotlin modules in app ...", "env modules=lib,web/ui tests=true\n",
+				"init script found"},
+			[]string{"drop "}, harness.Lines(gradleCheckCall("app")))
+	})
+
+	for _, file := range []string{"settings.gradle.kts", "gradle.properties", "gradle/libs.versions.toml",
+		"build-logic/src/main/kotlin/P.kt"} {
+		t.Run("whole build "+file, func(t *testing.T) {
+			t.Parallel()
+			c := layout(t)
+			got, log := c.Run(task, lib+" app/"+file)
+			gradleCheckRun(t, c, "kotlin check: "+file+" is for the whole build, so each module is compiled", got, 0, log,
+				[]string{"env modules= tests=true\n"}, nil, harness.Lines(gradleCheckCall("app")))
+		})
+	}
+
+	t.Run("root module", func(t *testing.T) {
+		t.Parallel()
+		c := layout(t)
+		got, log := c.Run(task, "usage_files=app/scripts/s.kts")
+		gradleCheckRun(t, c, "kotlin check: a file in no module folder belongs to the root module", got, 0, log,
+			[]string{"env modules=. tests=true\n"}, nil, harness.Lines(gradleCheckCall("app")))
+	})
+
+	t.Run("check_tests = false", func(t *testing.T) {
+		t.Parallel()
+		c := layout(t, ".config/bootstrap/tools.toml", "[tools.kotlin]\ncheck_tests = false\n")
+		got, log := c.Run(task, lib)
+		gradleCheckRun(t, c, "kotlin check: check_tests = false leaves the tests out", got, 0, log,
+			[]string{"env modules=lib tests=false\n"}, nil, harness.Lines(gradleCheckCall("app")))
+	})
+
+	t.Run("no Android SDK", func(t *testing.T) {
+		t.Parallel()
+		c := layout(t)
+		got, log := c.Run(task, lib+" droid/app/src/main/kotlin/D.kt", "ANDROID_HOME=")
+		gradleCheckRun(t, c, "kotlin check: without the SDK, an Android build is skipped with one warning", got, 0, log,
+			[]string{"[WARN] ANDROID_HOME names no Android SDK with a platforms folder, so the gate skips the Android " +
+				"build in droid.", "env modules=lib tests=true\n"},
+			nil, harness.Lines(gradleCheckCall("app")))
+		c = layout(t)
+		got, log = c.Run(task, "usage_files=droid/app/src/main/kotlin/D.kt", "ANDROID_HOME="+androidSDK(t))
+		gradleCheckRun(t, c, "kotlin check: with the SDK, an Android build runs", got, 0, log,
+			[]string{"env modules=app tests=true\n"}, []string{"[WARN] ANDROID_HOME"}, harness.Lines(gradleCheckCall("droid")))
+	})
+
+	t.Run("no gradlew", func(t *testing.T) {
+		t.Parallel()
+		c := layout(t)
+		got, log := c.Run(task, "usage_files=bare/src/C.kt")
+		gradleCheckRun(t, c, "kotlin check: a file of a build with no gradlew gives the header and the warning", got, 0,
+			log, []string{header + "\n[WARN] bare/gradlew is missing or not executable, so the task skips bare."}, nil, "")
+	})
+
+	t.Run("a module with no task", func(t *testing.T) {
+		t.Parallel()
+		c := layout(t)
+		got, log := c.Run(task, lib, "FAKE_NO_TASK=:lib")
+		gradleCheckRun(t, c, "kotlin check: a module with no compile task gives one warning", got, 0, log,
+			[]string{"[WARN] the module :lib in app has no classes or compileKotlinJvm task, so the gate skips it."}, nil,
+			harness.Lines(gradleCheckCall("app")))
+	})
+
+	t.Run("an Android module with no manifest", func(t *testing.T) {
+		t.Parallel()
+		c := layout(t)
+		got, log := c.Run(task, lib+" droid/app/src/main/kotlin/D.kt", "ANDROID_HOME="+androidSDK(t), "FAKE_ANDROID=:droid")
+		gradleCheckRun(t, c, "kotlin check: a skipped Android module gives one warning only in a build with no manifest",
+			got, 0, log,
+			[]string{"[WARN] git lists no AndroidManifest.xml in app, so no gate compiles the Android module :droid."},
+			[]string{"AndroidManifest.xml in droid"}, harness.Lines(gradleCheckCall("app"), gradleCheckCall("droid")))
+	})
+
+	t.Run("outside only", func(t *testing.T) {
+		t.Parallel()
+		c := layout(t)
+		got, log := c.Run(task, "usage_files=other/O.kt fl/android/app/src/F.kt")
+		gradleCheckRun(t, c, "kotlin check: with no file in a run folder, the gate prints nothing", got, 0, log, nil, nil,
+			"")
+		harness.Check(t, "kotlin check: with no file in a run folder, the output is empty", log == "", log)
+	})
+
+	t.Run("debug", func(t *testing.T) {
+		t.Parallel()
+		c := layout(t)
+		got, log := c.Run(task, lib+" other/O.kt", "usage_debug=true")
+		gradleCheckRun(t, c, "kotlin check: --debug prints one drop line for a file outside each run folder", got, 0, log,
+			[]string{"drop other/O.kt: outside each run folder\n"}, []string{"drop app/"},
+			harness.Lines(gradleCheckCall("app")))
+	})
+
+	t.Run("failed", func(t *testing.T) {
+		t.Parallel()
+		c := layout(t)
+		got, log := c.Run(task, lib, "FAKE_EXIT_GRADLEW=3")
+		gradleCheckRun(t, c, "kotlin check: a failed compile prints the error line and exits with its code", got, 3, log,
+			[]string{"[ERROR] ./gradlew bootstrapCheck failed in app with exit code 3."}, nil,
+			harness.Lines(gradleCheckCall("app")))
+	})
+}

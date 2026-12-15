@@ -201,3 +201,87 @@ func TestGoGates(t *testing.T) {
 			fmt.Sprintf("exit %d\n%s", got, log))
 	})
 }
+
+// TestGoCheck: code:check:40-go runs go vet in the nearest run folder of each
+// file of the list, or go build with check_tests = false, and skips a module
+// with no package with one warning.
+func TestGoCheck(t *testing.T) {
+	t.Parallel()
+	src := "package x\n"
+	const pkg = "FAKE_STDOUT_GO=example.com/m"
+	cases := []struct {
+		name  string
+		files []string
+		env   []string
+		want  string
+	}{
+		{"the fallback",
+			[]string{"a/go.mod", goMod, "a/x.go", src, "a/sub/y_test.go", src, "tools/z.go", src},
+			[]string{"usage_files=a/x.go a/sub/y_test.go tools/z.go"},
+			harness.Lines("a: go list ./...", "a: go vet ./...")},
+		{"declared projects",
+			append(goProjects("a"), "a/go.mod", goMod, "a/x.go", src, "b/go.mod", goMod, "b/y.go", src),
+			[]string{"usage_files=a/x.go b/y.go"},
+			harness.Lines("a: go list ./...", "a: go vet ./...")},
+		{"check_tests = false",
+			[]string{"go.mod", goMod, "x.go", src, ".config/bootstrap/tools.toml", "[tools.go]\ncheck_tests = false\n"},
+			[]string{"usage_files=x.go"},
+			harness.Lines(".: go list ./...", ".: go build -o /dev/null ./...")},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			c := NewConsumer(t, []string{"go"}, tc.files...)
+			fakeGo(c)
+			got, log := c.Run("code:check:40-go", append(tc.env, pkg)...)
+			harness.Check(t, "go check: "+tc.name+": the command runs once in each run folder of the files",
+				got == 0 && c.CallLines() == tc.want && strings.Contains(log, "Checking the types with go ...") && !strings.Contains(log, "[WARN]"),
+				fmt.Sprintf("exit %d\n%s\n%s", got, log, c.CallLines()))
+		})
+	}
+	t.Run("a module with no package", func(t *testing.T) {
+		t.Parallel()
+		c := NewConsumer(t, []string{"go"}, "a/go.mod", goMod, "b/go.mod", goMod, "b/x.go", src)
+		fakeGo(c)
+		// The fake go list prints a package only in a folder with x.go.
+		path := filepath.Join(c.Bin, "go")
+		script := strings.Replace(harness.ReadFile(path), "#!/bin/sh\n", "#!/bin/sh\n[ -f x.go ] || FAKE_STDOUT_GO=\n", 1)
+		if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		got, log := c.Run("code:check:40-go", "usage_files=a/go.mod b/x.go", pkg)
+		harness.Check(t, "go check: a module with no package gives one warning, and the next module runs",
+			got == 0 && c.CallLines() == harness.Lines("a: go list ./...", "b: go list ./...", "b: go vet ./...") &&
+				strings.Count(log, "[WARN]") == 1 &&
+				strings.Contains(log, "[WARN] the module in a has no Go package, so the task skips it."),
+			fmt.Sprintf("exit %d\n%s\n%s", got, log, c.CallLines()))
+	})
+	t.Run("a failed go list", func(t *testing.T) {
+		t.Parallel()
+		c := NewConsumer(t, []string{"go"}, "go.mod", goMod, "x.go", src)
+		fakeGo(c)
+		got, log := c.Run("code:check:40-go", "usage_files=x.go", "FAKE_EXIT_GO=1")
+		harness.Check(t, "go check: a failed go list still runs go vet, which gives the error",
+			got == 1 && c.CallLines() == harness.Lines(".: go list ./...", ".: go vet ./...") && !strings.Contains(log, "[WARN]"),
+			fmt.Sprintf("exit %d\n%s\n%s", got, log, c.CallLines()))
+	})
+	t.Run("--debug", func(t *testing.T) {
+		t.Parallel()
+		c := NewConsumer(t, []string{"go"}, "a/go.mod", goMod, "a/x.go", src, "tools/z.go", src)
+		fakeGo(c)
+		got, log := c.Run("code:check:40-go", "usage_files=a/x.go tools/z.go", "usage_debug=true", pkg)
+		harness.Check(t, "go check: --debug prints one drop line for a file outside each run folder",
+			got == 0 && strings.Count(log, "drop tools/z.go: outside each run folder\n") == 1 &&
+				!strings.Contains(log, "drop a/x.go"),
+			fmt.Sprintf("exit %d\n%s", got, log))
+	})
+	t.Run("a failed gate", func(t *testing.T) {
+		t.Parallel()
+		c := NewConsumer(t, []string{"go"}, "go.mod", goMod, "x.go", src)
+		fakeGo(c)
+		got, log := c.Run("code:check:40-go", "usage_files=x.go", "FAKE_EXIT_GO_VET=1", pkg)
+		harness.Check(t, "go check: a failed gate prints the error line and exits with its code",
+			got == 1 && strings.Contains(log, "[ERROR] go vet ./... failed in the root with exit code 1."),
+			fmt.Sprintf("exit %d\n%s", got, log))
+	})
+}

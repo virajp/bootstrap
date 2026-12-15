@@ -1,7 +1,8 @@
 # The `kotlin` tool
 
-The Kotlin language server, the ktlint and detekt gates, and the task that
-resolves the Gradle dependencies against the lockfiles.
+The Kotlin language server, the ktlint and detekt gates, the compile gate
+`code:check:30-kotlin`, and the task that resolves the Gradle dependencies
+against the lockfiles.
 
 | Property     | Value                                                                                                                       |
 | ------------ | --------------------------------------------------------------------------------------------------------------------------- |
@@ -16,13 +17,14 @@ resolves the Gradle dependencies against the lockfiles.
 - The repository has Kotlin code: `*.kt` or `*.kts` files, for example the
   Android part of a Flutter app.
 - The `android` tool adds it: `android` has `kotlin` in its `depends`, and
-  `flutter` has `android`. `flutter` gets `kotlin` through `android`: the
-  ktlint and detekt gates, the seeds `.config/detekt.yml` and
-  `.config/ktlint.editorconfig`, `setup:deps:30-kotlin` and the Kotlin LSP.
+  `flutter` has `android`. `flutter` gets `kotlin` through `android`: the ktlint
+  and detekt gates, the compile gate `code:check:30-kotlin`, the seeds
+  `.config/detekt.yml` and `.config/ktlint.editorconfig`, `setup:deps:30-kotlin`
+  and the Kotlin LSP.
 - The user edits Kotlin with an editor or an agent that uses a language
   server.
 - The repository has a Gradle build: a folder with `settings.gradle.kts` or
-  `settings.gradle`. The sync writes the three tasks only when it finds one
+  `settings.gradle`. The sync writes the four tasks only when it finds one
   of these files (`requires_found`). `setup:deps:30-kotlin` needs an
   executable `gradlew` and a `distributionSha256Sum` in
   `gradle/wrapper/gradle-wrapper.properties` in each run folder. It checks
@@ -43,6 +45,7 @@ leaves out its build root (see "Scripts").
 | ------------------------------------------------- | --------- | ---------------------------------------------------------------------------------- |
 | `.config/mise/tasks/setup/deps/30-kotlin.py`      | Synced    | The task `setup:deps:30-kotlin`. Only with a Gradle settings file.                 |
 | `.config/mise/tasks/code/format/30-ktlint.py`     | Synced    | The task `code:format:30-ktlint`. Only with a Gradle settings file.                |
+| `.config/mise/tasks/code/check/30-kotlin.py`      | Synced    | The task `code:check:30-kotlin`. Only with a Gradle settings file.                 |
 | `.config/mise/tasks/code/lint/30-detekt.py`       | Synced    | The task `code:lint:30-detekt`. Only with a Gradle settings file.                  |
 | `.config/ktlint.editorconfig`                     | Seed      | The ktlint rules: `ktlint_official`, lines of 120.                                 |
 | `.config/detekt.yml`                              | Seed      | The changes to the default detekt rules.                                           |
@@ -79,6 +82,7 @@ resolves.
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `setup:deps:30-kotlin`  | In each run folder: resolve the resolvable configurations of each Gradle project, fail when the resolve does not match the lockfiles, then the report of the outdated dependencies. `--upgrade` writes the lockfiles. |
 | `code:format:30-ktlint` | Check the format of the Kotlin files with ktlint, in the run folder of each file. `--fix` formats them.                                                                                                               |
+| `code:check:30-kotlin`  | The type check: compile the Gradle modules of the changed files that have no Android Gradle plugin, with `./gradlew`. No `--fix`.                                                                                     |
 | `code:lint:30-detekt`   | Lint the Kotlin files with detekt, in the run folder of each file.                                                                                                                                                    |
 
 The run folders of `setup:deps:30-kotlin`:
@@ -147,9 +151,9 @@ In each run folder:
 
 `code:format:30-ktlint` checks the Kotlin files with ktlint, and `--fix` formats
 them. `code:lint:30-detekt` lints them with detekt. `code:format` and
-`code:lint`
-run them. A gate skips when the mise config does not declare its tool, and
-without a Kotlin file. A declared tool that mise cannot find fails the gate.
+`code:lint` run them. Each of the two gates skips when the mise config does not
+declare its tool, and without a Kotlin file. A declared tool that mise cannot
+find fails the gate. The rules of the two gates:
 
 - Each gate gets its files from `gate_files`: the given files, else with
   `--all` every file, else the uncommitted files. It never reads an ignored
@@ -174,6 +178,50 @@ without a Kotlin file. A declared tool that mise cannot find fails the gate.
 - `--debug` only prints the files that the gate drops. It passes no debug
   flag to the tool. detekt fixes nothing, so its `--fix` changes nothing.
 
+`code:check:30-kotlin` compiles modules, not files, under the header "Checking
+the types with Gradle ...". Its tool is the `gradlew` of the repository, so it
+does not depend on a mise tool of the mise config:
+
+- Its `# FILES` header takes the `.kt`, `.kts`, `.java` and `.gradle` files,
+  `gradle.properties` and `libs.versions.toml`.
+- The run folders are those of `setup:deps:30-kotlin`: each needs an executable
+  `gradlew`, and the `android/` folder of a Flutter project is skipped
+  (`code:check:10-android` compiles it). When a changed file belongs to a build
+  with no executable `gradlew`, the gate prints its header and the warning, and
+  exits 0.
+- Each file selects its module: the nearest folder with `build.gradle.kts` or
+  `build.gradle`, else the root of the build. A file in `gradle/`,
+  `build-logic/` or `buildSrc/`, and `settings.gradle(.kts)`,
+  `build.gradle(.kts)`, `gradle.properties` or `libs.versions.toml` in the root
+  of the build, select each module. So does a folder with no Gradle project.
+- The gate runs `./gradlew` one time in each run folder, with a temporary init
+  script, `--no-configuration-cache` and `--no-configure-on-demand`. The script
+  runs `classes` and `testClasses` of each selected module, or in a
+  multiplatform module (`org.jetbrains.kotlin.multiplatform`) `compileKotlinJvm`
+  and `compileTestKotlinJvm`. With `check_tests = false` of `[tools.kotlin]`, it
+  leaves out `testClasses` and `compileTestKotlinJvm`.
+- The init script skips `buildSrc/` and each included build: the gate runs none
+  of their tasks itself.
+- In a multiplatform module, the gates compile only the JVM and Android targets.
+  They do not compile the other targets, for example iOS or JS, or a JVM target
+  with another name than `jvm`.
+- A module with the Android Gradle plugin is for `code:check:10-android` of the
+  [`android`](android.md) tool, so no module compiles two times. The JVM target
+  of a multiplatform module with that plugin stays in this gate.
+- A selected module with none of these tasks gives one warning, and the gate
+  skips it. With a file of the whole build, this holds only for a module with a
+  build file.
+- Without an Android SDK (`ANDROID_HOME` with a `platforms/` folder), Gradle
+  cannot configure an Android build. The gate then prints one warning, and skips
+  each run folder below which git lists an `AndroidManifest.xml`. It finds an
+  Android build only by that file: a build that applies an Android plugin with
+  no manifest is not skipped, and Gradle can fail there. This is accepted.
+- In a build with no `AndroidManifest.xml`, `code:check:10-android` does not
+  run. The gate then gives one warning for each Android module that it skips,
+  because no gate compiles that module.
+- A failure of `./gradlew` prints one error line, and the gate exits with its
+  code.
+
 ## Scripts
 
 The sync runs the scripts of the tool from the clone, and never copies them.
@@ -184,9 +232,9 @@ The sync runs the scripts of the tool from the clone, and never copies them.
 
 ## Contributions
 
-| Tool     | Shared file | Items                                                                                                                                                                                   |
-| -------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `claude` | `CLAUDE.md` | The gate lines of `code:format:30-ktlint` and `code:lint:30-detekt` (`[contributes.claude.claude_md.gates]`), and the dependency line `kotlin` (`[contributes.claude.claude_md.deps]`). |
+| Tool     | Shared file | Items                                                                                                                                                                                                           |
+| -------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `claude` | `CLAUDE.md` | The gate lines of `code:check:30-kotlin`, `code:format:30-ktlint` and `code:lint:30-detekt` (`[contributes.claude.claude_md.gates]`), and the dependency line `kotlin` (`[contributes.claude.claude_md.deps]`). |
 
 The `claude` tool writes each line into the bootstrap section of
 `CLAUDE.md`, only when the repository selects `claude`. See
@@ -194,7 +242,15 @@ The `claude` tool writes each line into the bootstrap section of
 
 ## Values
 
-Only `env`. No questions. The keys of the values file are in
+The keys of `[tools.kotlin]` in `.config/bootstrap/tools.toml`:
+
+| Key           | Use                                                                                                              |
+| ------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `env`         | The environments of the tool.                                                                                    |
+| `projects`    | The declared projects of the tool (see "Tasks").                                                                 |
+| `check_tests` | Whether `code:check:30-kotlin` also compiles the test code. The default is `true`. `code:lint` does not read it. |
+
+No questions. The keys of the values file are in
 [`docs/design/bootstrap-config.md`](../../design/bootstrap-config.md).
 
 ## Files the repository supplies
@@ -207,7 +263,7 @@ None.
    different platform, tell the user. ktlint and detekt work on macOS and
    Linux.
 2. In an `android` or `flutter` repository, `kotlin` gets the environments of
-   `android` (dev and ci). Thus CI installs ktlint and detekt and runs the two
+   `android` (dev and ci). Thus CI installs ktlint and detekt and runs the
    gates, and `java` is in ci too. `kotlin-lsp` stays in dev only. In a
    repository without `android`, to run the gates in CI, set
    `env = ["dev", "ci"]` in `[tools.kotlin]`. Then `java` is in ci too.
@@ -229,7 +285,8 @@ None.
    publishes for the distribution.
 6. In a Flutter app, the Gradle build is in `android/`, and
    `setup:deps:20-flutter` handles it. `setup:deps:30-kotlin` skips it, but
-   the ktlint and detekt gates check its files.
+   the ktlint and detekt gates check its files, and `code:check:10-android`
+   compiles its modules.
 7. If the repository has more than one Gradle build, and the search to a
    depth of 4 does not find the correct builds, declare the projects
    (`bootstrap detect --add`), and give their names in the `projects` list of
@@ -249,3 +306,4 @@ None.
   [`kotlin-dsl.md`](../kotlin-dsl.md) when the user agrees.
 - Delete the old stackgen copy of `.claude/skills/kotlin/` before the next sync
   (M62 of `migrate.md`).
+- See M75 of `migrate.md` for the new gate `code:check:30-kotlin`.

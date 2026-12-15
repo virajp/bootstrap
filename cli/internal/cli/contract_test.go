@@ -72,9 +72,9 @@ func portsClone(t *testing.T, need, a, b string) string {
 	return clone
 }
 
-// catalogPorts are the 14 ports that the tools of repo/tools/ declare,
+// catalogPorts are the 15 ports that the tools of repo/tools/ declare,
 // sorted by name (D14).
-const catalogPorts = `["code:format","code:lint","code:lsp:check","code:precommit","code:sec","git:merge:<branch>","git:worktree:create","git:worktree:delete","git:worktree:setup","p:<id>:deploy","setup","test","test:e2e","test:golden"]`
+const catalogPorts = `["code:check","code:format","code:lint","code:lsp:check","code:precommit","code:sec","git:merge:<branch>","git:worktree:create","git:worktree:delete","git:worktree:setup","p:<id>:deploy","setup","test","test:e2e","test:golden"]`
 
 // thisClone gives the root of this repository, a clone whose catalog is
 // repo/tools/.

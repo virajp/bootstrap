@@ -1,13 +1,18 @@
 # Swift and SwiftPM from the host (macOS only): Xcode for a project with an
 # .xcodeproj, else the Command Line Tools. Also the SwiftLint and swift-format
-# gates, and the Xcode and simulator lookup of _scripts/xcode.py.
+# gates, the compile gate, and the Xcode and simulator lookup of
+# _scripts/xcode.py.
 category = "languages"
 default_envs = [ "dev" ]
 depends = []
-description = "Swift and SwiftPM from the host: Xcode for a project with an .xcodeproj, else the Command Line Tools. Also the SwiftLint and swift-format gates. macOS only."
+description = "Swift and SwiftPM from the host: Xcode for a project with an .xcodeproj, else the Command Line Tools. Also the SwiftLint and swift-format gates, and the compile gate. macOS only."
 hosts = [ "macos" ]
 root_only = false
 summary = "Swift, SwiftLint and swift-format (macOS)"
+
+# check_tests: the gate code:check:60-swift also compiles the test code.
+[defaults]
+check_tests = true
 
 # The VS Code extensions of the tool, in .vscode/extensions.json.
 [contributes.vscode]
@@ -16,6 +21,7 @@ extensions = [ "swiftlang.swift-vscode" ]
 # The gate lines of the bootstrap section of CLAUDE.md, one for each gate
 # task of the tool.
 [contributes.claude.claude_md.gates]
+"code:check:60-swift" = "swift build or xcodebuild compiles each Swift project and its tests."
 "code:format:50-swift-format" = "swift-format checks the layout of the Swift files in strict mode; its seed is `.config/swift-format.json`: fix the code, not the seed."
 "code:lint:80-swiftlint" = "SwiftLint lints the Swift files in strict mode; its seed is `.config/swiftlint.yml`: fix the code, not the seed. Never run swiftlint --fix; swift-format owns the layout."
 
@@ -74,6 +80,9 @@ when = "claude.skills"
 [tasks."_scripts/xcode.py"]
 library = true
 source = "xcode.py"
+
+[tasks."code/check/60-swift.py"]
+source = "code-check-swift.py"
 
 [tasks."code/format/50-swift-format.py"]
 source = "code-format-swift-format.py"

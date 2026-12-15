@@ -35,6 +35,7 @@ are in [`docs/design/mise.md`](../../design/mise.md).
 | Path in the repository                                | Kind      | Use                                                                                    |
 | ----------------------------------------------------- | --------- | -------------------------------------------------------------------------------------- |
 | `.config/mise/tasks/setup/deps/40-node.py`            | Synced    | The task `setup:deps:40-node`. Only with a `package.json` (`requires_found`).          |
+| `.config/mise/tasks/code/check/80-tsc.py`             | Synced    | The gate `code:check:80-tsc`. Only with a `tsconfig.json` (`requires_found`).          |
 | `.config/mise/tasks/code/lint/91-node.py`             | Synced    | The gate `code:lint:91-node`. Only with a `package.json` (`requires_found`).           |
 | `.config/mise/conf.d/node/mise.<env>.toml`            | Generated | The mise config of this tool.                                                          |
 | `.claude/skills/typescript/SKILL.md`                  | Template  | The Claude Code skill `typescript`. Only with `claude` skills.                         |
@@ -48,18 +49,19 @@ when the repository selects the `claude` tool and its value `skills` is
 
 ## mise tools
 
-| mise tool                        | Version  | Environments | Note                                                                      |
-| -------------------------------- | -------- | ------------ | ------------------------------------------------------------------------- |
-| `node`                           | `lts`    | dev, ci      |                                                                           |
-| `npm:typescript`                 | `latest` | dev          | For the language server. Only with a `package.json` or a `tsconfig.json`. |
-| `npm:typescript-language-server` | `latest` | dev          | The language server. Only with a `package.json` or a `tsconfig.json`.     |
+| mise tool                        | Version  | Environments | Note                                                                                              |
+| -------------------------------- | -------- | ------------ | ------------------------------------------------------------------------------------------------- |
+| `node`                           | `lts`    | dev, ci      |                                                                                                   |
+| `npm:typescript`                 | `latest` | dev, ci      | For `code:check:80-tsc` and the language server. Only with a `package.json` or a `tsconfig.json`. |
+| `npm:typescript-language-server` | `latest` | dev          | The language server. Only with a `package.json` or a `tsconfig.json`.                             |
 
-The two npm pins are in `[mise_env.dev.tools]` with
-`requires_found = ["package.json", "tsconfig.json"]`: the sync writes them
-only when it finds one of the two files, and they do not stop `node` in ci.
-Thus node alone, for example as a dependency of the `linter` tool, gets no
-server and no pins. If the repository adds its first `package.json` or
-`tsconfig.json` later, run `mise run setup:configs` again.
+The two npm pins have `requires_found = ["package.json", "tsconfig.json"]`: the
+sync writes them only when it finds one of the two files. `npm:typescript` is in
+`[mise.tools]`, because the gate also runs in ci. The pin of the server is in
+`[mise_env.dev.tools]`, so it does not stop `node` in ci. Thus node alone, for
+example as a dependency of the `linter` tool, gets no server and no pins. If the
+repository adds its first `package.json` or `tsconfig.json` later, run
+`mise run setup:configs` again.
 
 The tool declares the language server `typescript-lsp`
 (`typescript-language-server --stdio`, for `.ts`, `.tsx`, `.mts`, `.cts`,
@@ -81,9 +83,11 @@ The tool also sets:
 | Task                 | Use                                                                                                                                                      |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `setup:deps:40-node` | Install from the lockfile in each run folder, then report the outdated dependencies. `--upgrade` upgrades them inside the ranges of each `package.json`. |
+| `code:check:80-tsc`  | The type check: `tsc --noEmit` in each folder with a `tsconfig.json` that holds a file of the list. No `--fix`.                                          |
 | `code:lint:91-node`  | The lockfile gate: each `pnpm-lock.yaml` or `aube-lock.yaml` must agree with its `package.json`. No `--fix`.                                             |
 
-The tasks find the package manager from `.config/mise/conf.d/`:
+`setup:deps:40-node` and `code:lint:91-node` find the package manager from
+`.config/mise/conf.d/`:
 
 | Selection                   | Result                                                                          |
 | --------------------------- | ------------------------------------------------------------------------------- |
@@ -93,14 +97,14 @@ The tasks find the package manager from `.config/mise/conf.d/`:
 | `pnpm` and `aube`           | `setup:deps:40-node` stops with a message, and the setup stops. The gate skips. |
 | None, with a `package.json` | `setup:deps:40-node` stops with a message, and the setup stops. The gate skips. |
 
-The run folders come from `helpers.project_folders("node", ("package.json",),
-"workspace_<package manager>")`: the declared projects of `[tools.node]`, else
-each folder with a `package.json` down to 4 levels (the fallback). The reader of
-the package manager ([`pnpm`](pnpm.md) or [`aube`](aube.md)) replaces each
-member of a workspace with its workspace root, so a workspace installs one time.
-A declared project with no `package.json` gives one warning, and the task skips
-it. When the mise config declares the package manager and mise cannot find it,
-the task stops with code 1.
+The run folders of these two tasks come from `helpers.project_folders("node",
+("package.json",), "workspace_<package manager>")`: the declared projects of
+`[tools.node]`, else each folder with a `package.json` down to 4 levels (the
+fallback). The reader of the package manager ([`pnpm`](pnpm.md) or
+[`aube`](aube.md)) replaces each member of a workspace with its workspace root,
+so a workspace installs one time. A declared project with no `package.json`
+gives one warning, and the task skips it. When the mise config declares the
+package manager and mise cannot find it, the task stops with code 1.
 
 `setup:deps:40-node` prints one header, "Installing the Node dependencies ..."
 (with `--upgrade`, "Upgrading the Node dependencies ..."), and one subheader
@@ -139,6 +143,37 @@ it prints one info line that tells you to run `mise run setup --upgrade`. With
 `--debug`, each file outside each run folder gives the stderr line
 `drop <file>: outside each run folder`. The check can need the network.
 
+`code:check:80-tsc` checks the types, also in a repository with no package
+manager:
+
+- The run folders are the folders with a `tsconfig.json` in the git file list,
+  at any depth, without a part `testdata`, `fixtures`, `__fixtures__` or
+  `node_modules`. The gate does not read `[tools.node].projects`.
+- Its `# FILES` header takes the TypeScript and JavaScript files, `package.json`
+  and `tsconfig*.json`. Each file selects the nearest run folder that holds it,
+  and the gate runs one time in each selected folder, under the header "Checking
+  the types with tsc ...". With `--debug`, each file outside each run folder
+  gives the stderr line `drop <file>: outside each run folder`.
+- A change of a package does not select the packages that use it. `--all` (also
+  the merge) checks each run folder.
+- `tsc` is `node_modules/.bin/tsc` of the folder, else of its nearest parent
+  folder up to the root, else the `npm:typescript` of mise.
+- `tsconfig.json` decides which files `tsc` reads, also the test files.
+- The command is `tsc --noEmit`. When `tsc --showConfig` gives a `references`
+  list that is not empty, it is `tsc --build --noEmit`, because plain `tsc`
+  does not check the referenced projects. TypeScript before 5.6 refuses these
+  two flags together: the gate then fails and names the version that it needs.
+  `--build` writes `.tsbuildinfo` files, which the `.gitignore` of the `git`
+  tool ignores.
+- The install comes first: when the nearest `package.json` at or above the
+  folder has `dependencies` or `devDependencies`, and no folder from there up
+  to the root has `node_modules`, the gate prints one error line that names the
+  folder of that `package.json` and `mise run setup`, and exits 1. A
+  `package.json` that is not valid JSON gives one error line and exit 1.
+- A project that needs a build first, for example the types of a shared
+  package, needs an own part with a lower number, for example
+  `code/check/10-<name>.py`.
+
 ## Scripts
 
 The sync runs the scripts of the tool from the clone, and never copies them.
@@ -149,24 +184,26 @@ The sync runs the scripts of the tool from the clone, and never copies them.
 
 ## Contributions
 
-| Tool     | Shared file               | Items                                                                                                                                              |
-| -------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `claude` | `CLAUDE.md`               | The dependency line `node` (`[contributes.claude.claude_md.deps]`) and the gate line `code:lint:91-node` (`[contributes.claude.claude_md.gates]`). |
-| `vscode` | `.vscode/extensions.json` | `christian-kohler.npm-intellisense`, `meganrogge.template-string-converter`.                                                                       |
-| `dprint` | `dprint.jsonc`            | The blocks `typescript`, `markup` and `tailwindcss`, and the plugins `@dprint/typescript`, `dprint-plugin-markup` and `dprint-plugin-tailwindcss`. |
+| Tool     | Shared file               | Items                                                                                                                                                                       |
+| -------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `claude` | `CLAUDE.md`               | The dependency line `node` (`[contributes.claude.claude_md.deps]`) and the gate lines `code:check:80-tsc` and `code:lint:91-node` (`[contributes.claude.claude_md.gates]`). |
+| `vscode` | `.vscode/extensions.json` | `christian-kohler.npm-intellisense`, `meganrogge.template-string-converter`.                                                                                                |
+| `dprint` | `dprint.jsonc`            | The blocks `typescript`, `markup` and `tailwindcss`, and the plugins `@dprint/typescript`, `dprint-plugin-markup` and `dprint-plugin-tailwindcss`.                          |
 
 ## Values
 
 Only `env`. No questions. The keys of the values file are in
-[`docs/design/bootstrap-config.md`](../../design/bootstrap-config.md).
-The key `projects` of `[tools.node]` declares the run folders of the tasks (see
-"Tasks"). The value `audit` is gone: see M73 of `migrate.md`.
+[`docs/design/bootstrap-config.md`](../../design/bootstrap-config.md). The key
+`projects` of `[tools.node]` declares the run folders of `setup:deps:40-node`
+and `code:lint:91-node` (see "Tasks"). The value `audit` is gone: see M73 of
+`migrate.md`.
 
 ## Files the repository supplies
 
-| File           | Used by                                                                                |
-| -------------- | -------------------------------------------------------------------------------------- |
-| `package.json` | `setup:deps:40-node` and `code:lint:91-node`. A folder without it is not a run folder. |
+| File            | Used by                                                                                |
+| --------------- | -------------------------------------------------------------------------------------- |
+| `package.json`  | `setup:deps:40-node` and `code:lint:91-node`. A folder without it is not a run folder. |
+| `tsconfig.json` | `code:check:80-tsc`. A folder with it is a run folder of the gate.                     |
 
 ## Adapt to the repository
 
@@ -174,11 +211,13 @@ The key `projects` of `[tools.node]` declares the run folders of the tasks (see
    the repository uses. Select `pnpm` or `aube` in
    "Step 1: Select the tools and the packs" of [`index.md`](../index.md). A
    `pnpm-lock.yaml` is not a decision: aube can also use that file.
-2. If the repository uses `typescript` or `tsx`, keep them as
-   `devDependencies` in `package.json`. `bootstrap` ships no tool for them,
-   because each package can need its own version, and other packages need
-   `typescript` as a peer. The dev pin `npm:typescript` of this tool is only
-   for the language server.
+2. If the repository uses `typescript` or `tsx`, keep them as `devDependencies`
+   in `package.json`, because each package can need its own version, and other
+   packages need `typescript` as a peer. The gate uses that `tsc`. The pin
+   `npm:typescript` of this tool is for the language server, and for the gate in
+   a folder with no `tsc` in `node_modules`.
+3. `code:check:80-tsc` runs `tsc --noEmit`, and not a `check` script of
+   `package.json`. If such a script does more, tell the user.
 
 ## Migration
 
@@ -187,10 +226,12 @@ The key `projects` of `[tools.node]` declares the run folders of the tasks (see
   `devDependencies` in `package.json`. Then make sure that the scripts that
   call it still find it. Also remove a repository-owned
   `npm:typescript-language-server`: with a `package.json` or a
-  `tsconfig.json`, this tool pins both in dev.
+  `tsconfig.json`, this tool pins both.
 - If the old files pin a different version, tell the user. For example, a
   repository pins node `26` (M6 of `migrate.md`).
 - Do the "Migration" items of the package manager that the repository selects.
   M30 of `migrate.md` has the change from the old `node` tool.
 - Delete the old stackgen copy of `.claude/skills/typescript/` before the next
   sync (M62 of `migrate.md`).
+- An own type check of the repository, for example `code:check` with `tsc`:
+  `code:check:80-tsc` replaces it (M75 of `migrate.md`).

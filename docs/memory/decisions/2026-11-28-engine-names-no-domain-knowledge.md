@@ -123,3 +123,6 @@ list:
 - Plan 7 is done in part: `mac detect` runs the inventory scripts of the
   catalog, and the kinds of the Mac tools come from `[kinds]` tables. The
   backup folder `dotfiles` stays out.
+- Plan 10 (B31) is done: `docs/plans/2026-12-15-code-check-group` adds the
+  group `code:check` in the catalog only, with no change of the engine. See
+  `docs/memory/decisions/2026-12-15-code-check-group.md`.

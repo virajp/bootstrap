@@ -16,13 +16,13 @@ The exit code of each rule that stops the sync or the render is in
 
 ## The files of the folder
 
-| File                 | Holds                                                                                                                       | Written by                                        |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| `repo.toml`          | The facts of the repository: names, branches, commits, members, environments                                                | `bootstrap migrate`, `bootstrap config`, the sync |
-| `tools.toml`         | The tool selection, the values of each tool, and the overrides                                                              | `bootstrap migrate`, `add`, `remove`, `config`    |
-| `releases.toml`      | The release level of each project. Optional: only `bootstrap config set` makes it                                           | `bootstrap config set releases.<project> <level>` |
-| `repo-generated.tsv` | The manifest of the sync. See [repo.md](repo.md#the-manifest)                                                               | The sync                                          |
-| `config-files.toml`  | The global file lists of the gates, from `code_files` of the `mise` tool. See [mise.md](mise.md#the-file-sets-of-the-gates) | The sync (a template file of the `mise` tool)     |
+| File                 | Holds                                                                                                                                           | Written by                                        |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `repo.toml`          | The facts of the repository: names, branches, commits, members, environments                                                                    | `bootstrap migrate`, `bootstrap config`, the sync |
+| `tools.toml`         | The tool selection, the values of each tool, and the overrides                                                                                  | `bootstrap migrate`, `add`, `remove`, `config`    |
+| `releases.toml`      | The release level of each project. Optional: only `bootstrap config set` makes it                                                               | `bootstrap config set releases.<project> <level>` |
+| `repo-generated.tsv` | The manifest of the sync. See [repo.md](repo.md#the-manifest)                                                                                   | The sync                                          |
+| `config-files.toml`  | The file lists of the gates, global and for each group, from `code_files` of the `mise` tool. See [mise.md](mise.md#the-file-sets-of-the-gates) | The sync (a template file of the `mise` tool)     |
 
 The three TOML files `repo.toml`, `tools.toml` and `releases.toml` carry
 `format = 3`. The engine writes `format` first, after the header comments, in
@@ -407,13 +407,13 @@ submodule: the folder members and the sibling members.
 - The tasks read the members with `helpers.members()`: each `submodule` and
   `sibling` member that has a table, through `bootstrap config get
   repo.members`.
-- `setup` and `setup:configs` get a `--<name>` flag and an `--all` flag only
-  for the `submodule` and `sibling` members that have a table. They run in the
+- `setup` and `setup:configs` get a `--<name>` flag and an `--all` flag only for
+  the `submodule` and `sibling` members that have a table. They run in the
   folder of the member, through `mise run --cd`. A folder member of a monorepo
   is part of the tree of the root, so it gets no flag. `setup:configs` skips a
-  member that is not on the machine, or that has no `.config/bootstrap/`, with
-  a warning. `code:format` and `code:lint` have no member flags: each
-  repository and each submodule runs its own. `git:worktree:setup` runs
+  member that is not on the machine, or that has no `.config/bootstrap/`, with a
+  warning. `code:format`, `code:lint` and `code:check` have no member flags:
+  each repository and each submodule runs its own. `git:worktree:setup` runs
   `worktree_install` for each member.
 
 ### `[members.<name>].folder`
@@ -622,7 +622,9 @@ absolute or has a `..` part after `posixpath.normpath`, stop the task with one
 The tasks use the projects. Each task of a language tool (`node`, `python`,
 `flutter`, `swift`, `kotlin`, `android`, `go`, `rust`) takes its run folders
 from `helpers.project_folders(tool, names, reader=None)`, which calls
-`tool_projects`:
+`tool_projects`. The one exception is `code:check:80-tsc` of `node`: it runs in
+the folders with a `tsconfig.json` in the git file list, and does not read the
+projects. The rules of `project_folders`:
 
 - With a `projects` list, the run folders are the folders of the projects; the
   root is not added. A project folder with no manifest name of the tool gives

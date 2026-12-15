@@ -225,13 +225,11 @@ section must be in one of the three classes. The sync writes it only when the
 tool is in that environment. If `[mise.<section>]` has the same section, the
 sync merges the two, and `[mise_env.<env>.<section>]` wins on a key that is in
 both. It can add a dev-only section. `[mise_env.<env>.tools]` holds a mise tool
-that
-is only in that environment, and its tool gets no `envs` check for it. For
-example,
-`kotlin-lsp` of `kotlin` is in `[mise_env.dev.tools]`, so `kotlin` can be in
-`ci`. A `[mise_env.<env>.tools]` entry can have `requires_found`: the sync
+that is only in that environment, and its tool gets no `envs` check for it. For
+example, `kotlin-lsp` of `kotlin` is in `[mise_env.dev.tools]`, so `kotlin` can
+be in `ci`. A `[mise_env.<env>.tools]` entry can have `requires_found`: the sync
 writes the entry only when the list is met, and does not write the key. For
-example, the dev pins of the TypeScript server of `node` need a `package.json`
+example, the dev pin of the TypeScript server of `node` needs a `package.json`
 or a `tsconfig.json`.
 
 Any other section stops the mise config of that tool. The sync keeps
@@ -602,7 +600,7 @@ This table has the mise tools of `repo/tools/` now.
 | `kotlin`      | `http:kotlin-lsp`                | `latest`              | dev     |                                          | In `[mise_env.dev.tools]`. Platform URLs for macOS. The server `kotlin-lsp`                                |
 | `melange`     | `melange`                        | `latest`              | dev, ci |                                          |                                                                                                            |
 | `node`        | `node`                           | `lts`                 | dev, ci |                                          | `settings`, `env` (`_.path`)                                                                               |
-| `node`        | `npm:typescript`                 | `latest`              | dev     |                                          | In `[mise_env.dev.tools]`. `requires_found` (`package.json`, `tsconfig.json`)                              |
+| `node`        | `npm:typescript`                 | `latest`              | dev, ci |                                          | `requires_found` (`package.json`, `tsconfig.json`). For `code:check:80-tsc` and the server                 |
 | `node`        | `npm:typescript-language-server` | `latest`              | dev     |                                          | In `[mise_env.dev.tools]`. `requires_found` (`package.json`, `tsconfig.json`). The server `typescript-lsp` |
 | `pnpm`        | `pnpm`                           | `latest`              | dev, ci | `node`                                   | `shell_alias` (`npx`)                                                                                      |
 | `pulumi`      | `pulumi`                         | `latest`              | dev     |                                          |                                                                                                            |
@@ -656,8 +654,9 @@ executable file named `NN-<name>` or `NN-<name>.py`, for example
 | -------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `setup`              | `setup:secrets:*`, then `setup:deps:*` (with `--upgrade`)        | `setup:mise`, `setup:precommit`; with `--upgrade`: `setup:external:update`, `setup:dprint`; `setup:ai` (with `--upgrade`); `code:sec` last; then each member |
 | `git:worktree:setup` | `setup:secrets:*`, then `setup:deps:*`                           | `setup:mise`, `setup:precommit`; then each member; `code:sec` last                                                                                           |
-| `code`               | None                                                             | `code:format` and `code:lint` (with `--all`), `code:sec`                                                                                                     |
+| `code`               | None                                                             | `code:format`, `code:check` and `code:lint` (with `--all`), then `code:sec`. The first failure stops it                                                      |
 | `code:format`        | `code:format:*` (with `--all`, `--fix`, `--debug` and the files) | Each selected member                                                                                                                                         |
+| `code:check`         | `code:check:*` (with `--all`, `--debug` and the files)           | None                                                                                                                                                         |
 | `code:lint`          | `code:lint:*` (with `--all`, `--fix`, `--debug` and the files)   | Each selected member                                                                                                                                         |
 | `code:sec`           | `code:sec:*` (with `--staged` and `--debug`)                     | First, it stops if `code:sec:10-gitleaks`, `code:sec:20-grype` or `code:sec:30-osv-scanner` is missing or not executable                                     |
 | `test`               | `test:*` (with each argument, unchanged)                         | None. It does not run `test:e2e` or `test:golden`                                                                                                            |
@@ -686,17 +685,26 @@ start with `_`. See [tools.md](tools.md#the-task-keys).
 `has_own_task` finds an optional task, for example `setup:ai` or
 `setup:external:update`.
 
-`code:format` and `code:lint` pass `--all` only to a gate whose file has a
-`# USAGE flag "--all"` line (or `#USAGE`), so an older gate
-of a repository gets `--fix`, `--debug` and the files as before. The gate file
-is the file that mise runs for the name: `<path>` when it exists, else
-`<path>.py`. `--all` with files stops the orchestrator
-with a usage error, exit 2. `code:sec` keeps its own file lists and gets no
-`--all`.
+`code:format`, `code:lint` and `code:check` pass `--all` only to a gate whose
+file has a `# USAGE flag "--all"` line (or `#USAGE`), so an older gate of a
+repository gets `--fix`, `--debug` and the files as before. `code:check` has no
+`--fix`, because a type check fixes nothing. The gate file is the file that mise
+runs for the name: `<path>` when it exists, else `<path>.py`. `--all` with files
+stops the orchestrator with a usage error, exit 2. `code:sec` keeps its own file
+lists and gets no `--all`.
+
+When no gate of the group examined a file, `code:format`, `code:lint` and
+`code:check` print one warning, `<group>: no gate had a file to examine.`, and
+exit 0 with no success line. Without `--all` and without files, the line ends
+with ` Use --all to examine every file.` To know this, the dispatcher gives its
+gates the path of a file that does not exist in `BOOTSTRAP_GATE_RAN`, and
+`print_header` of `helpers.py` creates the file: a gate prints its header only
+when it has work. A gate of a repository that does not use `print_header` does
+not count. A single gate that a user runs stays silent.
 
 ### The file sets of the gates
 
-Each `code:format:*` and `code:lint:*` gate gets its files from
+Each `code:format:*`, `code:lint:*` and `code:check:*` gate gets its files from
 `helpers.gate_files` of `helpers.py`, which runs `_scripts/gate_files.py` with
 the Python of the task (`sys.executable`). The script is a uv script: an
 inline `# /// script` block names its Python and its dependencies (none), and
@@ -719,53 +727,70 @@ The base set has paths relative to the repository root:
   (`git ls-files --others --exclude-standard`).
 
 `--all` with files stops the helper with exit 2. `--fix` is accepted and
-ignored. Three filters then remove files, in this order. The first match drops
+ignored. Four filters then remove files, in this order. The first match drops
 the file, and with `--debug` it prints `drop <path>: <layer> <kind>` on stderr,
 with `"<pattern>"` after it for a pattern match:
 
-| Layer    | Kind          | Drops                                                                                 |
-| -------- | ------------- | ------------------------------------------------------------------------------------- |
-| `repo`   | `unsafe-name` | A path with a line break or a leading `-`, which would split the list or be a flag    |
-| `repo`   | `unlisted`    | A path that git does not list: an ignored path, a path in a submodule or outside      |
-| `repo`   | `gitlink`     | A submodule (mode `160000`); the helper never recurses into one                       |
-| `repo`   | `nested-repo` | A nested repository, which `--others` lists as a path that ends with `/`              |
-| `repo`   | `symlink`     | A symlink, whatever its target                                                        |
-| `repo`   | `deleted`     | A path that is not a regular file                                                     |
-| `global` | `include`     | A path that no pattern of a non-empty `includes` of `config-files.toml` matches       |
-| `global` | `exclude`     | A path that a pattern of `excludes` of `config-files.toml` matches, with the pattern  |
-| `gate`   | `include`     | A path that no `include` pattern of the `# FILES` header matches (and no shebang key) |
-| `gate`   | `exclude`     | A path that an `exclude` pattern of the `# FILES` header matches, with the pattern    |
-| `gate`   | `shebang`     | A path of the include names whose `#!` names a known shell not in the `shebang` list  |
+| Layer    | Kind          | Drops                                                                                  |
+| -------- | ------------- | -------------------------------------------------------------------------------------- |
+| `repo`   | `unsafe-name` | A path with a line break or a leading `-`, which would split the list or be a flag     |
+| `repo`   | `unlisted`    | A path that git does not list: an ignored path, a path in a submodule or outside       |
+| `repo`   | `gitlink`     | A submodule (mode `160000`); the helper never recurses into one                        |
+| `repo`   | `nested-repo` | A nested repository, which `--others` lists as a path that ends with `/`               |
+| `repo`   | `symlink`     | A symlink, whatever its target                                                         |
+| `repo`   | `deleted`     | A path that is not a regular file                                                      |
+| `global` | `include`     | A path that no pattern of a non-empty `includes` of `config-files.toml` matches        |
+| `global` | `exclude`     | A path that a pattern of `excludes` of `config-files.toml` matches, with the pattern   |
+| `group`  | `include`     | A path that no pattern of a non-empty `includes` of the group of the gate matches      |
+| `group`  | `exclude`     | A path that a pattern of `excludes` of the group of the gate matches, with the pattern |
+| `gate`   | `include`     | A path that no `include` pattern of the `# FILES` header matches (and no shebang key)  |
+| `gate`   | `exclude`     | A path that an `exclude` pattern of the `# FILES` header matches, with the pattern     |
+| `gate`   | `shebang`     | A path of the include names whose `#!` names a known shell not in the `shebang` list   |
 
 The global lists are the key `code_files` of the `mise` tool, `includes` and
 `excludes`: its `[defaults.code_files]`, the `[contributes.mise]` of the other
 tools and `[tools.mise]` of `.config/bootstrap/tools.toml`. The sync renders
 them to `.config/bootstrap/config-files.toml`, a template file of the `mise`
-tool. A missing file gives two empty lists, and an empty `includes` means every
-file. The dprint merge spec renders the same excludes into `dprint.jsonc` (see
+tool.
+
+The lists of a group are `code_files.format`, `code_files.lint` and
+`code_files.check`, each with `includes` and `excludes` (the default is `[]`).
+The sync renders them to the tables `[format]`, `[lint]` and `[check]` of the
+same file. The group of a gate is the name of the folder of its file,
+`code/<group>/`: a gate in another folder, for example `code/sec/`, has no
+group lists.
+
+A missing file or a missing table gives empty lists, and an empty `includes`
+means every file. The dprint merge spec renders the global excludes and the
+excludes of the group `format` into `dprint.jsonc` (see
 `docs/sync/tools/dprint.md`). The `# FILES` header of a gate is in
 `docs/design/tools.md` ("The `#FILES` header of a gate").
 
-In a gate run, `gate_files` is the only place that removes a file. A gate has
-no own filter and no `--force-exclude`, and its tool gets only that list:
-dprint with `--stdin-files`, detekt through its argument file, and each other
-tool through `xargs -0` with the list on stdin (its line breaks changed to
-NUL), which makes batches below
-the argument limit. A gate of a language takes the run folders of its tool
-from `helpers.project_folders` (the declared projects of the tool, else each
-folder with a manifest of the tool; see
-[bootstrap-config.md](bootstrap-config.md)). A gate of a module
-(`code:lint:10-android`, `code:lint:40-go`, `code:lint:45-gomod`,
-`code:lint:90-uv`, `code:lint:91-node`, `code:lint:92-cargo`,
-`code:lint:93-pub`) maps each file of the list with `helpers.project_of` to the
-nearest run folder that holds it, so the default examines the run folders of
-the uncommitted files and `--all` each run folder. A file-list gate (dart,
-ruff, pyrefly, detekt, ktlint, swiftlint, swift-format) runs once in the run
-folder of each group of files, and gives its tool each path relative to that
-folder with a `./` prefix. Each gate skips a file outside each run folder of
-its tool; with `--debug`, it prints `drop <file>: outside each run folder` on
-stderr for each such file. A change that only deletes files gives an empty
-list, so such a gate does not run; `--all` covers it.
+In a gate run, `gate_files` is the only place that removes a file. A gate has no
+own filter and no `--force-exclude`, and the tool of a file-list gate gets only
+that list: dprint with `--stdin-files`, detekt through its argument file, and
+each other tool through `xargs -0` with the list on stdin (its line breaks
+changed to NUL), which makes batches below the argument limit. A gate of a
+language takes the run folders of its tool from `helpers.project_folders` (the
+declared projects of the tool, else each folder with a manifest of the tool; see
+[bootstrap-config.md](bootstrap-config.md)). `code:check:80-tsc` is different:
+its run folders are the folders with a `tsconfig.json` in the git file list. A
+gate of a module (`code:check:10-android`, `code:check:30-kotlin`,
+`code:check:40-go`, `code:check:60-swift`, `code:check:70-cargo`,
+`code:check:80-tsc`, `code:lint:10-android`, `code:lint:40-go`,
+`code:lint:45-gomod`, `code:lint:75-clippy`, `code:lint:90-uv`,
+`code:lint:91-node`, `code:lint:92-cargo`, `code:lint:93-pub`) maps each file of
+the list with `helpers.project_of` to the nearest run folder that holds it, so
+the default examines the run folders of the uncommitted files and `--all` each
+run folder. Such a gate gives its tool no file list: the lists decide only
+whether the gate runs for a changed file, so a pattern cannot hide a file from a
+compiler. A file-list gate (dart, ruff, pyrefly, detekt, ktlint, swiftlint,
+swift-format) runs once in the run folder of each group of files, and gives its
+tool each path relative to that folder with a `./` prefix. Each gate skips a
+file outside each run folder of its tool; with `--debug`, it prints
+`drop <file>: outside each run folder` on stderr for each such file. A change
+that only deletes files gives an empty list, so such a gate does not run;
+`--all` covers it.
 
 A pattern has the gitignore glob form, without negation: a pattern without `/`
 (except a trailing `/`) matches a file or a folder with that name at any depth,
@@ -787,35 +812,35 @@ dispatcher prints one line and exits 0. To test a member, run
 
 ### The tasks of each tool
 
-| Tool          | Tasks                                                                                                                                                                                                            |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mise`        | `setup`, `setup:configs`, `setup:mise`, `git:worktree:setup`, `git:worktree:list`, `code`, `code:format`, `code:lint`, `code:lint:60-bootstrap`, `code:lsp:check`, `code:sec`, `test`, `test:e2e`, `test:golden` |
-| `git`         | `code:git-config`, `git:merge:main` and `git:merge:develop` (each with its core branch), `git:worktree:create`, `git:worktree:delete`                                                                            |
-| `pre-commit`  | `setup:precommit`, `code:precommit`                                                                                                                                                                              |
-| `dprint`      | `code:format:05-dprint`, `setup:dprint`                                                                                                                                                                          |
-| `linter`      | `code:lint:05-linter`, `code:lint:06-shellcheck`, `setup:linter`                                                                                                                                                 |
-| `gitleaks`    | `code:sec:10-gitleaks`                                                                                                                                                                                           |
-| `grype`       | `code:sec:20-grype`                                                                                                                                                                                              |
-| `osv-scanner` | `code:sec:30-osv-scanner`                                                                                                                                                                                        |
-| `android`     | `setup:deps:10-android`, `code:lint:10-android`, `test:e2e:40-android`, `test:golden:40-android`                                                                                                                 |
-| `claude`      | `setup:ai`                                                                                                                                                                                                       |
-| `docker`      | `setup:external:check`, `setup:external:pull`, `setup:external:start`, `setup:external:stop`, `setup:external:update`                                                                                            |
-| `doppler`     | `setup:secrets:10-doppler`                                                                                                                                                                                       |
-| `flutter`     | `setup:deps:20-flutter`, `code:format:10-dart`, `code:lint:20-dart`, `code:lint:93-pub`                                                                                                                          |
-| `fnox`        | `setup:secrets:20-fnox`                                                                                                                                                                                          |
-| `go`          | `setup:deps:25-go`, `code:lint:40-go`, `code:lint:45-gomod`                                                                                                                                                      |
-| `kotlin`      | `setup:deps:30-kotlin`, `code:format:30-ktlint`, `code:lint:30-detekt`                                                                                                                                           |
-| `node`        | `setup:deps:40-node`, `code:lint:91-node`                                                                                                                                                                        |
-| `python`      | `setup:deps:50-python`, `code:lint:70-ruff`, `code:lint:50-pyrefly`, `code:lint:90-uv`                                                                                                                           |
-| `rust`        | `setup:deps:55-rust`, `code:lint:92-cargo`                                                                                                                                                                       |
-| `swift`       | `setup:deps:60-swift`, `code:format:50-swift-format`, `code:lint:80-swiftlint`, `test:golden:40-swift`                                                                                                           |
-| `vscode`      | `setup:vscode`                                                                                                                                                                                                   |
+| Tool          | Tasks                                                                                                                                                                                                                          |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `mise`        | `setup`, `setup:configs`, `setup:mise`, `git:worktree:setup`, `git:worktree:list`, `code`, `code:format`, `code:check`, `code:lint`, `code:lint:60-bootstrap`, `code:lsp:check`, `code:sec`, `test`, `test:e2e`, `test:golden` |
+| `git`         | `code:git-config`, `git:merge:main` and `git:merge:develop` (each with its core branch), `git:worktree:create`, `git:worktree:delete`                                                                                          |
+| `pre-commit`  | `setup:precommit`, `code:precommit`                                                                                                                                                                                            |
+| `dprint`      | `code:format:05-dprint`, `setup:dprint`                                                                                                                                                                                        |
+| `linter`      | `code:lint:05-linter`, `code:lint:06-shellcheck`, `setup:linter`                                                                                                                                                               |
+| `gitleaks`    | `code:sec:10-gitleaks`                                                                                                                                                                                                         |
+| `grype`       | `code:sec:20-grype`                                                                                                                                                                                                            |
+| `osv-scanner` | `code:sec:30-osv-scanner`                                                                                                                                                                                                      |
+| `android`     | `setup:deps:10-android`, `code:check:10-android`, `code:lint:10-android`, `test:e2e:40-android`, `test:golden:40-android`                                                                                                      |
+| `claude`      | `setup:ai`                                                                                                                                                                                                                     |
+| `docker`      | `setup:external:check`, `setup:external:pull`, `setup:external:start`, `setup:external:stop`, `setup:external:update`                                                                                                          |
+| `doppler`     | `setup:secrets:10-doppler`                                                                                                                                                                                                     |
+| `flutter`     | `setup:deps:20-flutter`, `code:format:10-dart`, `code:check:20-dart`, `code:lint:20-dart`, `code:lint:93-pub`                                                                                                                  |
+| `fnox`        | `setup:secrets:20-fnox`                                                                                                                                                                                                        |
+| `go`          | `setup:deps:25-go`, `code:check:40-go`, `code:lint:40-go`, `code:lint:45-gomod`                                                                                                                                                |
+| `kotlin`      | `setup:deps:30-kotlin`, `code:format:30-ktlint`, `code:check:30-kotlin`, `code:lint:30-detekt`                                                                                                                                 |
+| `node`        | `setup:deps:40-node`, `code:check:80-tsc`, `code:lint:91-node`                                                                                                                                                                 |
+| `python`      | `setup:deps:50-python`, `code:check:50-pyrefly`, `code:lint:70-ruff`, `code:lint:90-uv`                                                                                                                                        |
+| `rust`        | `setup:deps:55-rust`, `code:check:70-cargo`, `code:lint:75-clippy`, `code:lint:92-cargo`                                                                                                                                       |
+| `swift`       | `setup:deps:60-swift`, `code:format:50-swift-format`, `code:check:60-swift`, `code:lint:80-swiftlint`, `test:golden:40-swift`                                                                                                  |
+| `vscode`      | `setup:vscode`                                                                                                                                                                                                                 |
 
 The `ports` of a tool name the task ports of its tasks (see
-[tools.md](tools.md#the-task-keys)). `mise` declares `code:format`,
-`code:lint`, `code:lsp:check`, `code:sec`, `git:worktree:setup`, `setup`,
-`test`, `test:e2e`, `test:golden` and `p:<id>:deploy`, which no tool ships.
-`git` declares `git:merge:<branch>`, `git:worktree:create` and
+[tools.md](tools.md#the-task-keys)). `mise` declares `code:check`,
+`code:format`, `code:lint`, `code:lsp:check`, `code:sec`, `git:worktree:setup`,
+`setup`, `test`, `test:e2e`, `test:golden` and `p:<id>:deploy`, which no tool
+ships. `git` declares `git:merge:<branch>`, `git:worktree:create` and
 `git:worktree:delete`, and `pre-commit` declares `code:precommit`.
 
 ### `code:lsp:check`
@@ -844,7 +869,7 @@ Each library is a Python module.
 | Library                | Contents                                                                                                                                                                                                              |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `helpers.py`           | The print functions, `has_own_task`, `own_tasks`, `bootstrap_get`, `members`, `gate_files`, `usage_files`, `tool`, `has_tool`, `gate_tool`, `tool_projects`, `tracked_folders` and `glob_members`, of the `mise` tool |
-| `gate_files.py`        | The file list of one `code:format` or `code:lint` gate, of the `mise` tool                                                                                                                                            |
+| `gate_files.py`        | The file list of one `code:format`, `code:lint` or `code:check` gate, of the `mise` tool                                                                                                                              |
 | `checks.py`            | git predicates. They return a bool only. Of the `mise` tool                                                                                                                                                           |
 | `merge.py`             | `merge_to_destination_branch`, for the `git:merge:<branch>` tasks, of the `git` tool                                                                                                                                  |
 | `release.py`           | `main(project, kind)`, the steps of each `release:<project>:<kind>` task, of the `git` tool                                                                                                                           |
@@ -864,17 +889,20 @@ Each library is a Python module.
   do not.
 - `mise x -- which <tool>` finds a tool, not `command -v`.
 - A gate finds its tool with `helpers.gate_tool(<command>, <key>)`. It skips
-  only when the mise config does not declare the tool key
-  (`mise ls --current`). A declared tool that mise cannot find, for example
-  after a failed install, fails the gate: a gate that skips it passes with no
-  check.
+  only when the mise config does not declare the tool key (`mise ls --current`).
+  The compile gates of Kotlin, Android and Swift have no such call: they use the
+  `gradlew` of the repository and the `swift` of the host. `code:check:80-tsc`
+  has it only when no `node_modules` has `tsc`. A declared tool that mise cannot
+  find, for example after a failed install, fails the gate: a gate that skips it
+  passes with no check.
 - Each task is a Python uv script (`.py`) with the standard library only,
   and imports the libraries of `_scripts/`. Its rules are in "Task scripts"
   of `CLAUDE.md`.
 - `# MISE` and `# USAGE` header comments give the metadata and the flags
   (mise also reads `#MISE` and `#USAGE`).
-- A task that does not apply prints nothing and exits 0. A dispatcher with no
-  part prints one line and exits 0.
+- A task that does not apply prints nothing and exits 0. A test dispatcher with
+  no part prints one line and exits 0. `code:format`, `code:lint` and
+  `code:check` print one warning and exit 0 when no gate had a file.
 - The output rules are in "Task output: headers and subheaders" of
   `CLAUDE.md`.
 

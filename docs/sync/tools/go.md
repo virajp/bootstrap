@@ -1,8 +1,8 @@
 # The `go` tool
 
-Go, with golangci-lint, the `go.mod` check and `setup:deps:25-go`.
-`osv-scanner` of the `base` pack audits the modules. dprint formats the Go
-files with `gofmt`.
+Go, with golangci-lint, the type check `code:check:40-go`, the `go.mod` check
+and `setup:deps:25-go`. `osv-scanner` of the `base` pack audits the modules.
+dprint formats the Go files with `gofmt`.
 
 | Property     | Value   |
 | ------------ | ------- |
@@ -26,6 +26,7 @@ each such folder as a project of the tool (see "Scripts").
 
 | Path in the repository                        | Kind      | Use                                                  |
 | --------------------------------------------- | --------- | ---------------------------------------------------- |
+| `.config/mise/tasks/code/check/40-go.py`      | Synced    | The task `code:check:40-go`. Only with a `go.mod`.   |
 | `.config/mise/tasks/code/lint/40-go.py`       | Synced    | The task `code:lint:40-go`. Only with a `go.mod`.    |
 | `.config/mise/tasks/code/lint/45-gomod.py`    | Synced    | The task `code:lint:45-gomod`. Only with a `go.mod`. |
 | `.config/mise/tasks/setup/deps/25-go.py`      | Synced    | The task `setup:deps:25-go`. Only with a `go.mod`.   |
@@ -79,13 +80,15 @@ resolves.
 | Task                 | Use                                                                                                                                                                 |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `setup:deps:25-go`   | In each run folder: download and verify the modules, then report the outdated ones. `--upgrade` runs `go get -u ./...` and `go mod tidy`: minor and patch versions. |
+| `code:check:40-go`   | Run `go vet ./...` in each run folder of the list, or `go build` with `check_tests = false`. No `--fix`.                                                            |
 | `code:lint:40-go`    | Run `golangci-lint run ./...` in each run folder of the list. `--fix` applies the fixes that it can make.                                                           |
 | `code:lint:45-gomod` | Run `go mod tidy -diff` in each run folder of the list. It fails when `go.mod` or `go.sum` is not tidy. `--fix` runs `go mod tidy`.                                 |
 
-`setup` runs `setup:deps:25-go`, and `code:lint` runs the two gates. Without
-a run folder, or without the tool of a task in the mise config, the task
-prints nothing and exits 0. A task whose tool is declared but missing stops
-with code 1. A gate with no run folder in its list also prints nothing.
+`setup` runs `setup:deps:25-go`, `code:check` runs the type check, and
+`code:lint` runs the two lint gates. Without a run folder, or without the tool
+of a task in the mise config, the task prints nothing and exits 0. A task whose
+tool is declared but missing stops with code 1. A gate with no run folder in its
+list also prints nothing.
 
 - The run folders: each task gets them from
   `helpers.project_folders("go", ("go.mod",))`, with no reader. With a
@@ -110,17 +113,23 @@ with code 1. A gate with no run folder in its list also prints nothing.
   reads `go.mod`, and its call analysis (the library of `govulncheck`, with the
   `go` of mise) hides a vulnerability that the code does not call. `setup` runs
   `code:sec` as its last step.
-- `code:lint:40-go` and `code:lint:45-gomod` are gates of a module: they
-  examine modules, not files. Each maps a `.go` file, `go.mod` or `go.sum` of
-  the list of `gate_files` with `helpers.project_of` to the nearest run folder
-  that holds it. A file outside each run folder is not checked; with
+- `code:check:40-go`, `code:lint:40-go` and `code:lint:45-gomod` are gates of a
+  module: they examine modules, not files. Each maps a `.go` file, `go.mod` or
+  `go.sum` of the list of `gate_files` with `helpers.project_of` to the nearest
+  run folder that holds it. A file outside each run folder is not checked; with
   `--debug`, the gate prints `drop <file>: outside each run folder` on stderr.
-  The headers are `Linting with golangci-lint ...` and
-  `Linting with go mod tidy ...`, with one subheader for each module. The list
-  is the given files, else with `--all` every file, so each module, else the
-  uncommitted files, so the modules of the changed files. A change that only
-  deletes files gives an empty list: run `code:lint --all` then. See
-  [`mise.md`](mise.md#the-file-sets-of-the-gates).
+  The headers are `Checking the types with go ...`, `Linting with golangci-lint
+  ...` and `Linting with go mod tidy ...`, with one subheader for each module.
+  The list is the given files, else with `--all` every file, so each module,
+  else the uncommitted files, so the modules of the changed files. A change that
+  only deletes files gives an empty list: run `code:check --all` and `code:lint
+  --all` then. See [`mise.md`](mise.md#the-file-sets-of-the-gates).
+- `code:check:40-go` runs `go vet ./...`, which compiles each package and its
+  tests, and also reports the findings of vet. With `check_tests = false` of
+  `[tools.go]`, it runs `go build -o /dev/null ./...`, which compiles no test
+  and writes no file. A module where `go list ./...` gives no package gets one
+  warning, and the gate skips it. `golangci-lint` reports a compile error too:
+  this repeated work is accepted.
 - Without a config file, `golangci-lint` runs its standard linters: `errcheck`,
   `govet`, `ineffassign`, `staticcheck` and `unused`. A `.golangci.yml` in the
   module changes the set. The tool ships no config file.
@@ -139,11 +148,11 @@ The sync runs the scripts of the tool from the clone, and never copies them.
 
 ## Contributions
 
-| Tool     | Shared file               | Items                                                                                                                                                                        |
-| -------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dprint` | `dprint.jsonc`            | The plugin `@dprint/exec`, and an `exec` command for the `go` files: `mise x -- gofmt`.                                                                                      |
-| `vscode` | `.vscode/extensions.json` | `golang.go`                                                                                                                                                                  |
-| `claude` | `CLAUDE.md`               | The gate lines of `code:lint:40-go` and `code:lint:45-gomod` (`[contributes.claude.claude_md.gates]`), and the dependency line `go` (`[contributes.claude.claude_md.deps]`). |
+| Tool     | Shared file               | Items                                                                                                                                                                                            |
+| -------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `dprint` | `dprint.jsonc`            | The plugin `@dprint/exec`, and an `exec` command for the `go` files: `mise x -- gofmt`.                                                                                                          |
+| `vscode` | `.vscode/extensions.json` | `golang.go`                                                                                                                                                                                      |
+| `claude` | `CLAUDE.md`               | The gate lines of `code:check:40-go`, `code:lint:40-go` and `code:lint:45-gomod` (`[contributes.claude.claude_md.gates]`), and the dependency line `go` (`[contributes.claude.claude_md.deps]`). |
 
 The `claude` tool writes each line into the bootstrap section of
 `CLAUDE.md`, only when the repository selects `claude`. See
@@ -151,10 +160,17 @@ The `claude` tool writes each line into the bootstrap section of
 
 ## Values
 
-Only `env`. No questions. The key `audit` is gone: a values file with it
-stops the sync with the unknown-key error. Remove it with
-`bootstrap config unset tools.go.audit` (see M73 of `migrate.md`). The keys of
-the values file are in
+The keys of `[tools.go]` in `.config/bootstrap/tools.toml`:
+
+| Key           | Use                                                                                                        |
+| ------------- | ---------------------------------------------------------------------------------------------------------- |
+| `env`         | The environments of the tool.                                                                              |
+| `projects`    | The declared projects of the tool (see "Tasks").                                                           |
+| `check_tests` | Whether `code:check:40-go` also checks the test code. The default is `true`. `code:lint` does not read it. |
+
+No questions. The key `audit` is gone: a values file with it stops the sync with
+the unknown-key error. Remove it with `bootstrap config unset tools.go.audit`
+(see M73 of `migrate.md`). The keys of the values file are in
 [`docs/design/bootstrap-config.md`](../../design/bootstrap-config.md).
 
 ## Files the repository supplies
@@ -171,7 +187,8 @@ the values file are in
 2. If the repository has its own golangci-lint config, keep it:
    `code:lint:40-go` uses it. If the repository has another Go linter, tell
    the user.
-3. If `code:lint:40-go` finds problems in the code, show them to the user.
+3. If `code:check:40-go` or `code:lint:40-go` finds problems in the code, show
+   them to the user.
 
 ## Migration
 
@@ -182,3 +199,4 @@ the values file are in
   `bootstrap config unset tools.go.audit`. `code:sec:30-osv-scanner` audits
   the modules.
 - See M39 of `migrate.md` for a repository with `code:format:20-gofmt`.
+- See M75 of `migrate.md` for the new gate `code:check:40-go`.

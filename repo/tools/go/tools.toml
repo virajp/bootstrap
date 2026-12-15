@@ -11,6 +11,10 @@ summary = "Go, with golangci-lint and gofmt"
 # and the tasks read it.
 workspace_reader = "_scripts/workspace_go.py"
 
+# check_tests: whether code:check:40-go also checks the test code.
+[defaults]
+check_tests = true
+
 # The VS Code extensions of the tool, in .vscode/extensions.json.
 [contributes.vscode]
 extensions = [ "golang.go" ]
@@ -28,6 +32,7 @@ exts = [ "go" ]
 # The gate lines of the bootstrap section of CLAUDE.md, one for each gate
 # task of the tool.
 [contributes.claude.claude_md.gates]
+"code:check:40-go" = "go vet compiles each Go module and its tests."
 "code:lint:40-go" = "golangci-lint lints each Go module."
 "code:lint:45-gomod" = "each `go.mod` and `go.sum` must be tidy."
 
@@ -66,6 +71,10 @@ source = "go:golang.org/x/tools/gopls"
 
 # The task files of the tool, below tasks/. The key is the path below
 # .config/mise/tasks/.
+[tasks."code/check/40-go.py"]
+requires_found = [ "go.mod" ]
+source = "code-check-go.py"
+
 [tasks."code/lint/40-go.py"]
 requires_found = [ "go.mod" ]
 source = "code-lint-go.py"
