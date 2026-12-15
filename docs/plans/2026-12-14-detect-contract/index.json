@@ -123,9 +123,9 @@
       "waits": "",
       "status": "green",
       "started": "2026-12-14T19:45:07.616Z",
-      "ended": "2026-12-15T04:41:15.342Z",
+      "ended": "2026-12-15T04:53:30.920Z",
       "commit": "aca5dda",
-      "rounds": 3
+      "rounds": 4
     },
     {
       "id": "U3",
@@ -162,14 +162,14 @@
         "U3"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-15T04:48:00.878Z",
       "ended": "",
       "commit": "",
-      "rounds": 0,
+      "rounds": 1,
       "range": {
-        "from": "",
-        "to": ""
+        "from": "d7d10b6",
+        "to": "6759f2a"
       }
     },
     {
@@ -238,8 +238,8 @@
     },
     {
       "id": "W3",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-15T04:48:00.804Z",
       "ended": ""
     },
     {
@@ -508,7 +508,15 @@
       "ended": ""
     }
   },
-  "gaps": [],
+  "gaps": [
+    {
+      "id": "G1",
+      "unit": "U2",
+      "stage": "",
+      "text": "D19 (5) assumed the scripts never examine a folder whose name holds a line break; review row U4 round 1 showed a split name such as x\\n.. let the scripts read outside the root · fixed: the scripts read folders, declared and their own file lists NUL-separated (security finding, always fixed)",
+      "state": "closed"
+    }
+  ],
   "overrides": [],
   "run": {
     "worktree": ".worktrees/detect-contract",

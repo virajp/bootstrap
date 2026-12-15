@@ -40,11 +40,12 @@ at() {
 }
 
 # The folders of stdin, else "." (an older engine). Each folder is relative to
-# the root, and "." is the root.
+# the root, and "." is the root. jq ends each folder with a NUL, so a folder
+# name with a line break stays one folder.
 folders=()
-while IFS= read -r folder; do
+while IFS= read -r -d '' folder; do
   folders+=("$folder")
-done < <(printf '%s' "$input" | jq_ -r '(.folders // ["."])[]')
+done < <(printf '%s' "$input" | jq_ -j '(.folders // ["."])[] + "\u0000"')
 
 # The candidate folders: the folders without a folder more than 4 levels below
 # the root, a folder with a path part testdata, fixtures or __fixtures__, and a
@@ -53,7 +54,7 @@ done < <(printf '%s' "$input" | jq_ -r '(.folders // ["."])[]')
 candidates=()
 for folder in ${folders[@]+"${folders[@]}"}; do
   if [ "$folder" != . ]; then
-    IFS=/ read -ra parts <<< "$folder"
+    IFS=/ read -r -d '' -a parts < <(printf '%s\0' "$folder")
     if [ ${#parts[@]} -gt 4 ]; then
       continue
     fi
@@ -76,10 +77,11 @@ uses() {
 }
 
 # The declared folders of the tool, from stdin; none with an older engine.
+# Each ends with a NUL, as the folders do.
 declared=()
-while IFS= read -r folder; do
+while IFS= read -r -d '' folder; do
   declared+=("$folder")
-done < <(printf '%s' "$input" | jq_ -r '(.declared // [])[]')
+done < <(printf '%s' "$input" | jq_ -j '(.declared // [])[] + "\u0000"')
 
 # Whether the folder $1 is in the folders of stdin.
 listed() {
@@ -139,7 +141,8 @@ in_flutter() {
   done
 }
 
-# The Gradle files of the folder $1 that use the plugin of the tool.
+# The Gradle files of the folder $1 that use the plugin of the tool, each with
+# a NUL at the end.
 gradle_in() {
   local prefix="" f
   if [ "$1" != . ]; then
@@ -147,7 +150,7 @@ gradle_in() {
   fi
   for f in "$prefix"*.gradle "$prefix"*.gradle.kts "${prefix}libs.versions.toml"; do
     if [ -f "$f" ] && uses "$f"; then
-      printf '%s\n' "$f"
+      printf '%s\0' "$f"
     fi
   done
 }
@@ -178,13 +181,14 @@ add() {
 if [ "$(printf '%s' "$input" | jq_ 'has("folders")')" != true ]; then
   # An older engine: the Gradle files of the working folder and of the
   # folders one level below it.
-  while IFS= read -r f; do
+  while IFS= read -r -d '' f; do
+    f=${f#./}
     if [ -n "$f" ] && uses "$f"; then
       found+=("$f")
     fi
   done < <(find . -maxdepth 2 \( -name node_modules -o -name .git -o -name build \) -prune -o \
-    -type f \( -name "*.gradle" -o -name "*.gradle.kts" -o -name libs.versions.toml \) -print |
-    sed "s|^\./||" | LC_ALL=C sort)
+    -type f \( -name "*.gradle" -o -name "*.gradle.kts" -o -name libs.versions.toml \) -print0 |
+    LC_ALL=C sort -z)
   if [ ${#found[@]} -gt 0 ] && settings .; then
     projects+=(.)
   fi
@@ -193,7 +197,7 @@ else
   # inside a Flutter project is no project of the tool.
   roots=()
   for folder in ${candidates[@]+"${candidates[@]}"}; do
-    if settings "$folder" && [ -n "$(build_files "$folder")" ]; then
+    if settings "$folder" && [ -n "$(build_files "$folder" | tr -d '\000')" ]; then
       roots+=("$folder")
     fi
   done
@@ -211,9 +215,9 @@ else
   report() {
     local f
     projects+=("$1")
-    while IFS= read -r f; do
+    while IFS= read -r -d '' f; do
       add "$f"
-    done < <(build_files "$2" | LC_ALL=C sort)
+    done < <(build_files "$2" | LC_ALL=C sort -z)
   }
   for root in ${roots[@]+"${roots[@]}"}; do
     if ! in_flutter "$root"; then
@@ -274,9 +278,9 @@ else
       if in_flutter "$folder"; then
         continue
       fi
-      while IFS= read -r f; do
+      while IFS= read -r -d '' f; do
         add "$f"
-      done < <(gradle_in "$folder" | LC_ALL=C sort)
+      done < <(gradle_in "$folder" | LC_ALL=C sort -z)
     done
   fi
 fi

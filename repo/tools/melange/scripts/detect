@@ -37,11 +37,12 @@ at() {
 }
 
 # The folders of stdin, else "." (an older engine). Each folder is relative to
-# the root, and "." is the root.
+# the root, and "." is the root. jq ends each folder with a NUL, so a folder
+# name with a line break stays one folder.
 folders=()
-while IFS= read -r folder; do
+while IFS= read -r -d '' folder; do
   folders+=("$folder")
-done < <(printf '%s' "$input" | jq_ -r '(.folders // ["."])[]')
+done < <(printf '%s' "$input" | jq_ -j '(.folders // ["."])[] + "\u0000"')
 
 # The candidate folders: the folders without a folder more than 4 levels below
 # the root, a folder with a path part testdata, fixtures or __fixtures__, and a
@@ -50,7 +51,7 @@ done < <(printf '%s' "$input" | jq_ -r '(.folders // ["."])[]')
 candidates=()
 for folder in ${folders[@]+"${folders[@]}"}; do
   if [ "$folder" != . ]; then
-    IFS=/ read -ra parts <<< "$folder"
+    IFS=/ read -r -d '' -a parts < <(printf '%s\0' "$folder")
     if [ ${#parts[@]} -gt 4 ]; then
       continue
     fi
@@ -69,7 +70,7 @@ done
 
 # The YAML files of the candidates at depth 0 or 1 (the root and the folders one
 # level below it); with an older engine, of the working folder and of the
-# folders one level below it.
+# folders one level below it. Each path ends with a NUL.
 files() {
   local folder prefix f
   if [ "$(printf '%s' "$input" | jq_ 'has("folders")')" = true ]; then
@@ -83,14 +84,14 @@ files() {
       fi
       for f in "$prefix"*.yaml "$prefix"*.yml; do
         if [ -f "$f" ]; then
-          printf '%s\n' "$f"
+          printf '%s\0' "$f"
         fi
       done
-    done | LC_ALL=C sort
+    done | LC_ALL=C sort -z
   else
     find . -maxdepth 2 \( -name node_modules -o -name .git \) -prune -o \
-      -type f \( -name "*.yaml" -o -name "*.yml" \) -print |
-      sed "s|^\./||" | LC_ALL=C sort
+      -type f \( -name "*.yaml" -o -name "*.yml" \) -print0 |
+      LC_ALL=C sort -z
   fi
 }
 
@@ -98,7 +99,8 @@ shopt -s dotglob
 
 # The YAML files that have the top-level keys package: and pipeline:.
 found=()
-while IFS= read -r f; do
+while IFS= read -r -d '' f; do
+  f=${f#./}
   if [ -n "$f" ] && grep -q '^package:' "./$f" && grep -q '^pipeline:' "./$f"; then
     found+=("$f")
   fi

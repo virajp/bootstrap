@@ -40,11 +40,12 @@ at() {
 }
 
 # The folders of stdin, else "." (an older engine). Each folder is relative to
-# the root, and "." is the root.
+# the root, and "." is the root. jq ends each folder with a NUL, so a folder
+# name with a line break stays one folder.
 folders=()
-while IFS= read -r folder; do
+while IFS= read -r -d '' folder; do
   folders+=("$folder")
-done < <(printf '%s' "$input" | jq_ -r '(.folders // ["."])[]')
+done < <(printf '%s' "$input" | jq_ -j '(.folders // ["."])[] + "\u0000"')
 
 # The candidate folders: the folders without a folder more than 4 levels below
 # the root, a folder with a path part testdata, fixtures or __fixtures__, and a
@@ -53,7 +54,7 @@ done < <(printf '%s' "$input" | jq_ -r '(.folders // ["."])[]')
 candidates=()
 for folder in ${folders[@]+"${folders[@]}"}; do
   if [ "$folder" != . ]; then
-    IFS=/ read -ra parts <<< "$folder"
+    IFS=/ read -r -d '' -a parts < <(printf '%s\0' "$folder")
     if [ ${#parts[@]} -gt 4 ]; then
       continue
     fi
