@@ -7,11 +7,12 @@ description = "The Node.js runtime. A repository with a package.json also select
 root_only = false
 summary = "The Node.js runtime"
 
-# The dependency line and the gate line of the bootstrap section of CLAUDE.md.
+# The dependency line and the gate lines of the bootstrap section of CLAUDE.md.
 [contributes.claude.claude_md.deps]
 node = "mise run setup installs from the lockfile and fails when it does not agree with its package.json; after an edit of a package.json, run mise run setup --upgrade, which writes the lockfile inside the ranges and never edits a range, and commit both files."
 
 [contributes.claude.claude_md.gates]
+"code:check:80-tsc" = "tsc --noEmit checks the types of each folder with a tsconfig.json."
 "code:lint:91-node" = "each pnpm or aube lockfile must agree with its package.json; mise run setup --upgrade writes it."
 
 # The VS Code extensions of the tool, in .vscode/extensions.json.
@@ -72,17 +73,20 @@ npm.package_manager = "aube"
 envs = [ "dev", "ci" ]
 version = "lts"
 
+# TypeScript, for the gate code:check:80-tsc in a folder with no tsc in
+# node_modules, so also in ci. typescript-language-server below also needs it.
+[mise.tools."npm:typescript"]
+envs = [ "dev", "ci" ]
+requires_found = [ "package.json", "tsconfig.json" ]
+version = "latest"
+
 [mise.env]
 _.path = { path = "node_modules/.bin", tools = true }
 
 # The language server is for an editor, so it is in dev only, and only in a
 # repository with a package.json or a tsconfig.json: node alone gets no
 # server. As a [mise_env.dev] entry, it does not stop the node tool in ci.
-# typescript-language-server needs the typescript package.
-[mise_env.dev.tools."npm:typescript"]
-requires_found = [ "package.json", "tsconfig.json" ]
-version = "latest"
-
+# typescript-language-server needs the typescript package, the pin above.
 [mise_env.dev.tools."npm:typescript-language-server"]
 requires_found = [ "package.json", "tsconfig.json" ]
 version = "latest"
@@ -116,6 +120,10 @@ when = "claude.skills"
 
 # The task files of the tool, below tasks/. The key is the path below
 # .config/mise/tasks/.
+[tasks."code/check/80-tsc.py"]
+requires_found = [ "tsconfig.json" ]
+source = "code-check-tsc.py"
+
 [tasks."code/lint/91-node.py"]
 requires_found = [ "package.json" ]
 source = "code-lint-node.py"

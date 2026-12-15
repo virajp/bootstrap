@@ -111,11 +111,11 @@
         "U1"
       ],
       "waits": "The gate file is below code/check, whose dispatcher and group file lists U1 adds.",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-15T12:28:33.928Z",
-      "ended": "",
+      "ended": "2026-12-15T12:36:38.554Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U3",
@@ -137,11 +137,11 @@
         "U1"
       ],
       "waits": "The gate moves below code/check, whose dispatcher and group file lists U1 adds.",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-15T12:28:33.997Z",
-      "ended": "",
+      "ended": "2026-12-15T12:36:38.658Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U4",
@@ -159,11 +159,11 @@
         "U1"
       ],
       "waits": "The gate file is below code/check, whose dispatcher and group file lists U1 adds.",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-15T12:28:34.066Z",
-      "ended": "",
+      "ended": "2026-12-15T12:44:09.570Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U5",
@@ -182,11 +182,11 @@
         "U1"
       ],
       "waits": "The check gate is below code/check, whose dispatcher and group file lists U1 adds.",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-15T12:28:34.136Z",
-      "ended": "",
+      "ended": "2026-12-15T12:36:38.869Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U6",
@@ -204,11 +204,11 @@
         "U1"
       ],
       "waits": "The gate file is below code/check, whose dispatcher and group file lists U1 adds.",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-15T12:28:34.206Z",
-      "ended": "",
+      "ended": "2026-12-15T12:36:38.970Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U7",
@@ -227,11 +227,11 @@
         "U1"
       ],
       "waits": "The gate file is below code/check, whose dispatcher and group file lists U1 adds.",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-15T12:28:34.274Z",
-      "ended": "",
+      "ended": "2026-12-15T12:36:39.081Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U8",
@@ -253,11 +253,11 @@
         "U1"
       ],
       "waits": "The gate files are below code/check, whose dispatcher and group file lists U1 adds.",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-15T12:28:34.342Z",
-      "ended": "",
+      "ended": "2026-12-15T12:44:09.640Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U9",
@@ -358,8 +358,8 @@
     },
     {
       "id": "W2",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-15T12:28:53.892Z",
       "ended": ""
     },
     {
