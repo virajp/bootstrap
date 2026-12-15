@@ -1,0 +1,47 @@
+# Security review: code-check-group (late re-run, round 1)
+
+**No HIGH or MEDIUM security findings.** Nothing reached the 80% confidence bar,
+so there was no finding to pass to the false-positive filter.
+
+## Scope and method
+
+- Range of this re-run: commit 34a4b76, "fix: fold two comments of the Kotlin
+  type-check gate". The shipped task code of the branch delta from 5b5023b was
+  read again as context.
+- The review read the code statically. It ran no gate, no test and no exploit.
+- The identification pass ran inline, not in a sub-task. With no candidate
+  finding, no filter sub-task ran.
+- Test files and documentation were not reviewed for findings, because the
+  engine excludes them.
+
+## Commit 34a4b76
+
+- `repo/tools/kotlin/tasks/code-check-kotlin.py`: the commit only wraps a
+  comment again. No statement and no line of the Gradle init script changes.
+- `e2e/repo/langtasks/kotlin_test.go`: the commit only wraps a comment again.
+- The other file of the commit is the log `engine/U9-2.log`.
+
+The commit changes no behavior, so it adds no attack surface.
+
+## Branch code, read as context
+
+- **Command injection:** each subprocess call of the new gates takes an argument
+  list, with no `shell=True`. The dart gate gives its paths on stdin to
+  `xargs -0`, each with a `./` prefix. The tsc, go, cargo, clippy, swift, kotlin
+  and android gates use file names only to select a folder, not as arguments of
+  the compiler.
+- **File names as flags:** the `code:check` hook excludes names that match `^-`.
+- **Gradle init script:** it is a constant text. The module folders go to it in
+  an environment variable and are read as data, not as Groovy code.
+- **Temporary files:** the gates and the dispatchers use `tempfile.mkdtemp`, which
+  makes a private folder with an unpredictable name, and delete it at the end.
+- **Locked versions:** cargo runs with `--locked`, swift with
+  `--force-resolved-versions`, and xcodebuild with
+  `-onlyUsePackageVersionsFromResolvedFile`.
+- **Parsing:** the configuration is read with `tomllib` and `json`. There is no
+  unsafe deserialization.
+- **Secrets:** the new code holds no credential and prints none.
+
+The compile gates run the build code of the repository (Gradle scripts, build
+scripts of Cargo, SwiftPM manifests, the local tsc). This is the purpose of a
+compile gate, and the developer already trusts that code, so it is not a finding.
