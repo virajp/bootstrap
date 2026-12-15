@@ -15,6 +15,7 @@ main_env = "dev"
 part_pattern = "^[0-9][0-9]-."
 # The task ports of the tasks of the tool, and p:<id>:deploy, which no tool ships.
 ports = [
+  "code:check",
   "code:format",
   "code:lint",
   "code:lsp:check",
@@ -35,14 +36,44 @@ tasks_root = ".config/mise/tasks"
 [hints]
 next = "MISE_ENV=dev mise run setup"
 
-# The global file lists of the code:format and code:lint gates. The sync
-# renders them to .config/bootstrap/config-files.toml, which gate_files of
+# The global file lists of the code:format, code:lint and code:check gates. The
+# sync renders them to .config/bootstrap/config-files.toml, which gate_files of
 # helpers reads. An empty includes means every file. Another tool adds
 # patterns in [contributes.mise], and a repository in [tools.mise] of
 # .config/bootstrap/tools.toml.
 [defaults.code_files]
 excludes = [ "**/*-lock.yaml", "**/*.svg", "**/package-lock.json" ]
 includes = []
+
+# The file lists of the gates of one group, code:format, code:lint or
+# code:check, which gate_files applies after the global lists.
+[defaults.code_files.format]
+excludes = []
+includes = []
+
+[defaults.code_files.lint]
+excludes = []
+includes = []
+
+[defaults.code_files.check]
+excludes = []
+includes = []
+
+# The gate hooks are tool-neutral: each names a task and nothing else. Which
+# type checks run is decided inside the task, so a hook and CI cannot drift
+# apart.
+[[contributes.pre-commit.repos]]
+id = "check"
+repo = "local"
+
+[[contributes.pre-commit.repos.hooks]]
+description = "The repo's type checks, run over the files being committed."
+entry = "mise x -- mise run code:check"
+id = "check"
+language = "system"
+name = "Type check (mise run code:check)"
+pass_filenames = true
+require_serial = true
 
 # The VS Code extensions of the tool, in .vscode/extensions.json.
 [contributes.vscode]
@@ -143,6 +174,11 @@ source = "worktrees_page.py"
 
 [tasks."code/_default.py"]
 source = "code.py"
+
+[tasks."code/check/_default.py"]
+dispatches = [ "code/check" ]
+mode = "template"
+source = "code-check.py.tmpl"
 
 [tasks."code/format/_default.py"]
 dispatches = [ "code/format" ]

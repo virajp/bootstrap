@@ -13,8 +13,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "APPROVED",
-    "detail": "APPROVED 2026-12-15 by the user"
+    "state": "RUNNING",
+    "detail": "RUNNING since 2026-12-15 17:37 in .worktrees/code-check-group"
   },
   "consent": {
     "merge": true,
@@ -88,11 +88,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-15T12:07:34.624Z",
+      "ended": "2026-12-15T12:27:10.617Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U2",
@@ -352,8 +352,8 @@
   "waves": [
     {
       "id": "W1",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-15T12:07:34.554Z",
       "ended": ""
     },
     {

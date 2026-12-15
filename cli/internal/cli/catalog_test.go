@@ -91,7 +91,7 @@ func TestCatalogText(t *testing.T) {
 
 // describeRepo is the fixture of valuesRepo with the folder member web, the
 // sibling member api whose folder is not there, the task git:merge:main, and
-// the 14 ports of catalogPorts, which the tool b of the clone declares.
+// the 15 ports of catalogPorts, which the tool b of the clone declares.
 func describeRepo(t *testing.T) func(args ...string) (fail.Code, string, string) {
 	t.Helper()
 	if _, err := exec.LookPath("mise"); err != nil {
