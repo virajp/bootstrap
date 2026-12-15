@@ -20,7 +20,8 @@ error only.
 **The bootstrap tasks own the gates and the dependencies.**
 `mise run setup` resolves from `Package.resolved`, and
 `mise run setup --upgrade` moves it. `mise run code` runs swift-format and
-SwiftLint, each in strict mode.
+SwiftLint, each in strict mode, and the compile gate `code:check:60-swift`
+(`swift build` or `xcodebuild`).
 
 **A library reads no environment.** The caller gives the configuration as a
 value.

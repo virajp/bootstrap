@@ -336,6 +336,144 @@ func TestSwiftGates(t *testing.T) {
 	}
 }
 
+// TestSwiftCheck: code:check:60-swift compiles each run folder of the swift
+// tool that holds a file of the list, with xcodebuild for an Xcode project,
+// else with swift build.
+func TestSwiftCheck(t *testing.T) {
+	skipSwift(t)
+	const header = "Checking the types with swift ..."
+	const hint = "[INFO] If the scheme has no tests, or this Mac has no XCTest (only the Command Line Tools), set" +
+		" check_tests = false in [tools.swift] of .config/bootstrap/tools.toml"
+	build := func(dir, action, scheme, platform string) string {
+		return dir + ": xcodebuild " + action + " -project App.xcodeproj -scheme " + scheme +
+			" -destination generic/platform=" + platform + " -derivedDataPath .build/DerivedData" +
+			" -clonedSourcePackagesDirPath .build/SourcePackages -onlyUsePackageVersionsFromResolvedFile -quiet" +
+			" CODE_SIGNING_ALLOWED=NO"
+	}
+	pkg := []string{"pkg/Package.swift", "// pkg\n", "pkg/Sources/A.swift", "let a = 1\n"}
+	app := []string{"app/App.xcodeproj/project.pbxproj", "x\n", "app/App/B.swift", "let b = 1\n"}
+	noTests := []string{".config/bootstrap/tools.toml", "[tools.swift]\ncheck_tests = false\n"}
+	join := func(lists ...[]string) []string {
+		var all []string
+		for _, list := range lists {
+			all = append(all, list...)
+		}
+		return all
+	}
+	const swiftVersion, xcodeVersion = ".: swift --version", ".: xcodebuild -version"
+
+	for _, tc := range []struct {
+		name  string
+		files []string
+		env   []string
+		code  int
+		log   []string
+		calls []string
+	}{
+		{name: "a package and an Xcode project, each with its tests", files: join(pkg, app),
+			log: []string{header, "in app ...", "in pkg ..."},
+			calls: []string{swiftVersion, xcodeVersion, build("app", "build-for-testing", "App", "iOS Simulator"),
+				"pkg: swift build --build-tests"}},
+		{name: "a package alone needs no xcodebuild", files: pkg, env: []string{"XCODE_VERSION=1.0"},
+			log:   []string{header, "in pkg ..."},
+			calls: []string{swiftVersion, "pkg: swift build --build-tests"}},
+		{name: "only the run folder of a given file", files: join(pkg, app),
+			env: []string{"usage_all=", "usage_files=pkg/Sources/A.swift"}, log: []string{header, "in pkg ..."},
+			calls: []string{swiftVersion, "pkg: swift build --build-tests"}},
+		{name: "a package and an Xcode project in one folder: xcodebuild only",
+			files: []string{"Package.swift", "// root\n", "App.xcodeproj/project.pbxproj", "x\n"},
+			log:   []string{header, "in the root ..."},
+			calls: []string{swiftVersion, xcodeVersion, build(".", "build-for-testing", "App", "iOS Simulator")}},
+		{name: "check_tests = false leaves the tests out", files: join(pkg, app, noTests),
+			log: []string{header, "in app ...", "in pkg ..."},
+			calls: []string{swiftVersion, xcodeVersion, build("app", "build", "App", "iOS Simulator"),
+				"pkg: swift build"}},
+		{name: "XCODE_SCHEME and a right XCODE_VERSION", files: app,
+			env: []string{"XCODE_SCHEME=Other", "XCODE_VERSION=26.0"}, log: []string{header, "in app ..."},
+			calls: []string{swiftVersion, xcodeVersion, build("app", "build-for-testing", "Other", "iOS Simulator")}},
+		{name: "SIMULATOR_PLATFORM iOS", files: app, env: []string{"SIMULATOR_PLATFORM=iOS"},
+			log:   []string{header, "in app ..."},
+			calls: []string{swiftVersion, xcodeVersion, build("app", "build-for-testing", "App", "iOS Simulator")}},
+		{name: "SIMULATOR_PLATFORM macOS", files: app, env: []string{"SIMULATOR_PLATFORM=macOS"},
+			log:   []string{header, "in app ..."},
+			calls: []string{swiftVersion, xcodeVersion, build("app", "build-for-testing", "App", "macOS")}},
+		{name: "SIMULATOR_PLATFORM tvOS Simulator", files: app, env: []string{"SIMULATOR_PLATFORM=tvOS Simulator"},
+			log:   []string{header, "in app ..."},
+			calls: []string{swiftVersion, xcodeVersion, build("app", "build-for-testing", "App", "tvOS Simulator")}},
+		{name: "a wrong XCODE_VERSION stops the gate before a build", files: join(pkg, app),
+			env: []string{"XCODE_VERSION=25.1"}, code: 1,
+			log: []string{header,
+				"[ERROR] code:check:60-swift: this repository needs Xcode 25.1, but Xcode 26.0 is selected",
+				"[INFO] Select Xcode 25.1 with xcode-select -s, or set DEVELOPER_DIR to it"},
+			calls: []string{swiftVersion, xcodeVersion}},
+		{name: "the ios/ folder of a Flutter project is skipped",
+			files: append([]string{"mobile/ios/Runner/C.swift", "let c = 1\n"}, swiftFlutter...),
+			calls: []string{swiftVersion}},
+		{name: "no swift: the gate prints nothing", files: join(pkg, app), env: []string{"FAKE_EXIT_SWIFT=1"},
+			calls: []string{swiftVersion}},
+		{name: "no full Xcode: one error line", files: app, env: []string{"FAKE_EXIT_XCODEBUILD=1"}, code: 1,
+			log: []string{header, "[ERROR] code:check:60-swift: no Xcode is selected - xcodebuild -version failed." +
+				" Install Xcode, then run: sudo xcode-select -s /Applications/Xcode.app"},
+			calls: []string{swiftVersion, xcodeVersion}},
+		{name: "two Xcode projects in one folder", files: join(app, []string{"app/Two.xcodeproj/project.pbxproj", "x\n"}),
+			code: 1, log: []string{header, "[ERROR] code:check:60-swift: app has more than one *.xcodeproj:" +
+				" app/App.xcodeproj app/Two.xcodeproj", "[INFO] Keep one project in app"},
+			calls: []string{swiftVersion}},
+		{name: "--debug prints one line for a file outside each run folder",
+			files: join(pkg, []string{"other/B.swift", "let b = 1\n"}),
+			env:   []string{"usage_all=", "usage_debug=true", "usage_files=other/B.swift pkg/Sources/A.swift"},
+			log:   []string{"drop other/B.swift: outside each run folder", header, "in pkg ..."},
+			calls: []string{swiftVersion, "pkg: swift build --build-tests"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			c := NewConsumer(t, []string{"swift"}, tc.files...)
+			c.Fake("swift", "xcodebuild")
+			// The fake swift prints nothing; the version of xcodebuild is
+			// captured, and the output of its build is dropped here.
+			const version = "Xcode 26.0"
+			got, log := c.Run("code:check:60-swift", append([]string{"NO_COLOR=1", "usage_all=true", "XCODE_VERSION=",
+				"XCODE_SCHEME=", "SIMULATOR_PLATFORM=", "FAKE_STDOUT_XCODEBUILD=" + version}, tc.env...)...)
+			log = strings.ReplaceAll(log, version+"\n", "")
+			want := ""
+			if len(tc.log) > 0 {
+				want = harness.Lines(tc.log...)
+			}
+			swiftCheck(t, "check: "+tc.name, got, log, tc.code, want, c, harness.Lines(tc.calls...))
+		})
+	}
+
+	for _, tc := range []struct {
+		name, fake, part, label, dir string
+		files                        []string
+		hint                         bool
+		calls                        []string
+	}{
+		{name: "a failed swift build with the tests", fake: "swift", part: "build", dir: "pkg", files: pkg, hint: true,
+			label: "swift build --build-tests", calls: []string{swiftVersion, "pkg: swift build --build-tests"}},
+		{name: "a failed swift build without the tests", fake: "swift", part: "build", dir: "pkg",
+			files: join(pkg, noTests), label: "swift build", calls: []string{swiftVersion, "pkg: swift build"}},
+		{name: "a failed build-for-testing, with no second build", fake: "xcodebuild", part: "build-for-testing",
+			dir: "app", files: app, hint: true, label: "xcodebuild build-for-testing",
+			calls: []string{swiftVersion, xcodeVersion, build("app", "build-for-testing", "App", "iOS Simulator")}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			c := NewConsumer(t, []string{"swift"}, tc.files...)
+			c.Fake("swift", "xcodebuild")
+			failOn(c, tc.fake, tc.part, 65)
+			got, log := c.Run("code:check:60-swift", "NO_COLOR=1", "usage_all=true", "XCODE_VERSION=", "XCODE_SCHEME=",
+				"SIMULATOR_PLATFORM=")
+			want := []string{header, "in " + tc.dir + " ...",
+				"[ERROR] " + tc.label + " failed in " + tc.dir + " with exit code 65."}
+			if tc.hint {
+				want = append(want, hint)
+			}
+			swiftCheck(t, "check: "+tc.name, got, log, 65, harness.Lines(want...), c, harness.Lines(tc.calls...))
+		})
+	}
+}
+
 // TestSwiftGolden: test:golden:40-swift runs once in each run folder with an
 // Xcode project that has the snapshot target, and skips a Flutter ios/.
 func TestSwiftGolden(t *testing.T) {
