@@ -106,6 +106,7 @@ gitleaks	.config/mise/conf.d/gitleaks/mise.dev.toml
 gitleaks	.config/mise/tasks/code/sec/10-gitleaks.py
 go	.config/mise/conf.d/go/mise.dev.toml
 go	.config/mise/tasks/_scripts/workspace_go.py
+go	.config/mise/tasks/code/check/40-go.py
 go	.config/mise/tasks/code/lint/40-go.py
 go	.config/mise/tasks/code/lint/45-gomod.py
 go	.config/mise/tasks/setup/deps/25-go.py
@@ -124,6 +125,7 @@ mise	.config/mise/tasks/_scripts/helpers.py
 mise	.config/mise/tasks/_scripts/placeholder.py
 mise	.config/mise/tasks/_scripts/worktrees_page.py
 mise	.config/mise/tasks/code/_default.py
+mise	.config/mise/tasks/code/check/_default.py
 mise	.config/mise/tasks/code/format/_default.py
 mise	.config/mise/tasks/code/lint/60-bootstrap.py
 mise	.config/mise/tasks/code/lint/_default.py
@@ -145,6 +147,7 @@ osv-scanner	.config/mise/tasks/code/sec/30-osv-scanner.py
 pre-commit	.config/mise/conf.d/pre-commit/mise.dev.toml
 pre-commit	.config/mise/tasks/code/precommit.py
 pre-commit	.config/mise/tasks/setup/precommit.py
+pre-commit	.config/pre-commit-config.yaml	{"kind":"block","path":["repos"],"id":"check","find":{"repo":"local","hooks.id":["check"]}}
 python	.config/mise/conf.d/python/mise.dev.toml
 python	.config/mise/tasks/_scripts/workspace_python.py
 vscode	.config/mise/conf.d/vscode/mise.dev.toml

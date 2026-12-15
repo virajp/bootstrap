@@ -237,7 +237,19 @@ def print_header(*msg, file=None):
   """A major section: a full-width line, then the title in green and bold.
 
   The line is part of the call, so a section never comes without its line.
+
+  It also creates the file that BOOTSTRAP_GATE_RAN names, when the variable is
+  set and not empty. code:format, code:lint and code:check set it for their
+  gates: a gate prints its header only when it has work, so without the file no
+  gate examined a file. A file that it cannot create never fails the task.
   """
+  marker = os.environ.get("BOOTSTRAP_GATE_RAN", "")
+  if marker:
+    try:
+      with open(marker, "ab"):
+        pass
+    except OSError:
+      pass
   file = sys.stdout if file is None else file
   line_sep1(file)
   print_line(file, True, f"{COLOR_GREEN}{STYLE_BOLD}", EMOJI_HEADER, "", _join(msg))
@@ -1110,7 +1122,7 @@ def run_tool(*args, cwd=None, label=None, mise=True, **kwargs):
 
 
 def gate_files(gate, *args):
-  """The files of one code:format or code:lint gate:
+  """The files of one code:format, code:lint or code:check gate:
 
     gate_files(<gate file>, [--all], [--debug], [--fix], [<file>...])
 
