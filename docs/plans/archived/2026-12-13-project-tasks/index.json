@@ -1012,10 +1012,10 @@
     },
     {
       "id": "G2",
-      "state": "open",
+      "state": "closed",
       "unit": "U2",
       "stage": "W2",
-      "text": "D33: the new detect contract (the engine runs each detect script one time in the root; the script reports the folders that are projects of its tool; detect and check use that list; no engine folder walk, depth limit, category filter or root rule) and the D12 (6) uncovered-folder warning on top of it move to a new change plan."
+      "text": "D33: the new detect contract (the engine runs each detect script one time in the root; the script reports the folders that are projects of its tool; detect and check use that list; no engine folder walk, depth limit, category filter or root rule) and the D12 (6) uncovered-folder warning on top of it move to a new change plan. · settled: moved to docs/plans/2026-12-14-detect-contract through gaps_of, which landed it on main at 4b9213d (2026-12-15)"
     },
     {
       "id": "G3",
