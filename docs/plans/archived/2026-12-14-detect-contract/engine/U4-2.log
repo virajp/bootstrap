@@ -1,0 +1,23 @@
+# Security review: detect-contract (round 2, range 6759f2a..7d59a3b, branch delta d7d10b6..7d59a3b)
+
+No findings.
+
+The branch adds no high-confidence vulnerability, and the newest commit (7d59a3b) makes the scripts more robust.
+
+**Bash detect scripts (7d59a3b and the rest of the branch)**
+- The folder lists now come in NUL-separated: `jq -j '... + "\u0000"'` read with `read -r -d ''`. Path splitting uses `IFS=/ read -r -d '' -a parts < <(printf '%s\0' ...)`. The fallback for an older engine uses `find -print0 | sort -z`. A folder or file name with a line break now stays one entry instead of splitting into two.
+- Every expansion is quoted. In globs like `"$prefix"*.gradle`, the folder part is quoted, so glob characters in a folder name are literal. No script uses `eval`, `sh -c`, `source` or `xargs` on untrusted data.
+- Every `grep` on a consumer file uses `"./$f"`, so a file name that starts with `-` cannot become an option. Paths only reach `jq` as `--args` positional values, never as filter text.
+- Symlinks: `[ -f ]` and `grep` can follow a symlinked manifest, but that only reads the file. Only the paths go into the output, never the file contents.
+
+**Engine handling of reported project folders**
+- Both detect callers (`cli/internal/core/detect.go:231` and `cli/internal/repo/projects.go:112`) pass a script's `projects` list through `projects.Refused`. That check rejects a folder that is absolute, has a `..` part or is not already clean, and requires each folder to be one of the candidate folders built from `git ls-files -z --cached --others --exclude-standard`. So a script cannot report a folder outside the repo. Git lists a symlink as a file, so a symlinked directory never becomes a candidate.
+- Workspace-reader members get the same nesting and listed-folder handling as before. This branch changes how they are combined but adds no new way in.
+- The engine writes nothing into project folders; it only records them in `repo.toml` and checks the links.
+
+**Writing to `repo.toml`**
+- `addProjects` (`cli/internal/core/plan.go:679`) builds yq expressions with `q()`, which JSON-quotes the name and the folder, and the branch did not change it. Project names are normalized to lowercase kebab case. Folders come from the same git file list the old folder walk used, so this branch opens no new way to inject into the TOML.
+
+Scope: the full diff of 6759f2a..7d59a3b and the branch delta of the Go files: `core/projects.go`, `projects/projects.go` (`Refused`, `CleanFolder`, `Folders`, `Declared`) and `repo/projects.go`. All the detect scripts were grepped for `grep`, `eval`, `sh -c` and `source`, and `core/detect.go` was read where it calls `Refused`.
+
+False-positive filter: no candidate findings, so no filter sub-tasks ran.
