@@ -40,9 +40,9 @@ None.
 
 The sync runs the scripts of the tool from the clone, and never copies them.
 
-| Script           | Kind   | Use                                                                                                                                                  |
-| ---------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scripts/detect` | detect | `match` with a `*.yaml` or `*.yml` file, at most two folders below the root, that has the top-level keys `contents:` and `entrypoint:`, else `none`. |
+| Script           | Kind   | Use                                                                                                                                                                                               |
+| ---------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/detect` | detect | `match` with a `*.yaml` or `*.yml` file, in the root or in a candidate folder one level below it, that has the top-level keys `contents:` and `entrypoint:`, else `none`. It reports no projects. |
 
 ## Contributions
 

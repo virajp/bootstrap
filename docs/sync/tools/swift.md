@@ -24,8 +24,13 @@ job still syncs a repository that has the tool.
 - The repository has `Package.swift` or an `*.xcodeproj`.
 - The repository has the `ios/` or `macos/` folder of a Flutter app.
 
-`bootstrap detect` runs the detect script of the tool. It gives `match` when
-the folder has `Package.swift` or an `*.xcodeproj` (see "Scripts"). Setup and
+`bootstrap detect` runs the detect script of the tool one time, in the root.
+It reads the candidate folders of the repository (down to 4 levels below the
+root, without a part `testdata`, `fixtures` or `__fixtures__`), and no folder
+inside a `.xcodeproj` or `.xcworkspace`
+bundle. It gives `match` when a folder has `Package.swift` or an
+`*.xcodeproj`, and reports each such folder as a project of the tool (see
+"Scripts"). Setup and
 `test:golden` skip each folder inside a Flutter app, for example `ios/` and
 `macos/` (see "Tasks").
 
@@ -188,9 +193,9 @@ or more than one.
 
 The sync runs the scripts of the tool from the clone, and never copies them.
 
-| Script           | Kind   | Use                                                                            |
-| ---------------- | ------ | ------------------------------------------------------------------------------ |
-| `scripts/detect` | detect | `match` with a `Package.swift` or an `*.xcodeproj` in the folder, else `none`. |
+| Script           | Kind   | Use                                                                                                                      |
+| ---------------- | ------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `scripts/detect` | detect | `match` with a `Package.swift` or an `*.xcodeproj` in a candidate folder, else `none`. Its `projects` are those folders. |
 
 ## Contributions
 

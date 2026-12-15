@@ -14,9 +14,13 @@ Flutter and Dart. The tool adds the `android` tool for the Android build.
 
 - The repository has `pubspec.yaml`.
 
-`bootstrap detect` runs the detect script of the tool. It gives `match` when
-`pubspec.yaml` depends on the flutter SDK, and `none` when `pubspec.yaml` only
-lists a pub workspace (see "Scripts").
+`bootstrap detect` runs the detect script of the tool one time, in the root.
+It reads the candidate folders of the repository (down to 4 levels below the
+root, without a part `testdata`, `fixtures` or `__fixtures__`). It gives `match`
+when a `pubspec.yaml` depends on the
+flutter SDK, and reports each such folder as a project of the tool. A
+`pubspec.yaml` that only lists a pub workspace is not a project (see
+"Scripts").
 
 ## What the tool ships
 
@@ -143,9 +147,9 @@ prints nothing. See [`mise.md`](mise.md#the-file-sets-of-the-gates).
 
 The sync runs the scripts of the tool from the clone, and never copies them.
 
-| Script           | Kind   | Use                                                                                                                                                                                                                             |
-| ---------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scripts/detect` | detect | `match` when `pubspec.yaml` has `sdk: flutter`. `none` for a `pubspec.yaml` with a top-level `workspace:` key and no `lib/` folder beside it (it only lists a pub workspace), for a `pubspec.yaml` of Dart only, or without it. |
+| Script           | Kind   | Use                                                                                                                                                                                                                                                                                       |
+| ---------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/detect` | detect | `match` when a `pubspec.yaml` of a candidate folder has `sdk: flutter`; its `projects` are those folders. `none` for a `pubspec.yaml` with a top-level `workspace:` key and no `lib/` folder beside it (it only lists a pub workspace), for a `pubspec.yaml` of Dart only, or without it. |
 
 ## Contributions
 

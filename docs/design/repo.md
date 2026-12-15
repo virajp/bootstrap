@@ -592,8 +592,9 @@ shows at once.
 2. With a clone, the rules of the clone: the selection, the values of the tools
    (with the derive scripts), the questions without an answer, the check
    script of each selected tool, and the `projects` list of each tool: its
-   detect script runs in the folder of each of its projects, and a link that no
-   longer matches is a warning. See
+   detect script runs one time, in the root, and a link that no longer matches
+   and a reported project folder that no project of the list covers are
+   warnings. See
    [cli.md](cli.md#the-json-contract) ("The stages of `check`").
 
 The command takes a clone as each command does, so it examines both parts. The

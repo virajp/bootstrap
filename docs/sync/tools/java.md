@@ -18,9 +18,12 @@ The Java development kit (JDK), for Gradle and the Android SDK.
   `android`, because the mise `depends` of a tool come from its direct
   `depends` only, and `android-sdk` needs the JDK of `java`.
 
-`bootstrap detect` runs the detect script of the tool. It gives `match` when
-the root, or a folder one level below it, has a `*.gradle` or `*.gradle.kts`
-file (see "Scripts").
+`bootstrap detect` runs the detect script of the tool one time, in the root.
+It gives `match` when a Gradle file exists. It reports each Gradle build root
+(a folder with `settings.gradle.kts` or `settings.gradle`, down to 4 levels
+below the root, outside each Flutter project) as a project of the tool. A
+Gradle module is not a project: for a declared module folder, the script
+reports the folder and leaves out its build root (see "Scripts").
 
 ## What the tool ships
 
@@ -60,9 +63,9 @@ None.
 
 The sync runs the scripts of the tool from the clone, and never copies them.
 
-| Script           | Kind   | Use                                                                        |
-| ---------------- | ------ | -------------------------------------------------------------------------- |
-| `scripts/detect` | detect | `match` with a Gradle file at the root or one level below it, else `none`. |
+| Script           | Kind   | Use                                                                                                                                                                                                                                                                                                                                                         |
+| ---------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/detect` | detect | `match` with a Gradle file of a Gradle build root or of a folder one level below it; with no project (no build root, or only build roots inside a Flutter project), at the root or one level below it, outside each Flutter project. Else `none`. Its `projects` are the build roots, and each declared folder that maps to one in place of its build root. |
 
 ## Contributions
 

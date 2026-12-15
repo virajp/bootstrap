@@ -57,9 +57,9 @@ service keeps data that is not in a different location.
 
 ## Scripts
 
-| Script           | Kind   | Use                                                                                                            |
-| ---------------- | ------ | -------------------------------------------------------------------------------------------------------------- |
-| `scripts/detect` | detect | `match` with a `Dockerfile`, `Dockerfile.*` or `*.Dockerfile` at most two folders below the root, else `none`. |
+| Script           | Kind   | Use                                                                                                                                                         |
+| ---------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/detect` | detect | `match` with a `Dockerfile`, `Dockerfile.*` or `*.Dockerfile` in the root or in a candidate folder one level below it, else `none`. It reports no projects. |
 
 The sync runs the scripts from the clone of `bootstrap`, and never copies
 them. See [`docs/design/tools.md`](../../design/tools.md).

@@ -16,9 +16,12 @@ Node. A repository with a `package.json` also selects one package manager: the
 - The repository has `package.json`.
 - The core language of the repository is JavaScript or TypeScript.
 
-`bootstrap detect` runs the detect script of the tool. It gives `match` when
-the root has a `package.json`, and `none` when that `package.json` only lists
-workspaces (see "Scripts").
+`bootstrap detect` runs the detect script of the tool one time, in the root.
+It reads the candidate folders of the repository (down to 4 levels below the
+root, without a part `testdata`, `fixtures` or `__fixtures__`). It gives `match`
+when a folder has a `package.json`, and
+reports each such folder as a project of the tool. A `package.json` that only
+lists workspaces is not a project (see "Scripts").
 
 The `linter`, `cloudflare` and `firebase` tools have `node` in their
 `depends`. A repository that uses Node only as a development tool does not
@@ -140,9 +143,9 @@ it prints one info line that tells you to run `mise run setup --upgrade`. With
 
 The sync runs the scripts of the tool from the clone, and never copies them.
 
-| Script           | Kind   | Use                                                                                                                                                                                                                                                                                                |
-| ---------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scripts/detect` | detect | `match` with a `package.json` at the root, else `none`. A `package.json` that only lists workspaces gives `none`: it has a `workspaces` field, or a `pnpm-workspace.yaml` or an `aube-workspace.yaml` is next to it, and it has none of the fields `main`, `module`, `exports`, `bin` and `types`. |
+| Script           | Kind   | Use                                                                                                                                                                                                                                                                                                                                                                     |
+| ---------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/detect` | detect | `match` with a `package.json` in a candidate folder, else `none`. Its `projects` are the folders with such a `package.json`. A `package.json` that only lists workspaces gives `none`: it has a `workspaces` field, or a `pnpm-workspace.yaml` or an `aube-workspace.yaml` is next to it, and it has none of the fields `main`, `module`, `exports`, `bin` and `types`. |
 
 ## Contributions
 

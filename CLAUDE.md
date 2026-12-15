@@ -715,10 +715,22 @@ the module of the test (see "The test cache" below).
   cases point `BOOTSTRAP_CONFIG` or `--config` at a file of the case; the JSON
   cases run `--json` on `contract`, `catalog`, `describe`, `lsp`,
   `questions`, `config`, `check` and `add`, and compare the envelope on
-  stdout; the project cases run `bootstrap detect --json`, `detect` and
-  `detect --add --yes` in a scratch consumer with project folders; the reader
+  stdout; the project cases run `bootstrap detect --json`, `detect`,
+  `detect --add --yes` and `check` in a scratch consumer with project folders,
+  where each detect script runs one time, in the root, and reports its
+  projects: the root beside other projects, a project inside a project of
+  another tool, a folder below `testdata` or `fixtures` and a folder 5 levels
+  down (not projects), the uncovered warning of `check`, a tool with no
+  projects list (no warning), a script that prints `none` with a project
+  (code 2), the root name in use (`root`) and the root name and `root` in use
+  (a warning), a declared Gradle module whose build root the script finds and
+  a node member of a pnpm workspace whose root is a declared node project (no
+  warning); the old engine cases (`TestDetectOldEngine`) run the detect script
+  of `node` and `go` in a subfolder with no `folders` on stdin, as an older
+  engine runs it, and expect the result of that folder alone; the reader
   cases (`TestReaders`) run `detect --json` and `check` with the workspace
-  readers of the clone: a pnpm workspace with an excluded member, a uv and a
+  readers of the clone: a pnpm workspace with an excluded member (the root is
+  a project, and a member links through the reader), a uv and a
   cargo workspace, a pub workspace of a tool that is not offered, a committed
   `go.work`, and a manifest that does not parse (code 2 in `detect` and in
   `check`). The examples cases run `bootstrap sync --dry-run` with each example

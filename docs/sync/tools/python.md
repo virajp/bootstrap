@@ -17,9 +17,12 @@ tasks.
 - The repository has `pyproject.toml`.
 - The core language of the repository is Python.
 
-`bootstrap detect` runs the detect script of the tool. It gives `match` when
-the root has a `pyproject.toml`, and `none` when that `pyproject.toml` only
-lists a uv workspace (see "Scripts").
+`bootstrap detect` runs the detect script of the tool one time, in the root.
+It reads the candidate folders of the repository (down to 4 levels below the
+root, without a part `testdata`, `fixtures` or `__fixtures__`). It gives `match`
+when a folder has a `pyproject.toml`, and
+reports each such folder as a project of the tool. A `pyproject.toml` that only
+lists a uv workspace is not a project (see "Scripts").
 
 `python` is a required member of the `base` pack, so each repository has it,
 and `bootstrap remove tool <tool…>` refuses it. The task files of bootstrap
@@ -221,10 +224,10 @@ an empty list: run `code:lint --all` then. See
 
 The sync runs the scripts of the tool from the clone, and never copies them.
 
-| Script           | Kind   | Use                                                                                                                                                                                                                                                         |
-| ---------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scripts/detect` | detect | `match` with a `pyproject.toml`, else `none`. A `pyproject.toml` with a `[tool.uv.workspace]` table and no `[project]` table gives `none`: each member is a project, not the root.                                                                          |
-| `scripts/check`  | check  | A Python pin of `[overrides.mise.tools.python]` or `[overrides.mise_env.<env>.tools.python]` below 3.11, or in a form that it cannot compare, stops the sync with code 2. So does an engine that cannot answer `bootstrap config show tools --format json`. |
+| Script           | Kind   | Use                                                                                                                                                                                                                                                                                 |
+| ---------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/detect` | detect | `match` with a `pyproject.toml` in a candidate folder, else `none`. Its `projects` are the folders with such a `pyproject.toml`. A `pyproject.toml` with a `[tool.uv.workspace]` table and no `[project]` table is not a project: each member is a project, not the workspace root. |
+| `scripts/check`  | check  | A Python pin of `[overrides.mise.tools.python]` or `[overrides.mise_env.<env>.tools.python]` below 3.11, or in a form that it cannot compare, stops the sync with code 2. So does an engine that cannot answer `bootstrap config show tools --format json`.                         |
 
 ## Contributions
 

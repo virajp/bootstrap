@@ -19,9 +19,15 @@ The Android SDK command-line tools.
   `settings.gradle` (`requires_found`).
 - The `flutter` tool adds it: `flutter` has `android` in its `depends`.
 
-`bootstrap detect` runs the detect script of the tool. It gives `match` when a
-Gradle file at the root, or one level below it, uses the Android Gradle plugin
-(see "Scripts"). It does not look in the `android/` folder of a Flutter app.
+`bootstrap detect` runs the detect script of the tool one time, in the root.
+It gives `match` when a Gradle file uses the Android Gradle plugin. It reports
+each Gradle build root (a folder with `settings.gradle.kts` or
+`settings.gradle`, down to 4 levels below the root) whose build files use the
+plugin as a project of the tool. It skips each build root inside a Flutter
+app, for example its `android/` folder, but it reports a declared Flutter
+project whose `android/` folder is such a build root. A Gradle module is not a
+project: for a declared module folder, the script reports the folder and
+leaves out its build root (see "Scripts").
 
 ## What the tool ships
 
@@ -184,9 +190,9 @@ options are env values, with a default:
 
 The sync runs the scripts of the tool from the clone, and never copies them.
 
-| Script           | Kind   | Use                                                                                                                                                                                                          |
-| ---------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `scripts/detect` | detect | `match` when a `*.gradle`, `*.gradle.kts` or `libs.versions.toml` file at the root, or one level below it, names `com.android.application`, `com.android.library` or `com.android.tools.build`. Else `none`. |
+| Script           | Kind   | Use                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ---------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/detect` | detect | `match` when a `*.gradle`, `*.gradle.kts` or `libs.versions.toml` file of a Gradle build root, or of a folder one level below it, names `com.android.application`, `com.android.library` or `com.android.tools.build`; with no project (no build root, or only build roots inside a Flutter project), a file at the root or one level below it, outside each Flutter project. Else `none`. Its `projects` are the build roots, and each declared folder that maps to one in place of its build root. |
 
 ## Contributions
 
