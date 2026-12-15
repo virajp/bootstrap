@@ -1,10 +1,10 @@
 # Python and uv. dprint formats the Python files. In a repository with a
-# pyproject.toml, also ruff and pyrefly, with their code:lint tasks: ruff lints
-# and pyrefly checks the types of the Python files.
+# pyproject.toml, also ruff and pyrefly: ruff lints the Python files with a
+# code:lint task, and pyrefly checks their types with a code:check task.
 category = "languages"
 default_envs = [ "dev", "ci" ]
 depends = []
-description = "Python and uv. dprint formats the Python files. In a repository with a pyproject.toml, also ruff (lint) and pyrefly (types), with their code:lint tasks."
+description = "Python and uv. dprint formats the Python files. In a repository with a pyproject.toml, also ruff (lint), with its code:lint task, and pyrefly (types), with its code:check task."
 root_only = false
 summary = "Python and uv, with ruff lint and pyrefly types"
 # The workspace reader of the tool: the [tasks] key of the library that reads
@@ -28,7 +28,7 @@ lineLength = 120
 # The gate lines of the bootstrap section of CLAUDE.md, one for each gate
 # task of the tool.
 [contributes.claude.claude_md.gates]
-"code:lint:50-pyrefly" = "pyrefly checks the types of the Python files, in a repository with a `pyproject.toml`."
+"code:check:50-pyrefly" = "pyrefly checks the types of the Python files, in a repository with a `pyproject.toml`."
 "code:lint:70-ruff" = "ruff lints the Python files, in a repository with a `pyproject.toml`."
 "code:lint:90-uv" = "each `uv.lock` must agree with its `pyproject.toml`."
 
@@ -105,9 +105,9 @@ value = ".config/pyrefly.toml"
 library = true
 source = "workspace_python.py"
 
-[tasks."code/lint/50-pyrefly.py"]
+[tasks."code/check/50-pyrefly.py"]
 requires_found = [ "pyproject.toml" ]
-source = "code-lint-pyrefly.py"
+source = "code-check-pyrefly.py"
 
 [tasks."code/lint/70-ruff.py"]
 requires_found = [ "pyproject.toml" ]
