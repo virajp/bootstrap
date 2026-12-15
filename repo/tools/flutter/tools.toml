@@ -16,6 +16,7 @@ extensions = [ "dart-code.dart-code", "dart-code.flutter" ]
 # The gate lines of the bootstrap section of CLAUDE.md, one for each gate
 # task of the tool.
 [contributes.claude.claude_md.gates]
+"code:check:20-dart" = "dart analyze examines the Dart files, and only an error fails the gate."
 "code:format:10-dart" = "dart format checks the layout of the Dart files."
 "code:lint:20-dart" = "dart analyze examines the Dart files, and each finding fails the gate, also an info."
 "code:lint:93-pub" = "flutter pub get --enforce-lockfile --dry-run fails when a pubspec.lock does not exactly match its pubspec.yaml."
@@ -43,6 +44,10 @@ startup_timeout = 60000
 [tasks."_scripts/workspace_flutter.py"]
 library = true
 source = "workspace_flutter.py"
+
+[tasks."code/check/20-dart.py"]
+requires_found = [ "pubspec.yaml" ]
+source = "code-check-dart.py"
 
 [tasks."code/format/10-dart.py"]
 requires_found = [ "pubspec.yaml" ]

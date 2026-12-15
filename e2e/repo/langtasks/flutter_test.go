@@ -246,3 +246,51 @@ func TestFlutterGates(t *testing.T) {
 			ok, fmt.Sprintf("exit %d\n%s\ncalls:\n%s", got, log, c.CallLines()))
 	})
 }
+
+// TestFlutterCheck: code:check:20-dart runs dart analyze in the run folder of
+// each file, and only an error fails it.
+func TestFlutterCheck(t *testing.T) {
+	files := []string{"app/pubspec.yaml", pubApp, "app/lib/main.dart", "void main() {}\n",
+		"app/lib/main.g.dart", "void g() {}\n", "packages/util/pubspec.yaml", "name: util\n",
+		"packages/util/lib/util.dart", "void util() {}\n", "other/x.dart", "void x() {}\n"}
+	const drop = "drop other/x.dart: outside each run folder"
+
+	t.Run("one run folder", func(t *testing.T) {
+		t.Parallel()
+		c := flutterConsumer(t, files...)
+		got, log := c.Run("code:check:20-dart", "usage_files=app/lib/main.dart app/lib/main.g.dart other/x.dart")
+		ok := got == 0 && c.CallLines() == "app: dart analyze --no-fatal-warnings ./lib/main.dart\n" &&
+			strings.Contains(log, "Checking the types with dart analyze ...") && !strings.Contains(log, drop)
+		harness.Check(t, "dart check: gives the files of the list to dart analyze --no-fatal-warnings", ok,
+			fmt.Sprintf("exit %d\n%s\ncalls:\n%s", got, log, c.CallLines()))
+	})
+
+	t.Run("two run folders with --all and --debug", func(t *testing.T) {
+		t.Parallel()
+		c := flutterConsumer(t, files...)
+		got, log := c.Run("code:check:20-dart", "usage_all=true", "usage_debug=true")
+		want := harness.Lines("app: dart analyze --no-fatal-warnings ./lib/main.dart",
+			"packages/util: dart analyze --no-fatal-warnings ./lib/util.dart")
+		ok := got == 0 && c.CallLines() == want && strings.Contains(log, drop)
+		harness.Check(t, "dart check: runs once in each run folder, and --debug prints a file outside each", ok,
+			fmt.Sprintf("exit %d\n%s\ncalls:\n%s", got, log, c.CallLines()))
+	})
+
+	t.Run("no file in a run folder", func(t *testing.T) {
+		t.Parallel()
+		c := flutterConsumer(t, files...)
+		got, log := c.Run("code:check:20-dart", "usage_files=other/x.dart")
+		harness.Check(t, "dart check: with no file in a run folder, prints nothing and exits 0",
+			got == 0 && log == "" && c.CallLines() == "", fmt.Sprintf("exit %d\n%s\ncalls:\n%s", got, log, c.CallLines()))
+	})
+
+	t.Run("a failed gate", func(t *testing.T) {
+		t.Parallel()
+		c := flutterConsumer(t, files...)
+		got, log := c.Run("code:check:20-dart", "usage_files=app/lib/main.dart", "FAKE_EXIT_DART=3")
+		ok := got != 0 && c.CallLines() == "app: dart analyze --no-fatal-warnings ./lib/main.dart\n" &&
+			strings.Contains(log, "[ERROR] dart analyze --no-fatal-warnings failed in app with exit code ")
+		harness.Check(t, "dart check: a failed dart analyze prints the error line and fails the gate", ok,
+			fmt.Sprintf("exit %d\n%s\ncalls:\n%s", got, log, c.CallLines()))
+	})
+}
