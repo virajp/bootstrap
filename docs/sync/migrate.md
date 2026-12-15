@@ -2389,9 +2389,6 @@ The changes:
   The default `true` also checks the test code. `code:lint` does not read it.
 - The pin `npm:typescript` of `node` is now in dev and ci.
 
-No real Android build tested `code:check:10-android`, only a fake `gradlew` did.
-If it does wrong work in a repository, tell the `bootstrap` owner.
-
 `setup:configs` lands its sync with `git:merge:<branch>`, which runs the hooks
 on every file. Thus the landing can stop on a type error that no gate found
 before: the task keeps the branch `ops/bootstrap-sync` checked out, with the

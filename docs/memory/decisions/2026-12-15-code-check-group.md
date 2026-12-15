@@ -56,6 +56,10 @@ have both available". The check of a lockfile stays in `code:lint`.
   Gradle plugin, and the Android gate those with it, only the modules of the
   changed files. Only the JVM and Android targets of a multiplatform module
   compile. Without the Android SDK, an Android build is skipped with a warning.
+  The plan left out the Android target of the plugin
+  `com.android.kotlin.multiplatform.library`. The user added it after the
+  landing, on 2026-12-15: the Android gate runs `compileAndroidMain`,
+  `compileAndroidHostTest` and `compileAndroidDeviceTest`.
 - **D12, own tasks.** The prompts of `docs/sync/` tell the agent to find each
   own task with the name of a shipped task before a sync, and to delete, move or
   rename it. The rule is for every task name. The consumers with an own
@@ -72,7 +76,10 @@ have both available". The check of a lockfile stays in `code:lint`.
   `swift build`). A failed build with the tests is never tried again without
   them.
 - **D17, Android is not tested.** The user said "Yes, ship untested". No real
-  Android build tested the gate, only a fake `gradlew` did.
+  Android build tested the gate, only a fake `gradlew` did. Real builds
+  tested the two Gradle gates after the landing, on 2026-12-15, with Gradle
+  9.5.1, the Android plugin 9.3.3 and Kotlin 2.3.20. Each gate passed correct
+  code and failed on a type error in the main code and in the test code.
 - **D18, two limits.** The user said "Accept both": a project that compiles only
   through an Xcode workspace fails, and its folder goes in
   `code_files.check.excludes`; without the Android SDK, the Kotlin gate finds an
