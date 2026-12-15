@@ -160,16 +160,13 @@ plugin has none and is skipped. A failure of `./gradlew` prints one error line
 with the command, the folder and the exit code, and the gate exits with that
 code.
 
-**CAUTION:** No real Android build tested `code:check:10-android`. Only the
-tests with a fake `gradlew` did. If it does wrong work in a repository, tell the
-`bootstrap` owner.
-
 `code:check:10-android` compiles under the header "Checking the types with
 Gradle ...". It takes the same files as the lint, and finds the modules in the
 same way:
 
 - A module is for this gate when it has an Android Gradle plugin
-  (`com.android.base`). `code:check:30-kotlin` of the [`kotlin`](kotlin.md) tool
+  (`com.android.base` or `com.android.kotlin.multiplatform.library`).
+  `code:check:30-kotlin` of the [`kotlin`](kotlin.md) tool
   compiles each other module, so no module compiles two times. A change of
   `gradle.properties` starts only the Kotlin gate.
 - It runs `./gradlew` one time in each run folder, with a temporary init script,
@@ -181,17 +178,18 @@ same way:
   release variants.
 - The init script skips `buildSrc/` and each included build: the gate runs none
   of their tasks itself.
-- It does not compile the Android target of the plugin
-  `com.android.kotlin.multiplatform.library`.
+- In a multiplatform module with the plugin
+  `com.android.kotlin.multiplatform.library`, it runs `compileAndroidMain`, and
+  also `compileAndroidHostTest` and `compileAndroidDeviceTest` when the module
+  has them. `check_tests = false` leaves out these two.
 - An Android module with none of these tasks gives one warning, and the gate
-  skips it. A multiplatform module whose `compileKotlinJvm` the Kotlin gate runs
-  gives no warning.
+  skips it.
 - Without an Android SDK (`ANDROID_HOME` with a `platforms/` folder), the gate
   prints its header and one warning for each run folder, and skips it. The lint
   prints nothing then.
 - The gate runs only in a build with an `AndroidManifest.xml`. For another
-  build, the Kotlin gate warns about each Android module, which neither gate
-  compiles.
+  build, the Kotlin gate warns about each module with an Android plugin:
+  no gate compiles its Android code.
 - When a changed file belongs to an Android build with no executable `gradlew`,
   the gate prints its header and the warning, and exits 0.
 - A failure of `./gradlew` prints one error line, and the gate exits with its

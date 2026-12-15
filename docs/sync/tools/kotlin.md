@@ -217,8 +217,8 @@ does not depend on a mise tool of the mise config:
   Android build only by that file: a build that applies an Android plugin with
   no manifest is not skipped, and Gradle can fail there. This is accepted.
 - In a build with no `AndroidManifest.xml`, `code:check:10-android` does not
-  run. The gate then gives one warning for each Android module that it skips,
-  because no gate compiles that module.
+  run. The gate then gives one warning for each module with an Android plugin,
+  because no gate compiles its Android code.
 - A failure of `./gradlew` prints one error line, and the gate exits with its
   code.
 

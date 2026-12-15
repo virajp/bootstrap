@@ -279,7 +279,8 @@ func TestAndroidCheck(t *testing.T) {
 			"jvm/lib/src/main/kotlin/J.kt", "ANDROID_HOME="+androidSDK(t))
 		gradleCheckRun(t, c, "android check: only the modules of the files are compiled, with their tests", got, 0, log,
 			[]string{header, "Compiling the Android modules in android ...", "env modules=app tests=true\n",
-				"Compiling the Android modules in app1 ...", "env modules=app,lib tests=true\n", "init script found"},
+				"Compiling the Android modules in app1 ...", "env modules=app,lib tests=true\n", "init script found",
+				"multiplatform plugin found", "multiplatform task found"},
 			[]string{"in jvm"}, harness.Lines(gradleCheckCall("android"), gradleCheckCall("app1")))
 	})
 
@@ -323,7 +324,7 @@ func TestAndroidCheck(t *testing.T) {
 		c := layout(t)
 		got, log := c.Run(task, app, "ANDROID_HOME="+androidSDK(t), "FAKE_NO_TASK=:app")
 		gradleCheckRun(t, c, "android check: a module with no compile task gives one warning", got, 0, log,
-			[]string{"[WARN] the module :app in app1 has no compileDebugSources task, so the gate skips it."}, nil,
+			[]string{"[WARN] the module :app in app1 has no compileDebugSources or compileAndroidMain task, so the gate skips it."}, nil,
 			harness.Lines(gradleCheckCall("app1")))
 	})
 

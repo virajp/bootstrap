@@ -46,8 +46,8 @@ GRADLE_NAMES = ("settings.gradle.kts", "settings.gradle")
 # no such task. A project with no build file only groups other projects, so it
 # is in the report only when a file selects it. code:check:10-android takes only
 # a build with an AndroidManifest.xml. For another build, the gate names a
-# second report file, which gets the path of each Android module that this gate
-# skips.
+# second report file, which gets the path of each module with an Android plugin:
+# this gate compiles no Android target.
 # Gradle also runs an init script for buildSrc/ and for each included build,
 # which have a parent: they are not the build of the gate.
 INIT_SCRIPT = """\
@@ -72,7 +72,9 @@ if (gradle.parent == null) gradle.projectsEvaluated { g ->
   def missing = []
   def skipped = []
   projects.each { p ->
-    def android = p.pluginManager.hasPlugin("com.android.base")
+    def android = ["com.android.base", "com.android.kotlin.multiplatform.library"].any {
+      p.pluginManager.hasPlugin(it)
+    }
     def multiplatform = p.pluginManager.hasPlugin("org.jetbrains.kotlin.multiplatform")
     if (android && !multiplatform) {
       skipped << p.path
@@ -82,8 +84,8 @@ if (gradle.parent == null) gradle.projectsEvaluated { g ->
     if (tests) wanted << (multiplatform ? "compileTestKotlinJvm" : "testClasses")
     def found = wanted.findAll { p.tasks.names.contains(it) }
     if (found) compile.addAll(found.collect { p.tasks.named(it) })
-    else if (android) skipped << p.path
-    else if (listed || p.buildFile.exists()) missing << p.path
+    if (android) skipped << p.path
+    else if (!found && (listed || p.buildFile.exists())) missing << p.path
   }
   new File(System.getenv("BOOTSTRAP_CHECK_REPORT")).setText(missing.collect { it + "\\n" }.join(""), "UTF-8")
   def androidReport = System.getenv("BOOTSTRAP_CHECK_ANDROID_REPORT")
@@ -238,7 +240,7 @@ def main():
         with open(android_report, encoding="utf-8") as lines:
           for module in lines.read().split("\n")[:-1]:
             helpers.print_warn(
-              f"git lists no AndroidManifest.xml in {where(root)}, so no gate compiles the Android module {module}."
+              f"git lists no AndroidManifest.xml in {where(root)}, so no gate compiles the Android code of {module}."
             )
         os.remove(android_report)
       if code != 0:

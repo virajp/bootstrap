@@ -38,15 +38,19 @@ GRADLE_NAMES = ("settings.gradle.kts", "settings.gradle")
 
 # The init script makes one task that compiles each listed module with the
 # Android Gradle plugin: the sources of each debug variant, and their unit tests
-# and device tests. code:check:30-kotlin compiles the other modules, and the JVM
-# target of a multiplatform module. The script finds the project whose canonical
-# projectDir is the canonical folder. A folder with no project, for example an
-# included build, selects every module: each project below the Gradle root, so
-# the pub plugins of a Flutter app, which are projects of its android/ build,
-# are not compiled. The report file gets the path of each Android module that
-# has no task in this gate and in code:check:30-kotlin. Gradle also runs an init
-# script for buildSrc/ and for each included build, which have a parent: they
-# are not the build of the gate.
+# and device tests. In a multiplatform module with the plugin
+# com.android.kotlin.multiplatform.library, which has no variants and does not
+# apply com.android.base, it compiles the Android target: compileAndroidMain,
+# compileAndroidHostTest and compileAndroidDeviceTest. code:check:30-kotlin
+# compiles the other modules, and the JVM target of a multiplatform module. The
+# script finds the project whose
+# canonical projectDir is the canonical folder. A folder with no project, for
+# example an included build, selects every module: each project below the Gradle
+# root, so the pub plugins of a Flutter app, which are projects of its android/
+# build, are not compiled. The report file gets the path of each Android module
+# that has no task in this gate. Gradle also runs an init script for buildSrc/
+# and for each included build, which have a parent: they are not the build of
+# the gate.
 INIT_SCRIPT = """\
 if (gradle.parent == null) gradle.projectsEvaluated { g ->
   def root = g.rootProject
@@ -64,15 +68,15 @@ if (gradle.parent == null) gradle.projectsEvaluated { g ->
   def compile = []
   def missing = []
   projects.each { p ->
-    if (!p.pluginManager.hasPlugin("com.android.base")) return
+    def plugins = ["com.android.base", "com.android.kotlin.multiplatform.library"]
+    if (!plugins.any { p.pluginManager.hasPlugin(it) }) return
     def names = p.tasks.names
     def found = names.findAll {
-      it ==~ /compile([A-Z]\\w*)?DebugSources/ ||
-        (tests && it ==~ /compile([A-Z]\\w*)?Debug(UnitTest|AndroidTest)Sources/)
+      it ==~ /compile([A-Z]\\w*)?DebugSources/ || it == "compileAndroidMain" ||
+        (tests && it ==~ /compile([A-Z]\\w*)?Debug(UnitTest|AndroidTest)Sources|compileAndroid(Host|Device)Test/)
     }
-    def multiplatform = p.pluginManager.hasPlugin("org.jetbrains.kotlin.multiplatform")
     if (found) compile.addAll(found.collect { p.tasks.named(it) })
-    else if (!(multiplatform && names.contains("compileKotlinJvm"))) missing << p.path
+    else missing << p.path
   }
   new File(System.getenv("BOOTSTRAP_CHECK_REPORT")).setText(missing.collect { it + "\\n" }.join(""), "UTF-8")
   root.tasks.register("bootstrapCheck") { t -> t.dependsOn(compile) }
@@ -221,7 +225,8 @@ def main():
         with open(report, encoding="utf-8") as lines:
           for module in lines.read().split("\n")[:-1]:
             helpers.print_warn(
-              f"the module {module} in {where(root)} has no compileDebugSources task, so the gate skips it."
+              f"the module {module} in {where(root)} has no compileDebugSources or compileAndroidMain task, so the gate"
+              " skips it."
             )
         os.remove(report)
       if code != 0:

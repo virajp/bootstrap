@@ -350,7 +350,9 @@ func gradleCheckFake(t *testing.T, c *Consumer, rel string) {
 	t.Helper()
 	script := strings.Replace(fakeScript("gradlew"), "exit \"${FAKE_EXIT_GRADLEW:-0}\"", harness.Lines(
 		`printf 'env modules=%s tests=%s\n' "$(printf '%s' "$BOOTSTRAP_CHECK_MODULES" | tr '\n' ',')" "$BOOTSTRAP_CHECK_TESTS"`,
-		`for a in "$@"; do case "$a" in *.gradle) grep -q bootstrapCheck "$a" && echo "init script found";; esac; done`,
+		`for a in "$@"; do case "$a" in *.gradle) grep -q bootstrapCheck "$a" && echo "init script found"`,
+		`  grep -q com.android.kotlin.multiplatform.library "$a" && echo "multiplatform plugin found"`,
+		`  grep -q compileAndroidMain "$a" && echo "multiplatform task found";; esac; done`,
 		`if [ -n "${FAKE_NO_TASK:-}" ]; then printf '%s\n' "$FAKE_NO_TASK" > "$BOOTSTRAP_CHECK_REPORT"; fi`,
 		`if [ -n "${FAKE_ANDROID:-}" ] && [ -n "${BOOTSTRAP_CHECK_ANDROID_REPORT:-}" ]; then`,
 		`  printf '%s\n' "$FAKE_ANDROID" > "$BOOTSTRAP_CHECK_ANDROID_REPORT"`,
@@ -501,7 +503,7 @@ func TestKotlinCheck(t *testing.T) {
 		got, log := c.Run(task, lib+" droid/app/src/main/kotlin/D.kt", "ANDROID_HOME="+androidSDK(t), "FAKE_ANDROID=:droid")
 		gradleCheckRun(t, c, "kotlin check: a skipped Android module gives one warning only in a build with no manifest",
 			got, 0, log,
-			[]string{"[WARN] git lists no AndroidManifest.xml in app, so no gate compiles the Android module :droid."},
+			[]string{"[WARN] git lists no AndroidManifest.xml in app, so no gate compiles the Android code of :droid."},
 			[]string{"AndroidManifest.xml in droid"}, harness.Lines(gradleCheckCall("app"), gradleCheckCall("droid")))
 	})
 
