@@ -69,6 +69,9 @@ repo = "local"
 [[contributes.pre-commit.repos.hooks]]
 description = "The repo's type checks, run over the files being committed."
 entry = "mise x -- mise run code:check"
+# mise reads a file name that starts with - as a flag: --help prints the help
+# and exits 0, and no gate runs. gate_files drops such a name too.
+exclude = "^-"
 id = "check"
 language = "system"
 name = "Type check (mise run code:check)"

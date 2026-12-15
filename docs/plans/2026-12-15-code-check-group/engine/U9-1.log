@@ -1,0 +1,36 @@
+# Security review: code-check-group
+
+Scope: the branch delta from 5b5023b3d5b19f453c5b0527eb5c4c8e8e9c9b87. The
+shipped files of `repo/tools/` were read in full diff. The test files (`cli/**/*_test.go`,
+`e2e/**`) are excluded by the rules of the engine and were not reviewed.
+
+Method: the analysis ran inline in one pass, by reading the code. The engine's
+identification sub-task was not started, and no command was run to reproduce a
+problem. No candidate reached the filter step, so no filter sub-task was needed.
+
+## Findings
+
+No HIGH or MEDIUM vulnerability found.
+
+## Examined, and not reported
+
+- Command injection: each subprocess call of the new gates uses an argument
+  list, with no shell. `code-check-dart.py` gives its paths through `xargs -0`,
+  each with a `./` prefix, so a file name cannot become a flag of the tool.
+- Gradle init scripts (`code-check-android.py`, `code-check-kotlin.py`): the
+  Groovy text is a constant. The module folders, the test switch and the report
+  path go in through environment variables and are read as data, so a folder
+  name is never evaluated as Groovy.
+- Temporary files: the init script and the report are in a `mkdtemp` folder, and
+  so is the `BOOTSTRAP_GATE_RAN` marker of `code:check`, `code:format` and
+  `code:lint`. Another local user cannot put a file or a symlink there first.
+- Code of the repository that a gate runs: `./gradlew`, `node_modules/.bin/tsc`,
+  Cargo build scripts and proc macros, and Swift package manifests now run from
+  `code:check` (`code:lint:75-clippy` for clippy), also from the pre-commit hook.
+  This needs control of the checked-out repository or of its installed
+  dependencies, which the developer already trusts and builds. It crosses no
+  privilege boundary.
+- Config parsing: `gate_files.py` uses `tomllib` and `code-check-tsc.py` uses
+  `json`. Neither deserializes code. The new group lists only filter the list of
+  files that a gate examines.
+- Secrets: the diff adds no credential and no log line that prints one.

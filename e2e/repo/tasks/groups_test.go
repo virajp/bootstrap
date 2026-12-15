@@ -297,5 +297,16 @@ code_files.check.excludes = [ "only-check" ]`,
 			groupCheck(c.T, "pre-commit --all-files", root, got, 0, log, []string{"probe check: new.txt same.txt"}, nil)
 			got, log = pc(harness.SetEnv(env, "PROBE_CODE=7"))
 			groupCheck(c.T, "pre-commit, a failed gate", root, got, 1, log, []string{"exit code: 7"}, nil)
+
+			// mise reads a file name such as --help as a flag, prints its help
+			// and exits 0, so the hook must not pass that name.
+			for _, name := range []string{"--help", "-h"} {
+				harness.WriteFile(c.T, filepath.Join(root, name), "x\n")
+				harness.Git(c.T, root, "add", "-A")
+				got, log = pc(harness.SetEnv(env, "PROBE_CODE=7"))
+				groupCheck(c.T, "pre-commit, a tracked file "+name, root, got, 1, log,
+					[]string{"probe check: new.txt", "exit code: 7"}, nil)
+				harness.Git(c.T, root, "rm", "--quiet", "--force", "--", name)
+			}
 		}})
 }

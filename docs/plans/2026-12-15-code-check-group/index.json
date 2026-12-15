@@ -90,7 +90,7 @@
       "waits": "",
       "status": "green",
       "started": "2026-12-15T12:07:34.624Z",
-      "ended": "2026-12-15T12:27:10.617Z",
+      "ended": "2026-12-15T13:23:12.448Z",
       "commit": "e635deb",
       "rounds": 2
     },
@@ -278,14 +278,14 @@
         "U8"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-15T12:48:55.540Z",
       "ended": "",
       "commit": "",
-      "rounds": 0,
+      "rounds": 1,
       "range": {
-        "from": "",
-        "to": ""
+        "from": "5b5023b3d5b19f453c5b0527eb5c4c8e8e9c9b87",
+        "to": "d6a6c3ae37a6d0647a8c3093b52515bd744ea020"
       }
     },
     {
@@ -364,8 +364,8 @@
     },
     {
       "id": "W3",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-15T12:48:55.470Z",
       "ended": ""
     },
     {
@@ -604,6 +604,16 @@
       "units": [
         "U7",
         "U8",
+        "U10"
+      ]
+    },
+    {
+      "id": "D19",
+      "decision": "Q1: Must the `swift build` command of code:check:60-swift refuse dependency versions that Package.resolved does not hold?",
+      "ruling": "User, 2026-12-15: Always lock. Add --force-resolved-versions to both commands (swift build --build-tests and swift build). The gate fails on an out-of-date lockfile and never changes it, as setup:deps:60-swift does. A package with dependencies must have a current Package.resolved.",
+      "rejected": "Add the flag only when git lists a Package.resolved in the run folder; keep plain swift build.",
+      "units": [
+        "U7",
         "U10"
       ]
     }
