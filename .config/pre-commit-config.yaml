@@ -112,3 +112,13 @@ repos:
         language: "system"
         pass_filenames: false
         always_run: true
+  - hooks:
+      - description: The repo's type checks, run over the files being committed.
+        entry: mise x -- mise run code:check
+        exclude: ^-
+        id: check
+        language: system
+        name: Type check (mise run code:check)
+        pass_filenames: true
+        require_serial: true
+    repo: local

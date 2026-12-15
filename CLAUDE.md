@@ -6,8 +6,9 @@
 **Tasks**
 
 - Run a task with `mise run <task>`, and list the tasks with `mise tasks`.
-- The aggregate tasks are `setup`, `code`, `code:format`, `code:lint`,
-  `code:sec`, `code:precommit`, `test`, `test:e2e` and `test:golden`.
+- The aggregate tasks are `setup`, `code`, `code:format`, `code:check`,
+  `code:lint`, `code:sec`, `code:precommit`, `test`, `test:e2e` and
+  `test:golden`.
 - A part of an aggregate has a number prefix for its run order, for example
   `code:lint:NN-<name>` or `setup:deps:NN-<name>`.
 - To add a tool, run `bootstrap add tool <tool>`. Do not run a bare
@@ -39,6 +40,11 @@
 
 **Gates**
 
+- `code:check:40-go`: go vet compiles each Go module and its tests.
+- `code:check:50-pyrefly`: pyrefly checks the types of the Python files, in a
+  repository with a `pyproject.toml`.
+- `code:check:80-tsc`: tsc --noEmit checks the types of each folder with a
+  tsconfig.json.
 - `code:format:05-dprint`: dprint checks the format of each file type that
   `dprint.jsonc` configures.
 - `code:lint:05-linter`: the house linter (`@virajp.dev/linter`) lints the
@@ -47,8 +53,6 @@
   or higher in the shell scripts.
 - `code:lint:40-go`: golangci-lint lints each Go module.
 - `code:lint:45-gomod`: each `go.mod` and `go.sum` must be tidy.
-- `code:lint:50-pyrefly`: pyrefly checks the types of the Python files, in a
-  repository with a `pyproject.toml`.
 - `code:lint:60-bootstrap`: bootstrap check validates the values in
   `.config/bootstrap/`.
 - `code:lint:70-ruff`: ruff lints the Python files, in a repository with a
