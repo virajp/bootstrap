@@ -44,9 +44,11 @@ GRADLE_NAMES = ("settings.gradle.kts", "settings.gradle")
 # project, for example an included build, selects every module: each project
 # below the Gradle root. The report file gets the path of each module that has
 # no such task. A project with no build file only groups other projects, so it
-# is in the report only when a file selects it. Gradle also runs an init script
-# for buildSrc/ and for each included build, which have a parent: they are not
-# the build of the gate.
+# is in the report only when a file selects it. code:check:10-android takes only
+# a build with an AndroidManifest.xml. For another build, the gate names a second
+# report file, which gets the path of each Android module that this gate skips.
+# Gradle also runs an init script for buildSrc/ and for each included build,
+# which have a parent: they are not the build of the gate.
 INIT_SCRIPT = """\
 if (gradle.parent == null) gradle.projectsEvaluated { g ->
   def root = g.rootProject
@@ -67,17 +69,24 @@ if (gradle.parent == null) gradle.projectsEvaluated { g ->
   }
   def compile = []
   def missing = []
+  def skipped = []
   projects.each { p ->
     def android = p.pluginManager.hasPlugin("com.android.base")
     def multiplatform = p.pluginManager.hasPlugin("org.jetbrains.kotlin.multiplatform")
-    if (android && !multiplatform) return
+    if (android && !multiplatform) {
+      skipped << p.path
+      return
+    }
     def wanted = multiplatform ? ["compileKotlinJvm"] : ["classes"]
     if (tests) wanted << (multiplatform ? "compileTestKotlinJvm" : "testClasses")
     def found = wanted.findAll { p.tasks.names.contains(it) }
     if (found) compile.addAll(found.collect { p.tasks.named(it) })
-    else if (!android && (listed || p.buildFile.exists())) missing << p.path
+    else if (android) skipped << p.path
+    else if (listed || p.buildFile.exists()) missing << p.path
   }
   new File(System.getenv("BOOTSTRAP_CHECK_REPORT")).setText(missing.collect { it + "\\n" }.join(""), "UTF-8")
+  def androidReport = System.getenv("BOOTSTRAP_CHECK_ANDROID_REPORT")
+  if (androidReport) new File(androidReport).setText(skipped.collect { it + "\\n" }.join(""), "UTF-8")
   root.tasks.register("bootstrapCheck") { t -> t.dependsOn(compile) }
 }
 """
@@ -177,13 +186,16 @@ def main():
     with open(init_script, "w", encoding="utf-8") as out:
       out.write(INIT_SCRIPT)
     report = f"{tmp_dir}/no-task"
+    android_report = f"{tmp_dir}/no-manifest"
     tests = "true" if helpers.tool_value("kotlin", "check_tests", True) else "false"
-    android = [] if has_sdk() else manifests()
+    sdk = has_sdk()
+    android = manifests()
 
     for root in sorted(modules):
       helpers.print_subheader(f"Compiling the Kotlin modules in {where(root)} ...")
+      has_manifest = any(root == "." or name.startswith(f"{root}/") for name in android)
       # Gradle cannot configure an Android build without the SDK.
-      if any(root == "." or name.startswith(f"{root}/") for name in android):
+      if has_manifest and not sdk:
         helpers.print_warn(
           f"ANDROID_HOME names no Android SDK with a platforms folder, so the gate skips the Android build in"
           f" {where(root)}."
@@ -197,6 +209,7 @@ def main():
         BOOTSTRAP_CHECK_MODULES="" if "/" in found else "\n".join(sorted(found)),
         BOOTSTRAP_CHECK_TESTS=tests,
         BOOTSTRAP_CHECK_REPORT=report,
+        BOOTSTRAP_CHECK_ANDROID_REPORT="" if has_manifest else android_report,
       )
       # The init script reads each project, and writes the report when Gradle
       # configures the build, so the two flags turn off the features that skip
@@ -220,6 +233,13 @@ def main():
               f"the module {module} in {where(root)} has no classes or compileKotlinJvm task, so the gate skips it."
             )
         os.remove(report)
+      if os.path.isfile(android_report):
+        with open(android_report, encoding="utf-8") as lines:
+          for module in lines.read().split("\n")[:-1]:
+            helpers.print_warn(
+              f"git lists no AndroidManifest.xml in {where(root)}, so no gate compiles the Android module {module}."
+            )
+        os.remove(android_report)
       if code != 0:
         sys.exit(code)
   finally:

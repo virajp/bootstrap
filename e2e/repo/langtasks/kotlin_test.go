@@ -344,13 +344,17 @@ func TestKotlinGates(t *testing.T) {
 // gradleCheckFake writes a fake gradlew at <rel> that also prints the
 // environment of a compile gate, as one line "env modules=<a,b> tests=<...>",
 // examines its init script, and writes FAKE_NO_TASK to the report file of the
-// gate.
+// gate and FAKE_ANDROID to its report file of the Android modules, when the gate
+// names one.
 func gradleCheckFake(t *testing.T, c *Consumer, rel string) {
 	t.Helper()
 	script := strings.Replace(fakeScript("gradlew"), "exit \"${FAKE_EXIT_GRADLEW:-0}\"", harness.Lines(
 		`printf 'env modules=%s tests=%s\n' "$(printf '%s' "$BOOTSTRAP_CHECK_MODULES" | tr '\n' ',')" "$BOOTSTRAP_CHECK_TESTS"`,
 		`for a in "$@"; do case "$a" in *.gradle) grep -q bootstrapCheck "$a" && echo "init script found";; esac; done`,
 		`if [ -n "${FAKE_NO_TASK:-}" ]; then printf '%s\n' "$FAKE_NO_TASK" > "$BOOTSTRAP_CHECK_REPORT"; fi`,
+		`if [ -n "${FAKE_ANDROID:-}" ] && [ -n "${BOOTSTRAP_CHECK_ANDROID_REPORT:-}" ]; then`,
+		`  printf '%s\n' "$FAKE_ANDROID" > "$BOOTSTRAP_CHECK_ANDROID_REPORT"`,
+		`fi`,
 		`exit "${FAKE_EXIT_GRADLEW:-0}"`), 1)
 	path := filepath.Join(c.Root, filepath.FromSlash(rel))
 	harness.WriteFile(t, path, script)
@@ -489,6 +493,16 @@ func TestKotlinCheck(t *testing.T) {
 		gradleCheckRun(t, c, "kotlin check: a module with no compile task gives one warning", got, 0, log,
 			[]string{"[WARN] the module :lib in app has no classes or compileKotlinJvm task, so the gate skips it."}, nil,
 			harness.Lines(gradleCheckCall("app")))
+	})
+
+	t.Run("an Android module with no manifest", func(t *testing.T) {
+		t.Parallel()
+		c := layout(t)
+		got, log := c.Run(task, lib+" droid/app/src/main/kotlin/D.kt", "ANDROID_HOME="+androidSDK(t), "FAKE_ANDROID=:droid")
+		gradleCheckRun(t, c, "kotlin check: a skipped Android module gives one warning only in a build with no manifest",
+			got, 0, log,
+			[]string{"[WARN] git lists no AndroidManifest.xml in app, so no gate compiles the Android module :droid."},
+			[]string{"AndroidManifest.xml in droid"}, harness.Lines(gradleCheckCall("app"), gradleCheckCall("droid")))
 	})
 
 	t.Run("outside only", func(t *testing.T) {
