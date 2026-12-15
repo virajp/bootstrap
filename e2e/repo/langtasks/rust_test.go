@@ -245,3 +245,149 @@ func TestRustLintCargo(t *testing.T) {
 		})
 	}
 }
+
+// rustGateFiles is a repository with the crate a, the workspace ws with the
+// member m, and a Rust file outside each run folder.
+var rustGateFiles = []string{"a/Cargo.toml", rustCrate, "a/Cargo.lock", "version = 4\n", "a/src/lib.rs", "\n",
+	"ws/Cargo.toml", "[workspace]\nmembers = [\"m\"]\n", "ws/m/Cargo.toml", rustCrate, "ws/m/src/lib.rs", "\n",
+	"other/x.rs", "\n", "a/readme.md", "x\n"}
+
+// rustGateCase is a case of a gate that compiles each workspace.
+type rustGateCase struct {
+	name  string
+	files []string // files beside rustGateFiles
+	env   []string
+	code  int
+	calls string
+	has   []string // text that the output holds
+	hasnt []string // text that the output does not hold
+}
+
+// runRustGate runs each case of <cases> with the gate <task>. A case with no
+// call and the code 0 expects no output.
+func runRustGate(t *testing.T, task string, cases []rustGateCase) {
+	t.Helper()
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			c := NewConsumer(t, []string{"rust"}, append(append([]string{}, rustGateFiles...), tc.files...)...)
+			c.Fake("cargo")
+			got, log := c.Run(task, tc.env...)
+			calls := ""
+			if _, err := os.Stat(c.Log); err == nil {
+				calls = c.CallLines()
+			}
+			ok := got == tc.code && calls == tc.calls
+			for _, text := range tc.has {
+				ok = ok && strings.Contains(log, text)
+			}
+			for _, text := range tc.hasnt {
+				ok = ok && !strings.Contains(log, text)
+			}
+			if tc.calls == "" && tc.code == 0 {
+				ok = ok && log == ""
+			}
+			harness.Check(t, task+": "+tc.name, ok,
+				fmt.Sprintf("exit %d, want %d\ncalls:\n%s\nwant:\n%s\noutput:\n%s", got, tc.code, calls, tc.calls, log))
+		})
+	}
+}
+
+// rustNoTests is the value check_tests = false of the rust tool.
+var rustNoTests = []string{".config/bootstrap/tools.toml", "[tools.rust]\ncheck_tests = false\n"}
+
+// TestRustCheck: code:check:70-cargo runs `cargo check` one time in each run
+// folder that holds a file of its list; check_tests = false leaves out
+// --all-targets.
+func TestRustCheck(t *testing.T) {
+	t.Parallel()
+	const check = "cargo check --workspace --all-targets --locked"
+	runRustGate(t, "code:check:70-cargo", []rustGateCase{
+		{
+			name:  "--all runs one time in each run folder",
+			env:   []string{"usage_all=true"},
+			calls: harness.Lines("a: "+check, "ws: "+check),
+			has:   []string{"Checking the types with cargo ...", "in a ...", "in ws ..."},
+		},
+		{
+			name:  "a Rust file of a workspace member selects the workspace root",
+			env:   []string{"usage_files=ws/m/src/lib.rs ws/m/Cargo.toml"},
+			calls: harness.Lines("ws: " + check),
+		},
+		{
+			name:  "check_tests = false leaves out --all-targets",
+			files: rustNoTests,
+			env:   []string{"usage_files=a/src/lib.rs"},
+			calls: harness.Lines("a: cargo check --workspace --locked"),
+		},
+		{
+			name:  "--debug prints one stderr line for each file outside each run folder",
+			env:   []string{"usage_debug=true", "usage_files=a/Cargo.lock other/x.rs"},
+			calls: harness.Lines("a: " + check),
+			has:   []string{"drop other/x.rs: outside each run folder\n"},
+			hasnt: []string{"drop a/Cargo.lock"},
+		},
+		{
+			name: "no file in a run folder: the gate prints nothing",
+			env:  []string{"usage_files=other/x.rs a/readme.md"},
+		},
+		{
+			name:  "a failed check stops the gate with its code",
+			env:   []string{"usage_all=true", "FAKE_EXIT_CARGO=101"},
+			code:  101,
+			calls: harness.Lines("a: " + check),
+			has:   []string{check + " failed in a with exit code 101."},
+		},
+	})
+}
+
+// TestRustClippy: code:lint:75-clippy runs `cargo clippy` one time in each
+// run folder that holds a file of its list, with --fix also the fixes, and
+// does not read check_tests.
+func TestRustClippy(t *testing.T) {
+	t.Parallel()
+	const clippy = "cargo clippy --workspace --all-targets --locked -- -D warnings"
+	runRustGate(t, "code:lint:75-clippy", []rustGateCase{
+		{
+			name:  "--all runs one time in each run folder",
+			env:   []string{"usage_all=true"},
+			calls: harness.Lines("a: "+clippy, "ws: "+clippy),
+			has:   []string{"Linting with clippy ...", "in a ...", "in ws ..."},
+		},
+		{
+			name:  "a Rust file of a workspace member selects the workspace root",
+			env:   []string{"usage_files=ws/m/src/lib.rs ws/m/Cargo.toml"},
+			calls: harness.Lines("ws: " + clippy),
+		},
+		{
+			name:  "check_tests = false changes nothing",
+			files: rustNoTests,
+			env:   []string{"usage_files=a/src/lib.rs"},
+			calls: harness.Lines("a: " + clippy),
+		},
+		{
+			name: "--fix fixes the files, also with uncommitted changes",
+			env:  []string{"usage_fix=true", "usage_files=a/src/lib.rs"},
+			calls: harness.Lines("a: cargo clippy --fix --allow-dirty --allow-staged --workspace --all-targets --locked" +
+				" -- -D warnings"),
+		},
+		{
+			name:  "--debug prints one stderr line for each file outside each run folder",
+			env:   []string{"usage_debug=true", "usage_files=a/Cargo.lock other/x.rs"},
+			calls: harness.Lines("a: " + clippy),
+			has:   []string{"drop other/x.rs: outside each run folder\n"},
+			hasnt: []string{"drop a/Cargo.lock"},
+		},
+		{
+			name: "no file in a run folder: the gate prints nothing",
+			env:  []string{"usage_files=other/x.rs a/readme.md"},
+		},
+		{
+			name:  "a failed gate stops with its code",
+			env:   []string{"usage_all=true", "FAKE_EXIT_CARGO=101"},
+			code:  101,
+			calls: harness.Lines("a: " + clippy),
+			has:   []string{clippy + " failed in a with exit code 101."},
+		},
+	})
+}
