@@ -216,11 +216,11 @@
         "U5"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-15T05:08:02.238Z",
+      "ended": "2026-12-15T05:50:32.372Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     }
   ],
   "waves": [
@@ -250,9 +250,9 @@
     },
     {
       "id": "W5",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-15T05:08:02.161Z",
+      "ended": "2026-12-15T05:50:49.881Z"
     }
   ],
   "shared_files": [],
@@ -514,6 +514,13 @@
       "unit": "U2",
       "stage": "",
       "text": "D19 (5) assumed the scripts never examine a folder whose name holds a line break; review row U4 round 1 showed a split name such as x\\n.. let the scripts read outside the root · fixed: the scripts read folders, declared and their own file lists NUL-separated (security finding, always fixed)",
+      "state": "closed"
+    },
+    {
+      "id": "G2",
+      "unit": "U6",
+      "stage": "",
+      "text": "K1 check line puts the global --clone before the command, which the engine refuses (--clone is not a command, exit 2) · settled: K1 runs as bootstrap-dc detect --clone \"$PWD\" --json and bootstrap-dc check --clone \"$PWD\"; citation corrected in the run, the pass test unchanged",
       "state": "closed"
     }
   ],
