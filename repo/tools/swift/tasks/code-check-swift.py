@@ -139,7 +139,8 @@ for folder in sorted(selected):
       "CODE_SIGNING_ALLOWED=NO",
     ]
   else:
-    command = ["swift", "build", *(["--build-tests"] if tests else [])]
+    # Package.resolved decides the versions; a build never changes them.
+    command = ["swift", "build", *(["--build-tests"] if tests else []), "--force-resolved-versions"]
     label = " ".join(command)
   code = helpers.run_tool(*command, cwd=os.path.join(root, folder), label=label, mise=False)
   if code != 0:

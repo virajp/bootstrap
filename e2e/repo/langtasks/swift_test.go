@@ -373,13 +373,13 @@ func TestSwiftCheck(t *testing.T) {
 		{name: "a package and an Xcode project, each with its tests", files: join(pkg, app),
 			log: []string{header, "in app ...", "in pkg ..."},
 			calls: []string{swiftVersion, xcodeVersion, build("app", "build-for-testing", "App", "iOS Simulator"),
-				"pkg: swift build --build-tests"}},
+				"pkg: swift build --build-tests --force-resolved-versions"}},
 		{name: "a package alone needs no xcodebuild", files: pkg, env: []string{"XCODE_VERSION=1.0"},
 			log:   []string{header, "in pkg ..."},
-			calls: []string{swiftVersion, "pkg: swift build --build-tests"}},
+			calls: []string{swiftVersion, "pkg: swift build --build-tests --force-resolved-versions"}},
 		{name: "only the run folder of a given file", files: join(pkg, app),
 			env: []string{"usage_all=", "usage_files=pkg/Sources/A.swift"}, log: []string{header, "in pkg ..."},
-			calls: []string{swiftVersion, "pkg: swift build --build-tests"}},
+			calls: []string{swiftVersion, "pkg: swift build --build-tests --force-resolved-versions"}},
 		{name: "a package and an Xcode project in one folder: xcodebuild only",
 			files: []string{"Package.swift", "// root\n", "App.xcodeproj/project.pbxproj", "x\n"},
 			log:   []string{header, "in the root ..."},
@@ -387,7 +387,7 @@ func TestSwiftCheck(t *testing.T) {
 		{name: "check_tests = false leaves the tests out", files: join(pkg, app, noTests),
 			log: []string{header, "in app ...", "in pkg ..."},
 			calls: []string{swiftVersion, xcodeVersion, build("app", "build", "App", "iOS Simulator"),
-				"pkg: swift build"}},
+				"pkg: swift build --force-resolved-versions"}},
 		{name: "XCODE_SCHEME and a right XCODE_VERSION", files: app,
 			env: []string{"XCODE_SCHEME=Other", "XCODE_VERSION=26.0"}, log: []string{header, "in app ..."},
 			calls: []string{swiftVersion, xcodeVersion, build("app", "build-for-testing", "Other", "iOS Simulator")}},
@@ -423,7 +423,7 @@ func TestSwiftCheck(t *testing.T) {
 			files: join(pkg, []string{"other/B.swift", "let b = 1\n"}),
 			env:   []string{"usage_all=", "usage_debug=true", "usage_files=other/B.swift pkg/Sources/A.swift"},
 			log:   []string{"drop other/B.swift: outside each run folder", header, "in pkg ..."},
-			calls: []string{swiftVersion, "pkg: swift build --build-tests"}},
+			calls: []string{swiftVersion, "pkg: swift build --build-tests --force-resolved-versions"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -450,9 +450,11 @@ func TestSwiftCheck(t *testing.T) {
 		calls                        []string
 	}{
 		{name: "a failed swift build with the tests", fake: "swift", part: "build", dir: "pkg", files: pkg, hint: true,
-			label: "swift build --build-tests", calls: []string{swiftVersion, "pkg: swift build --build-tests"}},
+			label: "swift build --build-tests --force-resolved-versions",
+			calls: []string{swiftVersion, "pkg: swift build --build-tests --force-resolved-versions"}},
 		{name: "a failed swift build without the tests", fake: "swift", part: "build", dir: "pkg",
-			files: join(pkg, noTests), label: "swift build", calls: []string{swiftVersion, "pkg: swift build"}},
+			files: join(pkg, noTests), label: "swift build --force-resolved-versions",
+			calls: []string{swiftVersion, "pkg: swift build --force-resolved-versions"}},
 		{name: "a failed build-for-testing, with no second build", fake: "xcodebuild", part: "build-for-testing",
 			dir: "app", files: app, hint: true, label: "xcodebuild build-for-testing",
 			calls: []string{swiftVersion, xcodeVersion, build("app", "build-for-testing", "App", "iOS Simulator")}},
