@@ -1,14 +1,20 @@
-# The Kotlin language server (dev only), and the ktlint and detekt gates.
+# The Kotlin language server (dev only), the ktlint and detekt gates, and the
+# compile gate.
 category = "languages"
 default_envs = [ "dev" ]
 depends = [ "java" ]
-description = "The Kotlin language server (dev only), and the ktlint and detekt gates. It needs the java tool."
+description = "The Kotlin language server (dev only), the ktlint and detekt gates, and the compile gate. It needs the java tool."
 root_only = false
 summary = "Kotlin, with the ktlint and detekt gates"
+
+# check_tests: whether code:check:30-kotlin also compiles the test code.
+[defaults]
+check_tests = true
 
 # The gate lines of the bootstrap section of CLAUDE.md, one for each gate
 # task of the tool.
 [contributes.claude.claude_md.gates]
+"code:check:30-kotlin" = "Gradle compiles the Kotlin modules of the changed files and their tests."
 "code:format:30-ktlint" = "ktlint checks the layout of the Kotlin files; its seed is `.config/ktlint.editorconfig`: fix the code, not the seed."
 "code:lint:30-detekt" = "detekt finds the code smells and the possible bugs in the Kotlin files; its seed is `.config/detekt.yml`: fix the code, not the seed."
 
@@ -75,6 +81,10 @@ when = "claude.skills"
 # The task files of the tool, below tasks/. The key is the path below
 # .config/mise/tasks/. The sync writes each task only when requires_found finds
 # a Gradle settings file, the manifest of a Gradle build.
+[tasks."code/check/30-kotlin.py"]
+requires_found = [ "settings.gradle.kts", "settings.gradle" ]
+source = "code-check-kotlin.py"
+
 [tasks."code/format/30-ktlint.py"]
 requires_found = [ "settings.gradle.kts", "settings.gradle" ]
 source = "code-format-ktlint.py"

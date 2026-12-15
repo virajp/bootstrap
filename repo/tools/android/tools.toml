@@ -6,9 +6,14 @@ description = "The Android SDK command-line tools. It needs the java and kotlin 
 root_only = false
 summary = "The Android SDK command-line tools"
 
+# check_tests: whether code:check:10-android also compiles the test code.
+[defaults]
+check_tests = true
+
 # The gate lines of the bootstrap section of CLAUDE.md, one for each gate
 # task of the tool.
 [contributes.claude.claude_md.gates]
+"code:check:10-android" = "Gradle compiles the Android modules of the changed files and their tests."
 "code:lint:10-android" = "Android lint examines the Gradle modules of the changed files."
 
 # The dependency line of the bootstrap section of CLAUDE.md.
@@ -22,6 +27,10 @@ version = "23"
 
 # The task files of the tool, below tasks/. The key is the path below
 # .config/mise/tasks/. Each task needs a Gradle settings file (requires_found).
+[tasks."code/check/10-android.py"]
+requires_found = [ "settings.gradle.kts", "settings.gradle" ]
+source = "code-check-android.py"
+
 [tasks."code/lint/10-android.py"]
 requires_found = [ "settings.gradle.kts", "settings.gradle" ]
 source = "code-lint-android.py"
