@@ -256,7 +256,7 @@
       "status": "green",
       "started": "2026-12-15T12:28:34.342Z",
       "ended": "2026-12-15T13:35:44.404Z",
-      "commit": "aa470df",
+      "commit": "34a4b76",
       "rounds": 4
     },
     {
@@ -364,9 +364,9 @@
     },
     {
       "id": "W3",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-15T12:48:55.470Z",
-      "ended": ""
+      "ended": "2026-12-15T13:37:13.439Z"
     },
     {
       "id": "W4",
@@ -620,28 +620,28 @@
   ],
   "stages": {
     "renders": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers: a change plan with no blueprint slice",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-15T13:37:12.989Z"
     },
     "acceptance": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers: a change plan with no blueprint slice",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-15T13:37:13.100Z"
     },
     "ux": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers: a change plan with no blueprint slice",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-15T13:37:13.211Z"
     },
     "reconcile": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers and no code unit: nothing to stamp or persist",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-15T13:37:13.328Z"
     }
   },
   "gaps": [],
