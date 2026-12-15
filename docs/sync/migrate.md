@@ -71,6 +71,7 @@ into `.config/bootstrap/`.
 | A script, a skill or an agent that runs `git:worktree:create` for a branch that exists only on `origin`                                          | M71, after the sync.                                                                                                                                       |
 | A Mac with `email_github`, `email_gitlab` or `signing_key` in `[tools.git]` of `macos.toml`, or `CHROME_EXECUTABLE` in `[overrides.mise.env]`    | M72, before the next Mac sync.                                                                                                                             |
 | `audit` in `[tools.node]` or `[tools.go]`, a language tool with project folders, or a script that reads the output of `setup` or a language task | M73, before the next sync.                                                                                                                                 |
+| A `projects` list in `[tools.<tool>]` of `.config/bootstrap/tools.toml`                                                                          | M74, after the update of the engine.                                                                                                                       |
 
 **WARNING:** Do not delete a file before you move its repository-owned
 content. The sync never restores repository content.
@@ -2298,3 +2299,48 @@ Do these steps in each repository:
    or passes a verbose flag through `--debug`, change it for the new headers
    and lines.
 7. Commit the changed files.
+
+## M74: `detect` takes the projects from the detect scripts
+
+`bootstrap detect` and `bootstrap check` now run the detect script of each tool
+one time, in the root, with the candidate folders of the repository. Each
+script reports the folders that are projects of its tool. The engine walks no
+folder. See [`cli.md`](../design/cli.md#the-projects-of-detect) and
+[`tools.md`](../design/tools.md#the-detect-script).
+
+The changes:
+
+- `detect` proposes the root as a project beside the other projects, when a
+  script reports the root. Before, it proposed the root only when it found no
+  other project. When a project in another folder has the name of the root,
+  the root gets the name `root`.
+- `detect` proposes a project in a folder of another project, for example a
+  `package.json` in `api/web/` when `api/` is a Go project. A member of a
+  workspace whose root is a project is still not a project of its own.
+- `check` warns about a project folder that a detect script reports and that
+  no declared project of the tool covers. It also gives the link warning of
+  before for each project that a script no longer reports. Both are warnings:
+  the exit code stays 0.
+- A tool with no project concept (`apko`, `melange`, `docker`, `cloudflare`,
+  `firebase`, `gcloud`, `pulumi`, `doppler`, `fnox`, `github`, `gitlab`,
+  `claude`) reports no project. Before, `detect` ran each script in each
+  project folder, so such a tool could get a link. `check` now gives the link
+  warning for each such link.
+
+Do these steps in each repository with a `projects` list in
+`.config/bootstrap/tools.toml`:
+
+1. Update the engine and run `mise run setup:configs`.
+2. For each tool with no project concept that has a `projects` list, run
+   `bootstrap config unset tools.<tool>.projects`. Such a tool is a root tool.
+3. Run `bootstrap check`. If it warns about each link of each tool, the clone
+   can be older than the engine: run `bootstrap sync`, which fetches the clone,
+   then run `bootstrap check` again.
+4. Run `bootstrap detect`. Show the user the proposed projects and links, and
+   then run `bootstrap detect --add`. Remove a proposed folder that is not a
+   project of the repository, for example a sample.
+5. If `detect` warns that the root is not proposed because its names are in
+   use, run `bootstrap config set repo.projects.<name>.folder .` with a free
+   name.
+6. Run `bootstrap check` again: it must give no project warning. Then commit
+   the changed files.

@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -26,21 +27,9 @@ type Project struct {
 // Root is the folder of the root project.
 const Root = "."
 
-// MaxDepth is the depth of the folder walk of detect: 4 folders below the
-// root, as the test of requires_found.
-const MaxDepth = 4
-
-// The categories of the tools whose detect script finds a project folder
-// (Languages), and whose match at the root links to the root project
-// (Languages and PackageManagers).
-const (
-	Languages       = "languages"
-	PackageManagers = "package-managers"
-)
-
-// RootLinks tells if a tool of the category <cat> links to the root project
-// by its match at the root.
-func RootLinks(cat string) bool { return cat == Languages || cat == PackageManagers }
+// RootName is the name of the root project when its own name is the name of
+// a project in another folder.
+const RootName = "root"
 
 // NameRule is the rule of a project name: lowercase kebab case.
 var NameRule = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
@@ -123,9 +112,26 @@ func Links(raw *source.Obj, tool string) []string {
 	return out
 }
 
+// Declared gives the folders of the declared projects of <tool>: each name
+// of its projects list in the values <raw> that a [projects.<name>] table
+// of <raw> maps to a folder, each once, in the order of the list. It is
+// never nil.
+func Declared(raw *source.Obj, tool string) []string {
+	folderOf := map[string]string{}
+	for _, p := range Listed(raw) {
+		folderOf[p.Name] = p.Folder
+	}
+	out := []string{}
+	for _, n := range Links(raw, tool) {
+		if f, ok := folderOf[n]; ok && !slices.Contains(out, f) {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
 // Inside tells if the folder <f> is <parent> or below it. Each folder is
-// below the root, but the root holds no other project: it is a project only
-// when no other one is found.
+// below the root, but the root holds no other project.
 func Inside(f, parent string) bool {
 	if parent == Root {
 		return false
@@ -133,25 +139,30 @@ func Inside(f, parent string) bool {
 	return f == parent || strings.HasPrefix(f, parent+"/")
 }
 
-// Depth gives the number of segments of the folder <f>; the root is 0.
-func Depth(f string) int {
-	if f == Root || f == "" {
-		return 0
+// Refused gives why the projects list <reported> that a detect script prints
+// with the result <result> breaks the contract, and "" when it does not. A
+// script that reports a project gives match or mismatch; a root_only tool
+// reports none; each folder is clean, relative to the root, and one of the
+// candidate folders <folders> of the run.
+func Refused(result string, reported []string, rootOnly bool, folders map[string]bool) string {
+	if len(reported) == 0 {
+		return ""
 	}
-	return strings.Count(f, "/") + 1
-}
-
-// InFolder tells if a match counts in the folder where its script ran: one
-// of its evidence paths sits in that folder itself, so the path has no /.
-// A script that searches below its folder matches in each parent folder too.
-func InFolder(evidence []string) bool {
-	for _, e := range evidence {
-		e = strings.TrimSuffix(strings.TrimPrefix(e, "./"), "/")
-		if e != "" && !strings.Contains(e, "/") {
-			return true
+	if result == "none" {
+		return "printed the result none with the projects " + strings.Join(reported, ", ") + " - a script that reports a project gives match or mismatch"
+	}
+	if rootOnly {
+		return "printed the projects " + strings.Join(reported, ", ") + ", but its tool is root_only - a root_only tool reports no project"
+	}
+	for _, f := range reported {
+		if c, ok := CleanFolder(f); !ok || c != f {
+			return "printed the project folder '" + f + "', which is not a clean folder relative to the root"
+		}
+		if !folders[f] {
+			return "printed the project folder '" + f + "', which is not one of the folders of its input"
 		}
 	}
-	return false
+	return ""
 }
 
 // skipped are the folders that the walk never enters. A .config folder holds

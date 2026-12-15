@@ -17,7 +17,9 @@ pnpm, the package manager of a repository that selects it. A repository with a
   does not want to move to aube.
 - The user selects pnpm as the package manager of the repository.
 
-`bootstrap detect` runs the detect script of the tool (see "Scripts").
+`bootstrap detect` runs the detect script of the tool one time, in the root
+(see "Scripts"). It reports each candidate folder with a `pnpm-workspace.yaml`
+as a project of the tool.
 
 ## What the tool ships
 
@@ -77,10 +79,10 @@ The gate checks the lockfile with `pnpm install --frozen-lockfile
 The sync and the CLI run the scripts of the tool from the clone, and never
 copy them.
 
-| Script                 | Kind    | Use                                                                                                                                                                                                      |
-| ---------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scripts/detect`       | detect  | `match` with a `pnpm-workspace.yaml`. `mismatch` with an `aube-workspace.yaml`, because then aube is the package manager. Else `none`.                                                                   |
-| `scripts/migrate-aube` | migrate | For `bootstrap replace tool aube pnpm`. It renames `aube-workspace.yaml` to `pnpm-workspace.yaml`, and writes a new `pnpm-lock.yaml` in place of `aube-lock.yaml`. Examine the diff of the new lockfile. |
+| Script                 | Kind    | Use                                                                                                                                                                                                                  |
+| ---------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/detect`       | detect  | `match` with a `pnpm-workspace.yaml` in a candidate folder; its `projects` are those folders. `mismatch` with an `aube-workspace.yaml` in a candidate folder, because then aube is the package manager. Else `none`. |
+| `scripts/migrate-aube` | migrate | For `bootstrap replace tool aube pnpm`. It renames `aube-workspace.yaml` to `pnpm-workspace.yaml`, and writes a new `pnpm-lock.yaml` in place of `aube-lock.yaml`. Examine the diff of the new lockfile.             |
 
 `bootstrap replace tool <old> <new>` works only between two tools with the same
 parent, and only in a work tree without changes that are not committed.

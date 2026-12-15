@@ -16,7 +16,9 @@ aube, the package manager of a repository that selects it. A repository with a
 - The repository has `aube-lock.yaml` or `aube-workspace.yaml`.
 - The user selects aube as the package manager of the repository.
 
-`bootstrap detect` runs the detect script of the tool (see "Scripts").
+`bootstrap detect` runs the detect script of the tool one time, in the root
+(see "Scripts"). It reports each candidate folder with an `aube-workspace.yaml`
+as a project of the tool.
 
 ## What the tool ships
 
@@ -68,7 +70,7 @@ copy them.
 
 | Script                 | Kind    | Use                                                                                                                                                                      |
 | ---------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `scripts/detect`       | detect  | `match` with an `aube-workspace.yaml`, else `none`.                                                                                                                      |
+| `scripts/detect`       | detect  | `match` with an `aube-workspace.yaml` in a candidate folder, else `none`. Its `projects` are those folders.                                                              |
 | `scripts/migrate-pnpm` | migrate | For `bootstrap replace tool pnpm aube`. It renames `pnpm-workspace.yaml` to `aube-workspace.yaml`, and converts `pnpm-lock.yaml` to `aube-lock.yaml` with `aube import`. |
 
 `bootstrap replace tool <old> <new>` works only between two tools with the same

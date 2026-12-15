@@ -1,33 +1,110 @@
 #!/usr/bin/env bash
-# The detect script of the apko tool. bootstrap detect runs it in the root of
-# the repository and in each project folder, and never copies it. It prints
-# one JSON object: the result (match, none or mismatch), the evidence (config
-# files, never lock files) and a message.
+# The detect script of the apko tool. bootstrap runs it one time, in the root of
+# the repository, and never copies it. It reads the candidate folders from the
+# key folders of the JSON on stdin; an older engine gives no folders and runs
+# the script in each folder, so the script then reads ["."], its working
+# folder. It prints one JSON object: the result (match, none or mismatch), the
+# evidence (config files, never lock files, relative to the root) and a
+# message. It reports no projects.
 
 set -euo pipefail
-cat > /dev/null
+input=$(cat)
+
+# jq of the PATH, else the jq of mise.
+jq_() {
+  if command -v jq > /dev/null 2>&1; then
+    jq "$@"
+  else
+    mise x jq@latest -- jq "$@"
+  fi
+}
 
 # Print the result as JSON: <result> <message> [evidence...].
 emit() {
-  local result=$1 message=$2 sep="" e
+  local result=$1 message=$2
   shift 2
-  printf '{ "result": "%s", "evidence": [' "$result"
-  for e in "$@"; do
-    printf '%s"%s"' "$sep" "$e"
-    sep=", "
-  done
-  printf '], "message": "%s" }\n' "$message"
+  jq_ -cn --arg result "$result" --arg message "$message" \
+    '{result: $result, evidence: $ARGS.positional, message: $message}' --args -- "$@"
 }
+
+# The path of the file $2 in the folder $1, relative to the root.
+at() {
+  if [ "$1" = . ]; then
+    printf '%s' "$2"
+  else
+    printf '%s/%s' "$1" "$2"
+  fi
+}
+
+# The folders of stdin, else "." (an older engine). Each folder is relative to
+# the root, and "." is the root. jq ends each folder with a NUL, so a folder
+# name with a line break stays one folder.
+folders=()
+while IFS= read -r -d '' folder; do
+  folders+=("$folder")
+done < <(printf '%s' "$input" | jq_ -j '(.folders // ["."])[] + "\u0000"')
+
+# The candidate folders: the folders without a folder more than 4 levels below
+# the root, a folder with a path part testdata, fixtures or __fixtures__, and a
+# folder inside a .xcodeproj or .xcworkspace bundle, as the tasks find their
+# run folders.
+candidates=()
+for folder in ${folders[@]+"${folders[@]}"}; do
+  if [ "$folder" != . ]; then
+    IFS=/ read -r -d '' -a parts < <(printf '%s\0' "$folder")
+    if [ ${#parts[@]} -gt 4 ]; then
+      continue
+    fi
+    skip=false
+    for part in "${parts[@]}"; do
+      case $part in
+        testdata | fixtures | __fixtures__ | *.xcodeproj | *.xcworkspace) skip=true ;;
+      esac
+    done
+    if [ "$skip" = true ]; then
+      continue
+    fi
+  fi
+  candidates+=("$folder")
+done
+
+# The YAML files of the candidates at depth 0 or 1 (the root and the folders one
+# level below it); with an older engine, of the working folder and of the
+# folders one level below it. Each path ends with a NUL.
+files() {
+  local folder prefix f
+  if [ "$(printf '%s' "$input" | jq_ 'has("folders")')" = true ]; then
+    for folder in ${candidates[@]+"${candidates[@]}"}; do
+      case $folder in
+        */*) continue ;;
+      esac
+      prefix=""
+      if [ "$folder" != . ]; then
+        prefix="$folder/"
+      fi
+      for f in "$prefix"*.yaml "$prefix"*.yml; do
+        if [ -f "$f" ]; then
+          printf '%s\0' "$f"
+        fi
+      done
+    done | LC_ALL=C sort -z
+  else
+    find . -maxdepth 2 \( -name node_modules -o -name .git \) -prune -o \
+      -type f \( -name "*.yaml" -o -name "*.yml" \) -print0 |
+      LC_ALL=C sort -z
+  fi
+}
+
+shopt -s dotglob
 
 # The YAML files that have the top-level keys contents: and entrypoint:.
 found=()
-while IFS= read -r f; do
-  if grep -q '^contents:' "$f" && grep -q '^entrypoint:' "$f"; then
+while IFS= read -r -d '' f; do
+  f=${f#./}
+  if [ -n "$f" ] && grep -q '^contents:' "./$f" && grep -q '^entrypoint:' "./$f"; then
     found+=("$f")
   fi
-done < <(find . -maxdepth 2 \( -name node_modules -o -name .git \) -prune -o \
-  -type f \( -name "*.yaml" -o -name "*.yml" \) -print |
-  sed "s|^\./||" | LC_ALL=C sort)
+done < <(files)
 if [ ${#found[@]} -gt 0 ]; then
   emit match "an apko config exists" "${found[@]}"
 else

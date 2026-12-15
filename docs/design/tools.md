@@ -555,6 +555,78 @@ files of its language, right after its `# USAGE` lines:
 A gate of a repository can have the header too. A gate with
 `# USAGE flag "--all"` gets `--all` from its orchestrator.
 
+## The detect script
+
+`scripts/detect` of a repo tool tells whether the repository uses the tool,
+and which folders are projects of the tool. `bootstrap detect` and
+`bootstrap check` run it from the clone, one time, in the root of the
+repository. The engine walks no folder: the script reads only the folders of
+its input. See [cli.md](cli.md#the-projects-of-detect).
+
+Its stdin is one JSON object, the input of the scripts of the engine (see
+[cli.md](cli.md#the-scripts-of-a-tool)) with two more keys:
+
+- `folders`: the candidate folders of the repository, POSIX paths relative to
+  the root, `.` first. They are `.` and each folder of
+  `git ls-files -z --cached --others --exclude-standard`, without `.git`,
+  `.config`, `node_modules` and `vendor`, sorted. When git fails, `folders` is
+  `["."]`.
+- `declared`: the folders of the declared projects of the tool
+  (`[tools.<tool>].projects`, each name mapped to the `folder` of its
+  `[projects.<name>]` in `repo.toml`), `[]` when none.
+
+It prints one JSON object on stdout:
+
+- `result`: `match`, `none` or `mismatch`, the decision for the tool itself.
+- `evidence`: the config files, never lock files, each path relative to the
+  root.
+- `projects`: the folders that are projects of the tool, each a POSIX path
+  relative to the root, `.` for the root. A script with no project concept
+  omits it or gives `[]`. Each folder must be one of `folders`. A script that
+  reports a project gives `match` or `mismatch`, never `none`, and a
+  `root_only` tool reports no project. The engine refuses any other list with
+  code 2.
+- `message`: the reason.
+
+The rules of the catalog scripts:
+
+- A script that reports projects filters the candidates with the rules of the
+  task fallback (`helpers.project_folders`), so `detect` and the tasks agree:
+  a folder at most 4 levels below the root, no path part `testdata`,
+  `fixtures` or `__fixtures__`, and no folder inside a `.xcodeproj` or
+  `.xcworkspace` bundle. The engine applies no filter of its own and no
+  nesting rule across tools: a `package.json` in `api/web/` is a project of
+  `node` also when `api/` is a Go project.
+- The scripts are bash. The 14 scripts that read folders (`node`, `python`,
+  `rust`, `go`, `flutter`, `swift`, `pnpm`, `aube`, `kotlin`, `android`,
+  `java`, `apko`, `melange` and `docker`) read `folders` with the `jq` of
+  `PATH`, else with `mise x jq@latest -- jq`, as a NUL-separated list, so a
+  folder name with a line break stays one folder. Only `kotlin`, `android` and
+  `java` also read `declared`, in the same way. These scripts write their
+  output with `jq --args`, so a `"` or a `\` in a folder name is escaped. The 9
+  scripts that read the root only (`claude`, `cloudflare`, `doppler`,
+  `firebase`, `fnox`, `gcloud`, `github`, `gitlab` and `pulumi`) discard stdin.
+- `node`, `python`, `rust`, `go`, `flutter` and `swift` report each candidate
+  with their manifest (with the content check of the script, for example a
+  `Cargo.toml` with `[package]`). `pnpm` and `aube` report each candidate with
+  their workspace file; `pnpm` gives `mismatch` when a candidate has
+  `aube-workspace.yaml`. Gradle files with the plugin text but with no settings
+  file give `match` with no projects. The Gradle tools (`kotlin`, `android`,
+  `java`) report
+  each Gradle build root (a folder with `settings.gradle.kts` or
+  `settings.gradle`) whose build files use the plugin of the tool, outside each
+  Flutter project. They also report a folder of `declared` whose build root,
+  or, for a Flutter project, whose `android/` folder, is such a build root, and
+  then leave out that build root, as `helpers.project_folders` maps the
+  folder. A Gradle module is not a project of its own. `apko`, `melange` and
+  `docker` search the candidates at depth 0 and 1, and report no projects. The
+  other scripts read the root only, and report no projects.
+- An older engine gives no `folders` and no `declared`, and runs the script in
+  the root and in each candidate folder. The script then reads `["."]`, its
+  working folder, and `[]`, so it does what it did before, folder by folder.
+  The scripts that searched below their folder (`apko`, `melange`, `docker`
+  and the Gradle tools) keep `find -maxdepth 2` from the working folder.
+
 ## Workspace readers
 
 A language tool with a native workspace ships one workspace reader: a library

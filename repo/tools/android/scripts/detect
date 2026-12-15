@@ -1,37 +1,289 @@
 #!/usr/bin/env bash
-# The detect script of the android tool. bootstrap detect runs it in the root of
-# the repository and in each project folder, and never copies it. It prints
-# one JSON object: the result (match, none or mismatch), the evidence (config
-# files, never lock files) and a message.
+# The detect script of the android tool. bootstrap runs it one time, in the root
+# of the repository, and never copies it. It reads the candidate folders from
+# the key folders of the JSON on stdin; an older engine gives no folders and
+# runs the script in each folder, so the script then reads ["."], its working
+# folder. It prints one JSON object: the result (match, none or mismatch), the
+# evidence (config files, never lock files, relative to the root), the projects
+# (the folders that are projects of the tool, "." for the root) and a message.
 
 set -euo pipefail
-cat > /dev/null
+input=$(cat)
 
-# Print the result as JSON: <result> <message> [evidence...].
-emit() {
-  local result=$1 message=$2 sep="" e
-  shift 2
-  printf '{ "result": "%s", "evidence": [' "$result"
-  for e in "$@"; do
-    printf '%s"%s"' "$sep" "$e"
-    sep=", "
-  done
-  printf '], "message": "%s" }\n' "$message"
-}
-
-# The Gradle files of the root and of the folders one level below it.
-gradle_files() {
-  find . -maxdepth 2 \( -name node_modules -o -name .git -o -name build \) -prune -o \
-    -type f \( -name "*.gradle" -o -name "*.gradle.kts" -o -name libs.versions.toml \) -print |
-    sed "s|^\./||" | LC_ALL=C sort
-}
-found=()
-while IFS= read -r f; do
-  [ -n "$f" ] || continue
-  if grep -Eq "com\.android\.(application|library)|com\.android\.tools\.build" "$f"; then
-    found+=("$f")
+# jq of the PATH, else the jq of mise.
+jq_() {
+  if command -v jq > /dev/null 2>&1; then
+    jq "$@"
+  else
+    mise x jq@latest -- jq "$@"
   fi
-done < <(gradle_files)
+}
+
+# Print the result as JSON: <result> <message> [evidence...]. The projects are
+# the folders of the array projects.
+projects=()
+emit() {
+  local result=$1 message=$2
+  shift 2
+  jq_ -cn --arg result "$result" --arg message "$message" --argjson n "${#projects[@]}" \
+    '{result: $result, evidence: $ARGS.positional[$n:], projects: $ARGS.positional[:$n], message: $message}' \
+    --args -- ${projects[@]+"${projects[@]}"} "$@"
+}
+
+# The path of the file $2 in the folder $1, relative to the root.
+at() {
+  if [ "$1" = . ]; then
+    printf '%s' "$2"
+  else
+    printf '%s/%s' "$1" "$2"
+  fi
+}
+
+# The folders of stdin, else "." (an older engine). Each folder is relative to
+# the root, and "." is the root. jq ends each folder with a NUL, so a folder
+# name with a line break stays one folder.
+folders=()
+while IFS= read -r -d '' folder; do
+  folders+=("$folder")
+done < <(printf '%s' "$input" | jq_ -j '(.folders // ["."])[] + "\u0000"')
+
+# The candidate folders: the folders without a folder more than 4 levels below
+# the root, a folder with a path part testdata, fixtures or __fixtures__, and a
+# folder inside a .xcodeproj or .xcworkspace bundle, as the tasks find their
+# run folders.
+candidates=()
+for folder in ${folders[@]+"${folders[@]}"}; do
+  if [ "$folder" != . ]; then
+    IFS=/ read -r -d '' -a parts < <(printf '%s\0' "$folder")
+    if [ ${#parts[@]} -gt 4 ]; then
+      continue
+    fi
+    skip=false
+    for part in "${parts[@]}"; do
+      case $part in
+        testdata | fixtures | __fixtures__ | *.xcodeproj | *.xcworkspace) skip=true ;;
+      esac
+    done
+    if [ "$skip" = true ]; then
+      continue
+    fi
+  fi
+  candidates+=("$folder")
+done
+
+# Whether the Gradle file $1 uses the Android Gradle plugin.
+uses() {
+  grep -Eq "com\.android\.(application|library)|com\.android\.tools\.build" "./$1"
+}
+
+# The declared folders of the tool, from stdin; none with an older engine.
+# Each ends with a NUL, as the folders do.
+declared=()
+while IFS= read -r -d '' folder; do
+  declared+=("$folder")
+done < <(printf '%s' "$input" | jq_ -j '(.declared // [])[] + "\u0000"')
+
+# Whether the folder $1 is in the folders of stdin.
+listed() {
+  local f
+  for f in ${folders[@]+"${folders[@]}"}; do
+    if [ "$f" = "$1" ]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+# The parent folder of the folder $1 ("." for a folder of the root).
+parent() {
+  case $1 in
+    */*) printf '%s' "${1%/*}" ;;
+    *) printf '.' ;;
+  esac
+}
+
+# Whether the folder $1 has settings.gradle.kts or settings.gradle.
+settings() {
+  [ -f "$(at "$1" settings.gradle.kts)" ] || [ -f "$(at "$1" settings.gradle)" ]
+}
+
+# The Gradle build root of the folder $1: the folder, else its nearest parent
+# folder, with a settings file. It fails when no folder has one.
+build_root() {
+  local folder=$1
+  while ! settings "$folder"; do
+    if [ "$folder" = . ]; then
+      return 1
+    fi
+    folder=$(parent "$folder")
+  done
+  printf '%s' "$folder"
+}
+
+# Whether the folder $1 holds a pubspec.yaml with a top-level flutter: key or
+# the flutter SDK dependency.
+flutter_project() {
+  local file
+  file=$(at "$1" pubspec.yaml)
+  [ -f "$file" ] &&
+    grep -Eq '^flutter[[:space:]]*:|^[[:space:]]*sdk[[:space:]]*:[[:space:]]*flutter[[:space:]]*$' "./$file"
+}
+
+# Whether the folder $1 is inside a Flutter project: the folder or a parent
+# folder is a Flutter project. flutter builds its Gradle build.
+in_flutter() {
+  local folder=$1
+  while ! flutter_project "$folder"; do
+    if [ "$folder" = . ]; then
+      return 1
+    fi
+    folder=$(parent "$folder")
+  done
+}
+
+# The Gradle files of the folder $1 that use the plugin of the tool, each with
+# a NUL at the end.
+gradle_in() {
+  local prefix="" f
+  if [ "$1" != . ]; then
+    prefix="$1/"
+  fi
+  for f in "$prefix"*.gradle "$prefix"*.gradle.kts "${prefix}libs.versions.toml"; do
+    if [ -f "$f" ] && uses "$f"; then
+      printf '%s\0' "$f"
+    fi
+  done
+}
+
+# The Gradle files of the build root $1 and of the folders of stdin one level
+# below it that use the plugin of the tool.
+build_files() {
+  local f
+  gradle_in "$1"
+  for f in ${folders[@]+"${folders[@]}"}; do
+    if [ "$f" != . ] && [ "$(parent "$f")" = "$1" ]; then
+      gradle_in "$f"
+    fi
+  done
+}
+
+found=()
+add() {
+  local e
+  for e in ${found[@]+"${found[@]}"}; do
+    if [ "$e" = "$1" ]; then
+      return 0
+    fi
+  done
+  found+=("$1")
+}
+
+if [ "$(printf '%s' "$input" | jq_ 'has("folders")')" != true ]; then
+  # An older engine: the Gradle files of the working folder and of the
+  # folders one level below it.
+  while IFS= read -r -d '' f; do
+    f=${f#./}
+    if [ -n "$f" ] && uses "$f"; then
+      found+=("$f")
+    fi
+  done < <(find . -maxdepth 2 \( -name node_modules -o -name .git -o -name build \) -prune -o \
+    -type f \( -name "*.gradle" -o -name "*.gradle.kts" -o -name libs.versions.toml \) -print0 |
+    LC_ALL=C sort -z)
+  if [ ${#found[@]} -gt 0 ] && settings .; then
+    projects+=(.)
+  fi
+else
+  # The build roots with a Gradle file that uses the plugin. A build root
+  # inside a Flutter project is no project of the tool.
+  roots=()
+  for folder in ${candidates[@]+"${candidates[@]}"}; do
+    if settings "$folder" && [ -n "$(build_files "$folder" | tr -d '\000')" ]; then
+      roots+=("$folder")
+    fi
+  done
+  # Whether the folder $1 is one of these build roots.
+  is_root() {
+    local r
+    for r in ${roots[@]+"${roots[@]}"}; do
+      if [ "$r" = "$1" ]; then
+        return 0
+      fi
+    done
+    return 1
+  }
+  # Report the folder $1 for the build root $2.
+  report() {
+    local f
+    projects+=("$1")
+    while IFS= read -r -d '' f; do
+      add "$f"
+    done < <(build_files "$2" | LC_ALL=C sort -z)
+  }
+  for root in ${roots[@]+"${roots[@]}"}; do
+    if ! in_flutter "$root"; then
+      report "$root" "$root"
+    fi
+  done
+  # A declared folder whose build root is a build root of the tool, and a
+  # declared Flutter project whose android/ folder is one. The build root
+  # that such a folder maps to is no project of its own, as the tasks map it.
+  mapped=()
+  for folder in ${declared[@]+"${declared[@]}"}; do
+    if ! listed "$folder"; then
+      continue
+    fi
+    seen=false
+    for p in ${projects[@]+"${projects[@]}"}; do
+      if [ "$p" = "$folder" ]; then
+        seen=true
+      fi
+    done
+    if [ "$seen" = true ]; then
+      continue
+    fi
+    if root=$(build_root "$folder") && is_root "$root"; then
+      report "$folder" "$root"
+      mapped+=("$root")
+    elif flutter_project "$folder" && is_root "$(at "$folder" android)"; then
+      report "$folder" "$(at "$folder" android)"
+      mapped+=("$(at "$folder" android)")
+    fi
+  done
+  # Leave out each mapped build root that is not itself a declared folder.
+  kept=()
+  for p in ${projects[@]+"${projects[@]}"}; do
+    drop=false
+    for r in ${mapped[@]+"${mapped[@]}"}; do
+      if [ "$r" = "$p" ]; then
+        drop=true
+      fi
+    done
+    for d in ${declared[@]+"${declared[@]}"}; do
+      if [ "$d" = "$p" ]; then
+        drop=false
+      fi
+    done
+    if [ "$drop" = false ]; then
+      kept+=("$p")
+    fi
+  done
+  projects=(${kept[@]+"${kept[@]}"})
+  # With no project: the Gradle files of the root and of the candidates one
+  # level below it, outside each Flutter project.
+  if [ ${#projects[@]} -eq 0 ]; then
+    for folder in ${candidates[@]+"${candidates[@]}"}; do
+      case $folder in
+        */*) continue ;;
+      esac
+      if in_flutter "$folder"; then
+        continue
+      fi
+      while IFS= read -r -d '' f; do
+        add "$f"
+      done < <(gradle_in "$folder" | LC_ALL=C sort -z)
+    done
+  fi
+fi
 if [ ${#found[@]} -gt 0 ]; then
   emit match "the Gradle files use the Android Gradle plugin" "${found[@]}"
 else

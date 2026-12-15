@@ -27,12 +27,13 @@ func TestReaders(t *testing.T) {
 		Change: writeFiles("package.json={}", "pnpm-workspace.yaml=packages:\n  - apps/*\n  - \"!apps/docs\"",
 			"apps/web/package.json={}", "apps/docs/package.json={}"),
 		Call: detectJSON, Message: `"ok":false,"code":1`, Check: func(c *rc.Case) {
-			// node finds both folders by its detect script; pnpm links only
-			// to the members of its reader.
+			// pnpm reports the root, the workspace root. apps/web is a member
+			// of it, so it is not a project of its own and links through the
+			// reader; apps/docs is excluded, so node finds it as a project.
 			c.CheckThat("readers, pnpm: the projects",
-				projectsJQ(c, `{"web":{"folder":"apps/web"},"docs":{"folder":"apps/docs"}}`, "data", "projects"))
+				projectsJQ(c, `{"test":{"folder":"."},"docs":{"folder":"apps/docs"}}`, "data", "projects"))
 			c.CheckThat("readers, pnpm: the links",
-				projectsJQ(c, `{"node":["web","docs"],"pnpm":["web"]}`, "data", "links"))
+				projectsJQ(c, `{"node":["test","docs"],"pnpm":["test"]}`, "data", "links"))
 		}})
 	rc.Run(t, rc.Spec{Name: "readers: a uv workspace", Values: devValues,
 		Change: writeFiles("pyproject.toml=[tool.uv.workspace]\nmembers = [\"pkgs/*\"]",

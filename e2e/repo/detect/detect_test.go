@@ -214,9 +214,9 @@ func TestProjects(t *testing.T) {
 	rc.Run(t, rc.Spec{Name: "projects: detect --json of a pnpm and Go monorepo", Code: 1, Values: devValues, Change: k1Files,
 		Call: detectJSON, Message: `"ok":false,"code":1`, Check: func(c *rc.Case) {
 			c.CheckThat("projects, a pnpm and Go monorepo: the projects",
-				projectsJQ(c, `{"web":{"folder":"apps/web"},"api":{"folder":"services/api"}}`, "data", "projects"))
+				projectsJQ(c, `{"test":{"folder":"."},"api":{"folder":"services/api"}}`, "data", "projects"))
 			c.CheckThat("projects, a pnpm and Go monorepo: the links",
-				projectsJQ(c, `{"go":["api"],"node":["web"],"pnpm":["web"]}`, "data", "links"))
+				projectsJQ(c, `{"go":["api"],"node":["test"],"pnpm":["test"]}`, "data", "links"))
 		}})
 	rc.Run(t, rc.Spec{Name: "projects: detect --add --yes of a pnpm and Go monorepo, then check", Values: devValues, Change: k1Files,
 		Call: func(c *rc.Case) int {
@@ -231,11 +231,12 @@ func TestProjects(t *testing.T) {
 			return c.Engine("check")
 		}, Message: ".config/bootstrap is valid", Check: func(c *rc.Case) {
 			c.CheckThat("projects, detect --add: the tables in repo.toml",
-				c.TomlQ(`.projects.web.folder == "apps/web" and .projects.api.folder == "services/api" and (.projects | length) == 2`,
+				c.TomlQ(`.projects.test.folder == "." and .projects.api.folder == "services/api" and (.projects | length) == 2`,
 					c.RepoValues))
 			c.CheckThat("projects, detect --add: the projects of each tool", c.TomlQ(`(.tools.go.projects | join(",")) == "api" and
-    (.tools.node.projects | join(",")) == "web" and (.tools.pnpm.projects | join(",")) == "web"`, ""))
+    (.tools.node.projects | join(",")) == "test" and (.tools.pnpm.projects | join(",")) == "test"`, ""))
 			checkLogLacks(c, "projects, detect --add: check gives no link warning", "gives no match")
+			checkLogLacks(c, "projects, detect --add: check gives no uncovered warning", "covers it")
 		}})
 	rc.Run(t, rc.Spec{Name: "projects: detect --json of a repo with one package", Values: devValues, Change: writeFiles("package.json={}"),
 		Call: detectJSON, Message: `"ok":true,"code":0`, Check: func(c *rc.Case) {
@@ -279,4 +280,143 @@ projects = [ "web" ]`, Call: func(c *rc.Case) int {
 			after, err2 := os.ReadFile(c.RepoValues)
 			c.CheckThat("a refused set: repo.toml stays", err == nil && err2 == nil && string(before) == string(after))
 		}})
+	rc.Run(t, rc.Spec{Name: "projects: the root beside other projects", Code: 1, Values: devValues,
+		Change: writeFiles(`package.json={"main":"index.js"}`, "api/go.mod=module example.com/api"),
+		Call:   detectJSON, Check: func(c *rc.Case) {
+			c.CheckThat("projects, the root beside api: the projects",
+				projectsJQ(c, `{"test":{"folder":"."},"api":{"folder":"api"}}`, "data", "projects"))
+			c.CheckThat("projects, the root beside api: the links", projectsJQ(c, `{"go":["api"],"node":["test"]}`, "data", "links"))
+		}})
+	rc.Run(t, rc.Spec{Name: "projects: a project inside a project of another tool", Code: 1, Values: devValues,
+		Change: writeFiles("api/go.mod=module example.com/api", `api/web/package.json={"main":"index.js"}`),
+		Call:   detectJSON, Check: func(c *rc.Case) {
+			c.CheckThat("projects, api/web inside api: the projects",
+				projectsJQ(c, `{"api":{"folder":"api"},"web":{"folder":"api/web"}}`, "data", "projects"))
+			c.CheckThat("projects, api/web inside api: the links", projectsJQ(c, `{"go":["api"],"node":["web"]}`, "data", "links"))
+		}})
+	rc.Run(t, rc.Spec{Name: "projects: a folder below testdata or fixtures is not a project", Code: 1, Values: devValues,
+		Change: writeFiles("svc/go.mod=module example.com/svc", "testdata/a/go.mod=module example.com/a",
+			"fixtures/b/go.mod=module example.com/b", "x/__fixtures__/go.mod=module example.com/c"),
+		Call: detectJSON, Check: func(c *rc.Case) {
+			c.CheckThat("projects, testdata and fixtures: only svc", projectsJQ(c, `{"svc":{"folder":"svc"}}`, "data", "projects"))
+		}})
+	rc.Run(t, rc.Spec{Name: "projects: a folder 5 levels down is not a project", Code: 1, Values: devValues,
+		Change: writeFiles("svc/go.mod=module example.com/svc", "a/b/c/d/deep/go.mod=module example.com/deep",
+			"a/b/c/four/go.mod=module example.com/four"),
+		Call: detectJSON, Check: func(c *rc.Case) {
+			c.CheckThat("projects, 5 levels down: svc and the folder 4 levels down",
+				projectsJQ(c, `{"svc":{"folder":"svc"},"four":{"folder":"a/b/c/four"}}`, "data", "projects"))
+		}})
+	rc.Run(t, rc.Spec{Call: engineCall("check"), Name: "projects: check of a project folder that no project covers", Values: devValues + `
+[projects.api]
+folder = "api"
+
+[tools.go]
+projects = [ "api" ]`, Change: writeFiles("api/go.mod=module example.com/api", "other/go.mod=module example.com/other"),
+		Message: "the detect script of go reports the project folder other, but no project of [tools.go].projects in ",
+		Check: func(c *rc.Case) {
+			c.CheckThat("projects, an uncovered folder: the fix", c.LogHas("covers it - run bootstrap detect --add"))
+			checkLogLacks(c, "projects, an uncovered folder: no warning for api", "project folder api,")
+			checkLogLacks(c, "projects, an uncovered folder: no link warning", "gives no match")
+		}})
+	rc.Run(t, rc.Spec{Call: engineCall("check"), Name: "projects: check of a tool with no projects list", Values: devValues + "\n[tools.go]",
+		Change: writeFiles("api/go.mod=module example.com/api", "other/go.mod=module example.com/other"),
+		Check: func(c *rc.Case) {
+			checkLogLacks(c, "projects, no projects list: no uncovered warning", "covers it")
+		}})
+	rc.Run(t, rc.Spec{Name: "projects: a detect script that prints none with a project", Code: 2, Values: devValues,
+		Change: func(c *rc.Case) {
+			p := c.ClonePath("repo/tools/go/scripts/detect")
+			harness.WriteFile(c.T, p, "#!/usr/bin/env bash\ncat > /dev/null\n"+
+				`printf '%s\n' '{"result":"none","evidence":[],"projects":["."],"message":""}'`)
+			if err := os.Chmod(p, 0o755); err != nil {
+				c.T.Fatal(err)
+			}
+		}, Call: detectNo, Message: "printed the result none with the projects . - a script that reports a project gives match or mismatch"})
+	// The root name: WriteValues gives each case repo_name = "test", and the
+	// consumer folder is named consumer, so these two cases test the
+	// repo_name branch. repo_name is a required key, so the basename branch
+	// has no e2e case.
+	rc.Run(t, rc.Spec{Name: "projects: the root name in use", Values: devValues + `
+[projects.test]
+folder = "api"
+
+[tools.go]
+projects = [ "test" ]`, Change: writeFiles(`package.json={"main":"index.js"}`, "api/go.mod=module example.com/api"),
+		Call: detectJSON, Check: func(c *rc.Case) {
+			c.CheckThat("projects, the root name in use: repo_name is test, not the basename of the root",
+				c.TomlQ(`.repo_name == "test"`, c.RepoValues) && filepath.Base(c.Consumer) != "test")
+			c.CheckThat("projects, the root name in use: the root is root",
+				projectsJQ(c, `{"root":{"folder":"."}}`, "data", "projects"))
+			c.CheckThat("projects, the root name in use: the link of node", projectsJQ(c, `{"node":["root"]}`, "data", "links"))
+		}})
+	rc.Run(t, rc.Spec{Name: "projects: the root name and root in use", Values: devValues + `
+[projects.test]
+folder = "api"
+
+[projects.root]
+folder = "svc"
+
+[tools.go]
+projects = [ "test", "root" ]`, Change: writeFiles(`package.json={"main":"index.js"}`, "api/go.mod=module example.com/api",
+		"svc/go.mod=module example.com/svc"),
+		Call: detectJSON, Message: "the root is not proposed as a project: the names test and root are the names of other projects" +
+			" - run bootstrap config set repo.projects.<name>.folder . with a free name",
+		Check: func(c *rc.Case) {
+			c.CheckThat("projects, the root name and root in use: no project", projectsJQ(c, `{}`, "data", "projects"))
+		}})
+	rc.Run(t, rc.Spec{Call: engineCall("check"), Name: "projects: check of a declared Gradle module whose build root the script finds", Values: devValues + `
+[projects.app]
+folder = "app"
+
+[tools.kotlin]
+projects = [ "app" ]`, Change: writeFiles(`settings.gradle.kts=include(":app")`, `app/build.gradle.kts=plugins { kotlin("jvm") }`),
+		Check: func(c *rc.Case) {
+			checkLogLacks(c, "projects, a declared Gradle module: no link warning", "gives no match")
+			checkLogLacks(c, "projects, a declared Gradle module: no uncovered warning", "covers it")
+		}})
+	rc.Run(t, rc.Spec{Call: engineCall("check"), Name: "projects: check of a node member of a pnpm workspace whose root is a declared node project",
+		Values: devValues + `
+[projects.test]
+folder = "."
+
+[tools.node]
+projects = [ "test" ]
+
+[tools.pnpm]
+projects = [ "test" ]`, Change: writeFiles("package.json={}", "pnpm-workspace.yaml=packages:\n  - apps/*", "apps/web/package.json={}"),
+		Check: func(c *rc.Case) {
+			checkLogLacks(c, "projects, a node member: no link warning", "gives no match")
+			checkLogLacks(c, "projects, a node member: no uncovered warning", "covers it")
+		}})
+}
+
+// scriptAlone runs the detect script of <tool> of the clone by itself in the
+// folder <folder> of the consumer, with a stdin without folders, as an older
+// engine runs it (D7), and appends its output to the log.
+func scriptAlone(tool, folder string) func(c *rc.Case) int {
+	return func(c *rc.Case) int {
+		cmd := &harness.Cmd{Dir: c.Path(folder), Env: c.Env, Stdin: `{"tool":"` + tool + `","values":{}}`,
+			Args: []string{c.ClonePath("repo/tools/" + tool + "/scripts/detect")}}
+		code, out := cmd.Run()
+		harness.AppendFile(c.T, c.Log, out)
+		return code
+	}
+}
+
+func TestDetectOldEngine(t *testing.T) {
+	for _, s := range []struct{ tool, file, want string }{
+		{"node", `sub/package.json={"main":"index.js"}`,
+			`{"result":"match","evidence":["package.json"],"projects":["."],"message":"package.json exists"}`},
+		{"go", "sub/go.mod=module example.com/sub",
+			`{"result":"match","evidence":["go.mod"],"projects":["."],"message":"go.mod exists"}`},
+		{"node", "sub/README.md=# x", `{"result":"none","evidence":[],"projects":[],"message":"no package.json"}`},
+		{"go", "sub/README.md=# x", `{"result":"none","evidence":[],"projects":[],"message":"no go.mod"}`},
+	} {
+		rc.Run(t, rc.Spec{Name: "old engine: the detect script of " + s.tool + " in a subfolder, " + s.file, Values: devValues,
+			Change: writeFiles(s.file, "package.json={}", "go.mod=module example.com/root"), Call: scriptAlone(s.tool, "sub"),
+			Check: func(c *rc.Case) {
+				c.CheckThat("old engine, "+s.tool+": the result of the subfolder", projectsJQ(c, s.want))
+			}})
+	}
 }

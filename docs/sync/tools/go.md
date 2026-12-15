@@ -16,8 +16,11 @@ files with `gofmt`.
 
 - The repository has `go.mod` or `go.work`.
 
-`bootstrap detect` runs the detect script of the tool. It gives `match` when
-the root has a `go.mod` (see "Scripts").
+`bootstrap detect` runs the detect script of the tool one time, in the root.
+It reads the candidate folders of the repository (down to 4 levels below the
+root, without a part `testdata`, `fixtures` or `__fixtures__`). It gives `match`
+when a folder has a `go.mod`, and reports
+each such folder as a project of the tool (see "Scripts").
 
 ## What the tool ships
 
@@ -130,9 +133,9 @@ dprint, so the tool has no format task of its own.
 
 The sync runs the scripts of the tool from the clone, and never copies them.
 
-| Script           | Kind   | Use                                   |
-| ---------------- | ------ | ------------------------------------- |
-| `scripts/detect` | detect | `match` with a `go.mod`, else `none`. |
+| Script           | Kind   | Use                                                                                                         |
+| ---------------- | ------ | ----------------------------------------------------------------------------------------------------------- |
+| `scripts/detect` | detect | `match` with a `go.mod` in a candidate folder, else `none`. Its `projects` are the folders with a `go.mod`. |
 
 ## Contributions
 

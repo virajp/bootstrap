@@ -21,14 +21,29 @@ if [ -f %s ]; then echo '{"result":"match","evidence":["%s"],"message":"found"}'
 else echo '{"result":"none","evidence":[],"message":"no"}'; fi
 `
 
-// A detect script that searches two folders down, as find -maxdepth does:
-// its evidence is the path below its folder.
-const deepScript = `#!/bin/bash
-cat > /dev/null
-f=$(find . -maxdepth 2 -name %s | head -1)
-if [ -n "$f" ]; then echo "{\"result\":\"match\",\"evidence\":[\"${f#./}\"],\"message\":\"found\"}"
+// A detect script that reads the candidate folders of its input and reports
+// each one that holds the file FILE as a project, with the evidence of each
+// one relative to the root.
+const projectScript = `#!/bin/bash
+in=$(cat)
+list=$(printf '%s' "$in" | sed 's/.*"folders":\[\([^]]*\)\].*/\1/' | tr ',' '\n' | tr -d '"')
+ev=""; pr=""
+while IFS= read -r f; do
+  [ -n "$f" ] || continue
+  if [ -f "$f/FILE" ]; then
+    p="$f/FILE"; [ "$f" = . ] && p="FILE"
+    ev="$ev${ev:+,}\"$p\""; pr="$pr${pr:+,}\"$f\""
+  fi
+done <<< "$list"
+if [ -n "$pr" ]; then echo "{\"result\":\"match\",\"evidence\":[$ev],\"projects\":[$pr],\"message\":\"found\"}"
 else echo '{"result":"none","evidence":[],"message":"no"}'; fi
 `
+
+// projects gives the projectScript of the file <name>.
+func projectsOf(name string) string { return strings.ReplaceAll(projectScript, "FILE", name) }
+
+// printScript gives a detect script that prints <out>.
+func printScript(out string) string { return "#!/bin/bash\ncat > /dev/null\necho '" + out + "'\n" }
 
 // projectTool is a tool of the project fixture: its category, root_only,
 // its detect script, and its workspace reader (none when empty).
@@ -123,13 +138,12 @@ func script(f, name string) string {
 // monorepoTools are the tools of the monorepo case.
 func monorepoTools() map[string]projectTool {
 	return map[string]projectTool{
-		"golang": {"languages", false, script(fileScript, "go.mod"), ""},
-		"nodejs": {"languages", false, script(fileScript, "package.json"), ""},
-		"kt":     {"languages", false, script(deepScript, "build.gradle"), ""},
-		"pn":     {"package-managers", false, script(fileScript, "pnpm-workspace.yaml"), script(membersReader, `"apps/web"`)},
+		"golang": {"languages", false, projectsOf("go.mod"), ""},
+		"nodejs": {"languages", false, projectsOf("package.json"), ""},
+		"pn":     {"package-managers", false, projectsOf("pnpm-workspace.yaml"), script(membersReader, `"apps/web"`)},
 		"gitx":   {"core", false, script(fileScript, "README.md"), ""},
 		"dock":   {"containers", true, script(fileScript, "Dockerfile"), ""},
-		"extra":  {"languages", false, script(fileScript, "extra.txt"), ""},
+		"extra":  {"languages", false, projectsOf("extra.txt"), ""},
 		"wk":     {"languages", false, script(fileScript, "nothing.here"), script(membersReader, "")},
 	}
 }
@@ -148,38 +162,38 @@ var monorepoFiles = map[string]string{
 	"node_modules/p/package.json": "{}",
 	"ignored/go.mod":              "",
 	"deep/a/b/c/d/go.mod":         "",
-	"android/app/build.gradle":    "",
 	"srv/go.mod":                  "",
 	"srv/inner/go.mod":            "",
 	"only/extra.txt":              "",
 	"___/go.mod":                  "",
 }
 
-// TestDetectProjects: the project pass on a monorepo (D4, D6, D8, D14-D19,
-// D24-D30).
+// TestDetectProjects: the project pass on a monorepo. Each script runs one
+// time, in the root, and the projects are the folders that the selected and
+// the offered tools report (D1, D2, D5): the engine has no depth limit and
+// no nesting rule across tools. The root, which pn reports, is a project
+// beside the others (D5 3), and apps/web, a member of the workspace of the
+// root, is not a project of its own (D17 4).
 func TestDetectProjects(t *testing.T) {
 	tools := monorepoTools()
 	readerIn := filepath.Join(t.TempDir(), "reader.in")
 	tools["wk"] = projectTool{"languages", false, script(fileScript, "nothing.here"), strings.ReplaceAll(script(membersReader, ""), "$READER_IN", readerIn)}
-	sd := projectFixture(t, tools, []string{"golang", "nodejs", "kt", "pn", "gitx", "dock"},
+	sd := projectFixture(t, tools, []string{"golang", "nodejs", "pn", "gitx", "dock"},
 		"[projects.listed]\nfolder = \"srv\"\n", monorepoFiles)
 	d, err := Detect(sd)
 	if err != nil {
 		t.Fatal(problems(err))
 	}
-	// The member of the manifest first; then the walk, a depth at a time:
-	// android/app (kt matches in android only by app/build.gradle, D27),
-	// apps/My_Api, ___ (no name, D16), only (a languages tool of no
-	// selection), tools/x/web. srv is listed (D17), srv/inner and
-	// apps/web/src are inside a project, node_modules and ignored are
-	// skipped, and deep/a/b/c/d is 5 levels down (D18). The two web folders
-	// take the path form (D8). The root is no project (D15).
+	// srv is listed; node_modules and ignored are not candidates; ___ has
+	// no name (D16).
 	want := []projects.Project{
-		{Name: "apps-web", Folder: "apps/web"},
-		{Name: "only", Folder: "only"},
-		{Name: "app", Folder: "android/app"},
+		{Name: "my-repo", Folder: "."},
 		{Name: "my-api", Folder: "apps/My_Api"},
-		{Name: "tools-x-web", Folder: "tools/x/web"},
+		{Name: "src", Folder: "apps/web/src"},
+		{Name: "d", Folder: "deep/a/b/c/d"},
+		{Name: "only", Folder: "only"},
+		{Name: "inner", Folder: "srv/inner"},
+		{Name: "web", Folder: "tools/x/web"},
 	}
 	if !reflect.DeepEqual(d.Projects, want) {
 		t.Errorf("projects %+v", d.Projects)
@@ -187,21 +201,20 @@ func TestDetectProjects(t *testing.T) {
 	if len(d.Warnings) != 1 || !strings.Contains(d.Warnings[0], "the folder ___ is not proposed") {
 		t.Errorf("warnings %q", d.Warnings)
 	}
-	// golang links to its folders, the listed one too (D4, D19); pn links
-	// to the members that its workspace reader gives (D12 4);
-	// gitx links by its match in a folder (D25); dock is root_only (D26).
+	// Each project links to each tool that reported its folder, the listed
+	// one too; nodejs reports apps/web, a member of the workspace of the
+	// root, so it links to the root (D20 b); gitx reports no project; dock
+	// is root_only.
 	wantLinks := []Link{
 		{Tool: "extra", Projects: []string{"only"}},
-		{Tool: "gitx", Projects: []string{"apps-web"}},
-		{Tool: "golang", Projects: []string{"listed", "my-api"}},
-		{Tool: "kt", Projects: []string{"app"}},
-		{Tool: "nodejs", Projects: []string{"apps-web", "tools-x-web"}},
-		{Tool: "pn", Projects: []string{"apps-web"}},
+		{Tool: "golang", Projects: []string{"listed", "my-api", "src", "d", "inner"}},
+		{Tool: "nodejs", Projects: []string{"my-repo", "web"}},
+		{Tool: "pn", Projects: []string{"my-repo"}},
 	}
 	if !reflect.DeepEqual(d.Links, wantLinks) {
 		t.Errorf("links %+v", d.Links)
 	}
-	// extra matches only in a project folder: it is offered (D9).
+	// extra is not selected and gives match: it is offered.
 	if !reflect.DeepEqual(d.Offers, []string{"extra"}) || d.Found["extra"].Evidence[0] != "only/extra.txt" {
 		t.Errorf("offers %v, extra %+v", d.Offers, d.Found["extra"])
 	}
@@ -210,9 +223,34 @@ func TestDetectProjects(t *testing.T) {
 	// the candidate folders, the root first (D12 1, D17 j, D20 h).
 	in, err := os.ReadFile(readerIn)
 	if err != nil || !strings.HasPrefix(string(in), `{"tool":"wk","values":{},"repo":{"root":`) ||
-		!strings.Contains(string(in), `"folders":[".","___","android","android/app","apps","apps/My_Api",`) ||
+		!strings.Contains(string(in), `"folders":[".","___","apps","apps/My_Api",`) ||
 		strings.Contains(string(in), "node_modules") {
 		t.Errorf("reader input %q, %v", in, err)
+	}
+}
+
+// TestDetectInput: each detect script gets the candidate folders and the
+// declared folders of its tool, [] when none (D2, D20 a).
+func TestDetectInput(t *testing.T) {
+	keep := func(file string) string {
+		return "#!/bin/bash\ncat > " + file + "\necho '{\"result\":\"none\",\"evidence\":[],\"message\":\"\"}'\n"
+	}
+	dir := t.TempDir()
+	sd := projectFixture(t, map[string]projectTool{
+		"golang": {"languages", false, keep(filepath.Join(dir, "golang")), ""},
+		"nodejs": {"languages", false, keep(filepath.Join(dir, "nodejs")), ""},
+	}, []string{"golang", "nodejs"}, "[projects.api]\nfolder = \"api\"\n", map[string]string{"api/go.mod": ""})
+	toolsText, _ := os.ReadFile(sd.EditFile())
+	if err := os.WriteFile(sd.EditFile(), []byte(strings.Replace(string(toolsText), "[tools.golang]\n", "[tools.golang]\nprojects = [\"api\"]\n", 1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Detect(sd); err != nil {
+		t.Fatal(problems(err))
+	}
+	for tool, want := range map[string]string{"golang": `"folders":[".","api"],"declared":["api"]}`, "nodejs": `"folders":[".","api"],"declared":[]}`} {
+		if b, err := os.ReadFile(filepath.Join(dir, tool)); err != nil || !strings.HasSuffix(string(b), want) {
+			t.Errorf("input of %s %q, %v", tool, b, err)
+		}
 	}
 }
 
@@ -220,7 +258,7 @@ func TestDetectProjects(t *testing.T) {
 // code 2 and its stderr line (D12 2).
 func TestDetectReaderFails(t *testing.T) {
 	tools := monorepoTools()
-	tools["pn"] = projectTool{"package-managers", false, script(fileScript, "pnpm-workspace.yaml"), failedReader}
+	tools["pn"] = projectTool{"package-managers", false, projectsOf("pnpm-workspace.yaml"), failedReader}
 	sd := projectFixture(t, tools, []string{"pn"}, "", map[string]string{"pnpm-workspace.yaml": ""})
 	_, err := Detect(sd)
 	got := strings.Join(problems(err), "\n")
@@ -234,10 +272,10 @@ func TestDetectReaderFails(t *testing.T) {
 	}
 }
 
-// TestDetectRootProject: with no other project, the root is one project
-// named repo_name; only a tool of the categories languages and
-// package-managers links to it (D8, D16, D23, D25, D30). A second detect
-// with the project and the links written proposes nothing.
+// TestDetectRootProject: a tool that reports the root gives the root
+// project, named repo_name, and the link of that tool; a tool that reports
+// no project links to nothing (D5 3, D5 4). A second detect with the project
+// and the links written proposes nothing.
 func TestDetectRootProject(t *testing.T) {
 	tools := monorepoTools()
 	sd := projectFixture(t, tools, []string{"golang", "gitx", "pn"}, "", map[string]string{"go.mod": "", "README.md": "", "src/main.go": ""})
@@ -274,18 +312,72 @@ func TestDetectRootProject(t *testing.T) {
 	}
 }
 
-// TestDetectNoRootProject: in a monorepo, a tool of the categories
-// languages and package-managers that matches at the root links to no
-// project folder by that match (D23).
-func TestDetectNoRootProject(t *testing.T) {
-	sd := projectFixture(t, monorepoTools(), []string{"golang", "nodejs"}, "", map[string]string{"go.mod": "", "web/package.json": "{}"})
+// TestDetectRootBeside: the root is a project beside the other projects, and
+// a project in a folder of a project of another tool is a project too (D3,
+// D5 3).
+func TestDetectRootBeside(t *testing.T) {
+	sd := projectFixture(t, monorepoTools(), []string{"golang", "nodejs"}, "", map[string]string{"go.mod": "", "api/go.mod": "", "api/web/package.json": "{}"})
 	d, err := Detect(sd)
 	if err != nil {
 		t.Fatal(problems(err))
 	}
-	if !reflect.DeepEqual(d.Projects, []projects.Project{{Name: "web", Folder: "web"}}) ||
-		!reflect.DeepEqual(d.Links, []Link{{Tool: "nodejs", Projects: []string{"web"}}}) {
+	if !reflect.DeepEqual(d.Projects, []projects.Project{{Name: "my-repo", Folder: "."}, {Name: "api", Folder: "api"}, {Name: "web", Folder: "api/web"}}) ||
+		!reflect.DeepEqual(d.Links, []Link{{Tool: "golang", Projects: []string{"my-repo", "api"}}, {Tool: "nodejs", Projects: []string{"web"}}}) {
 		t.Errorf("projects %+v links %+v", d.Projects, d.Links)
+	}
+}
+
+// TestDetectRootName: when the name of the root is the name of a project in
+// another folder, the root gets the name root; when root is in use too, one
+// warning names the conflict and the root is not proposed (D15 2, D17 5).
+func TestDetectRootName(t *testing.T) {
+	files := map[string]string{"go.mod": "", "my-repo/go.mod": ""}
+	sd := projectFixture(t, monorepoTools(), []string{"golang"}, "", files)
+	d, err := Detect(sd)
+	if err != nil {
+		t.Fatal(problems(err))
+	}
+	if !reflect.DeepEqual(d.Projects, []projects.Project{{Name: "root", Folder: "."}, {Name: "my-repo", Folder: "my-repo"}}) || len(d.Warnings) != 0 {
+		t.Errorf("projects %+v warnings %q", d.Projects, d.Warnings)
+	}
+	files["other/x.txt"] = ""
+	sd = projectFixture(t, monorepoTools(), []string{"golang"}, "[projects.root]\nfolder = \"other\"\n", files)
+	if d, err = Detect(sd); err != nil {
+		t.Fatal(problems(err))
+	}
+	if !reflect.DeepEqual(d.Projects, []projects.Project{{Name: "my-repo", Folder: "my-repo"}}) || len(d.Warnings) != 1 ||
+		!strings.Contains(d.Warnings[0], "the names my-repo and root are the names of other projects - run bootstrap config set repo.projects.<name>.folder . with a free name") {
+		t.Errorf("projects %+v warnings %q", d.Projects, d.Warnings)
+	}
+}
+
+// TestDetectRefused: an output that breaks the projects contract stops
+// detect with code 2 and a message that names the script and the path (D5
+// 5).
+func TestDetectRefused(t *testing.T) {
+	for out, want := range map[string]string{
+		`{"result":"none","evidence":[],"projects":["api"]}`:      "repo/tools/golang/scripts/detect printed the result none with the projects api",
+		`{"result":"match","evidence":[],"projects":["/abs"]}`:    "repo/tools/golang/scripts/detect printed the project folder '/abs', which is not a clean folder",
+		`{"result":"match","evidence":[],"projects":["../x"]}`:    "repo/tools/golang/scripts/detect printed the project folder '../x', which is not a clean folder",
+		`{"result":"match","evidence":[],"projects":["api/"]}`:    "repo/tools/golang/scripts/detect printed the project folder 'api/', which is not a clean folder",
+		`{"result":"match","evidence":[],"projects":["nope"]}`:    "repo/tools/golang/scripts/detect printed the project folder 'nope', which is not one of the folders of its input",
+		`{"result":"match","evidence":[],"projects":["."],"x":1}`: "",
+	} {
+		sd := projectFixture(t, map[string]projectTool{"golang": {"languages", false, printScript(out), ""}}, []string{"golang"}, "", map[string]string{"api/go.mod": ""})
+		_, err := Detect(sd)
+		got := strings.Join(problems(err), "\n")
+		var p *Problem
+		if want == "" {
+			if err != nil {
+				t.Errorf("%s: %v", out, got)
+			}
+		} else if !strings.Contains(got, want) || !errors.As(err, &p) || p.Code != fail.Usage {
+			t.Errorf("%s: problems %q", out, got)
+		}
+	}
+	sd := projectFixture(t, map[string]projectTool{"dock": {"containers", true, printScript(`{"result":"match","evidence":[],"projects":["."]}`), ""}}, []string{"dock"}, "", nil)
+	if _, err := Detect(sd); !strings.Contains(strings.Join(problems(err), "\n"), "repo/tools/dock/scripts/detect printed the projects ., but its tool is root_only") {
+		t.Errorf("root_only: %v", problems(err))
 	}
 }
 

@@ -17,9 +17,13 @@ cargo-edit, `setup:deps:55-rust` and `code:lint:92-cargo`.
 - The repository has a zola site, for example a `config.toml` with
   `base_url` and a `content/` folder.
 
-`bootstrap detect` runs the detect script of the tool. It gives `match` when
-the root has a `Cargo.toml`, and `none` when that `Cargo.toml` is a virtual
-workspace manifest (see "Scripts"). It does not find a zola site.
+`bootstrap detect` runs the detect script of the tool one time, in the root.
+It reads the candidate folders of the repository (down to 4 levels below the
+root, without a part `testdata`, `fixtures` or `__fixtures__`). It gives `match`
+when a folder has a `Cargo.toml` with
+`[package]`, and reports each such folder as a project of the tool. A virtual
+workspace manifest is not a project (see "Scripts"). It does not find a zola
+site.
 
 ## What the tool ships
 
@@ -131,9 +135,9 @@ The check can need the network, as `code:lint:90-uv` does.
 
 The sync runs the scripts of the tool from the clone, and never copies them.
 
-| Script           | Kind   | Use                                                                                                                                   |
-| ---------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `scripts/detect` | detect | `match` with a `Cargo.toml`, else `none`. A virtual workspace manifest (a `[workspace]` table and no `[package]` table) gives `none`. |
+| Script           | Kind   | Use                                                                                                                                                                                                                      |
+| ---------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `scripts/detect` | detect | `match` with a `Cargo.toml` in a candidate folder, else `none`. Its `projects` are the folders with such a `Cargo.toml`. A virtual workspace manifest (a `[workspace]` table and no `[package]` table) is not a project. |
 
 ## Contributions
 

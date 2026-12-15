@@ -1,26 +1,86 @@
 #!/usr/bin/env bash
-# The detect script of the aube tool. bootstrap detect runs it in the root of
-# the repository and in each project folder, and never copies it. It prints
-# one JSON object: the result (match, none or mismatch), the evidence (config
-# files, never lock files) and a message.
+# The detect script of the aube tool. bootstrap runs it one time, in the root of
+# the repository, and never copies it. It reads the candidate folders from the
+# key folders of the JSON on stdin; an older engine gives no folders and runs
+# the script in each folder, so the script then reads ["."], its working
+# folder. It prints one JSON object: the result (match, none or mismatch), the
+# evidence (config files, never lock files, relative to the root), the projects
+# (the folders that are projects of the tool, "." for the root) and a message.
 
 set -euo pipefail
-cat > /dev/null
+input=$(cat)
 
-# Print the result as JSON: <result> <message> [evidence...].
-emit() {
-  local result=$1 message=$2 sep="" e
-  shift 2
-  printf '{ "result": "%s", "evidence": [' "$result"
-  for e in "$@"; do
-    printf '%s"%s"' "$sep" "$e"
-    sep=", "
-  done
-  printf '], "message": "%s" }\n' "$message"
+# jq of the PATH, else the jq of mise.
+jq_() {
+  if command -v jq > /dev/null 2>&1; then
+    jq "$@"
+  else
+    mise x jq@latest -- jq "$@"
+  fi
 }
 
-if [ -f aube-workspace.yaml ]; then
-  emit match "aube-workspace.yaml exists" aube-workspace.yaml
+# Print the result as JSON: <result> <message> [evidence...]. The projects are
+# the folders of the array projects.
+projects=()
+emit() {
+  local result=$1 message=$2
+  shift 2
+  jq_ -cn --arg result "$result" --arg message "$message" --argjson n "${#projects[@]}" \
+    '{result: $result, evidence: $ARGS.positional[$n:], projects: $ARGS.positional[:$n], message: $message}' \
+    --args -- ${projects[@]+"${projects[@]}"} "$@"
+}
+
+# The path of the file $2 in the folder $1, relative to the root.
+at() {
+  if [ "$1" = . ]; then
+    printf '%s' "$2"
+  else
+    printf '%s/%s' "$1" "$2"
+  fi
+}
+
+# The folders of stdin, else "." (an older engine). Each folder is relative to
+# the root, and "." is the root. jq ends each folder with a NUL, so a folder
+# name with a line break stays one folder.
+folders=()
+while IFS= read -r -d '' folder; do
+  folders+=("$folder")
+done < <(printf '%s' "$input" | jq_ -j '(.folders // ["."])[] + "\u0000"')
+
+# The candidate folders: the folders without a folder more than 4 levels below
+# the root, a folder with a path part testdata, fixtures or __fixtures__, and a
+# folder inside a .xcodeproj or .xcworkspace bundle, as the tasks find their
+# run folders.
+candidates=()
+for folder in ${folders[@]+"${folders[@]}"}; do
+  if [ "$folder" != . ]; then
+    IFS=/ read -r -d '' -a parts < <(printf '%s\0' "$folder")
+    if [ ${#parts[@]} -gt 4 ]; then
+      continue
+    fi
+    skip=false
+    for part in "${parts[@]}"; do
+      case $part in
+        testdata | fixtures | __fixtures__ | *.xcodeproj | *.xcworkspace) skip=true ;;
+      esac
+    done
+    if [ "$skip" = true ]; then
+      continue
+    fi
+  fi
+  candidates+=("$folder")
+done
+
+found=()
+for folder in ${candidates[@]+"${candidates[@]}"}; do
+  file=$(at "$folder" aube-workspace.yaml)
+  if [ -f "$file" ]; then
+    projects+=("$folder")
+    found+=("$file")
+  fi
+done
+if [ ${#found[@]} -gt 0 ]; then
+  emit match "aube-workspace.yaml exists" "${found[@]}"
 else
   emit none "no aube-workspace.yaml"
 fi

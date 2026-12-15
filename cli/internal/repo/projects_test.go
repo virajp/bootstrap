@@ -43,6 +43,20 @@ func TestCheckProjectNames(t *testing.T) {
 	}
 }
 
+// reportScript is a detect script that reports each candidate folder of its
+// input that holds the file FILE as a project. FILE "!" + text makes a script
+// that prints the text.
+const reportScript = `in=$(cat)
+list=$(printf '%s' "$in" | sed 's/.*"folders":\[\([^]]*\)\].*/\1/' | tr ',' '\n' | tr -d '"')
+pr=""
+while IFS= read -r f; do
+  [ -n "$f" ] || continue
+  [ -f "$f/FILE" ] && pr="$pr${pr:+,}\"$f\""
+done <<< "$list"
+if [ -n "$pr" ]; then echo "{\"result\":\"match\",\"evidence\":[],\"projects\":[$pr]}"
+else echo '{"result":"none","evidence":[]}'; fi
+`
+
 // linksRepo is a clone with the tools <tools> (name: category, root_only,
 // the file of its detect script, its workspace reader or empty), and a git
 // repository with the files <files>, the projects <repoExtra> and the tool
@@ -74,7 +88,10 @@ func linksRepo(t *testing.T, tools map[string][4]string, files map[string]string
 		}
 		all[filepath.Join(clone, "repo/tools", name, "tools.toml")] = text
 		p := filepath.Join(clone, "repo/tools", name, "scripts/detect")
-		all[p] = "#!/bin/bash\ncat >/dev/null\nif [ -f " + tl[2] + " ]; then echo '{\"result\":\"match\",\"evidence\":[\"" + tl[2] + "\"]}'; else echo '{\"result\":\"none\",\"evidence\":[]}'; fi\n"
+		all[p] = "#!/bin/bash\n" + strings.ReplaceAll(reportScript, "FILE", tl[2])
+		if out, ok := strings.CutPrefix(tl[2], "!"); ok {
+			all[p] = "#!/bin/bash\ncat >/dev/null\necho '" + out + "'\n"
+		}
 		exec755[p] = true
 	}
 	for p, text := range files {
@@ -109,38 +126,81 @@ func linksRepo(t *testing.T, tools map[string][4]string, files map[string]string
 	return s, errs
 }
 
-// TestProjectLinks: a link passes when the detect script matches in its
-// folder, or for a tool with a workspace reader when the reader gives the
-// folder as a member (D22, D12 4). Else it is a warning. A root_only tool
-// and a missing folder are skipped (D21, D26).
+// TestProjectLinks: each detect script runs one time, in the root, for a
+// tool with a projects list (D4 1). A link passes when the script reports its
+// folder, for a tool with a workspace reader when the reader gives the folder
+// as a member, or when the folder is the root of a workspace with a member
+// that the script reports (D20 b). Else it is a warning (D4 2). A reported
+// folder that no declared folder of the tool covers, itself or as the root of
+// a workspace with that member, is a warning too (D4 3); a tool with no
+// projects list gets none (D4 4). A root_only tool and a missing folder are
+// skipped (D21, D26).
 func TestProjectLinks(t *testing.T) {
 	s, errs := linksRepo(t, map[string][4]string{
 		"lang":  {"languages", "false", "lang.txt", ""},
+		"lone":  {"languages", "false", "lang.txt", ""},
+		"nd":    {"languages", "false", "package.json", ""},
 		"pm":    {"package-managers", "false", "pnpm-workspace.yaml", `echo '{"workspaces":[{"root":".","members":["web"]}]}'` + "\n"},
-		"pm2":   {"package-managers", "false", "pnpm-workspace.yaml", `echo '{"workspaces":[{"root":".","members":["api"]}]}'` + "\n"},
-		"other": {"core", "false", "pnpm-workspace.yaml", ""},
+		"pm2":   {"package-managers", "false", "nothing", `echo '{"workspaces":[{"root":".","members":["api"]}]}'` + "\n"},
+		"other": {"core", "false", "nothing", ""},
 		"ro":    {"core", "true", "nothing", ""},
 	}, map[string]string{
 		"pnpm-workspace.yaml": "packages: [\"web\"]\n",
 		"web/package.json":    "{}",
 		"api/lang.txt":        "",
-		"old/x.txt":           "",
-	}, "[projects.web]\nfolder = \"web\"\n[projects.api]\nfolder = \"api\"\n[projects.old]\nfolder = \"old\"\n[projects.gone]\nfolder = \"gone\"\n",
-		"format = 3\n[tools.lang]\nprojects = [\"api\", \"old\", \"gone\"]\n[tools.pm]\nprojects = [\"web\"]\n[tools.pm2]\nprojects = [\"web\"]\n[tools.other]\nprojects = [\"web\"]\n[tools.ro]\nprojects = [\"web\"]\n")
+		"x/lang.txt":          "",
+		"old/y.txt":           "",
+	}, "[projects.web]\nfolder = \"web\"\n[projects.api]\nfolder = \"api\"\n[projects.old]\nfolder = \"old\"\n[projects.gone]\nfolder = \"gone\"\n[projects.top]\nfolder = \".\"\n",
+		"format = 3\n[tools.lang]\nprojects = [\"api\", \"old\", \"gone\"]\n[tools.lone]\n[tools.nd]\nprojects = [\"top\"]\n[tools.pm]\nprojects = [\"web\", \"top\"]\n[tools.pm2]\nprojects = [\"web\"]\n[tools.other]\nprojects = [\"web\"]\n[tools.ro]\nprojects = [\"web\"]\n")
 	if code := s.projectLinks(); code != fail.OK {
 		t.Fatalf("code %d, stderr %q", code, errs.String())
 	}
-	// lang matches in api; pm passes by its reader; pm2 has a reader that
-	// does not give web; other has no reader; ro is root_only; gone is not
-	// there.
+	// lang reports api and x: old warns, x is not covered; pm passes web
+	// by its reader; nd reports web, a member of the workspace of top, so
+	// top passes and web is covered; pm2 has a reader that does not give
+	// web; other has no reader; ro is root_only; gone is not there; lone has
+	// no projects list.
 	got := errs.String()
-	for _, want := range []string{"lists old, but the detect script of lang gives no match in old", "[tools.other].projects in tools.toml lists web", "[tools.pm2].projects in tools.toml lists web"} {
+	for _, want := range []string{
+		"lists old, but the detect script of lang gives no match in old",
+		"[tools.other].projects in tools.toml lists web",
+		"[tools.pm2].projects in tools.toml lists web",
+		"the detect script of lang reports the project folder x, but no project of [tools.lang].projects in tools.toml covers it - run bootstrap detect --add",
+	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("no %q in %q", want, got)
 		}
 	}
 	if n := strings.Count(got, ".projects in tools.toml lists "); n != 3 {
 		t.Errorf("%d link warnings: %q", n, got)
+	}
+	if n := strings.Count(got, "reports the project folder"); n != 1 {
+		t.Errorf("%d uncovered warnings: %q", n, got)
+	}
+}
+
+// TestProjectLinksRoot: the uncovered warning names the root as the root.
+func TestProjectLinksRoot(t *testing.T) {
+	s, errs := linksRepo(t, map[string][4]string{"lang": {"languages", "false", "lang.txt", ""}},
+		map[string]string{"lang.txt": "", "api/lang.txt": ""}, "[projects.api]\nfolder = \"api\"\n", "format = 3\n[tools.lang]\nprojects = [\"api\"]\n")
+	if code := s.projectLinks(); code != fail.OK {
+		t.Fatalf("code %d, stderr %q", code, errs.String())
+	}
+	if got := errs.String(); !strings.Contains(got, "the detect script of lang reports the project folder the root, but no project") || strings.Contains(got, "lists api") {
+		t.Errorf("stderr %q", got)
+	}
+}
+
+// TestProjectLinksRefused: a script whose output breaks the projects
+// contract is an error with code 2 (D4 5, D5 5).
+func TestProjectLinksRefused(t *testing.T) {
+	s, errs := linksRepo(t, map[string][4]string{"lang": {"languages", "false", `!{"result":"none","evidence":[],"projects":["api"]}`, ""}},
+		map[string]string{"api/lang.txt": ""}, "[projects.api]\nfolder = \"api\"\n", "format = 3\n[tools.lang]\nprojects = [\"api\"]\n")
+	if code := s.projectLinks(); code != fail.Usage {
+		t.Errorf("code %d", code)
+	}
+	if got := errs.String(); !strings.Contains(got, "repo/tools/lang/scripts/detect printed the result none with the projects api") || strings.Contains(got, "lists api") {
+		t.Errorf("stderr %q", got)
 	}
 }
 

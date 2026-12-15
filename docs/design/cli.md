@@ -64,35 +64,35 @@ submodule: each submodule runs its own sync.
 `cli/` is not a tool. The sync never copies it to a consumer. It is the
 Go module `github.com/virajp/bootstrap/cli`.
 
-| Path                 | Job                                                                                                                                                                                                                                                                                                                     |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `VERSION`            | The minimum version of the engine that a clone of `main` needs. See [The version check](#the-version-check).                                                                                                                                                                                                            |
-| `go.mod`             | The module.                                                                                                                                                                                                                                                                                                             |
-| `cmd/bootstrap`      | The command `bootstrap`. It calls `internal/cli`. `version` prints `main.version`, which the release build sets. A local build has `dev`.                                                                                                                                                                               |
-| `internal/cli`       | The command line: it parses the arguments, calls `internal/core`, prints the results and the errors, and asks the questions and the consent, or starts `internal/tui`.                                                                                                                                                  |
-| `internal/core`      | The preflight, the clone and its lock, the version check, the change list (`Plan`, `Apply`, `Effect`), the change and the state of `migrate` (`InitChange`, `InitState`), the scan of `detect` (`DetectState`) and its projects, the kind of a Mac tool (`KindOf`), and the clean-target rule. It never prints or asks. |
-| `internal/contract`  | The JSON contract: the envelope and its version. See [The JSON contract](#the-json-contract).                                                                                                                                                                                                                           |
-| `internal/tui`       | The TUI. See [The TUI](#the-tui). It calls `internal/core`, and never `internal/cli`.                                                                                                                                                                                                                                   |
-| `internal/config`    | The user config file of the engine: its path, its keys and its checks. See [The config file](#the-config-file).                                                                                                                                                                                                         |
-| `internal/oldform`   | The old forms of a values file, and their migration. It is the one place of the old names.                                                                                                                                                                                                                              |
-| `internal/questions` | The questions of the selected tools, their proposals and their answers.                                                                                                                                                                                                                                                 |
-| `internal/field`     | The text field of a question: the question, its note, and a field that starts with the detected value, or the list of the candidates of a detect. It uses Bubble Tea v2 and the `textinput` of Bubbles v2.                                                                                                              |
-| `internal/scripts`   | The run of the scripts of a tool. See [The scripts of a tool](#the-scripts-of-a-tool).                                                                                                                                                                                                                                  |
-| `internal/fail`      | The typed errors of the exit codes, and a collector where the highest code wins. See [The exit codes](#the-exit-codes).                                                                                                                                                                                                 |
-| `internal/report`    | The output of a run. See [The output of a run](#the-output-of-a-run).                                                                                                                                                                                                                                                   |
-| `internal/source`    | The read of the clone: the packs file, the categories file, the `tools.toml` of each tool, the entries and the files of a tool folder, and the checks of these files.                                                                                                                                                   |
-| `internal/projects`  | The projects of a repository: the `[projects.<name>]` tables, the names, the folders that git does not ignore, and the run of the workspace readers of the tools. `detect` and `check` use it. See [`detect`](#detect).                                                                                                 |
-| `internal/values`    | The values files and the overrides files of both sides, and the values merge. See [The values of a tool](#the-values-of-a-tool).                                                                                                                                                                                        |
-| `internal/selection` | The checks of the packs, the required members of `base`, the depth-first walk of the `depends`, and the stages of the Mac.                                                                                                                                                                                              |
-| `internal/tmpl`      | `text/template` with the delimiters `<%` and `%>`, and our own copy of the gomplate functions that the templates use. It does not import gomplate.                                                                                                                                                                      |
-| `internal/format`    | The parse check, and the merge of a shared file: JSON, JSONC, YAML, TOML and text. See [Shared files](#shared-files).                                                                                                                                                                                                   |
-| `internal/header`    | The header of a synced file and of a shared file, and its detection. See [The header](#the-header).                                                                                                                                                                                                                     |
-| `internal/target`    | The write of one target, the modes, `bootstrap_commit`, and the tables of the required members of `base`. See [The write of one target](#the-write-of-one-target).                                                                                                                                                      |
-| `internal/tomledit`  | The line editor of a values file, which keeps each other line. See [The layout of a values file](#the-layout-of-a-values-file).                                                                                                                                                                                         |
-| `internal/manifest`  | The manifest and the stale rule, in the link modes `repo` and `macos`. See [The manifest](#the-manifest-and-the-stale-rule).                                                                                                                                                                                            |
-| `internal/misegen`   | The mise config generator of both sides. See [mise.md](mise.md).                                                                                                                                                                                                                                                        |
-| `internal/repo`      | The repo front-end, the sync of `bootstrap sync`. See [repo.md](repo.md).                                                                                                                                                                                                                                               |
-| `internal/macos`     | The Mac front-end, the sync of `bootstrap mac sync`. See [mac.md](mac.md).                                                                                                                                                                                                                                              |
+| Path                 | Job                                                                                                                                                                                                                                                                                                                                |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VERSION`            | The minimum version of the engine that a clone of `main` needs. See [The version check](#the-version-check).                                                                                                                                                                                                                       |
+| `go.mod`             | The module.                                                                                                                                                                                                                                                                                                                        |
+| `cmd/bootstrap`      | The command `bootstrap`. It calls `internal/cli`. `version` prints `main.version`, which the release build sets. A local build has `dev`.                                                                                                                                                                                          |
+| `internal/cli`       | The command line: it parses the arguments, calls `internal/core`, prints the results and the errors, and asks the questions and the consent, or starts `internal/tui`.                                                                                                                                                             |
+| `internal/core`      | The preflight, the clone and its lock, the version check, the change list (`Plan`, `Apply`, `Effect`), the change and the state of `migrate` (`InitChange`, `InitState`), the scan of `detect` (`DetectState`) and its projects, the kind of a Mac tool (`KindOf`), and the clean-target rule. It never prints or asks.            |
+| `internal/contract`  | The JSON contract: the envelope and its version. See [The JSON contract](#the-json-contract).                                                                                                                                                                                                                                      |
+| `internal/tui`       | The TUI. See [The TUI](#the-tui). It calls `internal/core`, and never `internal/cli`.                                                                                                                                                                                                                                              |
+| `internal/config`    | The user config file of the engine: its path, its keys and its checks. See [The config file](#the-config-file).                                                                                                                                                                                                                    |
+| `internal/oldform`   | The old forms of a values file, and their migration. It is the one place of the old names.                                                                                                                                                                                                                                         |
+| `internal/questions` | The questions of the selected tools, their proposals and their answers.                                                                                                                                                                                                                                                            |
+| `internal/field`     | The text field of a question: the question, its note, and a field that starts with the detected value, or the list of the candidates of a detect. It uses Bubble Tea v2 and the `textinput` of Bubbles v2.                                                                                                                         |
+| `internal/scripts`   | The run of the scripts of a tool. See [The scripts of a tool](#the-scripts-of-a-tool).                                                                                                                                                                                                                                             |
+| `internal/fail`      | The typed errors of the exit codes, and a collector where the highest code wins. See [The exit codes](#the-exit-codes).                                                                                                                                                                                                            |
+| `internal/report`    | The output of a run. See [The output of a run](#the-output-of-a-run).                                                                                                                                                                                                                                                              |
+| `internal/source`    | The read of the clone: the packs file, the categories file, the `tools.toml` of each tool, the entries and the files of a tool folder, and the checks of these files.                                                                                                                                                              |
+| `internal/projects`  | The projects of a repository: the `[projects.<name>]` tables, the names, the declared folders of a tool (`Declared`), the rule of a `projects` list of a detect script (`Refused`), the folders that git does not ignore, and the run of the workspace readers of the tools. `detect` and `check` use it. See [`detect`](#detect). |
+| `internal/values`    | The values files and the overrides files of both sides, and the values merge. See [The values of a tool](#the-values-of-a-tool).                                                                                                                                                                                                   |
+| `internal/selection` | The checks of the packs, the required members of `base`, the depth-first walk of the `depends`, and the stages of the Mac.                                                                                                                                                                                                         |
+| `internal/tmpl`      | `text/template` with the delimiters `<%` and `%>`, and our own copy of the gomplate functions that the templates use. It does not import gomplate.                                                                                                                                                                                 |
+| `internal/format`    | The parse check, and the merge of a shared file: JSON, JSONC, YAML, TOML and text. See [Shared files](#shared-files).                                                                                                                                                                                                              |
+| `internal/header`    | The header of a synced file and of a shared file, and its detection. See [The header](#the-header).                                                                                                                                                                                                                                |
+| `internal/target`    | The write of one target, the modes, `bootstrap_commit`, and the tables of the required members of `base`. See [The write of one target](#the-write-of-one-target).                                                                                                                                                                 |
+| `internal/tomledit`  | The line editor of a values file, which keeps each other line. See [The layout of a values file](#the-layout-of-a-values-file).                                                                                                                                                                                                    |
+| `internal/manifest`  | The manifest and the stale rule, in the link modes `repo` and `macos`. See [The manifest](#the-manifest-and-the-stale-rule).                                                                                                                                                                                                       |
+| `internal/misegen`   | The mise config generator of both sides. See [mise.md](mise.md).                                                                                                                                                                                                                                                                   |
+| `internal/repo`      | The repo front-end, the sync of `bootstrap sync`. See [repo.md](repo.md).                                                                                                                                                                                                                                                          |
+| `internal/macos`     | The Mac front-end, the sync of `bootstrap mac sync`. See [mac.md](mac.md).                                                                                                                                                                                                                                                         |
 
 The task `test` of this repository runs `go test` in the module, and the
 task `test:10-go`, a part of `test` that runs before `test:50-local`, runs
@@ -821,10 +821,11 @@ bootstrap migrate".
 ### `detect`
 
 `detect` runs the detect script of each tool, in parallel, in the root of the
-repository. Each script prints a result. See
-[The scripts of a tool](#the-scripts-of-a-tool). On the repo side, it then finds
-the projects, and runs each script in each project folder too. See
-[The projects of `detect`](#the-projects-of-detect).
+repository, one time for each tool. Each script prints a result. See
+[The scripts of a tool](#the-scripts-of-a-tool). On the repo side, each script
+also gets the candidate folders of the repository, and reports the folders that
+are projects of its tool. `detect` then proposes the projects and their links.
+See [The projects of `detect`](#the-projects-of-detect).
 
 The output is the tree of the selected tools, as in [`list`](#list), with the
 same roots and the same order. It shows only a tool that has a detect script,
@@ -894,9 +895,25 @@ On the repo side, `detect` also proposes the `[projects.<name>]` tables of
 [bootstrap-config.md](bootstrap-config.md#projectsname). The code is in
 `internal/projects` and `internal/core`.
 
+The engine walks no folder, and has no depth limit and no category rule. It
+reads git one time: the candidate folders are the root `.` and each folder of
+`git ls-files -z --cached --others --exclude-standard`, without `.git`,
+`.config`, `node_modules` and `vendor`, sorted. A `.config` folder holds the
+configs of the tools, never a project. When git fails, `detect` gives one
+warning and the candidates are only `.`. Each detect script gets the
+candidates as `folders`, and the folders of the declared projects of its tool
+as `declared`. It runs one time, in the root, and reports the folders that are
+projects of its tool in `projects` (see
+[The scripts of a tool](#the-scripts-of-a-tool)). The script applies its own
+rules, for example the depth and the fixture folders: see
+[tools.md](tools.md#the-detect-script).
+
 It finds the project folders in this order:
 
-1. The members of the workspaces that the workspace reader of each tool of
+1. The folders in `projects` of the detect script of each selected tool and
+   each offered tool. A tool with the result `mismatch` counts only when it is
+   selected, because a `mismatch` tool is never offered.
+2. The members of the workspaces that the workspace reader of each tool of
    the clone gives, selected or not, so an adoption still proposes the
    members. The engine names no manifest: the reader of a tool, which its
    key `workspace_reader` names, reads its native manifest (see
@@ -904,46 +921,49 @@ It finds the project folders in this order:
    the clone, in the root, through its shebang after the `exec` prefix of
    `[runner]`, with `MISE_ENV` set to the `main_env` of the catalog. Its stdin
    is the input of the scripts of the tool (see
-   [The scripts of a tool](#the-scripts-of-a-tool)) with `folders`: the root
-   and the candidate folders of the walk below. A tool that is not selected
-   gets its name as `tool` and `{}` as `values`. A reader that exits with a
-   code that is not 0, or that prints JSON that is not one object with the
-   one key `workspaces` (a list of `{"root", "members"}`, each folder a path
-   of the repository below the root), stops `detect` with code 2 and the
-   stderr lines of the reader.
-2. The folders below the root where the detect script of a tool of the
-   category `languages` gives `match`, down to 4 folders below the root. A
-   match counts only when one of its evidence paths is in that folder itself.
-3. With no project found, the root is one project, with the folder `.` and the
-   name `repo_name`.
+   [The scripts of a tool](#the-scripts-of-a-tool)) with `folders`, the same
+   candidates as the detect scripts get. A tool that is not selected gets its
+   name as `tool` and `{}` as `values`. A reader that exits with a code that is
+   not 0, or that prints JSON that is not one object with the one key
+   `workspaces` (a list of `{"root", "members"}`, each folder a path of the
+   repository below the root), stops `detect` with code 2 and the stderr lines
+   of the reader. A member inside a listed project, or inside an earlier
+   member, is not a new project.
 
-- The walk skips `.git`, `.config`, `node_modules`, `vendor` and each folder
-  that git ignores (`git ls-files --cached --others --exclude-standard`). A
-  `.config` folder holds the configs of the tools, never a project. These
-  rules apply to the members of step 1 too.
-- A folder inside a found project is not a new project. A folder that
-  `repo.toml` lists is never proposed again.
+- A folder that `repo.toml` lists is never proposed again: it gets only the
+  links that it does not have.
+- A member of a workspace whose root `repo.toml` lists, or whose root this run
+  proposes, is not a project of its own, also when a script reports it. It
+  links through the reader.
+- The engine has no nesting rule across tools: a `package.json` in `api/web/`
+  is a project also when `api/` is a Go project.
 - The name of a project is the basename of its folder in lowercase kebab case:
   `My_App` is `my-app`. When two new folders have one name, or a listed project
   has it, the new name is the path with each `/` as `-`: `a/api` is `a-api`. A
   folder with no such name is skipped with a warning.
+- When a script reports `.`, the root is a project beside the other projects,
+  with the folder `.`. Its name is `repo_name`, else the basename of the root.
+  When a project in another folder has that name (a listed project, or a
+  project that this run proposes), the root gets the name `root`. When `root`
+  is also in use, `detect` proposes no root project and gives one warning
+  with the fix `bootstrap config set repo.projects.<name>.folder .`, with a
+  free name.
 
-Then `detect` runs the detect script of each tool in each project folder, the
-listed and the new ones. It links a tool to a project, and proposes the name
-for the `projects` list of the tool, when:
+`detect` links a tool to a project, and proposes the name for the `projects`
+list of the tool, when:
 
-- the script gives `match` in the folder of the project, with an evidence path
-  in that folder itself. A project with the folder `.` gets this link only from
-  a tool of the categories `languages` and `package-managers`.
+- the detect script of the tool reports the folder of the project;
 - the tool has a workspace reader, and the folder of the project is a member
   of a workspace that its reader gives. For example, `pnpm` links to the
   `packages` of `pnpm-workspace.yaml`, and `go` to the `use` folders of a
-  committed `go.work`. A tool with no reader has only the link of its detect
-  script.
+  committed `go.work`;
+- the folder of the project is the root of a workspace of a reader of this
+  run, and the detect script of the tool reports a member of that workspace.
+  For example, `node` links to the root of a pnpm workspace whose members have
+  a `package.json`. The engine names no tool for this rule.
 
 Only a selected or an offered tool gets links, and a `root_only` tool never
-does. A tool that is not selected and that matches only in a project folder is
-offered too. A name that the list already has is not proposed again.
+does. A name that the list already has is not proposed again.
 
 The new projects and links show after the tree, in the group
 `Projects, not written`:
@@ -1194,15 +1214,40 @@ keeps it. A removed or renamed field, or a changed type or meaning, raises it.
 `project-links`, 11 in all. A stage whose input failed is `skipped`.
 `projects` holds an error (code 2) for each `[projects.<name>]` whose folder
 is not a folder of the repository. `project-links` runs the detect script of
-each tool in the folder of each project of its `projects` list. A link passes
-when the script gives `match` there, with an evidence path in that folder
-itself, or, for a tool with a workspace reader, when its reader still gives
-the folder as a member of a workspace. `check` runs a reader only for a link
-that the detect script does not pass, as `detect` runs it (see
-[The projects of `detect`](#the-projects-of-detect)). A link that fails both
-tests is a warning. A script or a reader that fails or prints no valid result is
-an error (code 2). A `root_only` tool and a project whose folder is missing are
-skipped. `scripts` also holds an error (code 2) for each known old copy of a
+each selected tool that is not `root_only` and that has a detect script and a
+non-empty `projects` list, one time, in the root, with `folders` and
+`declared`, as `detect` runs it (see
+[The projects of `detect`](#the-projects-of-detect)). It gives two warnings
+(code 0):
+
+- The link warning: a project of the `projects` list whose folder the script
+  does not report, that is not a member of a workspace of the reader of the
+  tool, and that is not the root of a workspace of a reader with a member that
+  the script reports. The text:
+  `[tools.<tool>].projects in <tools file> lists <name>, but the detect script
+  of <tool> gives no match in <folder> - remove <name> from the list, or run
+  bootstrap detect`.
+- The uncovered warning: a folder that the script reports and that no run
+  folder of the tool covers. A run folder is a declared folder of the tool, or
+  the root of a workspace of a reader that holds the folder as a member and
+  that is a declared folder of the tool. The text:
+  `the detect script of <tool> reports the project folder <folder>, but no
+  project of [tools.<tool>].projects in <tools file> covers it - run bootstrap
+  detect --add`,
+  with `the root` for `.`.
+
+`check` runs the readers of the selected tools only when the scripts alone do
+not pass each link and each reported folder. A script or a reader that fails
+or prints no valid result, and a `projects` list that the contract refuses
+(see [The scripts of a tool](#the-scripts-of-a-tool)), are an error (code 2).
+A project whose folder is missing gets no link warning. When `check` warns
+about each link after an update of the engine, the clone can be older than the
+engine: run `bootstrap sync`, which fetches the clone. A tool with no project
+concept, for example a cloud or a forge tool, reports no project, so each link
+of its `projects` list gets the link warning: remove the list with
+`bootstrap config unset tools.<tool>.projects`.
+
+`scripts` also holds an error (code 2) for each known old copy of a
 part of a selected tool at `<group>/50-local` (see [`migrate`](#migrate)). A
 known copy at the old path of the group is the error of `old-forms` for a task
 at the place of a test port. `old-forms` also holds an error for each task of
@@ -1526,7 +1571,7 @@ from the clone, and never copies them.
 | `default-<feature>`  | Mac only: at the end of a sync that is not a dry run, after the `after` scripts, for the picked tool of each `{ from }` choice.                        | Nothing, or `{ "warnings": [...], "errors": [...], "restart": "<reason>" }`, each key optional. It never stops the sync. See [tools.md](tools.md#the-from-choices).             |
 | `check`              | `sync` and `check`, before a write.                                                                                                                    | Exit 0. Or each line of stdout is a message, and the exit code is 2.                                                                                                            |
 | `after`              | Mac only: at the end of a sync, and of a first setup.                                                                                                  | Nothing, or `{ "restart": "<reason>" }`, which asks for a new terminal (exit 4). See [mac.md](mac.md).                                                                          |
-| `detect`             | Repo side, `detect`, and `check` for the projects of a tool.                                                                                           | `{ "result": "match" \| "none" \| "mismatch", "evidence": [...], "message": "..." }`.                                                                                           |
+| `detect`             | Repo side, `detect`, and `check` for the projects of a tool. One time, in the root.                                                                    | `{ "result": "match" \| "none" \| "mismatch", "evidence": [...], "projects": [...], "message": "..." }`. See [tools.md](tools.md#the-detect-script).                            |
 | `inventory`          | Mac only: `mac detect`, for each Mac tool that has one, also a tool that is not selected. The repo side refuses the file with `is for Mac tools only`. | `{ "installed": [...], "present": [...], "notes": [...] }`, each key optional, each a list of strings. See [The package scan of `mac detect`](#the-package-scan-of-mac-detect). |
 | `migrate-<old tool>` | `replace tool <old tool> <this tool>` only.                                                                                                            | Exit 0. It moves the repository from the old tool to this tool.                                                                                                                 |
 
@@ -1541,15 +1586,17 @@ from the clone, and never copies them.
   `mise x -- bash <script>`, so the error of mise goes into the messages.
   `mise x --` is the `exec` prefix of `[runner]` of the side. Without `exec`,
   each script runs as `bash <script>` with the environment of the engine.
-  `detect` also runs
-  a detect script in each project folder, and `check` in the folder of each
-  project of the `projects` list of the tool. `detect` and `check` also run
+  A detect script also runs in the root: one time for each tool, also for
+  the projects. `detect` and `check` also run
   the workspace reader of a tool, a library of its `tasks/` folder, not a script
   of `scripts/`. See [The projects of `detect`](#the-projects-of-detect).
 - Its stdin is one JSON object: `tool`, `values`, and on the repo side `repo`
   (`root`, `name` and `members`, each member with `name`, `folder` and `type`:
   `submodule`, `folder` or `sibling`),
-  or on the Mac side `home`.
+  or on the Mac side `home`. The input of a `detect` script also has
+  `folders`, the candidate folders of the repository (`.` first), and
+  `declared`, the folders of the declared projects of the tool (`[]` when
+  none). See [The projects of `detect`](#the-projects-of-detect).
 - `values` of a `derive` script is the values of levels 1 and 2. `values` of a
   `check` and an `after` script is the merged values of the tool. `values` of a
   `detect` script is the `[tools.<tool>]` table of `tools.toml`. A
@@ -1568,8 +1615,15 @@ from the clone, and never copies them.
   sync exits 1.
 - A script parses JSON with `jq` of `PATH`, else with `mise x jq@latest`.
 - A script cannot read the output of a script of another tool.
-- Evidence of a detect script is config files, never lock files. The script
-  does the precise detection. The Mac side runs no detect script: `mac detect`
+- Evidence of a detect script is config files, never lock files, each path
+  relative to the root. The script does the precise detection. Its
+  `projects` are the folders that are projects of its tool, each a POSIX path
+  relative to the root, `.` for the root. A script with no project concept
+  omits `projects` or gives `[]`. `result` stays the decision for the tool
+  itself. The engine stops with code 2 for the result `none` with a non-empty
+  `projects`, for a `root_only` tool with a non-empty `projects`, and for a
+  folder that is absolute, that has a `..` part, that is not clean, or that is
+  not in `folders` of the run. The Mac side runs no detect script: `mac detect`
   runs the `inventory` scripts and scans the installed packages. See
   [`detect`](#detect).
 
@@ -2177,9 +2231,11 @@ script that ran. A script that fails prints `✗ check script of <tool>: <text>`
 and, when the script gives a fix after `-`, the fix line. The exit codes do not
 change. The local rules are the rules that the engine checks without a tool
 script: the environments, the packs, the members, the overrides and the
-project folders. After the check scripts, it runs the detect scripts of the
-projects of each tool, and prints a warning for each link that no longer
-matches. When `BOOTSTRAP_CLONE` is not set, the check scripts do not run, and a
+project folders. After the check scripts, it runs the detect script of each
+tool with a `projects` list one time, in the root, and prints a warning for
+each link that no longer matches and for each reported project folder that no
+declared project covers (see [The stages of `check`](#the-json-contract)). When
+`BOOTSTRAP_CLONE` is not set, the check scripts do not run, and a
 warning says so.
 
 **The step of the first setup.** The first setup of a Mac prints
@@ -2432,7 +2488,8 @@ and 5. Code 4 is only for the Mac side: see
   one folder, and, for `check`, a folder that is not there. A
   `[tools.<tool>].projects` that is not a list of strings, that names a project
   that `repo.toml` does not have, or of a `root_only` tool. A detect script that
-  fails in a project folder, for `detect` and `check`.
+  fails, or that prints a `projects` list that the contract refuses (see
+  [The scripts of a tool](#the-scripts-of-a-tool)), for `detect` and `check`.
 - A bad `[members.*]` table: a name with other characters, two members with one
   name, no `type`, a `sibling` without `url`, a folder that is not in the
   repository, a `folder` of `.`, and a `type` that is not correct. A `[home]`

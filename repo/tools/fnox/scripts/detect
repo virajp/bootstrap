@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# The detect script of the fnox tool. bootstrap detect runs it in the root of
-# the repository and in each project folder, and never copies it. It prints
-# one JSON object: the result (match, none or mismatch), the evidence (config
-# files, never lock files) and a message.
+# The detect script of the fnox tool. bootstrap runs it one time, in the root of
+# the repository, and never copies it. It reads the root only and discards
+# stdin. It prints one JSON object: the result (match, none or mismatch), the
+# evidence (config files, never lock files) and a message. It reports no
+# projects.
 
 set -euo pipefail
 cat > /dev/null

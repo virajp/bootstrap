@@ -600,10 +600,13 @@ the tool gets the `default_envs` of its `tools.toml`. See
 The projects that the tool serves: names of `[projects.<name>]` tables of
 `repo.toml`, for example `projects = ["web"]`. Without the key, the list is
 empty. `bootstrap detect` proposes the names, and `detect --add` writes them.
-`bootstrap check` warns when the detect script of the tool no longer finds the
-tool in the folder of a project. For a tool with a workspace reader, the link
-also passes when the reader gives the folder as a member of a workspace. A
-`root_only` tool has no `projects`. See [cli.md](cli.md#the-projects-of-detect).
+`bootstrap check` runs the detect script of the tool one time, in the root,
+and warns when the script no longer reports the folder of a project of the
+list. The link also passes when a workspace reader gives the folder as a member
+of a workspace of the tool, or as the root of a workspace with a member that
+the script reports. `check` also warns when the script reports a project folder
+that no project of the list covers. A `root_only` tool has no `projects`. See
+[cli.md](cli.md#the-projects-of-detect).
 
 `env` and `projects` are the engine keys of a tool: the values merge does not
 merge them, and the `values` of a script of the tool do not have them.
@@ -639,7 +642,10 @@ from `helpers.project_folders(tool, names, reader=None)`, which calls
   folder, else its nearest parent folder with `settings.gradle.kts` or
   `settings.gradle`. Its setup and test tasks need an executable `gradlew` in
   the build root. A folder inside a Flutter project belongs to the
-  `flutter` tool for setup.
+  `flutter` tool for setup. The detect script of a Gradle tool (`kotlin`,
+  `android`, `java`) maps a declared folder in the same way: it reports the
+  declared folder, and leaves out the build root that the folder maps to, so
+  `check` gives no warning for a declared Gradle module.
 
 A gate of a language maps each file to the nearest run folder that holds it
 (`helpers.project_of`), and skips a file outside each run folder. The details
