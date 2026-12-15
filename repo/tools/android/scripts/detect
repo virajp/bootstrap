@@ -221,7 +221,9 @@ else
     fi
   done
   # A declared folder whose build root is a build root of the tool, and a
-  # declared Flutter project whose android/ folder is one.
+  # declared Flutter project whose android/ folder is one. The build root
+  # that such a folder maps to is no project of its own, as the tasks map it.
+  mapped=()
   for folder in ${declared[@]+"${declared[@]}"}; do
     if ! listed "$folder"; then
       continue
@@ -237,10 +239,31 @@ else
     fi
     if root=$(build_root "$folder") && is_root "$root"; then
       report "$folder" "$root"
+      mapped+=("$root")
     elif flutter_project "$folder" && is_root "$(at "$folder" android)"; then
       report "$folder" "$(at "$folder" android)"
+      mapped+=("$(at "$folder" android)")
     fi
   done
+  # Leave out each mapped build root that is not itself a declared folder.
+  kept=()
+  for p in ${projects[@]+"${projects[@]}"}; do
+    drop=false
+    for r in ${mapped[@]+"${mapped[@]}"}; do
+      if [ "$r" = "$p" ]; then
+        drop=true
+      fi
+    done
+    for d in ${declared[@]+"${declared[@]}"}; do
+      if [ "$d" = "$p" ]; then
+        drop=false
+      fi
+    done
+    if [ "$drop" = false ]; then
+      kept+=("$p")
+    fi
+  done
+  projects=(${kept[@]+"${kept[@]}"})
   # With no project: the Gradle files of the root and of the candidates one
   # level below it, outside each Flutter project.
   if [ ${#projects[@]} -eq 0 ]; then

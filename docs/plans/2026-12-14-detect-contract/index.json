@@ -123,9 +123,9 @@
       "waits": "",
       "status": "green",
       "started": "2026-12-14T19:45:07.616Z",
-      "ended": "2026-12-14T19:53:46.587Z",
+      "ended": "2026-12-15T04:41:15.342Z",
       "commit": "eea6fa7",
-      "rounds": 2
+      "rounds": 3
     },
     {
       "id": "U3",
@@ -142,11 +142,11 @@
         "U2"
       ],
       "waits": "The cases run the engine of U1 with the detect scripts of U2 from the clone of the working tree.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-14T19:58:48.835Z",
+      "ended": "2026-12-15T04:42:25.228Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 3
     },
     {
       "id": "U4",
@@ -232,8 +232,8 @@
     },
     {
       "id": "W2",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-14T19:58:48.760Z",
       "ended": ""
     },
     {
@@ -469,6 +469,16 @@
         "U2",
         "U3",
         "U5"
+      ]
+    },
+    {
+      "id": "D21",
+      "decision": "Q1: In the D20 Gradle case the kotlin script reports both the build root . and the declared module app, so check warns that the root is uncovered. Which behaviour is right?",
+      "ruling": "User, 2026-12-15: Drop the build root (Recommended). The kotlin, android and java detect scripts leave out a build root from projects when they report a declared folder that maps to it. check then gives no warning of either kind for a declared module, as helpers.project_folders maps it; the e2e case asserts no warning.",
+      "rejected": "Keep the uncovered warning (the case asserts it); Leave it untested",
+      "units": [
+        "U2",
+        "U3"
       ]
     }
   ],
