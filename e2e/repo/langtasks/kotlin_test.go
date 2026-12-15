@@ -344,8 +344,8 @@ func TestKotlinGates(t *testing.T) {
 // gradleCheckFake writes a fake gradlew at <rel> that also prints the
 // environment of a compile gate, as one line "env modules=<a,b> tests=<...>",
 // examines its init script, and writes FAKE_NO_TASK to the report file of the
-// gate and FAKE_ANDROID to its report file of the Android modules, when the gate
-// names one.
+// gate and FAKE_ANDROID to its report file of the Android modules, when the
+// gate names one.
 func gradleCheckFake(t *testing.T, c *Consumer, rel string) {
 	t.Helper()
 	script := strings.Replace(fakeScript("gradlew"), "exit \"${FAKE_EXIT_GRADLEW:-0}\"", harness.Lines(

@@ -45,8 +45,9 @@ GRADLE_NAMES = ("settings.gradle.kts", "settings.gradle")
 # below the Gradle root. The report file gets the path of each module that has
 # no such task. A project with no build file only groups other projects, so it
 # is in the report only when a file selects it. code:check:10-android takes only
-# a build with an AndroidManifest.xml. For another build, the gate names a second
-# report file, which gets the path of each Android module that this gate skips.
+# a build with an AndroidManifest.xml. For another build, the gate names a
+# second report file, which gets the path of each Android module that this gate
+# skips.
 # Gradle also runs an init script for buildSrc/ and for each included build,
 # which have a parent: they are not the build of the gate.
 INIT_SCRIPT = """\

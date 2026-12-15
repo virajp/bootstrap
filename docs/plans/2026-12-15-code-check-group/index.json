@@ -92,7 +92,7 @@
       "started": "2026-12-15T12:07:34.624Z",
       "ended": "2026-12-15T13:23:12.448Z",
       "commit": "8eb8593",
-      "rounds": 2
+      "rounds": 3
     },
     {
       "id": "U2",
@@ -231,7 +231,7 @@
       "started": "2026-12-15T12:28:34.274Z",
       "ended": "2026-12-15T13:26:01.347Z",
       "commit": "7042ac0",
-      "rounds": 1
+      "rounds": 2
     },
     {
       "id": "U8",
@@ -255,9 +255,9 @@
       "waits": "The gate files are below code/check, whose dispatcher and group file lists U1 adds.",
       "status": "green",
       "started": "2026-12-15T12:28:34.342Z",
-      "ended": "2026-12-15T13:31:39.328Z",
-      "commit": "3643ffe",
-      "rounds": 2
+      "ended": "2026-12-15T13:35:44.404Z",
+      "commit": "aa470df",
+      "rounds": 4
     },
     {
       "id": "U9",
@@ -278,14 +278,14 @@
         "U8"
       ],
       "waits": "",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-15T12:48:55.540Z",
-      "ended": "",
+      "ended": "2026-12-15T13:34:05.824Z",
       "commit": "",
-      "rounds": 1,
+      "rounds": 2,
       "range": {
-        "from": "5b5023b3d5b19f453c5b0527eb5c4c8e8e9c9b87",
-        "to": "d6a6c3ae37a6d0647a8c3093b52515bd744ea020"
+        "from": "d6a6c3ae37a6d0647a8c3093b52515bd744ea020",
+        "to": "aa470df8001dc469235f2cc5f280ce6404742a14"
       }
     },
     {

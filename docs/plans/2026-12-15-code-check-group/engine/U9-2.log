@@ -1,0 +1,72 @@
+# Security review: code-check-group
+
+**No HIGH or MEDIUM security findings.** No newly added vulnerability clears the
+80% confidence bar, so there was no finding to pass to the false-positive filter.
+
+The scope was the branch delta from 5b5023b to aa470df. The review read the code
+statically. It ran no gate and no exploit test. The end-to-end tests were seen
+only in the diffstat, because test-only files are excluded.
+
+## Verified by reading
+
+**File names to tool arguments**
+
+- No gate uses `shell=True`, `eval` or `pickle`. Every subprocess call takes an
+  argument list.
+- `gate_files.py` still drops names with a line break or a leading `-`, unlisted
+  paths, symlinks, gitlinks and paths outside the root. The new group filter runs
+  after those checks and can only remove files.
+- `code-check-dart.py` and `code-check-pyrefly.py` give their paths through
+  `xargs -0` on stdin with a `./` prefix, so a name cannot become an option.
+- The tsc, go, cargo, clippy, swift, kotlin and android gates use file names only
+  to pick a project folder. The names never reach the command line of the
+  compiler.
+- The `code:check` pre-commit hook excludes names that match `^-`, so a file
+  called `--help` cannot reach mise as a flag.
+
+**Folders and manifests**
+
+- Project folders come from `git ls-files` or from the declared projects, and
+  `tool_projects` rejects absolute paths and `..` parts. They are used only as
+  `cwd`.
+- `glob_members` ignores absolute patterns and `..` patterns.
+- Manifests are read with `json`, `tomllib` or regular expressions, and are never
+  executed by the gate code.
+
+**Gradle init script (kotlin and android)**
+
+- The script is a constant string. Module folders arrive through environment
+  variables and are used only as `File` values that are compared with existing
+  projects, so there is no template injection.
+- The script and the reports are in a `mkdtemp` folder, which is private to the
+  user. Module names in the reports are only printed.
+
+**Other commands**
+
+- In `code-check-swift.py`, the Xcode project name is a value after `-project` or
+  `-scheme` in an argument list. `--force-resolved-versions` and
+  `-onlyUsePackageVersionsFromResolvedFile` keep the dependency versions fixed.
+- `code-check-cargo.py` and `code-lint-clippy.py` both pass `--locked`.
+- `CODE_SIGNING_ALLOWED=NO` applies only to the check build.
+
+**Marker file and group config**
+
+- The path in `BOOTSTRAP_GATE_RAN` is created in a private `mkdtemp` folder.
+  `print_header` only opens it in append mode and writes nothing.
+- The lists of `config-files.toml` are rendered with `data.ToTOMLInline` and
+  checked as lists of strings.
+
+**Secrets**
+
+- No hardcoded credential, disabled certificate check or environment dump is in
+  the changed shipped files.
+
+## Inferred, not tested
+
+- The gates can run project code through `./gradlew`, `node_modules/.bin/tsc`,
+  Cargo build scripts, or Swift manifests and plugins. This is inherent to the
+  compilation of the project, and existing tasks (for example
+  `code:lint:10-android`) already cross the same boundary. It is not counted as a
+  new trust boundary.
+- The review relies on the documented behaviour of mise, `xcodebuild`, Gradle and
+  `xargs`, and did not test how they handle unusual names.
