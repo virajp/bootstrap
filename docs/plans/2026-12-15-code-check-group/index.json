@@ -342,11 +342,11 @@
         "U10"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-15T13:50:15.571Z",
+      "ended": "2026-12-15T14:20:54.229Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     }
   ],
   "waves": [
@@ -376,8 +376,8 @@
     },
     {
       "id": "W5",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-15T13:50:15.501Z",
       "ended": ""
     }
   ],

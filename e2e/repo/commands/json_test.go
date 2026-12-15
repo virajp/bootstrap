@@ -159,7 +159,8 @@ func confFile(c *rc.Case, tool, env string) {
 // The generated dev config of node already exists in the consumer, so the
 // dry run shows its diff. With a package.json or a tsconfig.json, the dev
 // config of node has both pins, without the requires_found key of their
-// [mise_env.dev.tools] entries (D40).
+// entries in [mise.tools] (npm:typescript, with the envs dev and ci) and
+// [mise_env.dev.tools] (D40).
 func TestNodePins(t *testing.T) {
 	nodeConf := func(c *rc.Case) { confFile(c, "node", "dev") }
 	checkNodePins := func(name string) func(c *rc.Case) {
