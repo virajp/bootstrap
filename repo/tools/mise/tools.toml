@@ -98,6 +98,19 @@ version = "latest"
 envs = [ "dev", "ci" ]
 version = "latest"
 
+# The settings of .config/mise.toml, with the same values: a change here also
+# changes files/.config/mise.toml.tmpl. The sync writes them in each
+# mise.<env>.toml too, which wins over .config/mise.toml, so a repository can
+# change them in [overrides.mise.settings]. Without MISE_ENV, only the values
+# of .config/mise.toml apply.
+[mise.settings]
+activate_aggressive = true
+all_compile = false
+env_shell_expand = true
+gpg_verify = true
+lockfile = false
+minimum_release_age = "10h"
+
 [mise.shell_alias]
 precommit = "mise run code:precommit"
 setup = "mise run setup"

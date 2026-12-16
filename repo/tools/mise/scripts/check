@@ -1,0 +1,243 @@
+#!/usr/bin/env bash
+# The check script of the mise tool. The sync runs it in the root of the
+# repository before it writes a file, and never copies it. mise loads
+# .config/mise/conf.d/zz-repo/ last, so a key there wins over the config of
+# bootstrap with no message. The script examines [tools], [env] and [settings]
+# of each mise.<env>.toml of that folder. It refuses a key that bootstrap
+# ships for <env> when the user can set the same value in .config/bootstrap/:
+# a [tools] key of each tool of the catalog, and an [env] or [settings] key of
+# each selected tool. It permits each other key with no message. It does not
+# examine mise.toml, because the files of bootstrap win over it, and the
+# personal files mise.local.toml and mise.<env>.local.toml. Each problem is a
+# line on stdout, and then the exit code is 2. A value of these files can be a
+# secret, so no line has one, and the stderr of each reader of them is dropped.
+
+set -euo pipefail
+shopt -s nullglob
+
+# Read stdin, so the writer of the input never blocks.
+cat > /dev/null
+
+# A tool of the PATH, else the tool of mise.
+tool_() {
+  local name=$1
+  shift
+  if command -v "${name}" > /dev/null 2>&1; then
+    "${name}" "$@"
+  else
+    mise x "${name}@latest" -- "${name}" "$@"
+  fi
+}
+
+# stop <line>: print the problem and stop with code 2.
+stop() {
+  printf '%s\n' "$1"
+  exit 2
+}
+
+# The functions of each jq filter. leaves gives the path of each leaf of a
+# table. base gives the one form of a tool name, without its [options].
+# shellcheck disable=SC2016 # $k and $n are jq variables.
+defs='
+  def table: if type == "object" then . else {} end;
+  def leaves:
+    if type == "object" and length > 0 then to_entries[] | .key as $k | .value | leaves | [$k] + .
+    else [] end;
+  def paths_of: [leaves | select(length > 0)];
+  def base:
+    sub("\\[.*\\]$"; "") | sub("^core:"; "") | sub("^pypi:"; "pipx:")
+    | if . == "nodejs" then "node" elif . == "golang" then "go" else . end;
+  def setting: if .[0] == "pypi" then ["pipx"] + .[1:] else . end;
+  def quoted: if test("^[A-Za-z0-9_-]+$") then . else tojson end;
+  def dotted: map(quoted) | join(".");
+'
+
+# The keys of one file, with no value: the options of a tool come from its
+# table and from the [options] at the end of its name.
+# shellcheck disable=SC2016 # $env, $file and $k are jq variables.
+own='
+  [inputs] | if length == 1 then .[0] // {} else error("not one document") end
+  | if type == "object" then . else error("not a table") end
+  | (.tools | table | to_entries[] | .key as $k
+      | select(.value | type != "array")
+      | {kind: "tools", name: ($k | base), key: ($k | sub("\\[.*\\]$"; "")),
+         opts: ((.value | paths_of) + [
+           $k | capture("\\[(?<o>.*)\\]$").o | split(",")[]
+           | split("=")[0] | gsub("^\\s+|\\s+$"; "") | select(. != "") | split(".")])}),
+    (.env | if type == "array" then .[] else . end | table | to_entries[]
+      | select(.key != "_")
+      | {kind: "env", name: .key, key: .key, opts: (.value | paths_of)}),
+    (.settings | table | paths_of[]
+      | select(. != ["minimum_release_age_excludes"])
+      | {kind: "settings", name: setting, key: dotted, opts: []})
+  | . + {file: $file, env: $env}'
+
+keys=''
+unread=''
+for file in .config/mise/conf.d/zz-repo/mise.*.toml; do
+  env=${file##*/mise.}
+  env=${env%.toml}
+  case ${env} in local | *.local) continue ;; esac
+  if out=$(tool_ yq -p toml -o json -I0 '.' "${file}" 2> /dev/null \
+    | tool_ jq -nc --arg file "${file}" --arg env "${env}" "${defs}${own}" 2> /dev/null); then
+    [[ -z ${out} ]] || keys+=${out}$'\n'
+  else
+    unread+="cannot read ${file}"$'\n'
+  fi
+done
+if [[ -z ${keys} ]]; then
+  [[ -n ${unread} ]] || exit 0
+  stop "${unread%$'\n'}"
+fi
+
+# The catalog: each shipped key with its tool, its environments, the options
+# that an override can set, and its place in [overrides.mise_env.<env>]. With
+# requires_found, the key counts only when one of its names exists.
+tools=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+raw=$(tool_ yq -p toml -o json -I0 '{"file": filename, "mise": .mise, "mise_env": .mise_env,
+  "default_envs": .default_envs, "main_env": .main_env}' "${tools}"/*/tools.toml) \
+  || stop "cannot read the tools.toml files of ${tools}"
+
+# shellcheck disable=SC2016 # $main, $t, $n and $e are jq variables.
+shipped='
+  def entries($tool; $envs):
+    (.tools | table | to_entries[] | .key as $n
+      | (if .value | type == "object" then .value else {version: .value} end)
+      | {tool: $tool, kind: "tools", name: ($n | base), envs: (.envs // $envs), found: .requires_found,
+         opts: (del(.envs, .requires_found) | paths_of + [["version"]]),
+         place: "tools.\($n | quoted)", set: "version"});
+  def values_of($tool; $envs):
+    (.env | table | to_entries[] | select(.key != "_")
+      | (.value | type == "object") as $table
+      | {tool: $tool, kind: "env", name: .key, envs: $envs, found: null,
+         opts: (.value | paths_of + [["value"]]),
+         place: (if $table then "env.\(.key | quoted)" else "env" end),
+         set: (if $table then "value" else null end)}),
+    (.settings | table | paths_of[]
+      | {tool: $tool, kind: "settings", name: setting, envs: $envs, found: null, opts: [],
+         place: "settings", set: dotted});
+  (map(.main_env // empty)[0] // error("no main_env")) as $main
+  | [.[] | (.file | split("/")[-2]) as $t
+      | ([.mise | table | entries($t; [$main])]) as $own
+      | ([$own[].envs[]] | unique) as $covered
+      | $own[],
+        (.default_envs as $default | .mise | table
+          | values_of($t; if $own == [] then $default // [$main] else $covered end)),
+        (.mise_env | table | to_entries[] | [.key] as $e | .value | table
+          | entries($t; $e), values_of($t; $e))]
+  | {main: $main, entries: .}'
+catalog=$(tool_ jq -sc "${defs}${shipped}" <<< "${raw}") \
+  || stop "cannot read the tools.toml files of ${tools}"
+
+# The names of requires_found that the repository has, as the sync searches
+# them: a file that git tracks or does not ignore, at the root or down to 4
+# folders below it.
+names=$(tool_ jq -r '[.entries[].found // [] | .[]] | unique[]' <<< "${catalog}")
+specs=()
+while IFS= read -r name; do
+  [[ -z ${name} ]] || specs+=("${name}" "*/${name}")
+done <<< "${names}"
+there='[]'
+if ((${#specs[@]} > 0)); then
+  there=$(git ls-files --cached --others --exclude-standard -- "${specs[@]}" \
+    | tool_ jq -Rnc '[inputs | split("/") | select(length <= 5) | .[-1]] | unique')
+fi
+
+# The backends of each name of the mise registry. Without an answer, the
+# names alone are compared.
+registry=$(mise registry --json 2> /dev/null \
+  | tool_ jq -c '[.[] | {short, backends}]' 2> /dev/null) || registry=''
+[[ -n ${registry} ]] || registry='[]'
+
+# Each key that the catalog has for the environment of its file, with its
+# entries (hits). [env] REPO_NAME and MEMBERS come from repo.toml.
+# shellcheck disable=SC2016 # Each $ name is a jq variable.
+match='
+  ($registry[0] | map({key: (.short | base), value: (.backends | map(base))})) as $rows
+  | (reduce $rows[] as $r ({}; .[$r.key] += $r.value)) as $backends
+  | def ids: [.] + ($backends[.] // []);
+    ($catalog[0].entries | map(select(.found == null or any(.found[]; IN($there[]))))
+      | map(if .kind == "tools" then . + {ids: (.name | ids)} else . end)) as $entries
+  | inputs | . as $own
+  | (if .kind == "tools" then .name | ids else null end) as $ids
+  | [$entries[]
+      | select(.kind == $own.kind and (.envs | index([$own.env])) != null
+          and (if $ids then any(.ids[]; IN($ids[])) else .name == $own.name end)
+          and ($own.opts - .opts) == [])
+      | {tool, place, set: (if .kind == "settings" and .set == $own.key then null else .set end)}] as $hits
+  | (if .kind == "env" and (.opts - [["value"]]) == [] then
+       {REPO_NAME: "repo_name", MEMBERS: "[members.*]"}[.name]
+     else null end) as $source
+  | select($hits != [] or $source != null)
+  | {file, env, kind, key, hits: $hits, source: $source}'
+matches=$(tool_ jq -nc --argjson there "${there}" \
+  --slurpfile catalog <(printf '%s' "${catalog}") \
+  --slurpfile registry <(printf '%s' "${registry}") \
+  "${defs}${match}" < <(printf '%s' "${keys}")) \
+  || stop "cannot compare .config/mise/conf.d/zz-repo/ with the catalog of bootstrap: jq failed"
+
+# The selected tools and the environments of the repository, only for a match
+# with the catalog. Without an engine that answers, the problem is the
+# message, with code 2; a read failure stops the script with code 1.
+facts='{}'
+hits=$(tool_ jq -rn '[inputs.hits[]] | length' <<< "${matches}")
+if ((hits > 0)); then
+  # The engine of the sync (BOOTSTRAP_BIN), else the bootstrap of mise.
+  bin=(mise x -- bootstrap)
+  [[ -z ${BOOTSTRAP_BIN:-} ]] || bin=("${BOOTSTRAP_BIN}")
+  rc=0
+  if [[ -z ${BOOTSTRAP_BIN:-} ]] && ! mise x -- which bootstrap > /dev/null 2>&1; then
+    rc=2
+  else
+    out=$(BOOTSTRAP_CLONE=${tools%/repo/tools} "${bin[@]}" describe --json 2> /dev/null) || rc=$?
+  fi
+  if ((rc == 1)); then
+    printf '%s\n' "bootstrap describe --json failed with code 1 - run it to see the error" >&2
+    exit 1
+  fi
+  failed="bootstrap describe --json failed - run it to see the error; it needs bootstrap 4.0.0 or newer: mise use -g github:virajp/bootstrap"
+  ((rc == 0)) || stop "${failed}"
+  facts=$(tool_ jq -ce '.data | {tools: [.tools[].name], environments: .repo.environments}' \
+    <<< "${out}" 2> /dev/null) || stop "${failed}"
+fi
+
+# <tool> TAB <other>: the two tools are alternatives, because <tool> has the
+# script migrate-<other>, so a repository cannot select both.
+pairs=$(for path in "${tools}"/*/scripts/migrate-*; do
+  tool=${path%/scripts/*}
+  printf '%s\t%s\n' "${tool##*/}" "${path##*/migrate-}"
+done)
+
+# One line for each refused key, sorted by file and key.
+# shellcheck disable=SC2016 # Each $ name is a jq variable.
+report='
+  ($facts.tools // []) as $selected
+  | ($facts.environments // [$catalog[0].main]) as $environments
+  | ($pairs | split("\n") | map(select(. != "") | split("\t"))) as $pairs
+  | def alternative: . as $t
+      | any($pairs[]; . as [$a, $b]
+          | ($a == $t and ($b | IN($selected[]))) or ($b == $t and ($a | IN($selected[]))));
+    [($unread | split("\n")[] | select(. != "") | {file: ltrimstr("cannot read "), key: "", kind: "", line: .}),
+      (inputs | . as $m
+        | "[\(.kind)] \(.key) in \(.file): " as $start
+        | (if .env | IN($environments[]) then .hits else [] end) as $hits
+        | ($hits | map(select(.tool | IN($selected[])))) as $ships
+        | ($hits | map(.tool) | unique | map(select(alternative | not))) as $others
+        | (if .source then
+             "bootstrap sets it from \(.source) of .config/bootstrap/repo.toml - remove it, and change \(.source)"
+           elif $ships != [] then
+             ($ships | map("[overrides.mise_env.\($m.env | quoted).\(.place)]"
+               + (if .set then " \(.set)" else "" end)) | unique | join(", ")) as $places
+             | "the bootstrap tool \($ships | map(.tool) | unique | join(", ")) ships it - remove it, and set the value in \($places) of .config/bootstrap/tools.toml"
+           elif .kind == "tools" and $others != [] then
+             ($others | join(", ")) as $names
+             | "bootstrap has it in the tool \($names) - remove it, then run bootstrap add tool \($names | gsub(","; ""))"
+           else empty end) as $problem
+        | {file, key, kind, line: "\($start)\($problem) (M76 of docs/sync/migrate.md)"})]
+  | unique_by([.file, .key, .kind])[] | .line'
+lines=$(tool_ jq -nr --argjson facts "${facts}" --arg pairs "${pairs}" \
+  --arg unread "${unread}" \
+  --slurpfile catalog <(printf '%s' "${catalog}") \
+  "${defs}${report}" <<< "${matches}") \
+  || stop "cannot compare .config/mise/conf.d/zz-repo/ with the catalog of bootstrap: jq failed"
+[[ -z ${lines} ]] || stop "${lines}"
