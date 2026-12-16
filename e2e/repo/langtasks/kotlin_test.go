@@ -357,6 +357,7 @@ func gradleCheckFake(t *testing.T, c *Consumer, rel string) {
 		`if [ -n "${FAKE_ANDROID:-}" ] && [ -n "${BOOTSTRAP_CHECK_ANDROID_REPORT:-}" ]; then`,
 		`  printf '%s\n' "$FAKE_ANDROID" > "$BOOTSTRAP_CHECK_ANDROID_REPORT"`,
 		`fi`,
+		`if [ -n "${FAKE_TARGETS:-}" ]; then printf ':lib\t%s\n' "$FAKE_TARGETS" > "$BOOTSTRAP_CHECK_TARGETS_REPORT"; fi`,
 		`exit "${FAKE_EXIT_GRADLEW:-0}"`), 1)
 	path := filepath.Join(c.Root, filepath.FromSlash(rel))
 	harness.WriteFile(t, path, script)
@@ -505,6 +506,15 @@ func TestKotlinCheck(t *testing.T) {
 			got, 0, log,
 			[]string{"[WARN] git lists no AndroidManifest.xml in app, so no gate compiles the Android code of :droid."},
 			[]string{"AndroidManifest.xml in droid"}, harness.Lines(gradleCheckCall("app"), gradleCheckCall("droid")))
+	})
+
+	t.Run("a target that no gate compiles", func(t *testing.T) {
+		t.Parallel()
+		c := layout(t)
+		got, log := c.Run(task, lib, "FAKE_TARGETS=iosArm64, js")
+		gradleCheckRun(t, c, "kotlin check: the targets that no gate compiles give one warning", got, 0, log,
+			[]string{"[WARN] no gate compiles these targets of the module :lib in app: iosArm64, js."}, nil,
+			harness.Lines(gradleCheckCall("app")))
 	})
 
 	t.Run("outside only", func(t *testing.T) {

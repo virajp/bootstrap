@@ -182,6 +182,9 @@ same way:
   `com.android.kotlin.multiplatform.library`, it runs `compileAndroidMain`, and
   also `compileAndroidHostTest` and `compileAndroidDeviceTest` when the module
   has them. `check_tests = false` leaves out these two.
+- The gate does not compile the modules that depend on a selected module. Thus a
+  change in one module can break another module, and the gate passes.
+  `mise run code:check --all` compiles each module.
 - An Android module with none of these tasks gives one warning, and the gate
   skips it.
 - Without an Android SDK (`ANDROID_HOME` with a `platforms/` folder), the gate

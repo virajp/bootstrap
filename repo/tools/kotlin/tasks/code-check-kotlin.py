@@ -47,7 +47,9 @@ GRADLE_NAMES = ("settings.gradle.kts", "settings.gradle")
 # is in the report only when a file selects it. code:check:10-android takes only
 # a build with an AndroidManifest.xml. For another build, the gate names a
 # second report file, which gets the path of each module with an Android plugin:
-# this gate compiles no Android target.
+# this gate compiles no Android target. A third report file gets the path of each
+# multiplatform module with a target that no gate compiles (not metadata, jvm or
+# android), then a tab and the names of these targets.
 # Gradle also runs an init script for buildSrc/ and for each included build,
 # which have a parent: they are not the build of the gate.
 INIT_SCRIPT = """\
@@ -71,6 +73,7 @@ if (gradle.parent == null) gradle.projectsEvaluated { g ->
   def compile = []
   def missing = []
   def skipped = []
+  def uncovered = []
   projects.each { p ->
     def android = ["com.android.base", "com.android.kotlin.multiplatform.library"].any {
       p.pluginManager.hasPlugin(it)
@@ -80,16 +83,20 @@ if (gradle.parent == null) gradle.projectsEvaluated { g ->
       skipped << p.path
       return
     }
+    def targets = multiplatform ? p.extensions.getByName("kotlin").targets*.name : []
+    targets = targets.findAll { !(it in ["metadata", "jvm", "android"]) }.sort()
+    if (targets) uncovered << p.path + "\\t" + targets.join(", ")
     def wanted = multiplatform ? ["compileKotlinJvm"] : ["classes"]
     if (tests) wanted << (multiplatform ? "compileTestKotlinJvm" : "testClasses")
     def found = wanted.findAll { p.tasks.names.contains(it) }
     if (found) compile.addAll(found.collect { p.tasks.named(it) })
     if (android) skipped << p.path
-    else if (!found && (listed || p.buildFile.exists())) missing << p.path
+    else if (!found && !targets && (listed || p.buildFile.exists())) missing << p.path
   }
   new File(System.getenv("BOOTSTRAP_CHECK_REPORT")).setText(missing.collect { it + "\\n" }.join(""), "UTF-8")
   def androidReport = System.getenv("BOOTSTRAP_CHECK_ANDROID_REPORT")
   if (androidReport) new File(androidReport).setText(skipped.collect { it + "\\n" }.join(""), "UTF-8")
+  new File(System.getenv("BOOTSTRAP_CHECK_TARGETS_REPORT")).setText(uncovered.collect { it + "\\n" }.join(""), "UTF-8")
   root.tasks.register("bootstrapCheck") { t -> t.dependsOn(compile) }
 }
 """
@@ -190,6 +197,7 @@ def main():
       out.write(INIT_SCRIPT)
     report = f"{tmp_dir}/no-task"
     android_report = f"{tmp_dir}/no-manifest"
+    targets_report = f"{tmp_dir}/no-gate"
     tests = "true" if helpers.tool_value("kotlin", "check_tests", True) else "false"
     sdk = has_sdk()
     android = manifests()
@@ -213,6 +221,7 @@ def main():
         BOOTSTRAP_CHECK_TESTS=tests,
         BOOTSTRAP_CHECK_REPORT=report,
         BOOTSTRAP_CHECK_ANDROID_REPORT="" if has_manifest else android_report,
+        BOOTSTRAP_CHECK_TARGETS_REPORT=targets_report,
       )
       # The init script reads each project, and writes the report when Gradle
       # configures the build, so the two flags turn off the features that skip
@@ -243,6 +252,12 @@ def main():
               f"git lists no AndroidManifest.xml in {where(root)}, so no gate compiles the Android code of {module}."
             )
         os.remove(android_report)
+      if os.path.isfile(targets_report):
+        with open(targets_report, encoding="utf-8") as lines:
+          for line in lines.read().split("\n")[:-1]:
+            module, targets = line.split("\t")
+            helpers.print_warn(f"no gate compiles these targets of the module {module} in {where(root)}: {targets}.")
+        os.remove(targets_report)
       if code != 0:
         sys.exit(code)
   finally:

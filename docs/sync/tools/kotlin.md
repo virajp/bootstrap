@@ -204,7 +204,11 @@ does not depend on a mise tool of the mise config:
   of their tasks itself.
 - In a multiplatform module, the gates compile only the JVM and Android targets.
   They do not compile the other targets, for example iOS or JS, or a JVM target
-  with another name than `jvm`.
+  with another name than `jvm`. The gate gives one warning for each selected
+  module with such a target, and the warning names the targets.
+- The gate does not compile the modules that depend on a selected module. Thus a
+  change in one module can break another module, and the gate passes.
+  `mise run code:check --all` compiles each module.
 - A module with the Android Gradle plugin is for `code:check:10-android` of the
   [`android`](android.md) tool, so no module compiles two times. The JVM target
   of a multiplatform module with that plugin stays in this gate.
