@@ -2,7 +2,7 @@
 rc=2
 == stderr ==
 failed d/f.yaml: the result does not parse as yaml - the current file stays
-  Error: bad file '@/root/d/.bootstrap.*': yaml: line 2: did not find expected node content
+  Error: bad file '@/root/d/.bootstrap.*': go-yaml load error in parser (while parsing a flow node) at L2.C1: did not find expected node content
 [OK] Synced: no file changed · 1 failed
 == tree ==
 d 755 root
