@@ -59,7 +59,9 @@ have both available". The check of a lockfile stays in `code:lint`.
   The plan left out the Android target of the plugin
   `com.android.kotlin.multiplatform.library`. The user added it after the
   landing, on 2026-12-15: the Android gate runs `compileAndroidMain`,
-  `compileAndroidHostTest` and `compileAndroidDeviceTest`.
+  `compileAndroidHostTest` and `compileAndroidDeviceTest`. On 2026-12-16 the
+  user added a warning of the Kotlin gate that names each target that no gate
+  compiles, for example iOS or JS.
 - **D12, own tasks.** The prompts of `docs/sync/` tell the agent to find each
   own task with the name of a shipped task before a sync, and to delete, move or
   rename it. The rule is for every task name. The consumers with an own
