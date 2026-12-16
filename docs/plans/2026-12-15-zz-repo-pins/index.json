@@ -344,5 +344,8 @@
   },
   "gaps": [],
   "overrides": [],
-  "run": {}
+  "run": {
+    "worktree": ".worktrees/zz-repo-pins",
+    "log": "~/Library/Caches/vwf/bootstrap/2026-12-15-zz-repo-pins.jsonl"
+  }
 }
