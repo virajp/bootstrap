@@ -28,8 +28,8 @@
       "title": "Refuse a zz-repo pin of what bootstrap ships",
       "target_repo": null,
       "priority": 20,
-      "status": "APPROVED",
-      "started": "",
+      "status": "RUNNING",
+      "started": "2026-12-16T19:23:33.182Z",
       "ended": "",
       "gaps": null,
       "requires": [
