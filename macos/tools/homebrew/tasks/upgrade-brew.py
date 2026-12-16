@@ -61,7 +61,11 @@ def main():
     sys.exit(exit_code(rc))
 
   helpers.print_subheader("Deleting brew packages NOT in [bootstrap.packages] ...")
-  run("mise", "bootstrap", "packages", "prune", "--yes")
+  # mise tracks each config that it loads, and prune fails on a tracked config
+  # that is not trusted. A test run leaves such configs in the temporary
+  # folders, so prune ignores these folders.
+  ignored = "MISE_IGNORED_CONFIG_PATHS=/private/tmp:/private/var/folders"
+  run("env", ignored, "mise", "bootstrap", "packages", "prune", "--yes")
 
   helpers.print_subheader("Install/Upgrade all declared packages ...")
   run("mise", "bootstrap", "packages", "upgrade", "--yes")
