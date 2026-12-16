@@ -974,7 +974,10 @@ whole.
 `upgrade:brew` updates Homebrew and runs `upgrade:tailscale` when that task
 exists. Then it runs `mise bootstrap packages prune`, which removes each
 package that no tool and no `[mise.bootstrap.packages]` of `macos.toml`
-declares, and it upgrades and applies the declared packages. Thus the TUI
+declares, and it upgrades and applies the declared packages. The prune ignores
+each mise config below `/private/tmp` and `/private/var/folders`
+(`MISE_IGNORED_CONFIG_PATHS`): mise tracks the configs of a test run there, and
+a tracked config that is not trusted stops the prune. Thus the TUI
 tells, for a removed tool with a `brew:` key, that its formula stays installed
 until the next `upgrade:brew`. `updateall` runs
 `upgrade:brew` under `fnox exec --profile brew` when fnox is on `PATH`, else
