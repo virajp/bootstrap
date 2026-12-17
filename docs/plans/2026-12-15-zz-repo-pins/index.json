@@ -79,9 +79,9 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "green",
+      "status": "running",
       "started": "2026-12-16T19:27:28.188Z",
-      "ended": "2026-12-16T20:05:21.582Z",
+      "ended": "",
       "commit": "ec4e36b",
       "rounds": 1
     },
@@ -97,14 +97,14 @@
         "U1"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-16T20:06:03.972Z",
       "ended": "",
       "commit": "",
-      "rounds": 0,
+      "rounds": 1,
       "range": {
-        "from": "",
-        "to": ""
+        "from": "4f8ddf24ef3e4ad4cb8eb7c4700e3e2642c22c08",
+        "to": "86f37f122d5ec647c9ed67768b5a76943525f23d"
       }
     },
     {
@@ -170,8 +170,8 @@
     },
     {
       "id": "W2",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-16T20:06:03.900Z",
       "ended": ""
     },
     {
@@ -310,6 +310,26 @@
       "decision": "Can a user always set a refused value?",
       "ruling": "User, 2026-12-15: 'all settings that we are blocking / rejecting, must be overridable by user, otherwise this will block user from adopting bootstrap', then 'Approve' for this rule: bootstrap refuses a key only when the user can set the same value in .config/bootstrap/. Each other key stays permitted in zz-repo, with no message. Permitted are thus: (a) a pin or a key in an environment that the catalog entry does not cover (D6); (b) a tool entry that no override can express: a list of versions, or a table or a name with [options] that has an option that the shipped entry does not have, for example postinstall; (c) an [env] table with a key other than value that the shipped value does not have, for example tools = true over a string; a table with only value is the same as a string, so it is refused; (d) a pin of a tool that is the alternative of a selected tool, for example aube with pnpm selected: the catalog folder of the one has scripts/migrate-<the other>, and the two cannot be selected together. A pin of (b) also sets its own version with no check; this limit is accepted and the docs name it. Tested with 6.9.0: an override works for 86 of the 87 shipped [tools], [env] and [settings] keys, and cargo:cargo-edit was not written because the test had no Cargo.toml. One value stays blocked on purpose: a Python below 3.11, by the check script of python.",
       "rejected": "An engine change that lets an override add an option; refuse a key with no override.",
+      "units": [
+        "U1",
+        "U3"
+      ]
+    },
+    {
+      "id": "D13",
+      "decision": "Q1: What must the refusal line say when the env list of the selected tool omits the environment of the zz-repo file, so that the named override has no effect?",
+      "ruling": "User, 2026-12-17: Name the env fix too. Keep the refusal. The line also tells the user to add the environment to env of [tools.<tool>], so the fix in the line works.",
+      "rejected": "Permit the key in that case; keep the line and rely on M76.",
+      "units": [
+        "U1",
+        "U3"
+      ]
+    },
+    {
+      "id": "D14",
+      "decision": "Q2: When a pin in mise.<env>.toml is of a catalog tool that is not selected, and the default_envs of that tool omits the environment of the file, must the line also name the env fix?",
+      "ruling": "User, 2026-12-17: Yes, name env too. The line also tells the user to set env of [tools.<tool>] after the add, so the pin does not disappear from that environment. The other lines for tools that are not selected stay the same.",
+      "rejected": "No, keep the D8 line and rely on M76.",
       "units": [
         "U1",
         "U3"

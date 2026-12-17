@@ -34,6 +34,22 @@ func zzShips(table, key, env, tool, place, set string) string {
 		table, key, zzFolder, env, tool, env, place, set, zzItem)
 }
 
+// zzShipsOff is zzShips for a tool that is not in the environment <env>: the
+// line also names env of [tools.<tool>]. Both environments are dev and ci.
+func zzShipsOff(table, key, env, tool, place, set string) string {
+	line := zzShips(table, key, env, tool, place, set)
+	line = strings.Replace(line, "and set the value", "set the value", 1)
+	return strings.Replace(line, " of .config/bootstrap/tools.toml",
+		fmt.Sprintf(`, and add "%s" to env of [tools.%s] (env = [ "dev", "ci" ]) of .config/bootstrap/tools.toml`, env, tool), 1)
+}
+
+// zzUnread is the line for a file that yq cannot parse. <name> is its name as
+// the line shows it.
+func zzUnread(name string) string {
+	return "cannot read " + name + ": yq cannot parse it - correct the TOML; yq also refuses a binary number (0b11), inf, nan, " +
+		"a date or a time that is not as 2026-01-31T07:32:00Z, and a comment in an inline table"
+}
+
 // zzAdd is the line for a pin of the tool <tool>, which is not selected.
 func zzAdd(key, env, tool string) string {
 	return fmt.Sprintf("[tools] %s in %smise.%s.toml: bootstrap has it in the tool %s - remove it, then run bootstrap add tool %s%s",
@@ -56,6 +72,8 @@ type zzRefused struct {
 	// change runs after the write of the file.
 	change func(c *rc.Case)
 	lines  []string
+	// before runs before the fix.
+	before func(c *rc.Case)
 	// fix is the text of tools.toml that replaces the keys, and wrote a yq
 	// expression that is true in the file <file> after the fix. An empty fix
 	// skips this part.
@@ -104,6 +122,9 @@ func refuse(t *testing.T, z zzRefused) {
 		if err := os.Remove(c.Path(zzFolder + own)); err != nil {
 			c.T.Fatal(err)
 		}
+		if z.before != nil {
+			z.before(c)
+		}
 		harness.AppendFile(c.T, c.ToolsValues, z.fix+"\n")
 		c.CommitConsumer()
 		cmd := &harness.Cmd{Env: c.Env, Args: []string{harness.Bin, "sync"}}
@@ -135,6 +156,7 @@ const (
 func TestZzRepo(t *testing.T) {
 	t.Run("tools", testZzTools)
 	t.Run("env and settings", testZzValues)
+	t.Run("a tool that is not in the environment", testZzEnvOff)
 	t.Run("permitted", testZzPermitted)
 	t.Run("the script", testZzScript)
 }
@@ -162,6 +184,13 @@ func testZzTools(t *testing.T) {
 	refuse(t, zzRefused{name: "a pin of a tool that is not selected", values: zzDev, own: []string{`tools.crane = "0.20"`},
 		lines: []string{`[tools] crane in .config/mise/conf.d/zz-repo/mise.dev.toml: bootstrap has it in the tool crane - remove it, then run bootstrap add tool crane (M76 of docs/sync/migrate.md)`},
 		fix:   "[tools.crane]\n[overrides.mise_env.dev.tools.crane]\nversion = \"0.20\"", file: "crane/mise.dev.toml", wrote: `.tools.crane.version == "0.20"`})
+	refuse(t, zzRefused{name: "ktlint in ci, kotlin not selected, with default_envs dev", values: zzBoth, env: "ci", own: []string{`tools.ktlint = "1.5"`},
+		lines: []string{`[tools] ktlint in .config/mise/conf.d/zz-repo/mise.ci.toml: bootstrap has it in the tool kotlin - remove it, then run bootstrap add tool kotlin, and add "ci" to env of [tools.kotlin] (env = [ "dev", "ci" ]) of .config/bootstrap/tools.toml (M76 of docs/sync/migrate.md)`},
+		fix:   "[tools.kotlin]\nenv = [ \"dev\", \"ci\" ]\n[overrides.mise_env.ci.tools.ktlint]\nversion = \"1.5\"", file: "kotlin/mise.ci.toml", wrote: `.tools.ktlint.version == "1.5"`})
+	refuse(t, zzRefused{name: "ktlint in dev, kotlin not selected", values: zzBoth, own: []string{`tools.ktlint = "1.5"`},
+		lines: []string{zzAdd("ktlint", "dev", "kotlin")}})
+	refuse(t, zzRefused{name: "crane in ci, not selected, with default_envs dev and ci", values: zzBoth, env: "ci", own: []string{`tools.crane = "0.20"`},
+		lines: []string{zzAdd("crane", "ci", "crane")}})
 	refuse(t, zzRefused{name: "aube without pnpm", values: zzDev, own: []string{`tools.aube = "1"`}, lines: []string{zzAdd("aube", "dev", "aube")}})
 	refuse(t, zzRefused{name: "two short names with one backend", values: zzDev + `[tools.github]`, own: []string{`tools.github-cli = "2"`},
 		lines: []string{zzShips("tools", "github-cli", "dev", "github", "tools.gh", "version")},
@@ -241,6 +270,52 @@ gpg_verify = false`, Check: func(c *rc.Case) {
 	})
 }
 
+// The env list of a tool leaves out the environment of the file: the override
+// alone has no effect, so the line also names env. Each fix is the line.
+func testZzEnvOff(t *testing.T) {
+	crane := "[tools.crane]\nenv = [ \"dev\" ]"
+	// toBoth adds ci to the env of the one table that has it.
+	toBoth := func(c *rc.Case) {
+		text := harness.ReadFile(c.ToolsValues)
+		harness.WriteFile(c.T, c.ToolsValues, strings.Replace(text, `env = [ "dev" ]`, `env = [ "dev", "ci" ]`, 1))
+	}
+	refuse(t, zzRefused{name: "crane with env dev in ci", values: zzBoth + crane, env: "ci", own: []string{`tools.crane = "0.20"`},
+		lines:  []string{`[tools] crane in .config/mise/conf.d/zz-repo/mise.ci.toml: the bootstrap tool crane ships it - remove it, set the value in [overrides.mise_env.ci.tools.crane] version, and add "ci" to env of [tools.crane] (env = [ "dev", "ci" ]) of .config/bootstrap/tools.toml (M76 of docs/sync/migrate.md)`},
+		before: toBoth, fix: "[overrides.mise_env.ci.tools.crane]\nversion = \"0.20\"", file: "crane/mise.ci.toml", wrote: `.tools.crane.version == "0.20"`})
+	refuse(t, zzRefused{name: "crane with env dev in dev", values: zzBoth + crane, own: []string{`tools.crane = "0.20"`},
+		lines: []string{zzShips("tools", "crane", "dev", "crane", "tools.crane", "version")}})
+	refuse(t, zzRefused{name: "java, a dependency of kotlin, which has no env", values: zzBoth + `[tools.kotlin]`, env: "ci",
+		own: []string{`tools.java = "21"`, `settings.java.shorthand_vendor = "zulu"`},
+		lines: []string{zzShipsOff("tools", "java", "ci", "java", "tools.java", "version"),
+			zzShipsOff("settings", "java.shorthand_vendor", "ci", "java", "settings", "")},
+		fix:  "[tools.java]\nenv = [ \"dev\", \"ci\" ]\n[overrides.mise_env.ci.tools.java]\nversion = \"21\"\n[overrides.mise_env.ci.settings]\njava.shorthand_vendor = \"zulu\"",
+		file: "java/mise.ci.toml", wrote: `.tools.java.version == "21" and .settings.java.shorthand_vendor == "zulu"`})
+	refuse(t, zzRefused{name: "node, which linter puts in ci", values: zzBoth + "[tools.node]\nenv = [ \"dev\" ]", env: "ci",
+		own: []string{`tools.node = "22"`}, lines: []string{zzShips("tools", "node", "ci", "node", "tools.node", "version")},
+		fix: "[overrides.mise_env.ci.tools.node]\nversion = \"22\"", file: "node/mise.ci.toml", wrote: `.tools.node.version == "22"`})
+	refuse(t, zzRefused{name: "python, a required member with env dev", values: zzBoth + "[tools.python]\nenv = [ \"dev\" ]", env: "ci",
+		own: []string{`tools.python = "3.13"`}, lines: []string{zzShips("tools", "python", "ci", "python", "tools.python", "version")},
+		fix: "[overrides.mise_env.ci.tools.python]\nversion = \"3.13\"", file: "python/mise.ci.toml", wrote: `.tools.python.version == "3.13"`})
+	refuse(t, zzRefused{name: "an [env] key of go with env dev", values: zzBoth + "[tools.go]\nenv = [ \"dev\" ]", env: "ci",
+		own: []string{`env.GOTOOLCHAIN = "auto"`}, lines: []string{zzShipsOff("env", "GOTOOLCHAIN", "ci", "go", "env", "")},
+		before: toBoth, fix: "[overrides.mise_env.ci.env]\nGOTOOLCHAIN = \"auto\"", file: "go/mise.ci.toml", wrote: `.env.GOTOOLCHAIN == "auto"`})
+	refuse(t, zzRefused{name: "two tools with two places, with only go in ci", values: zzBoth + crane + "\n[tools.go]", env: "ci",
+		own: []string{`env.GOTOOLCHAIN = "auto"`}, change: zzCraneEnv,
+		lines: []string{zzShips("env", "GOTOOLCHAIN", "ci", "crane, go", "env", "")}})
+	refuse(t, zzRefused{name: "two tools with two places, with none in ci", values: zzBoth + crane + "\n[tools.go]\nenv = [ \"dev\" ]", env: "ci",
+		own: []string{`env.GOTOOLCHAIN = "auto"`}, change: zzCraneEnv,
+		lines: []string{strings.Replace(zzShipsOff("env", "GOTOOLCHAIN", "ci", "crane", "env.GOTOOLCHAIN", "value"), "tool crane ships", "tool crane, go ships", 1)}})
+	refuse(t, zzRefused{name: "settings.os of two tools, with only mise in ci", values: zzBoth + `[tools.swift]`, env: "ci", own: []string{`settings.os = "windows"`},
+		lines: []string{zzShips("settings", "os", "ci", "mise, swift", "settings", "")},
+		fix:   "[overrides.mise_env.ci.settings]\nos = \"windows\"", file: "mise/mise.ci.toml", wrote: `.settings.os == "windows"`})
+}
+
+// zzCraneEnv makes crane ship GOTOOLCHAIN as a table, so crane and go have two
+// places for one key.
+func zzCraneEnv(c *rc.Case) {
+	harness.AppendFile(c.T, c.ClonePath("repo/tools/crane/tools.toml"), "\n[mise.env.GOTOOLCHAIN]\nvalue = \"local\"\n")
+}
+
 func testZzPermitted(t *testing.T) {
 	permit(t, "no zz-repo folder", zzDev, nil)
 	permit(t, "an empty file", zzDev, zzFile("mise.dev.toml"))
@@ -305,7 +380,7 @@ func testZzScript(t *testing.T) {
 		zzFile("mise.ci.toml", `[env]`, `TOKEN = "`+zzSecret)(c)
 		zzFile("mise.dev.toml", `settings.gpg_verify = false`)(c)
 	}, Check: func(c *rc.Case) {
-		zzLines(c, "a bad file", []string{"cannot read " + zzFolder + "mise.ci.toml",
+		zzLines(c, "a bad file", []string{zzUnread(zzFolder + "mise.ci.toml"),
 			zzShips("settings", "gpg_verify", "dev", "mise", "settings", "")})
 		zzNothingWritten(c, "a bad file")
 	}})
@@ -326,11 +401,44 @@ func testZzScript(t *testing.T) {
 	script("describe prints no JSON", 2, "bootstrap describe --json failed - ", pin, map[string]string{"bootstrap": "echo x"})
 	script("no match, no describe", 0, "", zzFile("mise.dev.toml", `tools.hadolint = "1"`), map[string]string{"bootstrap": "exit 3"})
 	script("yq fails", 2, "cannot read "+zzFolder+"mise.dev.toml", pin, map[string]string{"yq": leak + "1"})
-	script("yq prints nothing", 2, "cannot read "+zzFolder+"mise.dev.toml", pin, map[string]string{"yq": "exit 0"})
-	script("jq fails", 2, "cannot read "+zzFolder+"mise.dev.toml", pin, map[string]string{"jq": leak + "5"})
+	script("yq prints nothing", 2, "cannot read "+zzFolder+"mise.dev.toml", pin, map[string]string{"yq": "cat > /dev/null"})
+	script("jq fails", 2, "cannot read "+zzFolder+": jq failed", pin, map[string]string{"jq": leak + "5"})
 	script("yq fails for the catalog", 2, "cannot read the tools.toml files of ", pin, map[string]string{
-		"yq": `case "$*" in *filename*) exit 1 ;; *) echo '{"tools":{"jq":"1"}}' ;; esac`})
+		"yq": `case "$*" in *filename*) exit 1 ;; *) cat > /dev/null; echo '{"tools":{"jq":"1"}}' ;; esac`})
+	script("config show fails", 2, "bootstrap config show tools --format json failed - ", pin, map[string]string{
+		"bootstrap": `[[ $1 == describe ]] || { ` + leak + `3; }; echo '{"data":{"repo":{},"tools":[{"name":"mise"}]}}'`})
 	selected := `echo '{"data":{"repo":{},"tools":[{"name":"mise"}]}}'`
-	script("no registry, the names alone", 2, "[tools] core:jq in ", zzFile("mise.dev.toml", `tools."core:jq" = "1"`, `tools."aqua:jqlang/jq" = "1"`),
-		map[string]string{"bootstrap": selected, "mise": "exit 1"})
+	rc.Run(t, rc.Spec{Name: "zz-repo, the script: no registry, the names alone", Code: 2, Values: zzDev,
+		Change: zzFile("mise.dev.toml", `tools."core:jq" = "1"`, `tools."aqua:jqlang/jq" = "1"`),
+		Call:   zzRun(map[string]string{"bootstrap": selected, "mise": "exit 1"}), Message: "[tools] core:jq in ",
+		Check: lacks("no registry", "aqua:jqlang/jq")})
+
+	// mise accepts each of these files, and yq refuses the second.
+	bom := func(c *rc.Case) {
+		harness.WriteFile(c.T, c.Path(zzFolder+"mise.dev.toml"), "\ufefftools.jq = \"1.7\"\n")
+	}
+	rc.Run(t, rc.Spec{Name: "zz-repo, a byte order mark", Code: 2, Values: zzDev, Change: bom, Check: func(c *rc.Case) {
+		zzLines(c, "a byte order mark", []string{zzShips("tools", "jq", "dev", "mise", "tools.jq", "version")})
+	}})
+	for _, form := range []string{"0b11", "inf", "nan", "07:32:00", "2026-01-31", "2026-01-31T07:32:00", "{ # c\nb = 1 }"} {
+		rc.Run(t, rc.Spec{Name: "zz-repo, a form that yq refuses: " + form, Code: 2, Values: zzDev, Change: zzFile("mise.ci.toml", "_.a = "+form),
+			Check: func(c *rc.Case) { zzLines(c, "a form that yq refuses", []string{zzUnread(zzFolder + "mise.ci.toml")}) }})
+	}
+
+	// A name with a control character shows as one string with escapes. The
+	// last name has CSI (U+009B), which starts an escape sequence too.
+	forged := zzFolder + "mise.a\ncannot read forged.toml"
+	rc.Run(t, rc.Spec{Name: "zz-repo, names with control characters", Code: 2, Values: zzDev, Change: func(c *rc.Case) {
+		write(c, forged, "bad")
+		write(c, zzFolder+"mise.b\x1b[31m.toml", "bad")
+		write(c, zzFolder+"mise.c\u009b31m.toml", `env.REPO_NAME = "x"`)
+		write(c, zzFolder+"mise.d\n.toml", `tools.hadolint = "1"`)
+		write(c, zzFolder+"mise.dev.toml", `"node\n[ERROR] forged" = "1"`, `[tools]`, `"jq\nforged" = "1"`, `"jq[a=\nforged]" = "1"`)
+	}, Check: func(c *rc.Case) {
+		zzLines(c, "names with control characters", []string{
+			zzUnread(`"` + zzFolder + `mise.a\ncannot read forged.toml"`),
+			zzUnread(`"` + zzFolder + `mise.b\u001b[31m.toml"`),
+			`[env] REPO_NAME in "` + zzFolder + `mise.c\u009b31m.toml": bootstrap sets it from repo_name of .config/bootstrap/repo.toml - remove it, and change repo_name` + zzItem})
+		c.CheckThat("names with control characters: no raw one", !strings.ContainsAny(c.LogText(), "\x1b\u009b"))
+	}})
 }

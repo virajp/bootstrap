@@ -36,8 +36,10 @@ stop() {
 }
 
 # The functions of each jq filter. leaves gives the path of each leaf of a
-# table. base gives the one form of a tool name, without its [options].
-# shellcheck disable=SC2016 # $k and $n are jq variables.
+# table. base gives the one form of a tool name, without its [options]. shown
+# gives a file name as a line shows it: with a control character, as a string
+# with escapes, so a name never starts a new line or changes the terminal.
+# shellcheck disable=SC2016 # Each $ name is a jq variable.
 defs='
   def table: if type == "object" then . else {} end;
   def leaves:
@@ -50,6 +52,16 @@ defs='
   def setting: if .[0] == "pypi" then ["pipx"] + .[1:] else . end;
   def quoted: if test("^[A-Za-z0-9_-]+$") then . else tojson end;
   def dotted: map(quoted) | join(".");
+  def unsafe: . < 32 or (. >= 127 and . < 160) or (. >= 8206 and . <= 8207)
+    or (. >= 8232 and . <= 8238) or (. >= 8294 and . <= 8297);
+  def hex: . as $n | [4096, 256, 16, 1] | map("0123456789abcdef"[($n / . | floor) % 16:][:1]) | join("");
+  def shown:
+    if any(explode[]; unsafe) then
+      tojson | explode | map(if unsafe then "\\u" + hex else [.] | implode end) | join("")
+    else . end;
+  def unreadable:
+    "cannot read \(.file | shown): yq cannot parse it - correct the TOML; yq also refuses a binary number (0b11), inf, nan, "
+    + "a date or a time that is not as 2026-01-31T07:32:00Z, and a comment in an inline table";
 '
 
 # The keys of one file, with no value: the options of a tool come from its
@@ -72,22 +84,37 @@ own='
       | {kind: "settings", name: setting, key: dotted, opts: []})
   | . + {file: $file, env: $env}'
 
+# text <file>: the text of the file without a byte order mark, which mise
+# accepts and yq refuses.
+text() {
+  if [[ $(head -c 3 "$1") == $'\xef\xbb\xbf' ]]; then
+    tail -c +4 "$1"
+  else
+    cat "$1"
+  fi
+}
+
+# keys and unread hold one JSON object for each key, and for each file that
+# yq cannot parse.
 keys=''
 unread=''
 for file in .config/mise/conf.d/zz-repo/mise.*.toml; do
   env=${file##*/mise.}
   env=${env%.toml}
   case ${env} in local | *.local) continue ;; esac
-  if out=$(tool_ yq -p toml -o json -I0 '.' "${file}" 2> /dev/null \
+  if out=$(text "${file}" 2> /dev/null | tool_ yq -p toml -o json -I0 '.' - 2> /dev/null \
     | tool_ jq -nc --arg file "${file}" --arg env "${env}" "${defs}${own}" 2> /dev/null); then
     [[ -z ${out} ]] || keys+=${out}$'\n'
   else
-    unread+="cannot read ${file}"$'\n'
+    # shellcheck disable=SC2016 # $file is a jq variable.
+    out=$(tool_ jq -nc --arg file "${file}" '{file: $file}' 2> /dev/null) \
+      || stop "cannot read .config/mise/conf.d/zz-repo/: jq failed"
+    unread+=${out}$'\n'
   fi
 done
 if [[ -z ${keys} ]]; then
   [[ -n ${unread} ]] || exit 0
-  stop "${unread%$'\n'}"
+  stop "$(tool_ jq -r "${defs} unreadable" <<< "${unread}")"
 fi
 
 # The catalog: each shipped key with its tool, its environments, the options
@@ -95,7 +122,7 @@ fi
 # requires_found, the key counts only when one of its names exists.
 tools=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 raw=$(tool_ yq -p toml -o json -I0 '{"file": filename, "mise": .mise, "mise_env": .mise_env,
-  "default_envs": .default_envs, "main_env": .main_env}' "${tools}"/*/tools.toml) \
+  "default_envs": .default_envs, "main_env": .main_env, "depends": .depends}' "${tools}"/*/tools.toml) \
   || stop "cannot read the tools.toml files of ${tools}"
 
 # shellcheck disable=SC2016 # $main, $t, $n and $e are jq variables.
@@ -117,6 +144,8 @@ shipped='
       | {tool: $tool, kind: "settings", name: setting, envs: $envs, found: null, opts: [],
          place: "settings", set: dotted});
   (map(.main_env // empty)[0] // error("no main_env")) as $main
+  | (map({key: (.file | split("/")[-2]), value: {default: (.default_envs // []), depends: (.depends // [])}})
+      | from_entries) as $tools
   | [.[] | (.file | split("/")[-2]) as $t
       | ([.mise | table | entries($t; [$main])]) as $own
       | ([$own[].envs[]] | unique) as $covered
@@ -125,7 +154,7 @@ shipped='
           | values_of($t; if $own == [] then $default // [$main] else $covered end)),
         (.mise_env | table | to_entries[] | [.key] as $e | .value | table
           | entries($t; $e), values_of($t; $e))]
-  | {main: $main, entries: .}'
+  | {main: $main, entries: ., tools: $tools}'
 catalog=$(tool_ jq -sc "${defs}${shipped}" <<< "${raw}") \
   || stop "cannot read the tools.toml files of ${tools}"
 
@@ -179,26 +208,46 @@ matches=$(tool_ jq -nc --argjson there "${there}" \
 # The selected tools and the environments of the repository, only for a match
 # with the catalog. Without an engine that answers, the problem is the
 # message, with code 2; a read failure stops the script with code 1.
+# failed <args>: the line for an engine that gives no answer.
+failed() {
+  printf '%s\n' "bootstrap $1 failed - run it to see the error; it needs bootstrap 4.0.0 or newer: mise use -g github:virajp/bootstrap"
+}
+
+# ask <args>: set answer to the stdout of the engine. It drops the stderr,
+# because an error of mise can show a value of the files.
+ask() {
+  local rc=0
+  answer=$(BOOTSTRAP_CLONE=${tools%/repo/tools} "${bin[@]}" "$@" 2> /dev/null) || rc=$?
+  if ((rc == 1)); then
+    printf '%s\n' "bootstrap $* failed with code 1 - run it to see the error" >&2
+    exit 1
+  fi
+  ((rc == 0)) || stop "$(failed "$*")"
+}
+
 facts='{}'
 hits=$(tool_ jq -rn '[inputs.hits[]] | length' <<< "${matches}")
 if ((hits > 0)); then
   # The engine of the sync (BOOTSTRAP_BIN), else the bootstrap of mise.
   bin=(mise x -- bootstrap)
   [[ -z ${BOOTSTRAP_BIN:-} ]] || bin=("${BOOTSTRAP_BIN}")
-  rc=0
   if [[ -z ${BOOTSTRAP_BIN:-} ]] && ! mise x -- which bootstrap > /dev/null 2>&1; then
-    rc=2
-  else
-    out=$(BOOTSTRAP_CLONE=${tools%/repo/tools} "${bin[@]}" describe --json 2> /dev/null) || rc=$?
+    stop "$(failed "describe --json")"
   fi
-  if ((rc == 1)); then
-    printf '%s\n' "bootstrap describe --json failed with code 1 - run it to see the error" >&2
-    exit 1
-  fi
-  failed="bootstrap describe --json failed - run it to see the error; it needs bootstrap 4.0.0 or newer: mise use -g github:virajp/bootstrap"
-  ((rc == 0)) || stop "${failed}"
-  facts=$(tool_ jq -ce '.data | {tools: [.tools[].name], environments: .repo.environments}' \
-    <<< "${out}" 2> /dev/null) || stop "${failed}"
+  ask describe --json
+  described=${answer}
+  ask config show tools --format json
+  values=${answer}
+  # The required members of the pack base are selected with no table.
+  required=$(tool_ yq -p toml -o json -I0 \
+    '[.pack.base // {} | to_entries | .[] | select(.value.required == true) | .key]' \
+    "${tools%/tools}/packs.toml") || stop "cannot read ${tools%/tools}/packs.toml"
+  # shellcheck disable=SC2016 # Each $ name is a jq variable.
+  facts=$(tool_ jq -nce --argjson required "${required}" --slurpfile described <(printf '%s' "${described}") \
+    --slurpfile values <(printf '%s' "${values}") '
+    $described[0].data | {tools: [.tools[].name], environments: .repo.environments, required: $required,
+      env: ($values[0].tools // {} | map_values(.env))}' 2> /dev/null) \
+    || stop "$(failed "describe --json")"
 fi
 
 # <tool> TAB <other>: the two tools are alternatives, because <tool> has the
@@ -217,26 +266,52 @@ report='
   | def alternative: . as $t
       | any($pairs[]; . as [$a, $b]
           | ($a == $t and ($b | IN($selected[]))) or ($b == $t and ($a | IN($selected[]))));
-    [($unread | split("\n")[] | select(. != "") | {file: ltrimstr("cannot read "), key: "", kind: "", line: .}),
+    def add($tool; $new): .[$tool] = ((.[$tool] // []) + $new | unique);
+    # The environments of each tool, as the sync computes them: the
+    # default_envs of a required member, the env of each table, else its
+    # default_envs, and then the environments of each tool that needs it.
+    ($catalog[0].tools) as $tools
+    | def spread:
+        . as $now
+        | (reduce to_entries[] as $e (.; reduce ($tools[$e.key].depends // [])[] as $d (.; add($d; $e.value))))
+        | if . == $now then . else spread end;
+      ([($facts.required // [])[] | {tool: ., env: null}] + [$facts.env // {} | to_entries[] | {tool: .key, env: .value}]) as $tables
+    | (reduce $tables[] as $e ({}; add($e.tool; $e.env // $tools[$e.tool].default // [])) | spread) as $envs
+    | [($unread[] | {file, key: "", kind: "", line: unreadable}),
       (inputs | . as $m
-        | "[\(.kind)] \(.key) in \(.file): " as $start
+        | "[\(.kind)] \(.key) in \(.file | shown): " as $start
         | (if .env | IN($environments[]) then .hits else [] end) as $hits
         | ($hits | map(select(.tool | IN($selected[])))) as $ships
         | ($hits | map(.tool) | unique | map(select(alternative | not))) as $others
         | (if .source then
              "bootstrap sets it from \(.source) of .config/bootstrap/repo.toml - remove it, and change \(.source)"
            elif $ships != [] then
-             ($ships | map("[overrides.mise_env.\($m.env | quoted).\(.place)]"
-               + (if .set then " \(.set)" else "" end)) | unique | join(", ")) as $places
-             | "the bootstrap tool \($ships | map(.tool) | unique | join(", ")) ships it - remove it, and set the value in \($places) of .config/bootstrap/tools.toml"
+             # An override has an effect when one of the tools is in the
+             # environment. When none is, the line also turns on the first one.
+             ($ships | map(select($envs[.tool] // [] | index($m.env)))) as $on
+             | (if $on != [] then $on else [$ships[0]] end
+                 | map("[overrides.mise_env.\($m.env | quoted).\(.place)]"
+                   + (if .set then " \(.set)" else "" end)) | unique | join(", ")) as $places
+             | "the bootstrap tool \($ships | map(.tool) | unique | join(", ")) ships it - remove it, "
+             + (if $on != [] then "and set the value in \($places)"
+                else $ships[0].tool as $t
+                  | ($environments | map(select(. == $m.env or IN(($envs[$t] // [])[]))) | map(tojson) | join(", ")) as $list
+                  | "set the value in \($places), and add \($m.env | tojson) to env of [tools.\($t | quoted)] (env = [ \($list) ])" end)
+             + " of .config/bootstrap/tools.toml"
            elif .kind == "tools" and $others != [] then
              ($others | join(", ")) as $names
+             # The default_envs of a tool can leave out the environment of
+             # the file: then the line also names env, so the pin stays there.
+             | ($others | map(. as $t | select(($tools[$t].default // []) | index($m.env) | not)
+                 | ($environments | map(select(. == $m.env or IN(($tools[$t].default // [])[]))) | map(tojson) | join(", ")) as $list
+                 | "add \($m.env | tojson) to env of [tools.\(. | quoted)] (env = [ \($list) ])")) as $env
              | "bootstrap has it in the tool \($names) - remove it, then run bootstrap add tool \($names | gsub(","; ""))"
+             + (if $env == [] then "" else ", and \($env | join(", and ")) of .config/bootstrap/tools.toml" end)
            else empty end) as $problem
         | {file, key, kind, line: "\($start)\($problem) (M76 of docs/sync/migrate.md)"})]
   | unique_by([.file, .key, .kind])[] | .line'
 lines=$(tool_ jq -nr --argjson facts "${facts}" --arg pairs "${pairs}" \
-  --arg unread "${unread}" \
+  --slurpfile unread <(printf '%s' "${unread}") \
   --slurpfile catalog <(printf '%s' "${catalog}") \
   "${defs}${report}" <<< "${matches}") \
   || stop "cannot compare .config/mise/conf.d/zz-repo/ with the catalog of bootstrap: jq failed"
