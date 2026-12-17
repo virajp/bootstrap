@@ -152,23 +152,31 @@ It holds the shared `[settings]` and the `[env]` values `REPO_NAME` and
 folders of the members, see [repo.md](repo.md#the-template-context)). No task
 reads `MEMBERS`: the tasks read the members with `bootstrap config get`.
 
-| `[settings]` key                     | Value                         |
-| ------------------------------------ | ----------------------------- |
-| `activate_aggressive`                | `true`                        |
-| `all_compile`                        | `false`                       |
-| `env_shell_expand`                   | `true`                        |
-| `gpg_verify`                         | `true`                        |
-| `lockfile`                           | `false`                       |
-| `minimum_release_age`                | `"10h"`                       |
-| `minimum_release_age_excludes`       | `["github:virajp/bootstrap"]` |
-| `raw`                                | `true`                        |
-| `status.missing_tools`               | `"always"`                    |
-| `task.disable_spec_from_run_scripts` | `true`                        |
-| `task.output`                        | `"interleave"`                |
-| `task.timings`                       | `true`                        |
+| `[settings]` key               | Value                         |
+| ------------------------------ | ----------------------------- |
+| `activate_aggressive`          | `true`                        |
+| `all_compile`                  | `false`                       |
+| `env_shell_expand`             | `true`                        |
+| `gpg_verify`                   | `true`                        |
+| `lockfile`                     | `false`                       |
+| `minimum_release_age`          | `"10h"`                       |
+| `minimum_release_age_excludes` | `["github:virajp/bootstrap"]` |
+
+The `mise` tool also ships each of these keys except
+`minimum_release_age_excludes` in `[mise.settings]` of its `tools.toml`, with
+the same values. A comment at each of the two places names the other, because
+the values must agree. The sync writes them in each
+`conf.d/mise/mise.<env>.toml`, which wins over `.config/mise.toml`. Thus a
+repository changes them in `[overrides.mise.settings]`, or for one environment
+in `[overrides.mise_env.<env>.settings]`. Without `MISE_ENV`, no file of
+`conf.d/` loads, and only the values of `.config/mise.toml` apply.
+`minimum_release_age_excludes` is not in `[mise.settings]`, because mise adds
+the items of each file together.
 
 > As of now, we will NOT be supporting `monorepo_root` and `[monorepo]`
-> The repository puts its own `[env]` values in the `zz-repo` seeds.
+> The repository puts its own `[env]` values, which no tool ships, in the
+> `zz-repo` seeds. `REPO_NAME` and `MEMBERS` come from `repo.toml`: see
+> [`zz-repo` and `zz-macos`](#zz-repo-and-zz-macos).
 
 > `.config/mise.toml` does not set `os`. The `mise` tool sets `os = "macos"` in
 > `dev`
@@ -290,8 +298,10 @@ of CI. A task that runs in CI reads a value of a tool with `tool_value` of
 
 mise loads a `conf.d/*/mise.<env>.toml` only when `MISE_ENV` includes that
 environment. It loads the folders in name order, and `conf.d/zz-repo/` loads
-last. Thus a value in the repository's own `zz-repo/mise.<env>.toml` wins over
-the value of each tool.
+last. Thus mise lets a value in the repository's own `zz-repo/mise.<env>.toml`
+win over the value of each tool. But the check script of the `mise` tool
+refuses such a value when the repository can set it in `.config/bootstrap/`:
+see [The rule of `zz-repo`](#the-rule-of-zz-repo).
 
 ### `<% %>` in a `[mise.*]` string
 
@@ -559,6 +569,144 @@ each tool. A tool folder that has that name, or whose name sorts after it in
 byte order,
 stops the sync. The sync writes a seed only when it is missing.
 
+#### The rule of `zz-repo`
+
+mise loads `conf.d/zz-repo/` last, so a key there also wins over an override of
+`tools.toml`, with no message. Thus the check script of the `mise` tool,
+`repo/tools/mise/scripts/check`, refuses a key of `zz-repo` that the repository
+can set in `.config/bootstrap/`. The engine does not change: the sync runs the
+script from the clone before it writes a file, and `bootstrap check` runs it in
+its stage `scripts`. The rule is for the repo side only: `zz-macos` and the
+other mise files of a repository do not change.
+
+The script examines `[tools]`, `[env]` and `[settings]` of each
+`zz-repo/mise.<env>.toml`, against the catalog entries that cover `<env>`. It
+does not examine `zz-repo/mise.toml`, because the `mise.<env>.toml` files of
+bootstrap and `.config/mise.toml` win over it. It does not examine
+`mise.local.toml` and `mise.<env>.local.toml`, because `.gitignore` ignores
+them, so they are personal.
+
+| Key of `zz-repo/mise.<env>.toml`                                                                                                                            | Refused when                                                                                                    | Fix of the line                                                                                 |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| A `[tools]` entry                                                                                                                                           | A selected tool ships the same mise tool for `<env>`                                                            | Remove it, and set the version in `[overrides.mise_env.<env>.tools.<name>]`                     |
+| A `[tools]` entry                                                                                                                                           | A tool of the catalog that is not selected has the same mise tool for `<env>`                                   | Remove it, then run `bootstrap add tool <tool>`                                                 |
+| A leaf of `[env]`: a string, a table with only `value`, or an item of `[[env]]`                                                                             | A selected tool ships the same variable for `<env>`                                                             | Remove it, and set the value in `[overrides.mise_env.<env>.env]`, or `.env.<name>` with `value` |
+| A leaf of `[settings]`, also `disable_tools`                                                                                                                | A selected tool ships the same path for `<env>`                                                                 | Remove it, and set the value in `[overrides.mise_env.<env>.settings]`                           |
+| `activate_aggressive`, `all_compile`, `env_shell_expand`, `gpg_verify`, `lockfile`, `minimum_release_age` of `[settings]` (the keys of `.config/mise.toml`) | In each environment, because the `mise` tool is a required member of `base` and ships them in `[mise.settings]` | As for each other setting                                                                       |
+| `REPO_NAME` and `MEMBERS` of `[env]`                                                                                                                        | Always                                                                                                          | Remove it, and change `repo_name` or `[members.*]` of `.config/bootstrap/repo.toml`             |
+
+How the script compares:
+
+- A tool name is compared without `[options]` at the end and without `core:`,
+  with `pypi:` as `pipx:`, `nodejs` as `node` and `golang` as `go`. Two names
+  are the same tool when they share a backend of `mise registry --json`, and a
+  name that is a backend stands for itself: `aqua:jqlang/jq` is `jq`,
+  `github-cli` is `gh`, `firebase` is `npm:firebase-tools`, and `npm:pnpm` is
+  `pnpm`. When `mise registry --json` fails, the script compares the names
+  alone.
+- A setting below `pypi` is compared as the one below `pipx`, because mise
+  reads both names. Another second name that mise can have for a setting is not
+  compared: this is a limit.
+- An `[env]` variable is compared by its name, as a string, as a table or in
+  `[[env]]`, because mise sets the variable for each form.
+- An entry of `[mise.tools]` covers the environments of its `envs` (the default
+  is `main_env`), and an entry of `[mise_env.<env>.tools]` covers `<env>`. With
+  `requires_found`, the entry counts only when one of the names exists, by the
+  search rule of [repo.md](repo.md#requires_found). The `[env]` and
+  `[settings]` tables of `[mise]` cover each environment that an entry of
+  `[mise.tools]` of that `tools.toml` covers, without its `requires_found`, or
+  the `default_envs` when the tool has no such entry. Those of
+  `[mise_env.<env>]` cover `<env>`. Only an environment of `environments` of
+  `repo.toml` counts; without that key, only `main_env`.
+- The script reads the catalog from its clone first, and stops with code 0 when
+  no key matches. Only for a match does it run `bootstrap describe --json` and
+  `bootstrap config show tools --format json` (`BOOTSTRAP_BIN`, else
+  `mise x -- bootstrap`, with `BOOTSTRAP_CLONE` set to the clone of the script)
+  for the selected tools, their dependencies and the required members, and for
+  the environments of the repository. A code 1 of the engine stays code 1.
+  Another code, or an answer that is not JSON, gives one line and code 2.
+
+These keys stay permitted, with no message, because the repository cannot set
+the same value in `.config/bootstrap/`:
+
+- A key of a tool or an environment that the catalog does not cover, for
+  example a pin of a tool that no tool of the catalog has, or an `[env]` or
+  `[settings]` key of a tool that is not selected.
+- A `[tools]` entry that no override can express: a list of versions, or a
+  table or a name with `[options]` that has an option that the shipped entry
+  does not have, for example `postinstall`. Such a pin also sets its own
+  version with no check: this limit is accepted.
+- An `[env]` table with a key other than `value` that the shipped value does not
+  have, for example `tools = true` over a string. A table with only `value` is
+  the same as a string, so it is refused.
+- A pin of a tool that is the alternative of a selected tool, for example
+  `aube` with `pnpm` selected: the catalog folder of the one has
+  `scripts/migrate-<the other>`, and the two cannot be selected together.
+- The keys below `env._`, for example `_.path`, and the setting
+  `minimum_release_age_excludes`, because mise adds the items of all files
+  together, so the key replaces nothing.
+- `[shell_alias]`, `[tasks]` and each other table.
+
+One value stays blocked on purpose: a Python below 3.11, by the check script of
+`python`.
+
+The lines: the script prints one line on stdout for each refused key, sorted by
+file and key, and exits 2. The sync shows each line as
+`check script of mise: <line>`. No line shows a value of the file, because a
+value can be a secret, and the script drops the stderr of each reader of the
+files. For a selected tool:
+
+```text
+[tools] node in .config/mise/conf.d/zz-repo/mise.dev.toml: the bootstrap tool node ships it - remove it, and set the value in [overrides.mise_env.dev.tools.node] version of .config/bootstrap/tools.toml (M76 of docs/sync/migrate.md)
+```
+
+The table of a tool has the shipped name, quoted when TOML needs it, for example
+`tools."npm:cf"`, not the name of the file. An `[env]` value that bootstrap
+ships as a table, for example `CLOUDSDK_PYTHON`, gets `env.<name>` with the key
+`value`. When two selected tools ship the key, the line names each, with `, `
+between them. When the `env` list of each of these tools leaves out the
+environment of the file, the override alone has no effect, so the line also
+names `env` of the first tool:
+
+```text
+[tools] crane in .config/mise/conf.d/zz-repo/mise.ci.toml: the bootstrap tool crane ships it - remove it, set the value in [overrides.mise_env.ci.tools.crane] version, and add "ci" to env of [tools.crane] (env = [ "dev", "ci" ]) of .config/bootstrap/tools.toml (M76 of docs/sync/migrate.md)
+```
+
+For a tool that is not selected, and when its `default_envs` leaves out the
+environment of the file, also with `env`:
+
+```text
+[tools] crane in .config/mise/conf.d/zz-repo/mise.dev.toml: bootstrap has it in the tool crane - remove it, then run bootstrap add tool crane (M76 of docs/sync/migrate.md)
+[tools] ktlint in .config/mise/conf.d/zz-repo/mise.ci.toml: bootstrap has it in the tool kotlin - remove it, then run bootstrap add tool kotlin, and add "ci" to env of [tools.kotlin] (env = [ "dev", "ci" ]) of .config/bootstrap/tools.toml (M76 of docs/sync/migrate.md)
+```
+
+The removal comes first, because `bootstrap add tool` also runs the check. For
+`REPO_NAME` and `MEMBERS`:
+
+```text
+[env] REPO_NAME in .config/mise/conf.d/zz-repo/mise.ci.toml: bootstrap sets it from repo_name of .config/bootstrap/repo.toml - remove it, and change repo_name (M76 of docs/sync/migrate.md)
+```
+
+The script reads each file with yq, after it removes a leading byte order mark.
+A file that yq cannot parse stops the sync with code 2, also a valid TOML file
+that mise reads. yq refuses a binary number (`0b11`), `inf`, `nan`, a date or a
+time that is not as `2026-01-31T07:32:00Z`, and a comment in an inline table.
+This limit is accepted. The line is:
+
+```text
+cannot read .config/mise/conf.d/zz-repo/mise.ci.toml: yq cannot parse it - correct the TOML; yq also refuses a binary number (0b11), inf, nan, a date or a time that is not as 2026-01-31T07:32:00Z, and a comment in an inline table
+```
+
+For a file of the active environment, mise fails before the script starts, and
+its own error stops the sync. A file name with a control character or a
+bidirectional character shows as a JSON string with escapes, so a name never
+starts a new line or changes the terminal. When jq fails on a file, the line is
+`cannot read .config/mise/conf.d/zz-repo/: jq failed`.
+
+A new mise tool of the catalog, also in a new tool folder, can stop the next
+sync of a repository that pins it in `zz-repo`. Thus it gets an item in
+[`docs/sync/migrate.md`](../sync/migrate.md).
+
 ## The mise tools
 
 This table has the mise tools of `repo/tools/` now.
@@ -572,7 +720,7 @@ This table has the mise tools of `repo/tools/` now.
 | `grype`       | `grype`                          | `latest`              | dev, ci |                                          |                                                                                                            |
 | `linter`      | `npm:@virajp.dev/linter`         | `latest`              | dev, ci | `node`                                   |                                                                                                            |
 | `linter`      | `shellcheck`                     | `latest`              | dev, ci |                                          |                                                                                                            |
-| `mise`        | `jq`                             | `latest`              | dev, ci |                                          | `tasks` (`migrate`), `shell_alias`; `mise_env` (`os`)                                                      |
+| `mise`        | `jq`                             | `latest`              | dev, ci |                                          | `settings` (the six of `.config/mise.toml`), `tasks` (`migrate`), `shell_alias`; `mise_env` (`os`)         |
 | `mise`        | `yq`                             | `latest`              | dev, ci |                                          |                                                                                                            |
 | `osv-scanner` | `osv-scanner`                    | `latest`              | dev, ci |                                          |                                                                                                            |
 | `pre-commit`  | `pre-commit`                     | `latest`              | dev     | `python`, `uv`                           | `env` (`PRE_COMMIT_HOME`), `shell_alias`                                                                   |

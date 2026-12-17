@@ -25,7 +25,7 @@ A `[tools.mise]` table gives values.
 | `.config/bootstrap/config-files.toml`           | Template  | The file lists of the `code:format`, `code:lint` and `code:check` gates, global and for each group, from the key `code_files`. `gate_files` reads it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `.config/mise.toml`                             | Template  | The shared `[settings]`, and the `[env]` values `MEMBERS` and `REPO_NAME` from `.config/bootstrap/repo.toml`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `.config/mise/conf.d/mise/mise.<env>.toml`      | Generated | The mise config of this tool, one file for each environment.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `.config/mise/conf.d/zz-repo/mise.<env>.toml`   | Seed      | The mise config and the `[env]` values of the repository, one file for `dev` and one for `ci`. The folder name sorts last, so this config wins over each tool config.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `.config/mise/conf.d/zz-repo/mise.<env>.toml`   | Seed      | The mise config and the `[env]` values of the repository that no tool ships, one file for `dev` and one for `ci`. The folder name sorts last. The check script refuses a key that bootstrap ships (see "Scripts").                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `.config/mise/tasks/_scripts/helpers.py`        | Library   | The print functions, `members`, `own_tasks` (the `NN-<name>` tasks of a group), `has_own_task`, `gate_files` (the file list of a gate), `usage_files`, `tool`, `has_tool`, `gate_tool`, `bootstrap_get`, the reader of `.config/bootstrap/`, `tool_projects` (the declared projects of a tool), `tracked_folders` (the folders of a list that hold a file of the git file list), `glob_members` (the members of a workspace from its globs), `project_folders` (the run folders of a language task), `project_of` (the run folder of a file), `run_tool` (a tool call with the error line and the exit code), `build_root` (the Gradle build root of a folder) and `in_flutter_project`. A task and a workspace reader import it. |
 | `.config/mise/tasks/_scripts/gate_files.py`     | Library   | The Python code of `gate_files`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `.config/mise/tasks/_scripts/checks.py`         | Library   | The git predicates of the merge tasks.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
@@ -113,6 +113,13 @@ The tool also sets:
 - `disable_tools = [ "github:virajp/bootstrap" ]` in `ci`, so a CI with
   `MISE_ENV=dev,ci` does not install the CLI. A task that runs in CI reads a
   value of a tool with `helpers.tool_value`, not with `bootstrap_get`.
+- The `[mise.settings]` table: `activate_aggressive`, `all_compile`,
+  `env_shell_expand`, `gpg_verify`, `lockfile` and `minimum_release_age`, with
+  the values of `.config/mise.toml`. The sync writes them in each
+  `conf.d/mise/mise.<env>.toml` too, which wins over `.config/mise.toml`. Thus
+  the repository changes one of them in `[overrides.mise.settings]`, or for one
+  environment in `[overrides.mise_env.<env>.settings]`, not in
+  `.config/mise.toml` or in `zz-repo`.
 
 ## Tasks
 
@@ -289,9 +296,10 @@ or CI job runs it.
 
 The sync runs these scripts from the clone, and never copies them.
 
-| Script           | Kind   | Use                                                                                                                                                                                                                                    |
-| ---------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scripts/derive` | derive | In a repository with submodule or sibling members that have a `[members.<name>]` table, it gives the dev aliases `setup-all` and `setup-<member>` as `mise.shell_alias`. It reads the tables with `bootstrap config get repo.members`. |
+| Script           | Kind   | Use                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ---------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/derive` | derive | In a repository with submodule or sibling members that have a `[members.<name>]` table, it gives the dev aliases `setup-all` and `setup-<member>` as `mise.shell_alias`. It reads the tables with `bootstrap config get repo.members`.                                                                                                                                                                                                                                    |
+| `scripts/check`  | check  | It examines `[tools]`, `[env]` and `[settings]` of each `.config/mise/conf.d/zz-repo/mise.<env>.toml`. It stops the sync with code 2 on a key that bootstrap ships for `<env>` and that the repository can set in `.config/bootstrap/`: one line for each key, with the override or the `bootstrap add tool` that replaces it, and M76 of `migrate.md`. A file that yq cannot parse also stops it. See [`docs/design/mise.md`](../../design/mise.md#the-rule-of-zz-repo). |
 
 ## Contributions
 
@@ -359,8 +367,12 @@ None.
    sync again" of [`index.md`](../index.md)).
 2. Move each shell function of the repository to
    `.config/mise/tasks/_scripts/local`.
-3. Move each mise setting and `[env]` value of the repository to the seeds
-   `.config/mise/conf.d/zz-repo/mise.<env>.toml`.
+3. Move each mise tool, mise setting and `[env]` value of the repository that
+   a tool ships to `[overrides.mise*]` of `.config/bootstrap/tools.toml` (see
+   "Overrides of a mise default" of [`index.md`](../index.md)), and select the
+   tool of each other mise tool of the catalog. Move only the other keys to the
+   seeds `.config/mise/conf.d/zz-repo/mise.<env>.toml`. The check script
+   refuses a key there that bootstrap ships (M76 of `migrate.md`).
 
 ## Migration
 
@@ -385,3 +397,6 @@ None.
 - M75 of `migrate.md`: the new group `code:check`, its hook, the lists of each
   group and the warning of a group with no file. An own `code:check` task of the
   repository moves before the sync.
+- M76 of `migrate.md`: the check script refuses a key of `zz-repo` that
+  bootstrap ships, and the six settings of `.config/mise.toml` are also in
+  `[mise.settings]`. Move each refused key to the overrides before the sync.

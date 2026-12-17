@@ -752,7 +752,13 @@ the module of the test (see "The test cache" below).
   cargo workspace, a pub workspace of a tool that is not offered, a committed
   `go.work`, and a manifest that does not parse (code 2 in `detect` and in
   `check`). The examples cases run `bootstrap sync --dry-run` with each example
-  of `repo/examples/`. The claude files cases run `bootstrap sync` and examine
+  of `repo/examples/`. The zz-repo cases (`TestZzRepo`) run the check script of
+  `mise` through the sync, `bootstrap check` and directly: each refused key of
+  `[tools]`, `[env]` and `[settings]` with its exact line (also with the `env`
+  fix, and with the fix of each line written, the sync passes), each permitted
+  key, a file that yq cannot parse, file names with control characters, a byte
+  order mark, and an engine, yq, jq or `mise registry` that fails. The claude
+  files cases run `bootstrap sync` and examine
   the bootstrap section at the top of `CLAUDE.md` (the own text of the user
   stays after `bootstrap:end`), the header of each `SKILL.md`, the skills of the
   selected tools, and the kotlin-only lines of the `gradle` skill. The
@@ -981,7 +987,10 @@ not have the tests. Run `mise run test` by hand before you commit.
    `repo/packs.toml` changes
    `docs/sync/packs/<pack>.md` too, and a new pack needs a new file there. A
    change to a tool in `macos/tools/` changes its section in
-   `docs/setup/tools.md` too.
+   `docs/setup/tools.md` too. A new mise tool of a tool of `repo/tools/`, also
+   in a new tool folder, needs a `migrate.md` item for the repositories that pin
+   it in `conf.d/zz-repo/`, because the check script of `mise` then stops their
+   next sync (see `docs/design/mise.md`, "The rule of `zz-repo`").
 3. Commit on a local work branch. Land it on `main` with
    `mise run git:merge:main <branch>`, which merges and pushes.
 4. In this repository and in each consumer repository, run

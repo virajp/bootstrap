@@ -73,6 +73,7 @@ into `.config/bootstrap/`.
 | `audit` in `[tools.node]` or `[tools.go]`, a language tool with project folders, or a script that reads the output of `setup` or a language task                            | M73, before the next sync.                                                                                                                                 |
 | A `projects` list in `[tools.<tool>]` of `.config/bootstrap/tools.toml`                                                                                                     | M74, after the update of the engine.                                                                                                                       |
 | An own task `code:check` or another own task with the name of a shipped task, a file or a line that names `code:lint:50-pyrefly`, or a tool of a language with a type check | M75, before the next sync.                                                                                                                                 |
+| A `[tools]`, `[env]` or `[settings]` key in `.config/mise/conf.d/zz-repo/mise.<env>.toml`, or one of the six settings of M76 in a root `mise.toml`                          | M76, before the next sync.                                                                                                                                 |
 
 **WARNING:** Do not delete a file before you move its repository-owned
 content. The sync never restores repository content.
@@ -146,9 +147,10 @@ The sync replaces `.config/mise.toml`. It keeps only the shared `[settings]`.
 2. Move the repository's own `[env]` values to the seed
    `.config/mise/conf.d/zz-repo/mise.<env>.toml` of each environment that needs
    them. Examples are `GITHUB_OWNER`, and the variables of the local services
-   of a backend (`mise.dev.toml`).
-3. Delete what a tool now supplies: `CLOUDSDK_PYTHON` (the `gcloud` tool) and
-   `task.timings = true` (the shared `[settings]`). Delete `lockfile = true`.
+   of a backend (`mise.dev.toml`). A setting or a value that a tool ships goes
+   to `[overrides.mise*]` of the values, not to `zz-repo` (M76).
+3. Delete what a tool now supplies: `CLOUDSDK_PYTHON` (the `gcloud` tool).
+   Delete `lockfile = true`.
 4. Keep `.config/mise.test.toml` and `.config/miserc.toml`. The sync does not
    write them.
 
@@ -174,14 +176,14 @@ ships `lts` and `latest`.
 A repository can have an old folder `.config/mise/conf.d/_base`, from before
 the `tools/` layout. Before the first sync, move its content:
 
-| Old content in `_base`                                           | New place                 |
-| ---------------------------------------------------------------- | ------------------------- |
-| node, pnpm                                                       | the `node` tool           |
-| python, uv, `UV_*`                                               | the `python` tool         |
-| pre-commit, `PRE_COMMIT_HOME`                                    | the `pre-commit` tool     |
-| `MEMBERS`, `REPO_NAME`                                           | the values file           |
-| Other repository variables                                       | `zz-repo/mise.<env>.toml` |
-| `min_version`, `task.run_auto_install`, other repository content | step M5                   |
+| Old content in `_base`                                           | New place                                                                     |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| node, pnpm                                                       | the `node` tool                                                               |
+| python, uv, `UV_*`                                               | the `python` tool                                                             |
+| pre-commit, `PRE_COMMIT_HOME`                                    | the `pre-commit` tool                                                         |
+| `MEMBERS`, `REPO_NAME`                                           | the values file                                                               |
+| Other repository variables                                       | `zz-repo/mise.<env>.toml`, else the overrides when a tool ships the key (M76) |
+| `min_version`, `task.run_auto_install`, other repository content | step M5                                                                       |
 
 Then delete the old files `mise.toml`, `mise.dev.toml` and `mise.ci.toml` of
 that folder. Also delete an old `conf.d/ai/`: the `claude` tool replaces it.
@@ -243,7 +245,8 @@ See "Migration" in [`tools/github.md`](tools/github.md) or
    Delete an old `core_tools` key: the `env` of each `[tools.*]` entry, else
    the `default_envs` of the tool, decides its environments now.
 2. Move the repository variables of an old `_env/mise.toml` or
-   `conf.d/repo/` to the `zz-repo/mise.<env>.toml` seeds (step M5). Move each
+   `conf.d/repo/` to the `zz-repo/mise.<env>.toml` seeds (step M5), and each
+   key that a tool ships to the overrides (M76). Move each
    tool of an old `conf.d/repo/` to a bootstrap tool (step M6). Then delete
    `conf.d/repo/`.
 3. Move the seeds of an old `conf.d/_env/` folder to `conf.d/zz-repo/`. The sync
@@ -438,9 +441,10 @@ Do this item before the first sync.
 
    mise loads the folders of `conf.d/` in name order, and a later folder
    wins. `_repo` sorts before the tool folders, so a tool overrides the
-   repository config. `zz-repo` sorts last, so the repository config wins. If
-   you do not rename the folder, the sync writes new seeds in `zz-repo/`, and
-   the old `_repo/` stays.
+   repository config. `zz-repo` sorts last, so its keys win. Thus a key there
+   that a tool ships stops the sync: move it to the overrides (M76). If you do
+   not rename the folder, the sync writes new seeds in `zz-repo/`, and the old
+   `_repo/` stays.
 2. Make sure that each `env` of a `[tools.*]` or a `[packs.*]` entry includes
    `dev`, for example `env = ["dev", "ci"]`. An `env` without `dev`, for
    example `env = ["ci"]`, stops the sync with code 2. If the user needs a
@@ -2417,3 +2421,81 @@ Do steps 1 and 2 before the sync:
    `ops/bootstrap-sync`, run `mise run git:merge:<branch> ops/bootstrap-sync`
    with the default branch of the repository as `<branch>`, switch to that
    branch, and run `git branch -d ops/bootstrap-sync`.
+
+## M76: `zz-repo` holds only the keys that bootstrap does not ship
+
+mise loads `.config/mise/conf.d/zz-repo/` last, so a key there wins over the
+config of each tool and over an override of `.config/bootstrap/tools.toml`,
+with no message. The new check script of the `mise` tool now stops the sync and
+`bootstrap check` with code 2 on a `[tools]`, `[env]` or `[settings]` key of a
+`zz-repo/mise.<env>.toml` that bootstrap ships for `<env>` and that the
+repository can set in `.config/bootstrap/`. See
+[`docs/design/mise.md`](../design/mise.md#the-rule-of-zz-repo).
+
+The changes:
+
+- A pin of a mise tool that a selected tool ships, also under another name of
+  the tool, for example `nodejs`, `core:node` or `aqua:jqlang/jq`.
+- A pin of a mise tool of a catalog tool that is not selected.
+- An `[env]` or `[settings]` key that a selected tool ships, also
+  `disable_tools`, and `REPO_NAME` and `MEMBERS`, which come from `repo.toml`.
+- The `mise` tool also ships `activate_aggressive`, `all_compile`,
+  `env_shell_expand`, `gpg_verify`, `lockfile` and `minimum_release_age` in
+  `[mise.settings]`, with the values of `.config/mise.toml`. The sync writes
+  them in each `conf.d/mise/mise.<env>.toml`, which wins over
+  `.config/mise.toml`
+  and over a root `mise.toml`. Thus a different value of one of them in a root
+  `mise.toml` no longer applies when `MISE_ENV` is set.
+- A file of `zz-repo` that yq cannot parse also stops the sync, also when mise
+  reads it. yq refuses a binary number (`0b11`), `inf`, `nan`, a date or a time
+  that is not as `2026-01-31T07:32:00Z`, and a comment in an inline table.
+
+These keys stay permitted: a key of a tool that no tool of the catalog has, a
+key for an environment that the catalog entry does not cover, a list of
+versions, an option that the shipped entry does not have (for example
+`postinstall`), a pin of the alternative of a selected tool (for example `aube`
+with `pnpm`), the keys below `env._`, `minimum_release_age_excludes`,
+`[shell_alias]` and `[tasks]`. `zz-repo/mise.toml`, `mise.local.toml` and
+`mise.<env>.local.toml` are not examined.
+
+Do these steps before the next sync:
+
+1. Run `bootstrap check`. Each line of the check script names a key, its file
+   and its fix.
+2. For each line `the bootstrap tool <tool> ships it`: remove the key from the
+   file, and write the value in the table that the line names, for example:
+
+   ```toml
+   [overrides.mise_env.dev.tools.node]
+   version = "22"
+   ```
+
+   When all `zz-repo/mise.<env>.toml` files have the same value, write one
+   `[overrides.mise.*]` table in place of one table for each environment.
+3. When the line also says `add "<env>" to env of [tools.<tool>]`, the `env`
+   list of the tool leaves out the environment of the file, and the override
+   alone has no effect. Write the `env` list of the line in `[tools.<tool>]`.
+4. For each line `bootstrap sets it from`: remove `REPO_NAME` or `MEMBERS`, and
+   change `repo_name` or the `[members.*]` tables of
+   `.config/bootstrap/repo.toml`.
+5. For each line `bootstrap has it in the tool <tool>`: remove the pin and
+   commit, then run `bootstrap add tool <tool>`. The removal comes first,
+   because `add` also runs the check. When the removed pin had another version
+   than the tool, write it as an override (step 2). When the line also says
+   `add "<env>" to env of [tools.<tool>]`, the `default_envs` of the tool leave
+   out the environment of the file: write the `env` list of the line in
+   `[tools.<tool>]`, so the pin stays in that environment.
+6. For each line `cannot read <file>`: correct the TOML. Write each form that
+   yq refuses in another form, for example `3` for `0b11`, a quoted string for
+   a date, and a comment out of an inline table.
+7. If a root `mise.toml` of the repository sets one of the six settings
+   `activate_aggressive`, `all_compile`, `env_shell_expand`, `gpg_verify`,
+   `lockfile` or `minimum_release_age`, move the value to
+   `[overrides.mise.settings]` of `.config/bootstrap/tools.toml`, or for one
+   environment to `[overrides.mise_env.<env>.settings]`, and remove it from
+   `mise.toml`.
+8. Run `bootstrap check` again: it must give no line of the check script. Then
+   run `mise run setup:configs` and commit the changed files.
+
+A new mise tool of the catalog can stop the next sync of a repository that pins
+it in `zz-repo`. Such a tool gets its own item here.

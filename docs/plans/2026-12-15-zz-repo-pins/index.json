@@ -126,11 +126,11 @@
         "U2"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-17T05:20:14.867Z",
       "ended": "",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U4",
@@ -176,8 +176,8 @@
     },
     {
       "id": "W3",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-17T05:20:14.799Z",
       "ended": ""
     },
     {
@@ -393,6 +393,13 @@
       "stage": "wave-review",
       "text": "R2 Q2: 03-docs.md edits 1, 5 and 7 predate D13 and D14 · closed: D13 and D14 name U3 in their units, so U3 records D13 and D14 in the decision record and quotes the line texts that the script prints",
       "state": "closed"
+    },
+    {
+      "id": "G4",
+      "unit": "U3",
+      "stage": "wave-review",
+      "text": "U3 DOCS FALSIFIED, older than this plan: docs/design/mise.md (jq row) and docs/sync/tools/mise.md (The hidden task migrate) name the hidden task migrate, but repo/tools/mise/tools.toml has [mise.tasks.init] · open: outside the change of this plan; left for a later change",
+      "state": "open"
     }
   ],
   "overrides": [],
