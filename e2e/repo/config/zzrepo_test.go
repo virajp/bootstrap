@@ -432,13 +432,15 @@ func testZzScript(t *testing.T) {
 		write(c, forged, "bad")
 		write(c, zzFolder+"mise.b\x1b[31m.toml", "bad")
 		write(c, zzFolder+"mise.c\u009b31m.toml", `env.REPO_NAME = "x"`)
+		write(c, zzFolder+"mise.b\u061cx.toml", "bad")
 		write(c, zzFolder+"mise.d\n.toml", `tools.hadolint = "1"`)
 		write(c, zzFolder+"mise.dev.toml", `"node\n[ERROR] forged" = "1"`, `[tools]`, `"jq\nforged" = "1"`, `"jq[a=\nforged]" = "1"`)
 	}, Check: func(c *rc.Case) {
 		zzLines(c, "names with control characters", []string{
 			zzUnread(`"` + zzFolder + `mise.a\ncannot read forged.toml"`),
 			zzUnread(`"` + zzFolder + `mise.b\u001b[31m.toml"`),
+			zzUnread(`"` + zzFolder + `mise.b\u061cx.toml"`),
 			`[env] REPO_NAME in "` + zzFolder + `mise.c\u009b31m.toml": bootstrap sets it from repo_name of .config/bootstrap/repo.toml - remove it, and change repo_name` + zzItem})
-		c.CheckThat("names with control characters: no raw one", !strings.ContainsAny(c.LogText(), "\x1b\u009b"))
+		c.CheckThat("names with control characters: no raw one", !strings.ContainsAny(c.LogText(), "\x1b\u009b\u061c"))
 	}})
 }

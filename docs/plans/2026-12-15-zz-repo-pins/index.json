@@ -79,10 +79,10 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-16T19:27:28.188Z",
-      "ended": "",
-      "commit": "ec4e36b",
+      "ended": "2026-12-17T05:04:13.160Z",
+      "commit": "d2c042e",
       "rounds": 1
     },
     {
@@ -101,10 +101,10 @@
       "started": "2026-12-16T20:06:03.972Z",
       "ended": "",
       "commit": "",
-      "rounds": 1,
+      "rounds": 3,
       "range": {
         "from": "4f8ddf24ef3e4ad4cb8eb7c4700e3e2642c22c08",
-        "to": "86f37f122d5ec647c9ed67768b5a76943525f23d"
+        "to": "d2c042e5f7e96ef6849ede2869838faadcafc31d"
       }
     },
     {

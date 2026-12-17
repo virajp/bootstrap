@@ -1,0 +1,14 @@
+# Security review: zz-repo-pins, round 2
+
+Scope: the fix commit `86f37f1..d2c042e`: `repo/tools/mise/scripts/check` and `e2e/repo/config/zzrepo_test.go` (a test file, excluded by the filter rules).
+
+**No HIGH or MEDIUM vulnerabilities found.**
+
+Method: one inline pass by reading the diff of the fix commit. The identification sub-task of the skill was not launched, and with no candidate finding there was nothing for the false-positive sub-tasks to filter. No exploit was run and no test was run.
+
+What was examined:
+
+* Command and filter injection (`repo/tools/mise/scripts/check`): the new `text` function reads the file with quoted `"$1"` through `head`, `tail` and `cat`; the glob paths start with `.config/`, so a name cannot act as a flag. The file name of an unreadable file reaches `jq` only through `--arg`, and the list of unreadable files reaches the report filter through `--slurpfile` of a process substitution, no longer as filter text. The engine answers (`describe --json`, `config show tools --format json`) and the `packs.toml` result reach `jq` through `--slurpfile` and `--argjson`, never as filter text. `ask` runs the engine with fixed arguments of the script, quoted, and no `eval`.
+* Terminal and line injection: the new `shown` function prints a file name that holds a C0 or C1 control character or a bidirectional mark as a JSON string with `\u` escapes, so a crafted file name cannot start a new report line or send terminal escape sequences. Keys keep `quoted`, which prints a key with any character outside `[A-Za-z0-9_-]` with `tojson`.
+* Secret exposure: `ask` drops the stderr of the engine, because a mise error can show a value of the files. From `config show tools` the filter keeps only the `env` list of each tool (environment names), so no value of a `zz-repo` file or of `.config/bootstrap/tools.toml` reaches a report line. The unreadable line names the file only, not its content.
+* Trust boundary: `BOOTSTRAP_BIN` and `BOOTSTRAP_CLONE` are environment values (trusted by the precedents), and `packs.toml` and the `tools.toml` files come from the bootstrap clone, the same trust as the script itself.

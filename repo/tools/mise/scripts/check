@@ -52,7 +52,7 @@ defs='
   def setting: if .[0] == "pypi" then ["pipx"] + .[1:] else . end;
   def quoted: if test("^[A-Za-z0-9_-]+$") then . else tojson end;
   def dotted: map(quoted) | join(".");
-  def unsafe: . < 32 or (. >= 127 and . < 160) or (. >= 8206 and . <= 8207)
+  def unsafe: . < 32 or (. >= 127 and . < 160) or . == 1564 or (. >= 8206 and . <= 8207)
     or (. >= 8232 and . <= 8238) or (. >= 8294 and . <= 8297);
   def hex: . as $n | [4096, 256, 16, 1] | map("0123456789abcdef"[($n / . | floor) % 16:][:1]) | join("");
   def shown:
