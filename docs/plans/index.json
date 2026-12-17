@@ -2,36 +2,19 @@
   "format": 1,
   "plans": [
     {
-      "id": "2026-12-15-code-check-group",
-      "folder": "docs/plans/archived/2026-12-15-code-check-group",
-      "kind": "change",
-      "title": "A code:check group: a lint gate and a type-check gate for each language",
-      "target_repo": null,
-      "priority": 10,
-      "status": "COMPLETE",
-      "started": "2026-12-15T12:03:12.886Z",
-      "ended": "2026-12-15T14:29:35.534Z",
-      "gaps": {
-        "open": 0,
-        "moved_to": []
-      },
-      "requires": [],
-      "backlog": [
-        "B31"
-      ],
-      "backlog_pieces": []
-    },
-    {
       "id": "2026-12-15-zz-repo-pins",
       "folder": "docs/plans/2026-12-15-zz-repo-pins",
       "kind": "change",
       "title": "Refuse a zz-repo pin of what bootstrap ships",
       "target_repo": null,
       "priority": 20,
-      "status": "RUNNING",
+      "status": "COMPLETE",
       "started": "2026-12-16T19:23:33.182Z",
-      "ended": "",
-      "gaps": null,
+      "ended": "2026-12-17T06:04:42.690Z",
+      "gaps": {
+        "open": 1,
+        "moved_to": []
+      },
       "requires": [
         "2026-12-15-code-check-group"
       ],
