@@ -1,0 +1,14 @@
+# Security review: zz-repo-pins, round 3
+
+Scope: the fix commit `d2c042e..1102505`: `repo/tools/mise/scripts/check` and `e2e/repo/config/zzrepo_test.go` (a test file, excluded by the filter rules).
+
+**No HIGH or MEDIUM vulnerabilities found.**
+
+Method: one inline pass by reading the diff of the fix commit and the `defs` block of `repo/tools/mise/scripts/check` around it. The identification sub-task of the skill was not launched, and with no candidate finding there was nothing for the false-positive sub-tasks to filter. No exploit was run and no test was run.
+
+What was examined:
+
+* Terminal and line injection (`repo/tools/mise/scripts/check:55`): the one code change adds code point 1564 (U+061C, the Arabic letter mark, a bidirectional formatting character) to `unsafe`. This widens the set of characters that `shown` prints as a `\u` escape; it removes no character from the set, so no file name that was escaped before is now printed raw. `hex` gives four hex digits for 1564 (`061c`), so the escape is well formed. The C0, C1, LRM/RLM, LRE..RLO and LRI..PDI ranges stay as they were.
+* Command and filter injection: the change is inside a jq function definition that receives the file name as data (`--arg`); no new shell expansion, no new `jq` filter text built from input, no `eval`.
+* Secret exposure: no new output path; the report line still names the file only.
+* Remaining bidirectional code points not in the set (for example U+200E/U+200F are covered; U+FEFF and other invisible format characters are not) are a display-hardening question with no security impact on the report, which is a local terminal line of a developer tool, so they are not reported.

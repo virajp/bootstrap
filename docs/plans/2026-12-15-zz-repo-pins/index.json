@@ -82,7 +82,7 @@
       "status": "green",
       "started": "2026-12-16T19:27:28.188Z",
       "ended": "2026-12-17T05:04:13.160Z",
-      "commit": "d2c042e",
+      "commit": "1102505",
       "rounds": 1
     },
     {
@@ -97,14 +97,14 @@
         "U1"
       ],
       "waits": "",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-16T20:06:03.972Z",
-      "ended": "",
+      "ended": "2026-12-17T05:13:42.290Z",
       "commit": "",
       "rounds": 3,
       "range": {
         "from": "4f8ddf24ef3e4ad4cb8eb7c4700e3e2642c22c08",
-        "to": "d2c042e5f7e96ef6849ede2869838faadcafc31d"
+        "to": "110250592661eca7d676f428f10cd79ee69e451c"
       }
     },
     {
@@ -170,9 +170,9 @@
     },
     {
       "id": "W2",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-16T20:06:03.900Z",
-      "ended": ""
+      "ended": "2026-12-17T05:19:50.285Z"
     },
     {
       "id": "W3",
@@ -334,6 +334,16 @@
         "U1",
         "U3"
       ]
+    },
+    {
+      "id": "D15",
+      "decision": "Q3: The check script refuses a whole mise.<env>.toml when yq cannot parse it, also a valid TOML file that mise reads (0b11, inf, nan, another date form, a comment in an inline table). Is that intended?",
+      "ruling": "User, 2026-12-17: yes, accept it. The file stops the sync with exit 2, and the line names the forms that yq refuses. D8 has this limit, and the docs (U3) list the forms.",
+      "rejected": "Skip a file that yq cannot parse, with a warning, and examine no key of it.",
+      "units": [
+        "U1",
+        "U3"
+      ]
     }
   ],
   "stages": {
@@ -362,7 +372,29 @@
       "ended": ""
     }
   },
-  "gaps": [],
+  "gaps": [
+    {
+      "id": "G1",
+      "unit": "U1",
+      "stage": "wave-review",
+      "text": "R2 rule 1: e2e/repo/config/zzrepo_test.go is in the owns of U1 and of U4 (e2e/repo/config/) · closed: no conflict, because U1 (waves 1-2) and U4 (wave 4) run in sequence; U4 edits only golden or gate fixes there",
+      "state": "closed"
+    },
+    {
+      "id": "G2",
+      "unit": "U1",
+      "stage": "wave-review",
+      "text": "R2 rule 2: the unread-file line adds a fix and a reason after 'cannot read <file>', and shows a file name with a control or bidi character as a JSON string, where D8 quotes only 'cannot read <file>' · closed: these come from the U2 round 1 security findings (BOM and yq forms; control characters in file names), which the review row routed to U1; U3 documents the longer line",
+      "state": "closed"
+    },
+    {
+      "id": "G3",
+      "unit": "U3",
+      "stage": "wave-review",
+      "text": "R2 Q2: 03-docs.md edits 1, 5 and 7 predate D13 and D14 · closed: D13 and D14 name U3 in their units, so U3 records D13 and D14 in the decision record and quotes the line texts that the script prints",
+      "state": "closed"
+    }
+  ],
   "overrides": [],
   "run": {
     "worktree": ".worktrees/zz-repo-pins",
