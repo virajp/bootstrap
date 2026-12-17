@@ -15,8 +15,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "RUNNING",
-    "detail": "RUNNING since 2026-12-16T19:27Z in /Users/virajpatel/Projects/github.com/virajp/bootstrap/.worktrees/zz-repo-pins"
+    "state": "COMPLETE",
+    "detail": "COMPLETE 2026-12-17 — ec4e36b..92f3ffb"
   },
   "consent": {
     "merge": true,
@@ -366,10 +366,10 @@
       "ended": ""
     },
     "reconcile": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers and no code unit: nothing to reconcile or persist; U3 wrote the decisions record",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-17T05:59:40.928Z"
     }
   },
   "gaps": [
