@@ -229,7 +229,7 @@ c4f5a93dd976f2414f13b92171c90e48fda168b833a9e1b654c5dedc49103193 repo/tools/kotl
 3be39d399dda4417d39bd636fc1bc1c7b0181066306676a00f5d87aaf45e7bba repo/tools/melange/tools.toml
 573050e3f36c1d9fcc8a6bf8a640431322b0cfb94b2bdc99c9016c7c7ea1593b repo/tools/mise/files/.config/mise/conf.d/zz-repo/mise.ci.toml
 573050e3f36c1d9fcc8a6bf8a640431322b0cfb94b2bdc99c9016c7c7ea1593b repo/tools/mise/files/.config/mise/conf.d/zz-repo/mise.dev.toml
-0cd8e643bccff4054207d7713c1aec7e8247ff1c829e4861b9645ccaa588dc1c repo/tools/mise/tools.toml
+5af048c708cd4f5adb1f4d3d36554083ab7cfe196ece2fb0f41587a5edb63af0 repo/tools/mise/tools.toml
 e33b21f012dc0a505e86b4d1402ace9a830ca502f53a99549c3b6b9f17746684 repo/tools/node/tools.toml
 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a repo/tools/osv-scanner/files/.config/osv-scanner.toml
 dbd76d051f9395eeadc0b74e9f4c7abd50fff5bb51bdd335434deaa405deb072 repo/tools/osv-scanner/tools.toml

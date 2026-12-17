@@ -121,12 +121,18 @@ This file holds the instructions. Each rule of the sync has one place in
 - Do not edit a synced file in the consumer repository. The next sync replaces
   it. Put repository-owned content in the places that the sync never writes:
   - a different default of a mise tool, for example a version, a mise setting
-    or an env value: `[overrides.mise*]` of `tools.toml` (see step 6).
+    or an env value: `[overrides.mise*]` of `tools.toml` (see step 6). This
+    includes the settings of `.config/mise.toml`, which the `mise` tool also
+    ships in `[mise.settings]`. A mise tool of a catalog tool that is not
+    selected: `bootstrap add tool <tool>`.
   - mise config and environment variables that no tool has: the seeds
     `.config/mise/conf.d/zz-repo/mise.<env>.toml`, one for each environment.
-    mise loads the folders of `conf.d/` in name order, and a later folder
-    wins. The name `zz-repo` sorts last, so the repository config wins over
-    the config of each tool.
+    mise loads the folders of `conf.d/` in name order, and `zz-repo` sorts
+    last, so its keys win over the config of each tool. Thus the check script
+    of the `mise` tool stops the sync on a `[tools]`, `[env]` or `[settings]`
+    key there that bootstrap ships and that the repository can set in
+    `.config/bootstrap/`. Each line names the fix and M76 of
+    [`migrate.md`](migrate.md).
   - functions of the own tasks: the Python module
     `.config/mise/tasks/_scripts/local.py`.
   - tasks: any task name that no tool ships. Each task is a Python uv script
@@ -706,8 +712,12 @@ python.compile = true
 UV_PYTHON_DOWNLOADS = "automatic"
 ```
 
-An override cannot add a key. Put a new key in
-`conf.d/zz-repo/mise.<env>.toml`. The only keys of `[overrides]` are `tools`
+An override cannot add a key. Put a new key, which no tool ships, in
+`conf.d/zz-repo/mise.<env>.toml`. A key there that a selected tool ships stops
+the sync: write it as an override (M76 of [`migrate.md`](migrate.md)). An
+override has an effect only in an environment of the tool: when the `env` of
+`[tools.<tool>]` leaves out the environment, add it. The only keys of
+`[overrides]` are `tools`
 (the local values of a tool, `[overrides.tools.<tool>]`), `mise` and
 `mise_env`. The other rules are in
 [`docs/design/mise.md`](../design/mise.md).

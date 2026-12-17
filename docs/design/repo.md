@@ -558,6 +558,15 @@ user-level fnox settings. The check script of the `fnox` tool examines
 one profile uses its `repo_name`. Each `fnox` call passes `-P <name>`. The rest
 of the design is in [fnox.md](fnox.md).
 
+## The keys of `zz-repo`
+
+The check script of the `mise` tool examines the `[tools]`, `[env]` and
+`[settings]` keys of each `.config/mise/conf.d/zz-repo/mise.<env>.toml`. It
+stops the sync with code 2 on a key that bootstrap ships for `<env>` and that
+the repository can set in `.config/bootstrap/`, and names the override or the
+`bootstrap add tool` that replaces it. The rule is in
+[mise.md](mise.md#the-rule-of-zz-repo).
+
 ## `requires_found`
 
 The `[files]` and `[tasks]` key `requires_found` and the same key of a
