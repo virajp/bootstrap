@@ -398,8 +398,8 @@
       "id": "G4",
       "unit": "U3",
       "stage": "wave-review",
-      "text": "U3 DOCS FALSIFIED, older than this plan: docs/design/mise.md (jq row) and docs/sync/tools/mise.md (The hidden task migrate) name the hidden task migrate, but repo/tools/mise/tools.toml has [mise.tasks.init] · open: outside the change of this plan; left for a later change",
-      "state": "open"
+      "text": "U3 DOCS FALSIFIED, older than this plan: docs/design/mise.md (jq row) and docs/sync/tools/mise.md (The hidden task migrate) name the hidden task migrate, but repo/tools/mise/tools.toml has [mise.tasks.init] · closed: corrected to init in commit 0d3d1bc, after the landing, at the user's request",
+      "state": "closed"
     }
   ],
   "overrides": [],
