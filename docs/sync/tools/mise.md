@@ -107,7 +107,7 @@ The tool also sets:
 - The shell aliases `precommit`, `setup` and `worktrees`. With submodule or
   sibling members that have a `[members.<name>]` table, the derive script adds
   `setup-all` and `setup-<member>` (see "Scripts").
-- The hidden task `migrate`, which makes the task scripts executable.
+- The hidden task `init`, which makes the task scripts executable.
 - `os = "macos"` in `dev` and `os = "linux"` in `ci`, from
   `[mise_env.dev.settings]` and `[mise_env.ci.settings]`.
 - `disable_tools = [ "github:virajp/bootstrap" ]` in `ci`, so a CI with
