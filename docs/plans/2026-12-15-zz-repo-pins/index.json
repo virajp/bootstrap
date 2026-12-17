@@ -154,11 +154,11 @@
         "U3"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-17T05:28:33.707Z",
       "ended": "",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     }
   ],
   "waves": [
@@ -182,8 +182,8 @@
     },
     {
       "id": "W4",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-17T05:28:33.634Z",
       "ended": ""
     }
   ],
