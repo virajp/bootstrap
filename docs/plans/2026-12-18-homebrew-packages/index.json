@@ -1,0 +1,731 @@
+{
+  "format": 1,
+  "type": "vwf-change-plan",
+  "title": "Homebrew installs the Mac packages from one Brewfile",
+  "requires": [],
+  "source": [
+    "B34"
+  ],
+  "backlog": [
+    "B34"
+  ],
+  "backlog_pieces": [],
+  "gaps_of": [],
+  "execution": "teams",
+  "status": {
+    "state": "APPROVED",
+    "detail": "APPROVED 2026-12-18 by the user"
+  },
+  "consent": {
+    "merge": true,
+    "end_all_run": false
+  },
+  "gates": {
+    "unit": [
+      "mise x -- mise run code:format --all"
+    ],
+    "wave": [
+      "mise x -- mise run code:lint --all"
+    ],
+    "plan": [
+      "mise x -- mise run code:precommit --all",
+      "env CLAUDE_PLUGINS_CLONE=$HOME/Projects/github.com/virajp/claude-plugins mise x -- mise run test"
+    ],
+    "keeps": [
+      {
+        "id": "K1",
+        "check": "After the plan gate, on this Mac: build the engine of the worktree (cd cli && mise x -- go build -o <scratch>/bootstrap ./cmd/bootstrap). Make a scratch HOME. Copy the real macos.toml of this Mac (the fixed place of docs/design/mac.md, 'The place of macos.toml'; it is format 2) to <scratch HOME>/.config/bootstrap/macos.toml, and remove its backup line from the copy (a backup path below the scratch HOME stops mac sync with code 2). Run each command below with HOME=<scratch HOME>, XDG_CONFIG_HOME=<scratch HOME>/.config, XDG_CACHE_HOME=<scratch HOME>/.cache, XDG_STATE_HOME=<scratch HOME>/.local/state, XDG_DATA_HOME=<scratch HOME>/.local/share, BOOTSTRAP_BIN=<scratch>/bootstrap and BOOTSTRAP_CLONE=<worktree>, because ValuesDir and ManifestFile read XDG_* before HOME (cli/internal/macos/macos.go:80-106): bootstrap mac migrate --yes --no-bootstrap, then bootstrap mac sync. Before and after, make sure that the real macos.toml and the real manifest did not change (compare a checksum). Then run brew bundle cleanup --file <scratch HOME>/.config/brewfile --formula --cask --tap < /dev/null: without --force and with no terminal it lists what it would remove, cannot show its prompt, removes nothing and exits 1 (brew bundle cleanup --help, Homebrew 7.0.21).",
+        "pass": "mac migrate exits 0 and the scratch macos.toml reads format = 3 with a [packages] table for each installed formula, cask and App Store id that no selected tool covers. mac sync exits 0, or 1 with only the error of the default-ssh-agent script (a scratch HOME has no agent socket, as in e2e/macostools). The cleanup exits 0 or 1 and its output names no formula, cask or tap to remove: each package that is installed on this Mac now is in the Brewfile."
+      },
+      {
+        "id": "K2",
+        "check": "In the same scratch run as K1: brew bundle list --all --file <scratch HOME>/.config/brewfile.",
+        "pass": "Exit 0: Homebrew parses each line of the rendered Brewfile. The output has one tap line for each brew-tap: key and for each tap of a full package name of the selection (virajp/tap when claude-status is selected), and no line names a key prefix (brew:, brew-cask:, brew-tap:, mas:)."
+      }
+    ]
+  },
+  "after_landing": [
+    {
+      "id": "A1",
+      "step": "In the main checkout, on a clean main after the landing: mise run setup:configs",
+      "mode": "run",
+      "notes": "The self-sync of CLAUDE.md step 4 (standing consent). This repository selects no Mac tool, so only bootstrap_commit and the synced CLAUDE.md lines can change."
+    },
+    {
+      "id": "A2",
+      "step": "plan-management archive docs/plans/2026-12-18-homebrew-packages, only when the gaps list of this folder has no open entry",
+      "mode": "run",
+      "notes": "The standing consent: archive only with no open gap."
+    }
+  ],
+  "release_levels": [
+    {
+      "id": "bootstrap",
+      "level": "MAJOR",
+      "reason": "macos.toml becomes format = 3, so each Mac must run bootstrap mac migrate; [mise.bootstrap.packages] of a tool is no longer a package of detect, the kinds or .packages; the Mac side gets [packages], .all_packages and the before script kind."
+    }
+  ],
+  "dependencies": [],
+  "units": [
+    {
+      "id": "U1",
+      "title": "Engine: the [packages] table",
+      "wave": 1,
+      "file": "01-engine-packages.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "cli/internal/core/**",
+        "cli/internal/values/**",
+        "cli/internal/misegen/**",
+        "cli/internal/source/**",
+        "cli/internal/schema/**",
+        "cli/internal/cli/**",
+        "cli/internal/tui/**",
+        "cli/internal/tmpl/**",
+        "cli/internal/selection/**",
+        "cli/internal/macos/file.go",
+        "cli/internal/macos/macos.go",
+        "cli/internal/repo/context.go",
+        "macos/fixtures/**",
+        "e2e/mac/**"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U2",
+      "title": "Engine: format 3, the migrate scan and the before script",
+      "wave": 2,
+      "file": "02-engine-migrate.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "cli/internal/macos/**",
+        "cli/internal/oldform/**",
+        "cli/internal/scripts/**",
+        "cli/internal/core/**",
+        "cli/internal/source/**",
+        "cli/internal/cli/**",
+        "cli/internal/tui/**",
+        "cli/internal/misegen/*_test.go",
+        "cli/internal/selection/**",
+        "macos/fixtures/**",
+        "e2e/mac/**"
+      ],
+      "depends_on": [
+        "U1"
+      ],
+      "waits": "It edits cli/internal/core, cli/internal/source, macos/fixtures and e2e/mac, which U1 changes, and its scan writes the [packages] table that U1 creates.",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U3",
+      "title": "Catalog: the package keys of each Mac tool",
+      "wave": 1,
+      "file": "03-catalog-packages.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "macos/tools/1password-safari/tools.toml",
+        "macos/tools/1password/tools.toml",
+        "macos/tools/age/tools.toml",
+        "macos/tools/alfred/tools.toml",
+        "macos/tools/android-studio/tools.toml",
+        "macos/tools/bash/tools.toml",
+        "macos/tools/bat/tools.toml",
+        "macos/tools/battery-health/tools.toml",
+        "macos/tools/bitwarden/tools.toml",
+        "macos/tools/brave-browser/tools.toml",
+        "macos/tools/btop/tools.toml",
+        "macos/tools/cardhop/tools.toml",
+        "macos/tools/claude-cli/tools.toml",
+        "macos/tools/claude-desktop/tools.toml",
+        "macos/tools/claude-status/tools.toml",
+        "macos/tools/comet/tools.toml",
+        "macos/tools/coreutils/tools.toml",
+        "macos/tools/curl/tools.toml",
+        "macos/tools/daisydisk/tools.toml",
+        "macos/tools/dasel/tools.toml",
+        "macos/tools/developer/tools.toml",
+        "macos/tools/diff-so-fancy/tools.toml",
+        "macos/tools/disk-doctor/tools.toml",
+        "macos/tools/disk-map/tools.toml",
+        "macos/tools/doggo/tools.toml",
+        "macos/tools/duplicate-detective/tools.toml",
+        "macos/tools/easyfind/tools.toml",
+        "macos/tools/eza/tools.toml",
+        "macos/tools/final-cut-pro/tools.toml",
+        "macos/tools/firefox/tools.toml",
+        "macos/tools/fish/tools.toml",
+        "macos/tools/fnox/tools.toml",
+        "macos/tools/fonts/tools.toml",
+        "macos/tools/fzf/tools.toml",
+        "macos/tools/gh/tools.toml",
+        "macos/tools/ghostty/tools.toml",
+        "macos/tools/git-tools/tools.toml",
+        "macos/tools/git/tools.toml",
+        "macos/tools/github-desktop/tools.toml",
+        "macos/tools/glab/tools.toml",
+        "macos/tools/google-chrome/tools.toml",
+        "macos/tools/gping/tools.toml",
+        "macos/tools/handbrake/tools.toml",
+        "macos/tools/httping/tools.toml",
+        "macos/tools/imagemagick/tools.toml",
+        "macos/tools/ipcalc/tools.toml",
+        "macos/tools/jq/tools.toml",
+        "macos/tools/keynote/tools.toml",
+        "macos/tools/kindle/tools.toml",
+        "macos/tools/lazygit/tools.toml",
+        "macos/tools/lcov/tools.toml",
+        "macos/tools/magnet/tools.toml",
+        "macos/tools/microsoft-edge/tools.toml",
+        "macos/tools/microsoft-excel/tools.toml",
+        "macos/tools/microsoft-powerpoint/tools.toml",
+        "macos/tools/microsoft-word/tools.toml",
+        "macos/tools/notion/tools.toml",
+        "macos/tools/numbers/tools.toml",
+        "macos/tools/obsidian/tools.toml",
+        "macos/tools/opencode/tools.toml",
+        "macos/tools/openwhispr/tools.toml",
+        "macos/tools/opera/tools.toml",
+        "macos/tools/orbstack/tools.toml",
+        "macos/tools/orca/tools.toml",
+        "macos/tools/pages/tools.toml",
+        "macos/tools/pdf-protector/tools.toml",
+        "macos/tools/pdf-squeezer/tools.toml",
+        "macos/tools/prettyping/tools.toml",
+        "macos/tools/pstree/tools.toml",
+        "macos/tools/ripgrep/tools.toml",
+        "macos/tools/setapp/tools.toml",
+        "macos/tools/sill/tools.toml",
+        "macos/tools/starship/tools.toml",
+        "macos/tools/sublime-text/tools.toml",
+        "macos/tools/superfile/tools.toml",
+        "macos/tools/tailscale/tools.toml",
+        "macos/tools/tailscale/tasks/upgrade-tailscale.py",
+        "macos/tools/taskexplorer/tools.toml",
+        "macos/tools/telegram/tools.toml",
+        "macos/tools/testflight/tools.toml",
+        "macos/tools/the-unarchiver/tools.toml",
+        "macos/tools/thebrowsercompany-dia/tools.toml",
+        "macos/tools/transporter/tools.toml",
+        "macos/tools/tree/tools.toml",
+        "macos/tools/visual-studio-code/tools.toml",
+        "macos/tools/vlc/tools.toml",
+        "macos/tools/vorssaint/tools.toml",
+        "macos/tools/warp/tools.toml",
+        "macos/tools/watch/tools.toml",
+        "macos/tools/wget/tools.toml",
+        "macos/tools/whatsapp/tools.toml",
+        "macos/tools/xcode/tools.toml",
+        "macos/tools/yq/tools.toml",
+        "macos/tools/zed-delta/tools.toml",
+        "macos/tools/zed/tools.toml",
+        "macos/tools/zen/tools.toml",
+        "macos/tools/zoxide/tools.toml",
+        "macos/tools/zsh/tools.toml"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U4",
+      "title": "Catalog: the homebrew, mise and mas tools",
+      "wave": 3,
+      "file": "04-catalog-homebrew.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "macos/tools/homebrew/**",
+        "macos/tools/mise/**",
+        "macos/tools/mas/**",
+        "macos/examples/macos.toml",
+        "e2e/macostools/**"
+      ],
+      "depends_on": [
+        "U2"
+      ],
+      "waits": "Its before script, its format 3 example and its e2e/macostools cases need the before script kind, format 3 and .all_packages of U1 and U2.",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U5",
+      "title": "Review: the engine, the catalog and the shipped scripts",
+      "wave": 4,
+      "file": "05-review.md",
+      "kind": "review",
+      "model": "opus",
+      "owns": [],
+      "depends_on": [
+        "U1",
+        "U2",
+        "U3",
+        "U4"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0,
+      "range": {
+        "from": "",
+        "to": ""
+      }
+    },
+    {
+      "id": "U6",
+      "title": "Docs",
+      "wave": 5,
+      "file": "06-docs.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "CLAUDE.md",
+        "README.md",
+        "docs/design/**",
+        "docs/setup/**",
+        "docs/sync/migrate.md",
+        "docs/memory/decisions/2026-12-18-homebrew-installs-packages.md"
+      ],
+      "depends_on": [
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U5"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U7",
+      "title": "Gates",
+      "wave": 6,
+      "file": "07-gates.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [],
+      "depends_on": [
+        "U6"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    }
+  ],
+  "waves": [
+    {
+      "id": "W1",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W2",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W3",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W4",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W5",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W6",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    }
+  ],
+  "shared_files": [
+    {
+      "id": "S1",
+      "file": "cli/internal/core/**, cli/internal/source/**, cli/internal/cli/**, cli/internal/tui/**, cli/internal/selection/**, cli/internal/misegen/*_test.go, cli/internal/macos/file.go, cli/internal/macos/macos.go, macos/fixtures/**, e2e/mac/**",
+      "why": "both engine units change them; they run in waves 1 and 2, one after the other",
+      "owner": "U1"
+    },
+    {
+      "id": "S2",
+      "file": "CLAUDE.md, README.md, docs/**",
+      "why": "each unit changes behaviour that these docs describe; no unit before U6 edits a doc",
+      "owner": "U6"
+    },
+    {
+      "id": "S3",
+      "file": "cli/internal/**/testdata/golden/*.golden",
+      "why": "generated by the golden update of the Go tests; each engine unit regenerates only the goldens of its own cases",
+      "owner": "U1"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "decision": "What does 'move the brew and brew-cask packages from mise to homebrew' change?",
+      "ruling": "Homebrew installs them, not mise, because mise bootstrap packages is unreliable. The homebrew tool renders one Brewfile from the selected tools. updateall installs and upgrades through brew bundle, and removes with brew bundle cleanup each formula or cask that the Brewfile does not list. mise installs no brew:, brew-cask: or mas: package after this change.",
+      "rejected": "Move only the lines into the homebrew tool, with mise as the installer (each app tool loses its package, and an unselected tool still installs). Keep the keys in [mise.bootstrap.packages] and convert them in a task (mise config then declares packages that mise must not install).",
+      "units": [
+        "U1",
+        "U3",
+        "U4",
+        "U6"
+      ]
+    },
+    {
+      "id": "D2",
+      "decision": "Do the mas: packages move too?",
+      "ruling": "Yes, move mas too, no cleanup for mas. A mas: key is a line mas \"<name>\", id: <id> of the Brewfile. brew bundle cleanup gets no --mas flag, so an App Store app that the Brewfile does not list stays installed.",
+      "rejected": "Keep mas: in mise for this plan (two installers, two sources for detect and the kinds).",
+      "units": [
+        "U3",
+        "U4",
+        "U6"
+      ]
+    },
+    {
+      "id": "D3",
+      "decision": "Where does a tool declare its packages?",
+      "ruling": "In a generic top-level [packages] table of tools.toml, Mac side only, with the keys and values of today's [mise.bootstrap.packages]. Detect, KindOf, .packages, the override lift and the error text read [packages]. An override is [overrides.packages.\"<key>\"] (a leaf below a string lifts it to a table, as today). Own packages go in the [packages] table of macos.toml. Templates get the new value .all_packages: the merged [packages] of each selected tool, after overrides, plus the own [packages] of macos.toml, each key rendered. The mise render writes no package. The repo side refuses [packages] with 'is for Mac tools only'.",
+      "rejected": "[contributes.homebrew] lists (the engine must then read the contribution table of one named tool, and the lists lose the appdir table and the channel templates).",
+      "units": [
+        "U1",
+        "U3",
+        "U4",
+        "U6"
+      ]
+    },
+    {
+      "id": "D4",
+      "decision": "How does updateall run the cleanup?",
+      "ruling": "Automatic cleanup on each updateall. upgrade:brew runs brew update, then brew bundle install --upgrade --file ~/.config/brewfile, then brew bundle cleanup --force --formula --cask --tap --file ~/.config/brewfile. No opt-in flag. The migration (the AI prompt and bootstrap mac migrate) must bring each installed Homebrew package into the new model before the first cleanup.",
+      "rejected": "A cleanup report with an opt-in flag (updateall --cleanup).",
+      "units": [
+        "U4",
+        "U6"
+      ]
+    },
+    {
+      "id": "D5",
+      "decision": "How does the migration make sure that no installed package is lost?",
+      "ruling": "format 3 and scan in mac migrate. The [packages] contract makes macos.toml format = 3, so each mac sync of a format 2 file stops with code 2 and \"run bootstrap mac migrate\", and updateall stops at updateall:configs before upgrade:brew. bootstrap mac migrate from 2 to 3 moves [mise.bootstrap.packages] of macos.toml to [packages] and [overrides.mise.bootstrap.packages] to [overrides.packages], then runs the package scan of mac detect (the inventory scripts of the tools). The scan also runs when mac migrate creates a new macos.toml (the first adoption of a used Mac). It adds each installed key that no selected tool covers: a key of a catalog tool selects that tool, any other key goes into the own [packages]. On a terminal it asks for each offer; --yes accepts all. It prints each line that it added. The inventory of homebrew gives full names (brew list --cask --full-name; brew leaves prints the full name of a tap formula), so a package of a third-party tap keeps its tap: the Brewfile template derives the tap line from the full name, and the cleanup does not untap it. The repo values folder stays at its own format 3: only the Mac format constant (oldform.Format) changes from 2 to 3.",
+      "rejected": "Keep format = 2 and only add a migrate item to the AI prompt (a Mac that runs updateall before the prompt loses each package that macos.toml does not list).",
+      "units": [
+        "U2",
+        "U4",
+        "U6"
+      ]
+    },
+    {
+      "id": "D6",
+      "decision": "Who installs the packages in the first setup of a new Mac?",
+      "ruling": "A generic before script kind (scripts/before). The first setup runs the before script of each init-stage tool after it writes the manifest (step 3) and before [runner] bootstrap (step 4), with the input of an after script. A failure ends the run with code 1. --no-bootstrap skips the before scripts too. A dry run and a normal mac sync never run a before script. The homebrew tool ships scripts/before, which runs brew bundle install --file ~/.config/brewfile. The engine names no tool.",
+      "rejected": "Run the after scripts before mise bootstrap (changes the order for each after script). A list of commands in [runner] bootstrap (only one tool can declare it, so the mise tool would name brew bundle).",
+      "units": [
+        "U2",
+        "U4",
+        "U6"
+      ]
+    },
+    {
+      "id": "D7",
+      "decision": "Does the automatic cleanup also remove VS Code extensions?",
+      "ruling": "Leave vscode extensions alone: no --vscode in the cleanup. brew bundle install still installs the listed vscode lines. The hand-run task brew:casks goes away, because upgrade:brew does its work.",
+      "rejected": "Include --vscode with a VS Code inventory in the migration scan.",
+      "units": [
+        "U4",
+        "U6"
+      ]
+    },
+    {
+      "id": "D8",
+      "decision": "How are taps declared, and does the cleanup remove them?",
+      "ruling": "brew-tap keys, and a tap cleanup when no installed package requires it. A tap is a key \"brew-tap:<user>/<repo>\" of [packages]; a table value can give url. The Brewfile template writes tap \"<user>/<repo>\", trusted: true for each brew-tap: key (with the url as the second argument when given) and for each tap that a full name of a brew: or brew-cask: key needs (brew:virajp/tap/claude-status needs virajp/tap), each tap once. trusted: true is necessary, because Homebrew does not load a tap that it does not trust. The cleanup has --tap, so it removes each tap that no listed package needs. The [mise.bootstrap.brew.taps] tables of claude-status, orca and sill become brew-tap: keys with their url.",
+      "rejected": "No tap cleanup (the user wants a tap removed when no installed tool needs it).",
+      "units": [
+        "U3",
+        "U4",
+        "U6"
+      ]
+    },
+    {
+      "id": "D9",
+      "decision": "What makes Homebrew required, installed with curl as mise is?",
+      "ruling": "Stated at the gate and approved: the homebrew tool ships scripts/check, which the Mac sync already runs. It stops the sync when /opt/homebrew/bin/brew is not an executable file, and its message names the official installer: /bin/bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\". docs/setup/index.md gets a Homebrew requirement item beside the standalone mise item. macos/setup already installs Homebrew first, and [pack.base] already has homebrew = { required = true }: neither changes.",
+      "rejected": "An engine check through [runner] path and install_hint (only one tool of a side can declare a [runner] key, and the mise tool declares them).",
+      "units": [
+        "U4",
+        "U6"
+      ]
+    },
+    {
+      "id": "D10",
+      "decision": "How does the Brewfile template turn a value into a line?",
+      "ruling": "Stated at the gate and approved: the Brewfile starts with cask_args appdir: \"~/Applications\", adopt: true. adopt keeps the behaviour of the [bootstrap.brew] adopt = true of today; appdir is the value of HOMEBREW_CASK_OPTS of the homebrew tool, so the before script works before mise activates (Homebrew expands ~ in a cask directory option: Pathname(v.to_s).expand_path, /opt/homebrew/Library/Homebrew/cask/config.rb:90). A brew:<name> key gives brew \"<name>\". A brew-cask:<name> key gives cask \"<name>\"; a table value with appdir gives cask \"<name>\", args: { appdir: \"<appdir>\" }. A mas:<id> key gives mas \"<name>\", id: <id>, where <name> is the name key of a table value, else the id. A version string has no effect, because Homebrew installs only the newest version; the docs say so. The lines are sorted by kind (tap, brew, cask, mas, then the vscode lines) and by key. The vscode lines render only when .all_packages has the key brew-cask:visual-studio-code, so the init render of the first setup (D23) installs no VS Code and no extension.",
+      "rejected": "Drop adopt (an app in /Applications that Homebrew did not install then stops brew bundle install).",
+      "units": [
+        "U4",
+        "U6"
+      ]
+    },
+    {
+      "id": "D11",
+      "decision": "One plan or an engine plan and a catalog plan?",
+      "ruling": "Stated at the gate and approved: one plan. The engine and the catalog cannot land apart: the new engine breaks the .packages reads of the browser templates of the old catalog, and the engine before it refuses [packages]. Until the user cuts bootstrap@7.0.0 by hand, cli/VERSION stays 6.10.0, and a Mac sync at the new bootstrap_commit stops with code 2 before upgrade:brew, so no package is lost.",
+      "rejected": "Two plans, engine first (neither half works with the other half's old state).",
+      "units": [
+        "U1",
+        "U2",
+        "U3",
+        "U4"
+      ]
+    },
+    {
+      "id": "D12",
+      "decision": "Does the plan need a review unit?",
+      "ruling": "Yes, one review unit after the last code-carrying unit (U4) and before the docs unit: the plan lands Go engine code and shipped task and script files (upgrade:brew, scripts/before, scripts/check).",
+      "rejected": "The wave review only.",
+      "units": [
+        "U5"
+      ]
+    },
+    {
+      "id": "D13",
+      "decision": "Which execution mode?",
+      "ruling": "teams, the standing default: no technical reason makes it wrong for this plan. U1 and U3 share wave 1 with disjoint paths and can talk about the key shape.",
+      "rejected": "solo.",
+      "units": [
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U6",
+        "U7"
+      ]
+    },
+    {
+      "id": "D14",
+      "decision": "Reversal of a standing design rule",
+      "ruling": "docs/design/cli.md:56-57 says that each tool installs only through mise ([mise.tools], and the entries of [mise.bootstrap.packages] on the Mac). The user confirmed the reversal: on the Mac, Homebrew installs each key of [packages] through the Brewfile. U6 writes docs/memory/decisions/2026-12-18-homebrew-installs-packages.md.",
+      "rejected": "Keep mise as the one installer.",
+      "units": [
+        "U6"
+      ]
+    },
+    {
+      "id": "D15",
+      "decision": "How do the tests of e2e/macostools run scripts/check and scripts/before of homebrew without the real /opt/homebrew/bin/brew?",
+      "ruling": "Planner ruling: both scripts read the brew path from BOOTSTRAP_BREW, with /opt/homebrew/bin/brew as the default (${BOOTSTRAP_BREW:-/opt/homebrew/bin/brew}). Only the two scripts and their tests name it.",
+      "rejected": "No test of the scripts (a shipped script with no test), or a PATH lookup of brew (the check must examine the fixed Homebrew path).",
+      "units": [
+        "U4"
+      ]
+    },
+    {
+      "id": "D16",
+      "decision": "What does mac migrate do with the scan when it has no terminal and no --yes?",
+      "ruling": "Planner ruling: it writes the migrated file, adds no package, prints one line that names bootstrap mac detect --add, and exits 1. The file is format 3, so a later updateall can run the cleanup: the exit 1 and the AI prompt item make the user run the scan first.",
+      "rejected": "Accept each offer with no terminal (a change the user did not see). Write nothing and exit 2 (an agent then cannot migrate in steps).",
+      "units": [
+        "U2",
+        "U6"
+      ]
+    },
+    {
+      "id": "D17",
+      "decision": "What does .all_packages hold when two sources have the same key?",
+      "ruling": "Planner ruling: an own key of macos.toml wins over a tool key. Between two selected tools, the later tool in name order wins, as the other merges of the engine do. The value is the value after [overrides.packages].",
+      "rejected": "Stop the sync on a duplicate key (two browser tools can share a cask, and the user can repeat a catalog key in the own table).",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D18",
+      "decision": "Does a brew-tap: key get a kind for the TUI?",
+      "ruling": "Planner ruling: yes. homebrew adds [kinds.\"brew-tap:\"] with kind = \"Homebrew tap\", note = \"the next upgrade:brew removes it when no listed package needs it.\" and rank = 0, below brew: (1) and brew-cask: (2), because the higher rank wins when the keys of a tool match two kinds (docs/design/tools.md:291-293): claude-status, orca and sill keep the kind of their formula or cask. The brew: and brew-cask: notes become \"the next upgrade:brew uninstalls it.\"; the mas: note stays.",
+      "rejected": "No kind for a tap (KindOf then shows a key with no kind).",
+      "units": [
+        "U4"
+      ]
+    },
+    {
+      "id": "D19",
+      "decision": "How does the engine run a before script, and what happens to its output?",
+      "ruling": "Planner ruling: the before scripts run one at a time, in the order of the after scripts, with stdout and stderr streamed to the terminal of the user (brew bundle install prints its progress); the engine parses no output. A non-zero exit ends the first setup with code 1. The Output row of before in the script table of docs/design/cli.md: nothing; the output goes to the terminal.",
+      "rejected": "Run them in parallel and parse stdout as the after scripts do (the long brew output would be held back, and two brew processes lock each other).",
+      "units": [
+        "U2",
+        "U6"
+      ]
+    },
+    {
+      "id": "D20",
+      "decision": "On a Mac with no manifest, which runs first in mac migrate: the package scan or the first setup?",
+      "ruling": "Planner ruling: the scan runs first and writes its keys into macos.toml, so the init render of the first setup sees them. When the scan stops with exit 1 (no terminal, no --yes, D16), mac migrate stops there with exit 1 and runs no first setup. Else the first setup runs, and its exit 4 is the exit code.",
+      "rejected": "First setup first (its Brewfile then misses the keys of the scan).",
+      "units": [
+        "U2",
+        "U6"
+      ]
+    },
+    {
+      "id": "D21",
+      "decision": "May U2 change the shared packs migration of cli/internal/oldform/packs.go, which writes format = 2?",
+      "ruling": "Planner ruling: yes. The literal at packs.go:256-258 becomes the format of the side: oldform.Format (3) for the Mac file, and the value of today for the repo side, so a Mac file of an older form reaches format 3 in one run. No repo-side output changes.",
+      "rejected": "Two migrate runs for an old Mac file.",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D22",
+      "decision": "Does the mise render still pass a [mise.bootstrap.packages] table of a tool through?",
+      "ruling": "Planner ruling: yes, on both sides, unchanged: [mise.bootstrap.*] stays plain mise config that the engine passes through, with the lift of [overrides.mise.bootstrap.packages] and the shape check of packageShape for that path as they are today (e2e/repo/migrate/values_test.go:329,377 asserts it on the repo side). After U3 and U4 no catalog tool has one. Only [packages] is a package of detect, the kinds, .packages and .all_packages; [packages] gets its own lift and shape check.",
+      "rejected": "Refuse or strip [mise.bootstrap.packages] (a change to the repo side, which this plan does not touch).",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D23",
+      "decision": "Which packages does the Brewfile of the first setup list?",
+      "ruling": "only init-stage tools (the user). .all_packages holds the packages of the tools of the current render: in the init render of the first setup, the init-stage tools and their depends, plus the own [packages] of macos.toml; in a mac sync, each selected tool plus the own [packages]. The first setup installs no App Store sign-in dependent app unless an init-stage tool or the own table lists one; the first updateall installs the rest through upgrade:brew.",
+      "rejected": "Each selected tool in the first setup (slow, and a mas line fails with no App Store sign-in).",
+      "units": [
+        "U1",
+        "U2",
+        "U6"
+      ]
+    },
+    {
+      "id": "D24",
+      "decision": "Does upgrade:brew run the cleanup when the sync reported errors?",
+      "ruling": "skip the cleanup after a sync error (the user). updateall passes --no-cleanup to upgrade:brew when updateall:configs exits 1. upgrade:brew declares # USAGE flag \"--no-cleanup\"; with it, it still runs brew update and brew bundle install --upgrade, prints one print_warn line that it skipped the cleanup because the sync reported errors, and runs no cleanup. A run of upgrade:brew by hand, without the flag, runs the cleanup.",
+      "rejected": "Stop updateall at a sync error (one failed default-<feature> script would then stop each upgrade).",
+      "units": [
+        "U4",
+        "U6"
+      ]
+    },
+    {
+      "id": "D25",
+      "decision": "What does mac migrate do when the package scan fails, and with a declined offer of a catalog tool?",
+      "ruling": "Planner ruling: a failed scan (an inventory script that fails or prints bad output, code 2 in mac detect) makes mac migrate write nothing: it puts back the macos.toml of before the run, as the first setup does on a failure, and exits 2. A declined offer of a catalog tool does not drop the key: the installed key goes into the own [packages], so the next upgrade:brew keeps it installed.",
+      "rejected": "Keep the format 3 file after a failed scan (the next updateall then cleans up with nothing scanned). Drop the key of a declined offer (the cleanup then uninstalls it with no question).",
+      "units": [
+        "U2",
+        "U6"
+      ]
+    },
+    {
+      "id": "D26",
+      "decision": "Before scripts: with no [runner] bootstrap, and on the repo side?",
+      "ruling": "Planner ruling: the before scripts of the first setup run also when no tool declares [runner] bootstrap; only --no-bootstrap and a dry run skip them. A repo tool with scripts/before stops with \"is for Mac tools only\", as scripts/inventory does (cli/internal/source/inventory.go:467-475).",
+      "rejected": "Skip the before scripts with no [runner] bootstrap (a catalog with no mise bootstrap step would then install no package in the first setup).",
+      "units": [
+        "U2",
+        "U6"
+      ]
+    },
+    {
+      "id": "D27",
+      "decision": "May [overrides.packages.\"<key>\"] name a key that only the own [packages] of macos.toml has?",
+      "ruling": "Planner ruling: no. The override check refuses a key that no selected tool has, as today. The user changes an own key in the own [packages] table directly. The value after [overrides.packages] of D17 is the value of a tool key.",
+      "rejected": "Apply an override to an own key (two places for one value of the user).",
+      "units": [
+        "U1",
+        "U6"
+      ]
+    },
+    {
+      "id": "D28",
+      "decision": "bootstrap mac sync runs a pending migrate with no consent (core.MigrateNeeded, cli.go:859-893). Does that sync-triggered migrate run the format 2 to 3 migrate and its package scan?",
+      "ruling": "User ruling: stop with run bootstrap mac migrate. On the Mac side, mac sync (also --dry-run, and updateall:configs through it) of a macos.toml with format below 3 does not migrate. It fails with code 2 (fail.Usage), the message that macos.toml has an old format, and the hint run bootstrap mac migrate, then bootstrap mac sync. It writes nothing. The test is before core.MigrateNeeded in a.sync. The other migrate changes of a format 3 file keep the sync-triggered migrate of today. The repo side does not change. Thus the package scan runs only in bootstrap mac migrate, and updateall stops at updateall:configs before upgrade:brew.",
+      "rejected": "The sync-triggered migrate runs the scan: it asks on a terminal and stops with code 2 with no terminal (it keeps the rule migrate before sync, but a scan with prompts runs inside updateall).",
+      "units": [
+        "U2",
+        "U4",
+        "U6"
+      ]
+    },
+    {
+      "id": "D29",
+      "decision": "Does the D28 stop also apply to an older Mac file with no format key (the packs form, or [tools.macos-setup])?",
+      "ruling": "User ruling: yes, stop those with code 2 too. mac sync (also --dry-run) of a macos.toml with no format key, or with format below 3, fails with code 2 and the hint run bootstrap mac migrate, then bootstrap mac sync, and writes nothing. e2e/mac/sync_test.go:199-205 (caseSyncNoFormat) and e2e/mac/commands_test.go:131-137 (caseSyncOldForm) change to expect code 2, the hint and no write.",
+      "rejected": "Keep the sync-triggered migrate for a file with no format key (it reaches format 3 with no package scan).",
+      "units": [
+        "U2",
+        "U6"
+      ]
+    }
+  ],
+  "stages": {
+    "renders": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "acceptance": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "ux": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "reconcile": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    }
+  },
+  "gaps": [],
+  "overrides": [],
+  "run": {}
+}
