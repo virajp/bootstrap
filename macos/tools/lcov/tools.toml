@@ -4,5 +4,6 @@ category = "cli"
 description = "lcov, the code coverage tool"
 summary = "lcov, the code coverage tool"
 
-[mise.bootstrap.packages]
-"brew:lcov" = "latest" # Code coverage tool for C/C++
+# Code coverage tool for C/C++
+[install."lcov"]
+via = "formula"

@@ -4,5 +4,6 @@ category = "cli"
 description = "fzf, the command-line fuzzy finder"
 summary = "fzf, the fuzzy finder"
 
-[mise.bootstrap.packages]
-"brew:fzf" = "latest" # Command-line fuzzy finder
+# Command-line fuzzy finder
+[install."fzf"]
+via = "formula"

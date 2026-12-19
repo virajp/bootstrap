@@ -10,6 +10,8 @@
 # MISE dir="~"
 # MISE tools={uv="latest", python="3"}
 
+# USAGE flag "--no-cleanup" help="install and upgrade the Brewfile, but uninstall nothing"
+
 import os
 import shutil
 import subprocess
@@ -39,20 +41,19 @@ def run(*cmd):
 
 
 def main():
-  helpers.print_header("Homebrew packages ...")
+  helpers.print_header("Upgrading the Homebrew packages ...")
 
   # Check if brew is installed before attempting to update
   if not shutil.which("brew"):
     helpers.print_error("Homebrew is not installed. Please install Homebrew first.")
     sys.exit(1)
 
-  # Update Homebrew itself
-  helpers.print_subheader("Updating Homebrew ...")
-  run("brew", "update", "--force")  # --verbose
+  # The Brewfile of the homebrew tool lists each formula, cask, tap and App
+  # Store app of the selected tools and of macos.toml.
+  brewfile = os.path.join(os.path.expanduser("~"), ".config", "brewfile")
 
-  # Formulae, casks and mas apps are mise's: [mise.bootstrap.packages] in
-  # tools.toml, generated into conf.d/<tool>/mise.toml. VS Code extensions are
-  # brew's (Brewfile, via brew:casks).
+  helpers.print_subheader("Updating Homebrew ...")
+  run("brew", "update", "--force")
 
   # Tailscale runs as a root service and needs special handling before the
   # generic upgrade below would otherwise fail on its root-owned keg.
@@ -60,26 +61,19 @@ def main():
   if rc:
     sys.exit(exit_code(rc))
 
-  helpers.print_subheader("Deleting brew packages NOT in [bootstrap.packages] ...")
-  # mise tracks each config that it loads, and prune fails on a tracked config
-  # that is not trusted. A test run leaves such configs in the temporary
-  # folders, so prune ignores these folders.
-  ignored = "MISE_IGNORED_CONFIG_PATHS=/private/tmp:/private/var/folders"
-  run("env", ignored, "mise", "bootstrap", "packages", "prune", "--yes")
+  helpers.print_subheader("Installing and upgrading the packages of the Brewfile ...")
+  run("brew", "bundle", "install", "--upgrade", "--file", brewfile)
 
-  helpers.print_subheader("Install/Upgrade all declared packages ...")
-  run("mise", "bootstrap", "packages", "upgrade", "--yes")
-  run("mise", "bootstrap", "packages", "apply", "--update", "--yes")
+  if os.environ.get("usage_no_cleanup", "false") == "true":
+    helpers.print_warn("Skipped the cleanup of the Homebrew packages: the sync reported errors.")
+    return
 
-  # mise run brew:casks
-
-  # # Remove unused dependencies
-  # helpers.print_subheader("Removing unused Homebrew dependencies ...")
-  # brew autoremove
-
-  # # Cleanup old versions of packages
-  # helpers.print_subheader("Cleaning up old Homebrew packages ...")
-  # brew cleanup --prune=all
+  # The cleanup uninstalls each formula, cask and tap that the Brewfile does
+  # not list, and resets the trust of Homebrew to the trust of the Brewfile.
+  # An App Store app or a VS Code extension that the Brewfile does not list
+  # stays.
+  helpers.print_subheader("Uninstalling the packages that the Brewfile does not list ...")
+  run("brew", "bundle", "cleanup", "--force", "--formula", "--cask", "--tap", "--file", brewfile)
 
 
 if __name__ == "__main__":

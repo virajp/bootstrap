@@ -5,5 +5,6 @@ depends = [ "git" ]
 description = "lazygit, a simple terminal UI for git"
 summary = "lazygit, a terminal UI for git"
 
-[mise.bootstrap.packages]
-"brew:lazygit" = "latest" # Simple terminal UI for git
+# Simple terminal UI for git
+[install."lazygit"]
+via = "formula"

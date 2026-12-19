@@ -41,27 +41,30 @@ exts = [ "go" ]
 go = "Each go.mod folder is its own module: mise run setup downloads and verifies the versions of go.sum, and mise run setup --upgrade takes the newest minor and patch versions (a major is a new module path). Commit go.mod and go.sum together."
 
 # The mise config, generated into .config/mise/conf.d/go/mise.<env>.toml.
-[mise.tools.go]
+[install.go]
 envs = [ "dev", "ci" ]
 version = "latest"
+via = "mise"
 
 # The tools of a Go project, and their tasks, only when requires_found finds
 # a go.mod.
-[mise.tools.golangci-lint]
+[install.golangci-lint]
 envs = [ "dev", "ci" ]
 requires_found = [ "go.mod" ]
 version = "latest"
+via = "mise"
 
 [mise.env]
 # The go command uses only the Go of mise, and never downloads a toolchain
 # for a newer go or toolchain line of go.mod. Module downloads do not change.
 GOTOOLCHAIN = "local"
 
-# The language server is for an editor, so it is in dev only. As a
-# [mise_env.dev] entry, it does not stop the go tool in ci. Not in the mise
+# The language server is for an editor, so it is in dev only. As an
+# [install_env.dev] entry, it does not stop the go tool in ci. Not in the mise
 # registry: the go backend builds it with the Go of mise.
-[mise_env.dev.tools."go:golang.org/x/tools/gopls"]
+[install_env.dev."go:golang.org/x/tools/gopls"]
 version = "latest"
+via = "mise"
 
 # The language server of the tool, for bootstrap lsp and code:lsp:check.
 [lsp.gopls]

@@ -112,9 +112,10 @@ extensions = [ "dprint.dprint" ]
 # The mise config, generated into .config/mise/conf.d/dprint/mise.<env>.toml.
 
 # Formatter
-[mise.tools.dprint]
+[install.dprint]
 envs = [ "dev", "ci" ]
 version = "latest"
+via = "mise"
 
 # The files of the tool, below files/.
 # A shared file: the blocks and plugins of the selected tools merge into it.

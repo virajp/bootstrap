@@ -77,8 +77,9 @@ lineLength = 120
 [contributes.visual-studio-code]
 extensions = [ "dprint.dprint" ]
 
-[mise.tools.dprint]
+[install.dprint]
 version = "latest"
+via = "mise"
 
 # The files of the tool, below files/.
 # A shared file: the spec adds the settings, the blocks and the plugins of

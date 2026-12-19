@@ -1,13 +1,14 @@
 # The starship tool: the prompt config ~/.config/starship.toml, and the init
 # files for fish (conf.d/51-prompt.fish) and zsh (02b-starship.zsh, after
-# 02a-zoxide.zsh of cli). bash gets no starship init. The [mise.*] tables become
-# ~/.config/mise/conf.d/starship/mise.toml.
+# 02a-zoxide.zsh of cli). bash gets no starship init. Homebrew installs the
+# formula of [install].
 category = "shell"
 description = "starship prompt, its config and the fish and zsh init drop-ins"
 summary = "starship, the shell prompt"
 
-[mise.bootstrap.packages]
-"brew:starship" = "latest" # Cross-shell prompt
+# Cross-shell prompt
+[install."starship"]
+via = "formula"
 
 # The files of the tool, below files/.
 [files.".config/fish/conf.d/51-prompt.fish"]

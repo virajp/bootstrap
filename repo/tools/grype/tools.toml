@@ -13,9 +13,10 @@ summary = "Scans the dependencies for vulnerabilities"
 
 # The mise config, generated into .config/mise/conf.d/grype/mise.<env>.toml.
 # In dev and ci, because CI runs `code:sec` too.
-[mise.tools.grype]
+[install.grype]
 envs = [ "dev", "ci" ]
 version = "latest"
+via = "mise"
 
 # The files of the tool, below files/.
 [files.".config/grype.yaml"]

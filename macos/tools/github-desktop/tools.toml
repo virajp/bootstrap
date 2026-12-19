@@ -4,5 +4,6 @@ category = "dev"
 description = "GitHub Desktop"
 summary = "GitHub Desktop"
 
-[mise.bootstrap.packages]
-"brew-cask:github" = "latest" # Desktop client for GitHub repositories
+# Desktop client for GitHub repositories
+[install."github"]
+via = "cask"

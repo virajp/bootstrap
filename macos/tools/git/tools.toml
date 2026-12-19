@@ -76,8 +76,9 @@ note = "Leave it empty for no signing."
 optional = true
 question = "Which SSH public key signs your GitLab commits (the full line: type, key, optional comment)?"
 
-[mise.bootstrap.packages]
-"brew:git" = "latest" # Distributed version control system
+# Distributed version control system
+[install."git"]
+via = "formula"
 
 [mise.shell_alias]
 # Git Related Aliases (diff-so-fancy is the tool diff-so-fancy, a depends)

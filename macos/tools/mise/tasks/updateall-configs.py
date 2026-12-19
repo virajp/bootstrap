@@ -9,7 +9,7 @@
 # MISE tools={uv="latest", python="3"}
 
 # USAGE flag "--dry-run" help="show the changes without writing them"
-# USAGE flag "--no-bootstrap" help="skip the mise bootstrap of a first setup"
+# USAGE flag "--no-bootstrap" help="skip the before scripts and the mise bootstrap of a first setup"
 # USAGE flag "--verbose" help="list each file, also an unchanged one"
 
 # `bootstrap mac sync` fetches the bootstrap clone into ~/.cache/bootstrap/,
@@ -29,7 +29,7 @@ USAGE = """\
 usage: mise run updateall:configs [--dry-run] [--no-bootstrap] [--verbose]
 
   --dry-run       show the changes without writing them
-  --no-bootstrap  skip the mise bootstrap of a first setup
+  --no-bootstrap  skip the before scripts and the mise bootstrap of a first setup
   --verbose       list each file, also an unchanged one
   -h, --help      show this help
 

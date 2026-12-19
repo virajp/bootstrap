@@ -19,8 +19,10 @@ build = "cask"
 [choices]
 build = [ "cask", "app-store" ]
 
-[mise.bootstrap.packages]
-"<% if eq .config.build `app-store` %>mas:1352778147<% else %>brew-cask:bitwarden<% end %>" = "latest" # Password manager
+# Password manager
+[install."<% if eq .config.build `app-store` %>1352778147<% else %>bitwarden<% end %>"]
+name = "Bitwarden"
+via = "<% if eq .config.build `app-store` %>mas<% else %>cask<% end %>"
 
 # The ssh-agent feature: the agent socket of the build and the signing program
 # of git.

@@ -4,5 +4,6 @@ category = "cli"
 description = "ImageMagick, the image manipulation tool"
 summary = "ImageMagick, the image tool"
 
-[mise.bootstrap.packages]
-"brew:imagemagick" = "latest" # Image manipulation tool
+# Image manipulation tool
+[install."imagemagick"]
+via = "formula"

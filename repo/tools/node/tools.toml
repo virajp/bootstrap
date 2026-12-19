@@ -69,27 +69,30 @@ vSlotStyle = "vSlot"
 node.compile = false
 npm.package_manager = "aube"
 
-[mise.tools.node]
+[install.node]
 envs = [ "dev", "ci" ]
 version = "lts"
+via = "mise"
 
 # TypeScript, for the gate code:check:80-tsc in a folder with no tsc in
 # node_modules, so also in ci. typescript-language-server below also needs it.
-[mise.tools."npm:typescript"]
+[install."npm:typescript"]
 envs = [ "dev", "ci" ]
 requires_found = [ "package.json", "tsconfig.json" ]
 version = "latest"
+via = "mise"
 
 [mise.env]
 _.path = { path = "node_modules/.bin", tools = true }
 
 # The language server is for an editor, so it is in dev only, and only in a
 # repository with a package.json or a tsconfig.json: node alone gets no
-# server. As a [mise_env.dev] entry, it does not stop the node tool in ci.
+# server. As an [install_env.dev] entry, it does not stop the node tool in ci.
 # typescript-language-server needs the typescript package, the pin above.
-[mise_env.dev.tools."npm:typescript-language-server"]
+[install_env.dev."npm:typescript-language-server"]
 requires_found = [ "package.json", "tsconfig.json" ]
 version = "latest"
+via = "mise"
 
 # The language server of the tool, for bootstrap lsp and code:lsp:check. It
 # follows the requires_found of its source pin, so it needs a package.json or

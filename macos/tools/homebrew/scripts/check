@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# The check script of homebrew: the Mac sync runs it before a write. Homebrew
+# installs the packages of each tool from the Brewfile, so the sync stops with
+# code 2 and one message when brew is not an executable file. BOOTSTRAP_BREW
+# names another brew, for a test only. It changes nothing.
+
+cat >/dev/null
+
+brew="${BOOTSTRAP_BREW:-/opt/homebrew/bin/brew}"
+if [[ ! -f "$brew" || ! -x "$brew" ]]; then
+  printf '%s\n' "Homebrew is not installed ($brew is not an executable file) - install it with: /bin/bash -c \"\$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
+  exit 2
+fi
+
+exit 0

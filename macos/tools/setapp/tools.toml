@@ -8,5 +8,6 @@ summary = "Setapp, apps by subscription"
 [contributes.mise.skill.lines]
 setapp = "Setapp: install and remove each Setapp app in Setapp, not in the sync."
 
-[mise.bootstrap.packages]
-"brew-cask:setapp" = "latest" # Collection of apps available by subscription
+# Collection of apps available by subscription
+[install."setapp"]
+via = "cask"

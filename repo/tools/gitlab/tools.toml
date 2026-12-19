@@ -27,9 +27,10 @@ extensions = [ "gitlab.gitlab-workflow" ]
 
 # GitLab CLI: issues, merge requests, `glab ci lint`, and `git:merge:<branch>`
 # under the `pr` landing
-[mise.tools.glab]
+[install.glab]
 envs = [ "dev", "ci" ]
 version = "latest"
+via = "mise"
 
 # The files of the tool, below files/.
 [files.".gitlab/issue_templates/Bug.md"]

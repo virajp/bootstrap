@@ -1,12 +1,16 @@
-# The homebrew tool: the Brewfile of VS Code extensions, the tasks brew:casks
-# and upgrade:brew, the `brew shellenv` files of bash, zsh and fish, and the
-# block of /etc/shells with the Homebrew shells that bash, zsh and fish
-# contribute. The `brew` alias runs brew through fnox, so this tool depends on
-# fnox. The [mise.*] tables (the HOMEBREW_* environment, the alias and the
-# /etc/shells block) become ~/.config/mise/conf.d/homebrew/mise.toml.
+# The homebrew tool: the Brewfile, the task upgrade:brew, the `brew shellenv`
+# files of bash, zsh and fish, and the block of /etc/shells with the Homebrew
+# shells that bash, zsh and fish contribute. Each tool lists its packages in
+# [install]; Homebrew installs each formula and cask entry from the Brewfile,
+# and upgrade:brew uninstalls each formula, cask and tap that the Brewfile does
+# not list. scripts/before installs the Brewfile in the first setup, and
+# scripts/check stops the sync when Homebrew is not installed. The `brew`
+# alias runs brew through fnox, so this tool depends on fnox. The [mise.*]
+# tables (the HOMEBREW_* environment, the alias and the /etc/shells block)
+# become ~/.config/mise/conf.d/homebrew/mise.toml.
 category = "system"
 depends = [ "fnox" ]
-description = "Homebrew: its environment, the brew alias, the Brewfile, its upgrade task and its shellenv in bash, zsh and fish"
+description = "Homebrew: it installs the formula and cask entries of each tool from the Brewfile; its environment, the brew alias, its upgrade task and its shellenv in bash, zsh and fish"
 summary = "Homebrew, the Brewfile and its upgrade task"
 
 [defaults]
@@ -16,17 +20,17 @@ shells = []
 
 # The line of the homebrew tool in the Claude skill of mise.
 [contributes.mise.skill.lines]
-homebrew = "Homebrew: a formula is `brew:<name>` and a cask is `brew-cask:<name>`."
+homebrew = "Homebrew: a formula is `[install.\"<name>\"]` with `via = \"formula\"`, a cask has `via = \"cask\"`. Homebrew installs each from the Brewfile, and `upgrade:brew` uninstalls each formula, cask and tap that the Brewfile does not list."
 
-# The kinds of the Homebrew package keys, for the TUI.
-[kinds."brew:"]
-kind = "terminal app"
-note = "stays installed until the next upgrade:brew, which prunes it."
+# The installers of the Homebrew entries, for detect and the TUI.
+[installers.formula]
+kind = "Homebrew formula"
+note = "the next upgrade:brew uninstalls it."
 rank = 1
 
-[kinds."brew-cask:"]
-kind = "desktop app"
-note = "stays installed. Uninstall it yourself."
+[installers.cask]
+kind = "Homebrew cask"
+note = "the next upgrade:brew uninstalls it."
 rank = 2
 
 [mise.env]
@@ -79,8 +83,5 @@ source = ".config/zsh/01a-homebrew.zsh"
 
 # The task files of the tool, below tasks/. The key is the path below
 # .config/mise/tasks/.
-[tasks."brew/casks.py"]
-source = "brew-casks.py"
-
 [tasks."upgrade/brew.py"]
 source = "upgrade-brew.py"

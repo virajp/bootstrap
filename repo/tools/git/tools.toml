@@ -11,8 +11,9 @@ root_only = false
 summary = "The shared git config and the merge tasks"
 
 # Git worktree manager (wt).
-[mise.tools.worktrunk]
+[install.worktrunk]
 version = "latest"
+via = "mise"
 
 # The gate hooks are tool-neutral: each names a task and nothing else.
 [[contributes.pre-commit.repos]]

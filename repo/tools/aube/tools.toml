@@ -17,9 +17,10 @@ aube = "aube has the pnpm settings in aube-workspace.yaml: allow a build with an
 
 # A repository without a package.json does not get the aube settings.
 # The mise config, generated into .config/mise/conf.d/aube/mise.<env>.toml.
-[mise.tools.aube]
+[install.aube]
 envs = [ "dev", "ci" ]
 version = "latest"
+via = "mise"
 
 [mise.shell_alias]
 npx = "aubx"

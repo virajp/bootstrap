@@ -1,13 +1,15 @@
 # The ruby tool: Ruby through mise, and the RubyGems config (~/.gemrc). mise
 # uses Ruby to run the hooks of some casks and to build a formula without a
-# bottle. The [mise.*] tables become ~/.config/mise/conf.d/ruby/mise.toml.
+# bottle. The mise entry of [install] becomes
+# ~/.config/mise/conf.d/ruby/mise.toml.
 
 category = "dev"
 description = "Ruby through mise, and the RubyGems config (~/.gemrc): no documentation on install and update"
 summary = "Ruby and the RubyGems config"
 
-[mise.tools.ruby]
+[install.ruby]
 version = "latest"
+via = "mise"
 
 # gem rewrites ~/.gemrc (gem sources), so it is a shared file: the spec adds
 # only the keys of bootstrap. The file has no extension, so the spec sets its

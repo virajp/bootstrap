@@ -86,8 +86,9 @@ id = "mixed-line-ending"
 name = "Normalise line endings to LF"
 
 # The mise config, generated into .config/mise/conf.d/pre-commit/mise.<env>.toml.
-[mise.tools.pre-commit]
+[install.pre-commit]
 version = "latest"
+via = "mise"
 
 [mise.env]
 PRE_COMMIT_HOME = "$HOME/.cache/pre-commit"

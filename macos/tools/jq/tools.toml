@@ -4,5 +4,6 @@ category = "cli"
 description = "jq, the command-line JSON processor"
 summary = "jq, the JSON processor"
 
-[mise.bootstrap.packages]
-"brew:jq" = "latest" # Command-line JSON processor
+# Command-line JSON processor
+[install."jq"]
+via = "formula"

@@ -10,7 +10,7 @@
 # MISE dir="~"
 # MISE tools={uv="latest", python="3"}
 
-# The formula is mise's ([bootstrap.packages]); only the daemon goes through
+# Homebrew installs the formula from the Brewfile; only the daemon goes through
 # `brew services`, because tailscaled needs root for the utun interface and mise
 # has no privileged services on macOS. The App Store build is sandboxed and
 # cannot run the Tailscale SSH server, which is why the formula's daemon is used.

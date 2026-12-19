@@ -30,10 +30,12 @@ env = [ "dev", "ci" ]`
 core_branches = [ "main", "develop" ]`
 	fixtureValues = `environments = [ "dev" ]
 [tools.fixture]`
-	noOverride = "the envs, the depends, the requires, the requires_found and the files of a mise tool cannot be overridden"
+	noOverride = "the envs, the depends, the requires, the requires_found and the files of an install entry cannot be overridden"
 	checkValid = " is valid"
-	gate       = ".config/mise/tasks/code/check/50-pyrefly.py"
-	oldConf    = ".config/mise/conf.d/oldtool/mise.dev.toml"
+	// overridesKeys is the message for a key of [overrides] that is not one.
+	overridesKeys = "the only keys of [overrides] are tools, install, install_env, mise and mise_env"
+	gate          = ".config/mise/tasks/code/check/50-pyrefly.py"
+	oldConf       = ".config/mise/conf.d/oldtool/mise.dev.toml"
 )
 
 // realRun is the argument list of a case that syncs for real (case_args=' ').
@@ -100,60 +102,74 @@ func javaConf(c *rc.Case) {
 }
 
 func TestOverrides(t *testing.T) {
-	rc.Run(t, rc.Spec{Name: "[overrides.mise.tools.java] version", Values: `environments = [ "dev" ]
+	rc.Run(t, rc.Spec{Name: "[overrides.install.java] version", Values: `environments = [ "dev" ]
 [tools.java]
-[overrides.mise.tools.java]
+[overrides.install.java]
 version = "21"`, Change: javaConf, Message: `version = "21" # override: .config/bootstrap/tools.toml`})
-	rc.Run(t, rc.Spec{Name: "[overrides.mise_env.ci] wins over [overrides.mise]", Values: `environments = [ "dev", "ci" ]
+	rc.Run(t, rc.Spec{Name: "[overrides.install_env.dev] changes an [install_env.dev] entry", Values: `environments = [ "dev" ]
+[tools.java]
+[overrides.install_env.dev."http:jdtls"]
+version = "1.40"`, Change: javaConf, Message: `version = "1.40" # override: .config/bootstrap/tools.toml`})
+	rc.Run(t, rc.Spec{Name: "[overrides.mise.tools.java], the old path", Code: 2, Values: `environments = [ "dev" ]
 [tools.java]
 [overrides.mise.tools.java]
-version = "21"
+version = "21"`, Message: "is the old path", Check: func(c *rc.Case) {
+		c.CheckThat("[overrides.mise.tools], the old path: the table", c.LogHas("[overrides.mise.tools] in "))
+	}})
+	rc.Run(t, rc.Spec{Name: "[overrides.mise_env.ci.tools.java], the old path", Code: 2, Values: `environments = [ "dev", "ci" ]
+[tools.java]
 [overrides.mise_env.ci.tools.java]
-version = "17"`, Change: javaConf, Message: `version = "17" # override: .config/bootstrap/tools.toml`})
-	rc.Run(t, rc.Spec{Name: "[overrides.mise.tools.jav], an unknown mise tool", Code: 2, Values: `environments = [ "dev" ]
+version = "21"`, Message: "is the old path", Check: func(c *rc.Case) {
+		c.CheckThat("[overrides.mise_env.ci.tools], the old path: the table", c.LogHas("[overrides.mise_env.ci.tools] in "))
+	}})
+	rc.Run(t, rc.Spec{Name: "[overrides.install.jav], an unknown mise tool", Code: 2, Values: `environments = [ "dev" ]
 [tools.java]
-[overrides.mise.tools.jav]
-version = "21"`, Message: "no selected tool has mise.tools.jav.version"})
-	rc.Run(t, rc.Spec{Name: "[overrides.mise.tools.java] without the java tool", Code: 2, Values: `environments = [ "dev" ]
-[overrides.mise.tools.java]
-version = "21"`, Message: "no selected tool has mise.tools.java.version"})
+[overrides.install.jav]
+version = "21"`, Message: `no selected tool has [install."jav"]`})
+	rc.Run(t, rc.Spec{Name: "[overrides.install.java] without the java tool", Code: 2, Values: `environments = [ "dev" ]
+[overrides.install.java]
+version = "21"`, Message: `no selected tool has [install."java"]`})
+	rc.Run(t, rc.Spec{Name: "[overrides.install.java] via", Code: 2, Values: `environments = [ "dev" ]
+[tools.java]
+[overrides.install.java]
+via = "formula"`, Message: "the via of an install entry is fixed - an override cannot change it"})
 	rc.Run(t, rc.Spec{Name: "[overrides.mise.env], a key that no tool has", Code: 2, Values: `environments = [ "dev" ]
 [tools.python]
 [overrides.mise.env]
 NEW_VAR = "1"`, Message: "no selected tool has mise.env.NEW_VAR"})
-	rc.Run(t, rc.Spec{Name: "[overrides.mise.tools.java] envs", Code: 2, Values: `environments = [ "dev" ]
+	rc.Run(t, rc.Spec{Name: "[overrides.install.java] envs", Code: 2, Values: `environments = [ "dev" ]
 [tools.java]
-[overrides.mise.tools.java]
+[overrides.install.java]
 envs = [ "dev" ]`, Message: noOverride})
-	rc.Run(t, rc.Spec{Name: "[overrides.web], not tools, mise or mise_env", Code: 2, Values: `environments = [ "dev" ]
+	rc.Run(t, rc.Spec{Name: "[overrides.web], not tools, install, install_env, mise or mise_env", Code: 2, Values: `environments = [ "dev" ]
 [tools.java]
 [overrides.web]
-version = "21"`, Message: "the only keys of [overrides] are tools, mise and mise_env"})
-	rc.Run(t, rc.Spec{Name: "[overrides.mise_env.ci] without ci in environments", Code: 2, Values: `environments = [ "dev" ]
+version = "21"`, Message: overridesKeys})
+	rc.Run(t, rc.Spec{Name: "[overrides.install_env.ci] without ci in environments", Code: 2, Values: `environments = [ "dev" ]
 [tools.java]
-[overrides.mise_env.ci.tools.java]
+[overrides.install_env.ci."http:jdtls"]
 version = "21"`, Message: ".config/bootstrap/tools.toml: 'ci' is not in environments: dev"})
-	rc.Run(t, rc.Spec{Name: `[overrides.mise.tools.python] version "3.10", below 3.11`, Code: 2, Values: pythonValues + `
-[overrides.mise.tools.python]
+	rc.Run(t, rc.Spec{Name: `[overrides.install.python] version "3.10", below 3.11`, Code: 2, Values: pythonValues + `
+[overrides.install.python]
 version = "3.10"`, Message: pythonBelow})
-	rc.Run(t, rc.Spec{Name: `[overrides.mise.tools.python] version "ref:abc", not a version number`, Code: 2, Values: pythonValues + `
-[overrides.mise.tools.python]
-version = "ref:abc"`, Message: `[overrides.mise.tools.python] version "ref:abc" is not a version number: pin a version number of 3.11 or later`})
-	rc.Run(t, rc.Spec{Name: `[overrides.mise_env.ci.tools.python] version "3.9", below 3.11`, Code: 2, Values: `environments = [ "dev", "ci" ]
+	rc.Run(t, rc.Spec{Name: `[overrides.install.python] version "ref:abc", not a version number`, Code: 2, Values: pythonValues + `
+[overrides.install.python]
+version = "ref:abc"`, Message: `[overrides.install.python] version "ref:abc" is not a version number: pin a version number of 3.11 or later (run bootstrap migrate)`})
+	rc.Run(t, rc.Spec{Name: `[overrides.install.python] "3.9", the string form, with dev and ci`, Code: 2, Values: `environments = [ "dev", "ci" ]
 [tools.python]
-[overrides.mise_env.ci.tools.python]
-version = "3.9"`, Message: `[overrides.mise_env.ci.tools.python] version "3.9" is below 3.11, the lowest Python of the bootstrap tasks`})
-	rc.Run(t, rc.Spec{Name: "[overrides.mise.tools.python] version 3.10, a TOML number", Code: 2, Values: pythonValues + `
-[overrides.mise.tools.python]
+[overrides.install]
+python = "3.9"`, Message: `[overrides.install.python] "3.9" is below 3.11, the lowest Python of the bootstrap tasks`})
+	rc.Run(t, rc.Spec{Name: "[overrides.install.python] version 3.10, a TOML number", Code: 2, Values: pythonValues + `
+[overrides.install.python]
 version = 3.10`})
-	rc.Run(t, rc.Spec{Name: `[overrides.mise.tools.python] version "3.11"`, Values: pythonValues + `
-[overrides.mise.tools.python]
+	rc.Run(t, rc.Spec{Name: `[overrides.install.python] version "3.11"`, Values: pythonValues + `
+[overrides.install.python]
 version = "3.11"`, Change: pythonConf, Message: `version = "3.11" # override: .config/bootstrap/tools.toml`})
-	rc.Run(t, rc.Spec{Name: `[overrides.mise.tools.python] version "3"`, Values: pythonValues + `
-[overrides.mise.tools.python]
+	rc.Run(t, rc.Spec{Name: `[overrides.install.python] version "3"`, Values: pythonValues + `
+[overrides.install.python]
 version = "3"`, Change: pythonConf, Message: `version = "3" # override: .config/bootstrap/tools.toml`})
-	rc.Run(t, rc.Spec{Name: `[overrides.mise.tools.python] version "prefix:3.12"`, Values: pythonValues + `
-[overrides.mise.tools.python]
+	rc.Run(t, rc.Spec{Name: `[overrides.install.python] version "prefix:3.12"`, Values: pythonValues + `
+[overrides.install.python]
 version = "prefix:3.12"`, Change: pythonConf, Message: `version = "prefix:3.12" # override: .config/bootstrap/tools.toml`})
 	rc.Run(t, rc.Spec{Name: "[tools.gcloud], CLOUDSDK_PYTHON follows the python tool", Args: realRun, Values: `environments = [ "dev" ]
 [tools.gcloud]
@@ -162,7 +178,7 @@ version = "prefix:3.12"`, Change: pythonConf, Message: `version = "prefix:3.12" 
 
 // pythonBelow is the message line of the check script of the python tool for
 // the pin "3.10".
-const pythonBelow = `[overrides.mise.tools.python] version "3.10" is below 3.11, the lowest Python of the bootstrap tasks: pin 3.11 or later`
+const pythonBelow = `[overrides.install.python] version "3.10" is below 3.11, the lowest Python of the bootstrap tasks: pin 3.11 or later (run bootstrap migrate)`
 
 // checkGcloudPython: the written mise config of gcloud has the CLOUDSDK_PYTHON
 // table that resolves the Python of the python tool after the tools load. A
@@ -208,11 +224,11 @@ func TestRequiresFound(t *testing.T) {
 		Message: "[tools.uv]", Check: lacks("requires_found, a pyproject.toml 5 folders down", "[tools.ruff]")})
 	rc.Run(t, rc.Spec{Name: "requires_found, a pyproject.toml in an ignored folder", Values: pythonValues, Change: pyprojectIgnored,
 		Message: "[tools.uv]", Check: lacks("requires_found, a pyproject.toml in an ignored folder", "[tools.ruff]")})
-	rc.Run(t, rc.Spec{Name: "[overrides.mise.tools.ruff] requires", Code: 2, Values: pythonValues + `
-[overrides.mise.tools.ruff]
+	rc.Run(t, rc.Spec{Name: "[overrides.install.ruff] requires", Code: 2, Values: pythonValues + `
+[overrides.install.ruff]
 requires = "setup.py"`, Message: noOverride})
-	rc.Run(t, rc.Spec{Name: "[overrides.mise.tools.ruff] requires_found", Code: 2, Values: pythonValues + `
-[overrides.mise.tools.ruff]
+	rc.Run(t, rc.Spec{Name: "[overrides.install.ruff] requires_found", Code: 2, Values: pythonValues + `
+[overrides.install.ruff]
 requires_found = [ "setup.py" ]`, Message: noOverride})
 }
 
@@ -294,8 +310,8 @@ func TestPythonFiles(t *testing.T) {
 	rc.Run(t, rc.Spec{Name: "[tasks], a path outside the tasks folder", Code: 2, Values: pythonValues,
 		Change:  pythonFilesEdit(`[tasks."code/check/50-pyrefly.py"]`, `[tasks."../python/tools.toml"]`),
 		Message: `python/tools.toml: [tasks."../python/tools.toml"] must be a path relative to the target root, with no .. part`})
-	rc.Run(t, rc.Spec{Name: "[overrides.mise.tools.ruff] files", Code: 2, Values: pythonValues + `
-[overrides.mise.tools.ruff]
+	rc.Run(t, rc.Spec{Name: "[overrides.install.ruff] files", Code: 2, Values: pythonValues + `
+[overrides.install.ruff]
 files = []`, Message: noOverride})
 }
 
@@ -594,8 +610,8 @@ func TestCheck(t *testing.T) {
 	fnox := `environments = [ "dev" ]
 [tools.fnox]`
 	check(t, rc.Spec{Name: "--check, a valid file", Values: devValues, Message: checkValid})
-	check(t, rc.Spec{Name: `--check, [overrides.mise.tools.python] version "3.10"`, Code: 2, Values: pythonValues + `
-[overrides.mise.tools.python]
+	check(t, rc.Spec{Name: `--check, [overrides.install.python] version "3.10"`, Code: 2, Values: pythonValues + `
+[overrides.install.python]
 version = "3.10"`, Message: pythonBelow})
 	check(t, rc.Spec{Name: "--check, a tool that the clone does not have", Code: 3, Values: `environments = [ "dev" ]
 [tools.nope]`, Message: "nope"})
@@ -641,7 +657,7 @@ nope = 1`, Message: ".config/bootstrap/repo.toml is not a key of repo.toml"})
 	check(t, rc.Spec{Name: "--check, a tools.toml without format", Code: 2, Values: devValues, Change: noToolsFormat,
 		Message: ".config/bootstrap/tools.toml without format = 3 is not valid - run bootstrap migrate"})
 	check(t, rc.Spec{Name: "--check, fnox.toml, the old seed with [secrets]", Code: 2, Values: fnox, Change: fnoxOldSeed,
-		Message: "M25 of docs/sync/migrate.md"})
+		Message: "then delete the table (run bootstrap migrate)"})
 	check(t, rc.Spec{Name: "--check, fnox.toml, [secrets] next to a profile", Code: 2, Values: fnox, Change: fnoxTopSecret,
 		Message: "has a top-level [secrets] table"})
 	check(t, rc.Spec{Name: "--check, fnox.toml, no profile", Code: 2, Values: fnox, Change: fnoxNoProfile,
@@ -654,7 +670,7 @@ nope = 1`, Message: ".config/bootstrap/repo.toml is not a key of repo.toml"})
 overrides = 1`, Message: "overrides in"})
 	check(t, rc.Spec{Name: "--check, [overrides.web]", Code: 2, Values: `environments = [ "dev" ]
 [overrides.web]
-version = "21"`, Message: "the only keys of [overrides] are tools, mise and mise_env"})
+version = "21"`, Message: overridesKeys})
 	check(t, rc.Spec{Name: "--check, the old [overrides.graphifyignore]", Code: 2, Values: `environments = [ "dev" ]
 [overrides.graphifyignore]
 add = [ "fixtures/" ]`, Message: "is no longer used: bootstrap does not ship .graphifyignore"})
@@ -663,14 +679,14 @@ add = [ "fixtures/" ]`, Message: "is no longer used: bootstrap does not ship .gr
 add = [ "/build/" ]`, Message: "[overrides.gitignore] in"})
 	check(t, rc.Spec{Name: "--check, the old top-level extensions", Code: 2, Values: `environments = [ "dev" ]
 extensions = [ "x.y" ]`, Message: "extensions in"})
-	check(t, rc.Spec{Name: "--check, [overrides.mise_env.prod]", Code: 2, Values: `environments = [ "dev" ]
-[overrides.mise_env.prod.tools.java]
+	check(t, rc.Spec{Name: "--check, [overrides.install_env.prod]", Code: 2, Values: `environments = [ "dev" ]
+[overrides.install_env.prod.java]
 version = "21"`, Message: "'prod' is not one of dev, ci"})
-	check(t, rc.Spec{Name: "--check, [overrides.mise_env.ci] without ci in environments", Code: 2, Values: `environments = [ "dev" ]
-[overrides.mise_env.ci.tools.java]
+	check(t, rc.Spec{Name: "--check, [overrides.install_env.ci] without ci in environments", Code: 2, Values: `environments = [ "dev" ]
+[overrides.install_env.ci.java]
 version = "21"`, Message: "'ci' is not in environments: dev"})
-	check(t, rc.Spec{Name: "--check, [overrides.mise.tools.java] envs", Code: 2, Values: `environments = [ "dev" ]
-[overrides.mise.tools.java]
+	check(t, rc.Spec{Name: "--check, [overrides.install.java] envs", Code: 2, Values: `environments = [ "dev" ]
+[overrides.install.java]
 envs = [ "dev" ]`, Message: noOverride})
 	check(t, rc.Spec{Name: "--check, landing, not one of its values", Code: 2, Values: `environments = [ "dev" ]
 [branches.main]

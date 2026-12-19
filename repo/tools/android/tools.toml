@@ -21,9 +21,10 @@ check_tests = true
 android = "mise run setup installs the Android SDK packages that compileSdk and targetSdk of each Android Gradle build name; the SDK packages have no lockfile, so mise run setup --upgrade installs the same packages."
 
 # The mise config, generated into .config/mise/conf.d/android/mise.<env>.toml.
-[mise.tools.android-sdk]
+[install.android-sdk]
 envs = [ "dev", "ci" ]
 version = "23"
+via = "mise"
 
 # The task files of the tool, below tasks/. The key is the path below
 # .config/mise/tasks/. Each task needs a Gradle settings file (requires_found).

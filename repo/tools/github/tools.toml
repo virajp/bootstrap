@@ -36,20 +36,23 @@ extensions = [ "github.vscode-github-actions" ]
 
 # GitHub CLI: issues, pull requests, and `git:merge:<branch>` under the `pr`
 # landing
-[mise.tools.gh]
+[install.gh]
 envs = [ "dev", "ci" ]
 version = "latest"
+via = "mise"
 
 # GitHub Actions workflow linter
-[mise.tools.actionlint]
+[install.actionlint]
 envs = [ "dev", "ci" ]
 version = "latest"
+via = "mise"
 
 # GitHub Actions pinner: code:lint:07-pinact checks the pins offline in dev
 # and ci, and setup:deps:70-pinact pins and upgrades them
-[mise.tools.pinact]
+[install.pinact]
 envs = [ "dev", "ci" ]
 version = "latest"
+via = "mise"
 
 # The files of the tool, below files/.
 [files.".github/ISSUE_TEMPLATE/bug_report.yml"]

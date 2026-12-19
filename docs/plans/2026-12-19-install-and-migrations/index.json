@@ -165,11 +165,11 @@
         "U2"
       ],
       "waits": "Its e2e cases run the engine of the work tree, which reads [install] only after U2.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-19T10:58:09.415Z",
+      "ended": "2026-12-19T11:49:47.504Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U4",
@@ -195,11 +195,11 @@
         "U1"
       ],
       "waits": "The library writes TOML through the hidden bootstrap toml command, and its tests run the protocol of U1 (exit 6, the item lines).",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-19T10:58:09.502Z",
+      "ended": "2026-12-19T11:49:47.577Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U5",
@@ -422,8 +422,8 @@
     },
     {
       "id": "W2",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-19T10:58:09.371Z",
       "ended": ""
     },
     {
@@ -1033,6 +1033,24 @@
       "ruling": "Allow _*.py: the catalog check of U2 (cli/internal/source/inventory.go) accepts _*.py files in a tool migrations/ folder and skips __pycache__/ and dot names, as the U1 runtime does.",
       "rejected": "Narrow the U1 runtime so a tool migrations/ folder holds only <N>.py and remove.py",
       "units": []
+    },
+    {
+      "id": "D52",
+      "decision": "Q3: On the Mac side, how does a migration step name a file of the values folder when BOOTSTRAP_VALUES is outside HOME and HOME has no link to it?",
+      "ruling": "path() of _migrate.py also accepts an absolute path below BOOTSTRAP_VALUES, and a new helper values(rel) gives one. Each Mac step names values files through values(rel); items show the absolute path that bootstrap toml accepts.",
+      "rejected": "Keep path() as is and let the engine always give a values folder below HOME or a link in HOME; a marker prefix such as @values/macos.toml",
+      "units": [
+        "U4"
+      ]
+    },
+    {
+      "id": "D53",
+      "decision": "Q4: How must repo/examples/monorepo/tools.toml show Node 22 in CI?",
+      "ruling": "Drop the ci override and keep only [overrides.install.node] version 24. The example no longer shows a per-environment pin.",
+      "rejected": "Keep the ci pin as an own [install_env.ci.node] entry; change the engine to accept [overrides.install_env.<env>.<key>] for a key that a tool ships in [install]",
+      "units": [
+        "U3"
+      ]
     }
   ],
   "stages": {
@@ -1067,6 +1085,13 @@
       "unit": "U10",
       "stage": "",
       "text": "W1 wave review found docs passages falsified by U2 and not reported: docs/design/bootstrap-config.md:150-164 (no rows for own [install], [install_env], [overrides.install], [overrides.install_env], repo.toml [migrations] keep); docs/sync/index.md:700 (old [overrides.mise.tools.*] and [overrides.mise_env.ci.tools.*] example); docs/setup/index.md:380,415-421 ([overrides.mise.bootstrap.packages]); docs/setup/tools.md:94-102,165 ([mise.bootstrap.packages], [kinds], prefixed inventory keys); docs/sync/tools/python.md:89-90,232,262 and docs/sync/tools/java.md:94 ([overrides.mise.tools]/[overrides.mise_env.*.tools] pins) · handed to the docs unit U10 as DOCS FALSIFIED lines; its owns already cover these paths, so no widening",
+      "state": "closed"
+    },
+    {
+      "id": "G2",
+      "unit": "U10",
+      "stage": "",
+      "text": "W2 wave review found docs passages falsified by U3 and not reported: docs/design/mac.md:68,75 (--no-bootstrap now also skips the before scripts); docs/setup/index.md:428 (casks install from the Brewfile through upgrade:brew, not mise bootstrap); docs/design/repo.md:20,573 ([mise_env.dev.tools], [mise.tools]); docs/sync/tools/kotlin.md:68,70, go.md:58,72, node.md:60-61, rust.md:64,67, java.md:47,50 ([mise_env.dev.tools]/[mise.tools]); README.md:141 ([mise.tools.android-sdk] sample); docs/sync/index.md:134,717 (zz-repo lines name M76, now \"bootstrap migrate moves it\"); docs/design/fnox.md:27 (M25, now \"run bootstrap migrate\") · handed to the docs unit U10 as DOCS FALSIFIED lines; its owns already cover these paths, so no widening",
       "state": "closed"
     }
   ],

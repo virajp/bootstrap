@@ -26,9 +26,10 @@ extensions = [ "dart-code.dart-code", "dart-code.flutter" ]
 flutter = "mise run setup --upgrade runs flutter pub upgrade: it updates pubspec.lock to the newest versions that the ranges of pubspec.yaml allow, with no new major version. After an edit of pubspec.yaml, run mise run setup --upgrade and commit both files."
 
 # The mise config, generated into .config/mise/conf.d/flutter/mise.<env>.toml.
-[mise.tools.flutter]
+[install.flutter]
 envs = [ "dev", "ci" ]
 version = "3"
+via = "mise"
 
 # The language server of the tool, for bootstrap lsp and code:lsp:check. The
 # dart command comes with flutter.

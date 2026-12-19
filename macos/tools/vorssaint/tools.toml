@@ -43,8 +43,9 @@ backup_skip = [
   "whatsNewSeenVersion",
 ]
 
-[mise.bootstrap.packages]
-"brew-cask:vorssaint" = "latest" # Menu bar toolkit with keep-awake, system monitor and volume mixer
+# Menu bar toolkit with keep-awake, system monitor and volume mixer
+[install."vorssaint"]
+via = "cask"
 
 # Left out: audio device priorities, per-Mac state (mic mute devices, update
 # checks, window sizes), onboarding/migration markers, and binary values

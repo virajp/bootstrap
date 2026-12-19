@@ -10,5 +10,6 @@ summary = "Visual Studio Code, the code editor"
 [defaults]
 extensions = []
 
-[mise.bootstrap.packages]
-"brew-cask:visual-studio-code" = "latest" # Open-source code editor
+# Open-source code editor
+[install."visual-studio-code"]
+via = "cask"

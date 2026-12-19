@@ -6,8 +6,6 @@ depends = [ "claude-cli" ]
 description = "The status line of Claude Code (from the virajp/tap tap)"
 summary = "The status line of Claude Code"
 
-[mise.bootstrap.brew.taps]
-"virajp/tap" = "https://github.com/virajp/homebrew-tap.git"
-
-[mise.bootstrap.packages]
-"brew:virajp/tap/claude-status" = "latest" # Claude Code status line
+# Claude Code status line
+[install."virajp/tap/claude-status"]
+via = "formula"

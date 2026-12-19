@@ -8,5 +8,6 @@ summary = "glab, the GitLab CLI"
 [contributes.git.skill.lines]
 glab = "GitLab: never run `glab auth status --show-token`."
 
-[mise.bootstrap.packages]
-"brew:glab" = "latest" # GitLab CLI tool
+# GitLab CLI tool
+[install."glab"]
+via = "formula"

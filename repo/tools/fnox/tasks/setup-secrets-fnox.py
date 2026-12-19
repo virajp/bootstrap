@@ -92,7 +92,7 @@ def main():
 
   if not names:
     helpers.print_error(".config/fnox.toml has no named profile.")
-    helpers.print_yellow("Move the secrets to [profiles.<repo_name>.secrets] (M25 of docs/sync/migrate.md).")
+    helpers.print_yellow("Move the secrets to [profiles.<repo_name>.secrets] (run bootstrap migrate).")
     return 1
 
   # Every check runs, also after one fails, so one run shows each profile that

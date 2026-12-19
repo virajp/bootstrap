@@ -113,6 +113,7 @@ func newCase(t *testing.T, name string) *macCase {
 	}
 	gitconfig := filepath.Join(dir, "gitconfig")
 	harness.WriteFile(t, gitconfig, "")
+	fakes := fakeBrewBin(t, dir)
 	c.env = harness.SetEnv(harness.Env(), append([]string{
 		"MISE_ENV", "BOOTSTRAP_URL", "BOOTSTRAP_CLONE", "BOOTSTRAP_VALUES", "MACOS_SETUP_REPO_PATH",
 		"HOME=" + c.home,
@@ -124,11 +125,31 @@ func newCase(t *testing.T, name string) *macCase {
 		"GIT_CONFIG_GLOBAL=" + gitconfig,
 		"GIT_CONFIG_NOSYSTEM=1",
 		"TMPDIR=" + filepath.Join(dir, "tmp"),
+		// The check and before scripts of homebrew run this brew, never the
+		// brew of the Mac.
+		"BOOTSTRAP_BREW=" + filepath.Join(fakes, "brew"),
 	}, miseDirs...)...)
 	harness.WriteFile(t, filepath.Join(c.config, "macos.toml"), harness.ReadFile(example))
 	c.git("init", "--quiet", c.config)
 	c.commitConfig()
 	return c
+}
+
+// fakeBrewBin makes the folder fakes/ of the case folder <dir> with a fake
+// brew and a fake mas. Each logs its arguments to fakes.log of <dir> and
+// lists nothing, so no case reads the packages of the Mac that runs it.
+func fakeBrewBin(t *testing.T, dir string) string {
+	t.Helper()
+	bin := filepath.Join(dir, "fakes")
+	log := filepath.Join(dir, "fakes.log")
+	for _, name := range []string{"brew", "mas"} {
+		f := filepath.Join(bin, name)
+		harness.WriteFile(t, f, "#!/bin/sh\nprintf '%s %s\\n' \""+name+"\" \"$*\" >> '"+log+"'\n")
+		if err := os.Chmod(f, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return bin
 }
 
 // git runs git without the config of the user, hooks, signing or identity.
@@ -437,6 +458,9 @@ func testInit(t *testing.T) {
 	}
 	harness.WriteFile(t, values, old)
 	c.commitConfig()
+	// The package scan of mac migrate runs the fake brew and mas.
+	fakes := filepath.Join(c.dir, "fakes")
+	c.env = harness.SetEnv(c.env, "PATH="+fakes+string(os.PathListSeparator)+harness.GetEnv(c.env, "PATH"))
 	c.engine(c.config, "mac", "migrate", "--yes", "--no-bootstrap")
 	c.checkExit(0)
 	text := harness.ReadFile(values)
@@ -782,7 +806,7 @@ func testChromeExecutable(t *testing.T) {
 	}{
 		{"pick", "$HOME/Applications/", func(s string) string { return s }},
 		{"appdir", "/Applications/", func(s string) string {
-			return s + "\n[overrides.mise.bootstrap.packages.\"brew-cask:google-chrome\"]\nappdir = \"/Applications\"\n"
+			return s + "\n[overrides.install.google-chrome]\nappdir = \"/Applications\"\n"
 		}},
 		{"none", "", func(s string) string {
 			s = regexp.MustCompile(`(?m)^chromium = .*\n`).ReplaceAllString(s, "")
@@ -816,7 +840,7 @@ func testChromeExecutable(t *testing.T) {
 // comment here.
 var driftAllowed = map[string]bool{}
 
-const miseRowsExpr = `(.mise.tools // {} | to_entries | .[] | "tool:" + .key + "=" + (.value.version // "")), (.mise.tools // {} | to_entries | .[] | "depends:" + .key + "=" + ((.value.depends // []) | sort | join(","))), (.mise.settings // {} | .. | select(kind == "scalar") | "setting:" + (path | .[2:] | join(".")) + "=" + (. | tostring))`
+const miseRowsExpr = `(.install // {} | to_entries | .[] | select(.value.via == "mise") | "tool:" + .key + "=" + (.value.version // "")), (.install // {} | to_entries | .[] | select(.value.via == "mise") | "depends:" + .key + "=" + ((.value.depends // []) | sort | join(","))), (.mise.settings // {} | .. | select(kind == "scalar") | "setting:" + (path | .[2:] | join(".")) + "=" + (. | tostring))`
 
 // miseRows gives the sorted rows of the mise tools and mise settings of a
 // side: `tool:<name>=<version>`, `depends:<name>=<sorted list>` and
@@ -892,17 +916,17 @@ func testDriftFixture(t *testing.T) {
 	t.Parallel()
 	fixture := harness.Dir(t)
 	harness.WriteFile(t, filepath.Join(fixture, "repo/tools/a/tools.toml"), harness.Lines(
-		"[mise.settings]", "a.b = true", `c = "same"`, "[mise.tools.x]", `version = "1"`, `depends = ["p"]`,
-		"[mise.tools.y]", `version = "2"`, `depends = ["p", "q"]`))
+		"[mise.settings]", "a.b = true", `c = "same"`, "[install.x]", `via = "mise"`, `version = "1"`, `depends = ["p"]`,
+		"[install.y]", `via = "mise"`, `version = "2"`, `depends = ["p", "q"]`, "[install.z]", `via = "formula"`, `version = "3"`))
 	harness.WriteFile(t, filepath.Join(fixture, "macos/tools/a/tools.toml"), harness.Lines(
-		"[mise.settings]", "a.b = false", `c = "same"`, "[mise.tools.x]", `version = "9"`,
-		"[mise.tools.y]", `version = "2"`, `depends = ["q", "p"]`))
+		"[mise.settings]", "a.b = false", `c = "same"`, "[install.x]", `via = "mise"`, `version = "9"`,
+		"[install.y]", `via = "mise"`, `version = "2"`, `depends = ["q", "p"]`, "[install.z]", `via = "mise"`, `version = "4"`))
 	lines, _ := miseDrift(t, fixture)
 	drift := strings.Join(lines, "\n")
 	ok := regexp.MustCompile(`(?s)depends:x=p.*depends:x=`).MatchString(drift) &&
 		regexp.MustCompile(`(?s)tool:x=1.*tool:x=9`).MatchString(drift) &&
 		regexp.MustCompile(`(?s)setting:a\.b=true.*setting:a\.b=false`).MatchString(drift) &&
-		!strings.Contains(drift, ":y") && !strings.Contains(drift, "setting:c")
+		!strings.Contains(drift, ":y") && !strings.Contains(drift, ":z") && !strings.Contains(drift, "setting:c")
 	harness.Check(t, "drift fixture: a different version, depends and setting are found, and an equal one is not", ok,
 		"wrong result: "+drift)
 }

@@ -5,8 +5,9 @@ category = "cli"
 description = "dasel, the query tool for JSON, YAML and TOML, and its fish completion"
 summary = "dasel, a query tool for JSON, YAML and TOML"
 
-[mise.bootstrap.packages]
-"brew:dasel" = "latest" # Command-line tool for querying and modifying data structures like JSON, YAML, TOML, etc.
+# Command-line tool for querying and modifying data structures like JSON, YAML, TOML, etc.
+[install."dasel"]
+via = "formula"
 
 # The files of the tool, below files/.
 [files.".config/fish/conf.d/53-dasel.fish"]

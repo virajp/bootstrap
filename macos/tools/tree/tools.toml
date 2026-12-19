@@ -4,5 +4,6 @@ category = "cli"
 description = "tree, the directory tree"
 summary = "tree, the directory tree"
 
-[mise.bootstrap.packages]
-"brew:tree" = "latest" # Display directory tree
+# Display directory tree
+[install."tree"]
+via = "formula"

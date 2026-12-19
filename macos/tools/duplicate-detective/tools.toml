@@ -5,5 +5,6 @@ depends = [ "mas" ]
 description = "Duplicate Detective, from the Mac App Store"
 summary = "Duplicate Detective, the duplicate finder"
 
-[mise.bootstrap.packages]
-"mas:686428787" = "latest" # Duplicate Detective
+[install."686428787"]
+name = "Duplicate Detective"
+via = "mas"

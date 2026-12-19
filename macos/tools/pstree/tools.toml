@@ -5,8 +5,9 @@ category = "cli"
 description = "pstree, the process tree, with the func:myps task and its myps alias"
 summary = "pstree, the process tree"
 
-[mise.bootstrap.packages]
-"brew:pstree" = "latest" # Display process tree
+# Display process tree
+[install."pstree"]
+via = "formula"
 
 [mise.shell_alias]
 myps = "mise run func:myps"

@@ -6,5 +6,6 @@ depends = [ "git" ]
 description = "worktrunk, a manager of git worktrees"
 summary = "worktrunk, the manager of git worktrees"
 
-[mise.tools.worktrunk]
+[install.worktrunk]
 version = "latest"
+via = "mise"

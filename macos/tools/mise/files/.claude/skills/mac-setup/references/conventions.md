@@ -9,8 +9,9 @@ The next sync writes it again, and each change in this file is lost.
   `[tools.<name>]` table selects a tool of bootstrap and gives its values.
 - `bootstrap mac add tool <tool>` and `bootstrap mac remove tool <tool>`
   change the `[tools.<name>]` tables, then sync.
-- A package that no tool of bootstrap has goes in the own
-  `[mise.bootstrap.packages]` or `[mise.tools]` table of `macos.toml`.
+- A package that no tool of bootstrap has goes in the own `[install]` table
+  of `macos.toml`: `[install."<key>"]` with `via = "mise"` (a mise tool),
+  `"formula"` or `"cask"` (Homebrew) or `"mas"` (an App Store app).
 - `mise run updateall:configs` runs `bootstrap mac sync`. With `--dry-run`, it
   shows the changes and writes nothing.
 - The sync links the synced files of `$HOME` into `dotfiles/` of this clone.

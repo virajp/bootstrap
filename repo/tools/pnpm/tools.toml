@@ -17,9 +17,10 @@ pnpm = "pnpm 11 ignores onlyBuiltDependencies and its related keys; allow a buil
 
 # A repository without a package.json does not get the pnpm settings.
 # The mise config, generated into .config/mise/conf.d/pnpm/mise.<env>.toml.
-[mise.tools.pnpm]
+[install.pnpm]
 envs = [ "dev", "ci" ]
 version = "latest"
+via = "mise"
 
 [mise.shell_alias]
 npx = "pnpm exec"

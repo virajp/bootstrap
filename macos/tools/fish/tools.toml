@@ -1,9 +1,9 @@
 # The fish tool: ~/.config/fish/config.fish and its own drop-ins in
 # ~/.config/fish/conf.d/ (01-env, 02-path). Other tools add their drop-ins to
 # conf.d/ (homebrew, mise, cli, starship, orbstack). The functions and the
-# fish_frozen_* files that fish writes itself are seeds. The [mise.*] tables
-# install Homebrew's fish and set the login shell. They become
-# ~/.config/mise/conf.d/fish/mise.toml. The path of fish goes to the
+# fish_frozen_* files that fish writes itself are seeds. Homebrew installs
+# fish, the formula of [install]. The [mise.*] tables set the login shell. They
+# become ~/.config/mise/conf.d/fish/mise.toml. The path of fish goes to the
 # /etc/shells block of the homebrew tool.
 category = "shell"
 depends = [ "homebrew", "mise" ]
@@ -26,8 +26,8 @@ shells = [ "/opt/homebrew/bin/fish" ]
 [contributes.visual-studio-code]
 extensions = [ "bmalehorn.vscode-fish" ]
 
-[mise.bootstrap.packages]
-"brew:fish" = "latest"
+[install."fish"]
+via = "formula"
 
 [mise.bootstrap.user]
 login_shell = "<% index .config `login_shell` | required `fish: set login_shell in [tools.fish] of macos.toml` %>"

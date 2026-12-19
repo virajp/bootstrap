@@ -4,8 +4,6 @@ category = "ai"
 description = "Orchestrating AI coding agents"
 summary = "Orca, which runs AI coding agents"
 
-[mise.bootstrap.brew.taps]
-"stablyai/orca" = "https://github.com/stablyai/homebrew-orca.git"
-
-[mise.bootstrap.packages]
-"brew-cask:stablyai/orca/orca" = "latest" # Orchestrating AI coding agents
+# Orchestrating AI coding agents
+[install."stablyai/orca/orca"]
+via = "cask"

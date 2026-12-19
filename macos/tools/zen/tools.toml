@@ -11,5 +11,6 @@ channel = ""
 [choices]
 channel = [ "", "twilight" ]
 
-[mise.bootstrap.packages]
-"brew-cask:zen<% with .config.channel %>@<% . %><% end %>" = "latest" # Zen Browser
+# Zen Browser
+[install."zen<% with .config.channel %>@<% . %><% end %>"]
+via = "cask"

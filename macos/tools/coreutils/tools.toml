@@ -4,5 +4,6 @@ category = "cli"
 description = "coreutils, the GNU core utilities"
 summary = "The GNU core utilities"
 
-[mise.bootstrap.packages]
-"brew:coreutils" = "latest" # GNU core utilities
+# GNU core utilities
+[install."coreutils"]
+via = "formula"

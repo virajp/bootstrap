@@ -8,8 +8,9 @@ summary = "uv, the Python package manager"
 # every pipx: tool installs through uv
 pipx.uvx = true
 
-[mise.tools.uv]
+[install.uv]
 version = "latest"
+via = "mise"
 
 [mise.env]
 # uv

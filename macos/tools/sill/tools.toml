@@ -4,8 +4,6 @@ category = "productivity"
 description = "Sill menu bar app"
 summary = "Sill, the menu bar app"
 
-[mise.bootstrap.brew.taps]
-"saffsanity/sill" = "https://github.com/saffsanity/homebrew-sill.git"
-
-[mise.bootstrap.packages]
-"brew-cask:saffsanity/sill/sill" = "latest" # Sill menu bar app
+# Sill menu bar app
+[install."saffsanity/sill/sill"]
+via = "cask"

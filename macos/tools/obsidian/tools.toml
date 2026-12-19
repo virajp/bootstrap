@@ -4,5 +4,6 @@ category = "notes"
 description = "Knowledge base that works on top Markdown files"
 summary = "Obsidian, notes in Markdown files"
 
-[mise.bootstrap.packages]
-"brew-cask:obsidian" = "latest" # Knowledge base that works on top Markdown files
+# Knowledge base that works on top Markdown files
+[install."obsidian"]
+via = "cask"

@@ -43,31 +43,35 @@ python.compile = false
 python.uv_venv_auto = "create|source"
 
 # The default is the latest Python of mise. A repository pins its own with
-# [overrides.mise.tools.python], and scripts/check refuses a pin below 3.11,
+# [overrides.install.python], and scripts/check refuses a pin below 3.11,
 # the floor of the task scripts. python is a required member of the base pack,
 # and no task header names python, so each task runs on this Python:
 # docs/sync/tools/python.md lists each place.
-[mise.tools.python]
+[install.python]
 envs = [ "dev", "ci" ]
 version = "latest"
+via = "mise"
 
-[mise.tools.uv]
+[install.uv]
 envs = [ "dev", "ci" ]
 version = "latest"
+via = "mise"
 
 # The lint and type gates of a Python project. Many repositories have python
 # only for the tools of other bootstrap tools or for the task files, so the
 # sync installs these two, and writes their tasks, only when requires_found
 # finds a pyproject.toml.
-[mise.tools.ruff]
+[install.ruff]
 envs = [ "dev", "ci" ]
 requires_found = [ "pyproject.toml" ]
 version = "latest"
+via = "mise"
 
-[mise.tools."pipx:pyrefly"]
+[install."pipx:pyrefly"]
 envs = [ "dev", "ci" ]
 requires_found = [ "pyproject.toml" ]
 version = "latest"
+via = "mise"
 
 [mise.env]
 UV_NO_MANAGED_PYTHON = true

@@ -5,8 +5,9 @@ depends = [ "mas" ]
 description = "Telegram, from the Mac App Store"
 summary = "Telegram, the chat app"
 
-[mise.bootstrap.packages]
-"mas:747648890" = "latest" # Telegram
+[install."747648890"]
+name = "Telegram"
+via = "mas"
 
 [mise.shell_alias]
 cleanupTelegram = "mise run cleanupTelegram"

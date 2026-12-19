@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# The before script of homebrew: the first setup of a Mac runs it before the
+# bootstrap step of mise. It installs the formulas, casks and App Store apps of
+# the Brewfile, and exits with the code of brew. BOOTSTRAP_BREW names another
+# brew, for a test only.
+
+cat >/dev/null
+
+"${BOOTSTRAP_BREW:-/opt/homebrew/bin/brew}" bundle install --file "$HOME/.config/brewfile"
+exit $?

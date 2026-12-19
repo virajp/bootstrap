@@ -5,5 +5,6 @@ depends = [ "mas" ]
 description = "Microsoft Excel, from the Mac App Store"
 summary = "Microsoft Excel"
 
-[mise.bootstrap.packages]
-"mas:462058435" = "latest" # Microsoft Excel
+[install."462058435"]
+name = "Microsoft Excel"
+via = "mas"

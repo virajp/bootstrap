@@ -4,5 +4,6 @@ category = "shell"
 description = "Rust-based terminal"
 summary = "Warp, the terminal"
 
-[mise.bootstrap.packages]
-"brew-cask:warp" = "latest" # Rust-based terminal
+# Rust-based terminal
+[install."warp"]
+via = "cask"

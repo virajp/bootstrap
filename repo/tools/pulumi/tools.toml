@@ -7,5 +7,6 @@ root_only = false
 summary = "Infrastructure as code with Pulumi"
 
 # The mise config, generated into .config/mise/conf.d/pulumi/mise.<env>.toml.
-[mise.tools.pulumi]
+[install.pulumi]
 version = "latest"
+via = "mise"

@@ -23,5 +23,5 @@ env = [ "dev" ]
 
 # Pin pulumi instead of latest. The path after overrides is the path in
 # repo/tools/pulumi/tools.toml.
-[overrides.mise.tools.pulumi]
+[overrides.install.pulumi]
 version = "3"

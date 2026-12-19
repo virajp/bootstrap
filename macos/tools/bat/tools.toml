@@ -4,8 +4,9 @@ category = "cli"
 description = "bat, an alternative to cat, and its alias"
 summary = "bat, cat with syntax highlighting"
 
-[mise.bootstrap.packages]
-"brew:bat" = "latest" # Alternative to cat
+# Alternative to cat
+[install."bat"]
+via = "formula"
 
 [mise.shell_alias]
 bat = "bat --tabs 2"

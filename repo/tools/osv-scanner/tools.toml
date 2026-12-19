@@ -22,9 +22,10 @@ images = []
 
 # The mise config, generated into .config/mise/conf.d/osv-scanner/mise.<env>.toml.
 # In dev and ci, because CI runs `code:sec` too.
-[mise.tools.osv-scanner]
+[install.osv-scanner]
 envs = [ "dev", "ci" ]
 version = "latest"
+via = "mise"
 
 # The files of the tool, below files/.
 [files.".config/osv-scanner.toml"]

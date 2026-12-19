@@ -28,12 +28,9 @@ env = [ "dev", "ci" ]
 env = [ "dev", "ci" ]
 
 # Override the defaults of the tools. The path after overrides is the path in
-# repo/tools/<tool>/tools.toml. Node 24 in dev, and Node 22 in CI.
-[overrides.mise.tools.node]
+# repo/tools/<tool>/tools.toml. Node 24.
+[overrides.install.node]
 version = "24"
-
-[overrides.mise_env.ci.tools.node]
-version = "22"
 
 # Override a mise setting of the node tool.
 [overrides.mise.settings]
