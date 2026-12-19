@@ -172,7 +172,11 @@ The `claude` tool writes each line into the bootstrap section of
 
 The tool adds no hook. The `format` hook of `dprint`, the `check` hook of `mise`
 and the `lint` hook of `linter` run the Dart tasks and `code:lint:93-pub`
-through `code:format`, `code:check` and `code:lint`.
+through `code:format`, `code:check` and `code:lint`. A hook exports `GIT_DIR`,
+`GIT_WORK_TREE` and `GIT_INDEX_FILE`, and with them flutter reads the
+repository as the git repository of its SDK (version `0.0.0-unknown`). So each
+task of the tool gives flutter, dart, pod and gradlew an environment without
+them.
 
 ## Values
 

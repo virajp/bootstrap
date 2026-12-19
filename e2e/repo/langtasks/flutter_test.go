@@ -294,3 +294,47 @@ func TestFlutterCheck(t *testing.T) {
 			fmt.Sprintf("exit %d\n%s\ncalls:\n%s", got, log, c.CallLines()))
 	})
 }
+
+// TestFlutterHookEnv: a git hook exports GIT_DIR, GIT_WORK_TREE and
+// GIT_INDEX_FILE. With them, flutter reads the consumer as the git repository
+// of its SDK, and its version becomes 0.0.0-unknown. So each flutter task
+// gives flutter and dart an environment without them.
+func TestFlutterHookEnv(t *testing.T) {
+	files := []string{"app/pubspec.yaml", pubApp, "app/pubspec.lock", "packages: {}\n",
+		"app/lib/main.dart", "void main() {}\n"}
+	cases := []struct{ task, files string }{
+		{"setup:deps:20-flutter", ""},
+		{"code:format:10-dart", "app/lib/main.dart"},
+		{"code:lint:20-dart", "app/lib/main.dart"},
+		{"code:check:20-dart", "app/lib/main.dart"},
+		{"code:lint:93-pub", "app/pubspec.lock"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.task, func(t *testing.T) {
+			t.Parallel()
+			c := flutterConsumer(t, files...)
+			gitLog := filepath.Join(filepath.Dir(c.Log), "git-env.log")
+			// Each fake flutter and dart also logs the git variables that it gets.
+			for _, name := range []string{"flutter", "dart"} {
+				path := filepath.Join(c.Bin, name)
+				src := strings.Replace(harness.ReadFile(path), "#!/bin/sh\n", `#!/bin/sh
+printf '%s %s GIT_DIR=%s GIT_WORK_TREE=%s GIT_INDEX_FILE=%s\n' `+name+
+					` "${1:-}" "${GIT_DIR-unset}" "${GIT_WORK_TREE-unset}" "${GIT_INDEX_FILE-unset}" >> "$FAKE_GIT_LOG"
+`, 1)
+				if err := os.WriteFile(path, []byte(src), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			gitDir := filepath.Join(c.Root, ".git")
+			got, log := c.Run(tc.task, flutterEnv("FAKE_GIT_LOG="+gitLog, "usage_files="+tc.files,
+				"GIT_DIR="+gitDir, "GIT_WORK_TREE="+c.Root, "GIT_INDEX_FILE="+filepath.Join(gitDir, "index"))...)
+			calls := ""
+			if _, err := os.Stat(gitLog); err == nil {
+				calls = harness.ReadFile(gitLog)
+			}
+			ok := got == 0 && calls != "" && !strings.Contains(calls, "="+gitDir) && !strings.Contains(calls, "="+c.Root)
+			harness.Check(t, tc.task+": flutter and dart get no GIT_DIR, GIT_WORK_TREE or GIT_INDEX_FILE of a hook", ok,
+				fmt.Sprintf("exit %d\n%s\ncalls:\n%s", got, log, calls))
+		})
+	}
+}

@@ -21,6 +21,13 @@ sys.path.insert(0, f"{os.environ['MISE_PROJECT_ROOT']}/.config/mise/tasks/_scrip
 import helpers  # noqa: E402
 import workspace_flutter  # noqa: E402
 
+# A git hook exports these. The flutter and dart commands then read this
+# repository as the git repository of the Flutter SDK, and the Flutter version
+# becomes 0.0.0-unknown, so each pubspec.lock with an sdks.flutter constraint
+# fails. Only the tool calls get this environment: gate_files reads the index
+# of the hook.
+TOOL_ENV = {k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")}
+
 # The plugin id of the ben-manes versions plugin, as the regular expression
 # of grep: each dot is any character.
 VERSIONS_PLUGIN = re.compile(rb"com.github.ben-manes.versions")
@@ -65,7 +72,7 @@ def report(*args, cwd, label, mise=True):
   and the task goes on."""
   command = ["mise", "x", "--", *args] if mise else list(args)
   try:
-    code = subprocess.run(command, check=False, cwd=cwd).returncode
+    code = subprocess.run(command, check=False, cwd=cwd, env=TOOL_ENV).returncode
   except OSError:
     code = 127
   if code != 0:
@@ -125,11 +132,11 @@ def main():
     helpers.print_warn(warning)
 
   helpers.print_subheader("Configuring Flutter ...")
-  check(helpers.run_tool("flutter", "config", "--disable-analytics"))
-  check(helpers.run_tool("dart", "--disable-analytics"))
+  check(helpers.run_tool("flutter", "config", "--disable-analytics", env=TOOL_ENV))
+  check(helpers.run_tool("dart", "--disable-analytics", env=TOOL_ENV))
   android_home = os.environ.get("ANDROID_HOME", "")
   if android_home:
-    check(helpers.run_tool("flutter", "config", "--android-sdk", android_home))
+    check(helpers.run_tool("flutter", "config", "--android-sdk", android_home, env=TOOL_ENV))
   if has_gradle:
     # cmdline-tools 23 has no license prompt: a package install accepts the
     # SDK license and writes licenses/, which Gradle reads before it downloads
@@ -144,15 +151,17 @@ def main():
     if upgrade:
       # Within the ranges of pubspec.yaml: no --major-versions, and no clean
       # of a cache or a lockfile.
-      check(helpers.run_tool("flutter", "pub", "upgrade", cwd=cwd))
+      check(helpers.run_tool("flutter", "pub", "upgrade", cwd=cwd, env=TOOL_ENV))
     else:
       # The lockfile decides the versions; an install never changes it. A
       # lockfile that does not match its manifest fails the install.
-      check(helpers.run_tool("flutter", "pub", "get", "--enforce-lockfile", cwd=cwd))
+      check(helpers.run_tool("flutter", "pub", "get", "--enforce-lockfile", cwd=cwd, env=TOOL_ENV))
     for project, pods, gradle in projects:
       if pods and pod:
         locked = [] if upgrade else ["--deployment"]
-        check(helpers.run_tool("pod", "install", *locked, cwd=os.path.join(ROOT, project, "ios"), mise=False))
+        check(
+          helpers.run_tool("pod", "install", *locked, cwd=os.path.join(ROOT, project, "ios"), mise=False, env=TOOL_ENV)
+        )
       if gradle:
         check(
           helpers.run_tool(
@@ -163,6 +172,7 @@ def main():
             label="./gradlew dependencies --refresh-dependencies",
             mise=False,
             stdout=subprocess.DEVNULL,
+            env=TOOL_ENV,
           )
         )
 

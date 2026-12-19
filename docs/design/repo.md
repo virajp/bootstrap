@@ -442,7 +442,11 @@ git, not worktrunk. `create` and `delete` read `core_branches` with
   command that runs the setup again and the `delete` command, and exits 1.
 - `git:worktree:delete <branch>` finds the worktree of the branch in
   `git worktree list`, at any path, and runs `git worktree remove` on it. git
-  refuses a worktree with changes (code 1). Then the task deletes the branch
+  refuses a worktree with changes (code 1). git refuses a worktree with a
+  submodule without `--force`: for a worktree with a `.gitmodules`, the task
+  runs `git status --porcelain --ignore-submodules=none` in it first, exits 1
+  with each change, else runs `git worktree remove --force`, which still
+  refuses a locked worktree. Then the task deletes the branch
   with `git branch -D` only when a core branch has each of its commits: it
   tests each core branch, the local ref, else `origin/<core>`, else none. With
   no such core branch, the branch stays, and the task prints the `-D` command

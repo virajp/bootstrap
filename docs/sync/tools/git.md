@@ -199,7 +199,11 @@ add. When the trust or the setup fails, the worktree stays, and the task prints
 the commands that set it up again or delete it.
 
 `git:worktree:delete` finds the worktree of the branch at any path, and runs
-`git worktree remove`: git refuses a worktree with changes. It deletes the
+`git worktree remove`: git refuses a worktree with changes. git refuses a
+worktree with a submodule without `--force`, so for a worktree with a
+`.gitmodules` the task first runs the clean check of git (`git status
+--porcelain --ignore-submodules=none`), prints each change and exits 1, else it
+runs `git worktree remove --force`. It deletes the
 branch with `git branch -D` only when a core branch, local or on `origin`, has
 each of its commits. Else the branch stays, and the task prints the `-D`
 command and exits 1. It stops with code 2 for a core branch and inside the
