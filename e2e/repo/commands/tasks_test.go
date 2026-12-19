@@ -845,6 +845,31 @@ func TestWorktreeTasks(t *testing.T) {
 			got = gitTask(c, "git:worktree:delete", "nowt")
 			c.CheckThat("worktree: delete of a branch with no worktree exits 1", got == 1)
 		}})
+	// git refuses to remove a worktree with an initialized submodule without
+	// --force, so the task does the clean check of git first.
+	rc.Run(t, rc.Spec{Name: "git:worktree: delete of a worktree with a submodule", Values: bothCore,
+		Change: precommitBothBranches, Call: syncedCall,
+		Check: func(c *rc.Case) {
+			sub := filepath.Join(c.Dir, "sub")
+			git(c, c.Dir, "init", "--quiet", "-b", "main", "--", sub)
+			git(c, sub, "commit", "--quiet", "--no-verify", "--allow-empty", "-m", "sub")
+			git(c, c.Consumer, "-c", "protocol.file.allow=always", "submodule", "add", "--quiet", sub, "sub")
+			git(c, c.Consumer, "commit", "--quiet", "--no-verify", "-m", "sub")
+			for _, b := range []string{"s", "t"} {
+				wt := c.Path(".worktrees/" + b)
+				git(c, c.Consumer, "worktree", "add", "--quiet", "-b", b, wt)
+				git(c, wt, "-c", "protocol.file.allow=always", "submodule", "update", "--quiet", "--init")
+			}
+			got := gitTask(c, "git:worktree:delete", "s")
+			c.CheckThat("worktree, submodule: delete exits 0", got == 0)
+			c.CheckThat("worktree, submodule: delete removes the worktree", rc.NoFile(c.Path(".worktrees/s")))
+			c.CheckThat("worktree, submodule: delete removes the branch", !hasBranch(c, "s"))
+			harness.WriteFile(c.T, c.Path(".worktrees/t/sub/new.txt"), "new\n")
+			got = gitTask(c, "git:worktree:delete", "t")
+			c.CheckThat("worktree, submodule with a change: delete exits 1", got == 1)
+			c.CheckThat("worktree, submodule with a change: the worktree stays", isDir(c.Path(".worktrees/t/sub")))
+			c.CheckThat("worktree, submodule with a change: delete names the change", c.LogHas("-  M sub"))
+		}})
 }
 
 // D20: a .config/wt.toml or a member's worktree_install that runs the old
