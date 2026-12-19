@@ -428,9 +428,9 @@
     },
     {
       "id": "W3",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-19T12:00:01.311Z",
-      "ended": ""
+      "ended": "2026-12-19T19:15:35.000Z"
     },
     {
       "id": "W4",
