@@ -1,0 +1,2 @@
+[tools]
+"github:virajp/bootstrap" = { version_prefix = "cli-v", version = "latest" }

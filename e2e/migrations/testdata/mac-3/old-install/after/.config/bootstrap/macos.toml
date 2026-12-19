@@ -1,0 +1,33 @@
+# The values of this Mac.
+format = 3
+
+[tools.bat]
+
+[tools.claude-status]
+
+[tools.node]
+
+# The own packages of this Mac.
+[install."own/tap/tool"]
+tap_url = "https://example.com/own-tap.git"
+via = "formula"
+
+[install.firefox]
+via = "cask"
+
+[install.wget]
+version = "1.24"
+via = "formula"
+
+[install.409183694]
+via = "mas"
+
+[install.deno]
+version = "2"
+via = "mise"
+
+[overrides.install.bat]
+version = "0.24"
+
+[overrides.install]
+node = "22"

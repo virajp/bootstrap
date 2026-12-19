@@ -1,0 +1,1 @@
+{"tools":[{"name":"claude","install":[],"install_env":{}},{"name":"git","install":[],"install_env":{}},{"name":"mise","install":[],"install_env":{}},{"name":"node","install":["node","npm:typescript"],"install_env":{"dev":["npm:typescript-language-server"]}},{"name":"vscode","install":[],"install_env":{}}]}

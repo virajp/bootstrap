@@ -1,0 +1,21 @@
+# The tools of the repository.
+
+format = 3
+
+[tools.go]
+
+[tools.mise]
+
+[tools.node]
+env = [ "dev", "ci" ]
+
+# Node 22 on each environment.
+[overrides.mise.tools.node]
+version = "22" # the LTS of the team
+
+# The language server of Go, older.
+[overrides.mise_env.dev.tools."go:golang.org/x/tools/gopls"]
+version = "0.16"
+
+[overrides.mise.settings]
+node.compile = true

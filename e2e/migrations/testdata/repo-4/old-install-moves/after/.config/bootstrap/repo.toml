@@ -1,0 +1,5 @@
+format = 4
+
+core_branches = [ "main" ]
+environments = [ "dev", "ci" ]
+repo_name = "shop"

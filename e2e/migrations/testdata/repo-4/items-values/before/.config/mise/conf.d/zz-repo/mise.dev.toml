@@ -1,0 +1,6 @@
+[env]
+REPO_NAME = "shop"
+GOTOOLCHAIN = "auto"
+
+[tools]
+"npm:prettier" = "3"

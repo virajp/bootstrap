@@ -1,0 +1,6 @@
+format = 3
+
+[tools.mise]
+
+[tools.vscode]
+extensions = [ "a.b" ]

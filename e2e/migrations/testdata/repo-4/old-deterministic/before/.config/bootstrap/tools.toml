@@ -1,0 +1,29 @@
+format = 3
+
+[tools._security_base]
+
+[tools.claude]
+
+[tools.claude.plugins.user]
+"vwf@virajp-plugins" = "virajp/claude-plugins"
+
+[tools.cloudflare]
+projects = [ "web" ]
+
+[tools.git]
+
+[tools.mise]
+
+[tools.node]
+audit = true
+env = [ "dev", "ci" ]
+
+[tools.bun]
+
+[tools.vscode]
+
+[overrides.graphifyignore]
+add = [ "docs/" ]
+
+[overrides.mise.tools.bun]
+version = "1"

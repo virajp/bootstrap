@@ -1,0 +1,7 @@
+format = 3
+
+core_branches = [ "main" ]
+
+[home]
+folder = ".."
+type = "submodule"

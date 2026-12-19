@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# The own e2e tests.
+go test ./e2e/...

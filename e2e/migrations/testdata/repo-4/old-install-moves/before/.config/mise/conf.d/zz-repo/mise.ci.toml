@@ -1,0 +1,3 @@
+# The environment variables of this repository for `MISE_ENV=ci`.
+[tools]
+"npm:eslint" = "9"

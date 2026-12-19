@@ -1,0 +1,17 @@
+format = 2
+
+[tools.gem]
+
+[tools.git]
+github_auth_key = "ssh-ed25519 AAAA auth"
+github_email = "me@example.com"
+github_signing_key = "ssh-ed25519 AAAA sign"
+gitlab_auth_key = ""
+gitlab_signing_key = ""
+name = "Me"
+
+[tools.ssh]
+identity_agent = "~/agent.sock"
+
+[overrides.mise.env]
+CHROME_EXECUTABLE = "/Applications/Brave Browser.app"

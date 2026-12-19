@@ -1,0 +1,2 @@
+{"id":"M04-root-only","file":".vscode","question":".vscode is a root-only item in a submodule (setup:external, setup:vscode and .vscode/ belong to the root repository): delete it?"}
+{"id":"M20-vscode-values","file":".config/bootstrap/tools.toml","key":"tools.vscode","question":"[tools.vscode] has values in a submodule, which cannot select vscode: does the root repository need them?","instruction":"Move the values that the root needs into the tools.toml of the root, then delete [tools.vscode] here."}

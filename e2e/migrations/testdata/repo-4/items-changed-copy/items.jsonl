@@ -1,0 +1,1 @@
+{"id":"M42-old-copy","file":".config/mise/tasks/test/golden","question":".config/mise/tasks/test/golden is at the place of an old copy of a shipped test part, and its content is not a known copy: is it an own task of the repository (move it into a part such as 50-local.py) or an edited old copy (delete it)?"}
