@@ -1,0 +1,13 @@
+# The values of this Mac.
+format = 3
+
+[tools.claude]
+
+[tools.claude-cli]
+
+# My Claude settings.
+[tools.claude-cli.settings]
+model = "opus"
+
+[tools.claude-cli.lists]
+allow = [ "Bash(ls:*)" ]

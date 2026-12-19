@@ -10,6 +10,9 @@ ports = [ "git:merge:<branch>", "git:worktree:create", "git:worktree:delete" ]
 root_only = false
 summary = "The shared git config and the merge tasks"
 
+# The version of this tool: migrations/8.py brings an older form to it.
+version = 8
+
 # Git worktree manager (wt).
 [install.worktrunk]
 version = "latest"

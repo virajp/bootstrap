@@ -1,0 +1,7 @@
+# The tools of this repository.
+
+[tools.python]
+
+[overrides.mise.env]
+FOO = "bar"
+UV_NO_CACHE = false

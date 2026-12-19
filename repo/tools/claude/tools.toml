@@ -7,6 +7,9 @@ description = "The bootstrap section at the top of CLAUDE.md (tasks, dependencie
 root_only = false
 summary = "CLAUDE.md, tool skills and Claude Code plugins"
 
+# The version of this tool: migrations/2.py brings an older form to it.
+version = 2
+
 # skills = true ships the skills of the selected tools to .claude/skills/.
 # Each skill entry of a tool has when = "claude.skills", so skills = false
 # stops all of them. It does not stop the CLAUDE.md section.

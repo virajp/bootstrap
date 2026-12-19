@@ -1,0 +1,1 @@
+{"id":"M58-script","file":"scripts/new-branch.sh","question":"git:worktree:create now cuts each new branch with no upstream. This file runs git branch --unset-upstream. Is it the old step after git:worktree:create?","instruction":"For a yes, remove the step. Else write M58-script in [migrations] keep of .config/bootstrap/repo.toml."}

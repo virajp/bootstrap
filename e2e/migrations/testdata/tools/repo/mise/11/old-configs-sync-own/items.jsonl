@@ -1,0 +1,1 @@
+{"id":"M31-sync","file":".config/mise/tasks/setup/configs/sync","question":"setup:configs runs bootstrap sync, and the task setup:configs:sync is gone. This copy has no bootstrap header, so it is an own task. Delete it, or keep it?"}

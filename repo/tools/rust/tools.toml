@@ -7,6 +7,10 @@ depends = []
 description = "Rust and the zola site generator. In a repository with a Cargo.toml, also cargo-edit, setup:deps:55-rust, code:check:70-cargo, code:lint:75-clippy and code:lint:92-cargo."
 root_only = false
 summary = "Rust and the zola site generator"
+
+# The version of this tool: migrations/2.py brings an older form to it.
+version = 2
+
 # The [tasks] key of the workspace reader of the tool. The engine (from plan 3)
 # and the tasks read it.
 workspace_reader = "_scripts/workspace_rust.py"

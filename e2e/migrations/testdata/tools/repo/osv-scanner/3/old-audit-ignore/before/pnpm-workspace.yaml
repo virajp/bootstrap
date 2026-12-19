@@ -1,0 +1,6 @@
+packages:
+  - "apps/*"
+audit:
+  level: high
+  ignore:
+    - GHSA-aaaa-bbbb-cccc

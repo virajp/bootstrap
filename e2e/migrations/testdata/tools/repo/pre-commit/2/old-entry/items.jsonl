@@ -1,0 +1,1 @@
+{"id":"M12-entry","file":".config/pre-commit-config.yaml","question":"The own hook entry 'buf lint' of .config/pre-commit-config.yaml has no mise x -- prefix. Does it call a tool that mise installs?","instruction":"For a yes, prefix the entry with mise x --. For a no, write M12-entry in [migrations] keep of .config/bootstrap/repo.toml."}

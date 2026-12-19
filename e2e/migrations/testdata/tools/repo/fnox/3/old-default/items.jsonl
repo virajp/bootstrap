@@ -1,0 +1,1 @@
+{"id":"M25-default","file":".config/fnox.toml","key":"profiles.default","question":"A repository does not use the fnox default profile, and .config/fnox.toml has [profiles.default]. Which name must the profile get (one profile: the repo_name, app)?","instruction":"Rename [profiles.default] (and its subtables) to the answer, and add -P <name> to each fnox call of the repository."}

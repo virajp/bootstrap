@@ -1,0 +1,1 @@
+{"id":"M39-gofmt","file":".config/mise/tasks/code/format/20-gofmt","question":"The go tool no longer ships the gofmt format task: dprint formats the Go files (code:format:05-dprint). This copy has no bootstrap header, so it is an own task. Delete it, or keep it as it is?"}

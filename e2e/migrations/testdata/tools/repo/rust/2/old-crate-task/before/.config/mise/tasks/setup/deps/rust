@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# MISE description="Fetch the crates"
+cargo fetch --locked

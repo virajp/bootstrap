@@ -1,0 +1,1 @@
+{"id":"M12-gitleaks","file":".config/pre-commit-config.yaml","question":"The hook gitleaks of .config/pre-commit-config.yaml repeats code:sec:10-gitleaks, which the hook sec runs. Remove it?","instruction":"Remove the gitleaks hook, and its repo when it has no other hook, from .config/pre-commit-config.yaml."}

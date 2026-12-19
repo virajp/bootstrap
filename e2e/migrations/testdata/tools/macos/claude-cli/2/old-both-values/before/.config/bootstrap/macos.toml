@@ -1,0 +1,8 @@
+# The values of this Mac.
+format = 3
+
+[tools.claude.settings]
+model = "sonnet"
+
+[tools.claude-cli.settings]
+model = "opus"

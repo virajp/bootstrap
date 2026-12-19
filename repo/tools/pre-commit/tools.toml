@@ -8,6 +8,9 @@ ports = [ "code:precommit" ]
 root_only = false
 summary = "The shared pre-commit config and its hooks"
 
+# The version of this tool: migrations/2.py brings an older form to it.
+version = 2
+
 # The first items of the top-level `exclude` of the rendered config.
 [defaults]
 # Generated files. No hook may rewrite them.

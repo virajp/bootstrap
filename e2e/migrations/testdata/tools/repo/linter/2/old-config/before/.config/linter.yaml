@@ -1,0 +1,2 @@
+# The linter config of this repository.
+extends: "@askviraj/linter/config"

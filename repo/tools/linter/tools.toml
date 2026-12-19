@@ -6,6 +6,9 @@ description = "The house linter and ShellCheck, with the code:lint and setup:lin
 root_only = false
 summary = "The house linter and ShellCheck"
 
+# The version of this tool: migrations/2.py brings an older form to it.
+version = 2
+
 # The gate hooks are tool-neutral: each names a task and nothing else. Which
 # linters run is decided inside the task, so a hook and CI cannot drift apart.
 [[contributes.pre-commit.repos]]

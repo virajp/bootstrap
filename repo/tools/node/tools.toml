@@ -7,6 +7,9 @@ description = "The Node.js runtime. A repository with a package.json also select
 root_only = false
 summary = "The Node.js runtime"
 
+# The version of this tool: migrations/2.py brings an older form to it.
+version = 2
+
 # The dependency line and the gate lines of the bootstrap section of CLAUDE.md.
 [contributes.claude.claude_md.deps]
 node = "mise run setup installs from the lockfile and fails when it does not agree with its package.json; after an edit of a package.json, run mise run setup --upgrade, which writes the lockfile inside the ranges and never edits a range, and commit both files."

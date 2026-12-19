@@ -1,0 +1,7 @@
+# The tools of this repository.
+
+[tools.python]
+
+# Keep the cache off.
+[overrides.mise.env]
+UV_NO_CACHE = true

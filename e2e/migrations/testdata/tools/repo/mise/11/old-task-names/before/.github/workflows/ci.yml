@@ -1,0 +1,5 @@
+jobs:
+  lint:
+    steps:
+      - run: mise run setup:deps:node
+      - run: mise run code:sec:gitleaks --all

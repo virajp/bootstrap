@@ -7,6 +7,10 @@ depends = []
 description = "Python and uv. dprint formats the Python files. In a repository with a pyproject.toml, also ruff (lint), with its code:lint task, and pyrefly (types), with its code:check task."
 root_only = false
 summary = "Python and uv, with ruff lint and pyrefly types"
+
+# The version of this tool: migrations/4.py brings an older form to it.
+version = 4
+
 # The workspace reader of the tool: the [tasks] key of the library that reads
 # the uv workspaces of [tool.uv.workspace] in pyproject.toml. The tasks and,
 # from plan 3 of B21, the engine read it.

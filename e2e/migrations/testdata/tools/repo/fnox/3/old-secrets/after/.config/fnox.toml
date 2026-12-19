@@ -1,0 +1,10 @@
+# fnox: the secrets of this repository.
+default_provider = "keychain"
+root = true
+
+[providers]
+keychain = { type = "keychain", service = "app" }
+
+[profiles.app.secrets.TOKEN]
+provider = "keychain"
+value = "TOKEN"

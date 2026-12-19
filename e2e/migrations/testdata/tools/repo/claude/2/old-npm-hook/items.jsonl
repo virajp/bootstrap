@@ -1,0 +1,1 @@
+{"id":"M62-npm-hook","file":".claude/hooks/npm-normalize.sh","question":"The Mac claude tool now ships the npm-normalize.sh hook at user level. Delete this copy of the repository, and its PreToolUse entry in .claude/settings.json?"}

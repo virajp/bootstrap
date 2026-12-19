@@ -1,0 +1,1 @@
+{"tools":[{"name":"mise","install":["jq","yq"],"install_env":{}},{"name":"node","install":["node"],"install_env":{}}]}

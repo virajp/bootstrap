@@ -7,6 +7,9 @@ description = "The gh CLI, actionlint for the GitHub Actions workflows, pinact f
 root_only = false
 summary = "gh, actionlint, pinact and GitHub templates"
 
+# The version of this tool: migrations/2.py brings an older form to it.
+version = 2
+
 # The cooldown of setup:deps:70-pinact, in days: --upgrade skips a release of
 # an action that is newer than min_age days. 0 turns it off.
 [defaults]

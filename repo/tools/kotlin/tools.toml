@@ -7,6 +7,9 @@ description = "The Kotlin language server (dev only), the ktlint and detekt gate
 root_only = false
 summary = "Kotlin, with the ktlint and detekt gates"
 
+# The version of this tool: migrations/2.py brings an older form to it.
+version = 2
+
 # check_tests: whether code:check:30-kotlin also compiles the test code.
 [defaults]
 check_tests = true

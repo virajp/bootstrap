@@ -1,0 +1,5 @@
+packages:
+  - "apps/*"
+auditConfig:
+  ignoreGhsas:
+    - GHSA-aaaa-bbbb-cccc

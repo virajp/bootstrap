@@ -32,6 +32,9 @@ summary = "The mise config, the tasks and the sync entry"
 # The folder of the task files in a consumer.
 tasks_root = ".config/mise/tasks"
 
+# The version of this tool: migrations/11.py brings an older form to it.
+version = 11
+
 # The commands of the messages of the engine: next is the command after a sync.
 [hints]
 next = "MISE_ENV=dev mise run setup"

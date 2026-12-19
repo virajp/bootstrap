@@ -7,6 +7,9 @@ depends = [ "claude", "cli" ]
 description = "Claude Code: its output styles, the func:claude task and the cc* aliases"
 summary = "Claude Code, its output styles and its aliases"
 
+# The version of this tool: migrations/2.py brings an older form to it.
+version = 2
+
 # The claude-cli tool: Claude Code and its aliases.
 # Claude Code latest version
 [install."claude-code@latest"]

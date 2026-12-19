@@ -1,0 +1,12 @@
+{
+  "exec": {
+    "commands": [
+      {
+        "command": "mise x -- rustfmt --edition 2021",
+        "exts": ["rs"],
+        "cacheKeyFiles": ["rustfmt.toml"]
+      }
+    ]
+  },
+  "plugins": []
+}

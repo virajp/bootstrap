@@ -1,0 +1,7 @@
+# The values of this Mac.
+format = 3
+
+[tools.uv]
+
+[overrides.mise.env]
+UV_NO_CACHE = "0"

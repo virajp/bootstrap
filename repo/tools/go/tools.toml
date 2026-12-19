@@ -7,6 +7,9 @@ description = "Go, with golangci-lint, the go.mod check, setup:deps:25-go, and g
 root_only = false
 summary = "Go, with golangci-lint and gofmt"
 
+# The version of this tool: migrations/2.py brings an older form to it.
+version = 2
+
 # The [tasks] key of the workspace reader of the tool. The engine (from plan 3)
 # and the tasks read it.
 workspace_reader = "_scripts/workspace_go.py"

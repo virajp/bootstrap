@@ -1,0 +1,5 @@
+# The own mise config of this repository, for dev.
+
+[tools]
+"npm:@askviraj/linter" = "latest"
+usage = "latest"
