@@ -22,6 +22,13 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, f"{os.environ['MISE_PROJECT_ROOT']}/.config/mise/tasks/_scripts")
 import helpers  # noqa: E402
 
+# A git hook exports these. The flutter and dart commands then read this
+# repository as the git repository of the Flutter SDK, and the Flutter version
+# becomes 0.0.0-unknown, so each pubspec.lock with an sdks.flutter constraint
+# fails. Only the tool calls get this environment: gate_files reads the index
+# of the hook.
+TOOL_ENV = {k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")}
+
 
 def flag(name):
   """Whether mise gives the flag name as true."""
@@ -78,7 +85,9 @@ def main():
     verb = "Formatting" if flag("fix") else "Checking"
     helpers.print_subheader(f"{verb} the Dart files in {'the root' if folder == '.' else folder} ...")
     paths = "\0".join(groups[folder]).encode("utf-8", "surrogateescape")
-    code = helpers.run_tool(*command, cwd=os.path.join(root, folder), label="dart format", mise=False, input=paths)
+    code = helpers.run_tool(
+      *command, cwd=os.path.join(root, folder), label="dart format", mise=False, input=paths, env=TOOL_ENV
+    )
     failed = failed or code
   sys.exit(failed)
 
