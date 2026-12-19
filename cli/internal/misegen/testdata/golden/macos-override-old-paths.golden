@@ -1,0 +1,7 @@
+pre: rc=0
+overrides: rc=2
+| mise: [overrides.mise.tools] in values.toml is the old path - write [overrides.install."<key>"]
+| mise: [overrides.mise.bootstrap.packages] in values.toml is the old path - write [overrides.install."<key>"]
+--- files
+
+--- end

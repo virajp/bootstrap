@@ -208,8 +208,8 @@ func (a *app) detect(mac bool, o opts) fail.Code {
 			}
 			return cell{vis: vis + " " + word, colored: painted + " " + word}, detail
 		}}
-	// The installed packages of no Mac tool: each one is an offer for the own
-	// [mise] tables of macos.toml.
+	// The installed entries of no Mac tool: each one is an offer for the own
+	// [install] of macos.toml.
 	for _, p := range d.Unknown {
 		rest = append(rest, notSelected{p.Key, "offered", "no Mac tool has it: add it to " + p.Table() + " of macos.toml", true})
 	}

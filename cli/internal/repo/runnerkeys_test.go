@@ -230,7 +230,9 @@ func TestCheckNoIndexMiseEnvOverride(t *testing.T) {
 	for _, c := range []struct{ name, values, want string }{
 		{"prod", "[overrides.mise_env.prod.settings]\nexperimental = true\n", ""},
 		{"staging", "[overrides.mise_env.staging.settings]\nexperimental = true\n", "is not in environments: prod"},
-		{"lock", "[overrides.mise_env.prod.tools.node]\nenvs = [\"prod\"]\n", "cannot be overridden"},
+		{"lock", "[overrides.install_env.prod.node]\nenvs = [\"prod\"]\n", "cannot be overridden"},
+		{"install_env staging", "[overrides.install_env.staging.node]\nversion = \"1\"\n", "is not in environments: prod"},
+		{"old path", "[overrides.mise_env.prod.tools.node]\nversion = \"1\"\n", "is the old path - write [overrides.install_env.prod.\"<key>\"]"},
 	} {
 		checkRepo(t, repoHead+"environments = [\"prod\"]\n", "format = 3\n"+c.values)
 		var out, errs bytes.Buffer

@@ -2,9 +2,10 @@ rc=2
 --- stderr
 repo-sync: repo/tools/a/tools.toml: seed is not supported; use [files."<target>"] with mode = "seed"
 repo-sync: repo/tools/a/tools.toml: [seed_requires] is not supported; use requires in [files."<target>"]
-repo-sync: repo/tools/a/tools.toml: requires_found of mise tool ta: 'a/b' must be a file name, with no /
-repo-sync: repo/tools/a/tools.toml: requires of mise tool ta is the old key - write requires_found = ["f"]
-repo-sync: repo/tools/a/tools.toml: files in [mise.tools.ta] is not supported; use requires_found in [files."<target>"]
-repo-sync: repo/tools/a/tools.toml: requires_found of mise tool tb must be a non-empty list of file names
-repo-sync: repo/tools/a/tools.toml: requires of mise tool ta in [mise_env.ci.tools] is valid only in [mise.tools]
+repo-sync: repo/tools/a/tools.toml: [install."ta"] requires is not a key of an install entry - write requires_found = [...] with the file names
+repo-sync: repo/tools/a/tools.toml: [install."ta"] files is not a key of an install entry - write requires_found = [...] with the file names
+repo-sync: repo/tools/a/tools.toml: [install."ta"] requires_found: 'a/b' must be a file name, with no /
+repo-sync: repo/tools/a/tools.toml: [install."tb"] requires is not a key of an install entry - write requires_found = [...] with the file names
+repo-sync: repo/tools/a/tools.toml: [install."tb"] requires_found must be a non-empty list of file names
+repo-sync: repo/tools/a/tools.toml: [install_env.ci."ta"] requires is not a key of an install entry - write requires_found = [...] with the file names
 --- stdout

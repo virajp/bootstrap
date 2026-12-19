@@ -30,10 +30,11 @@ type Input struct {
 	// NoPickCheck: Merge applies the pick rule of the { from } choices, but
 	// reports no pick problem (a missing or a wrong pick).
 	NoPickCheck bool
-	// MiseOverrides is the [overrides.mise] table of the values file, nil
-	// when there is none. The render of a contribution reads its
-	// bootstrap.packages (D10).
-	MiseOverrides *source.Obj
+	// InstallValues holds the [install], [install_env] and
+	// [overrides.install] tables of the values file (InstallValuesOf), nil
+	// when there is none. The render of a contribution reads them for
+	// .install (D6).
+	InstallValues *source.Obj
 	// Getenv reads HOME and USER of .env and each env.Getenv of a
 	// contribution render, as misegen reads them. Nil reads the process
 	// environment.

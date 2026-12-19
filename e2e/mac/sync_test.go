@@ -669,6 +669,69 @@ func caseFirstSetup(c *mcase) {
 	c.check("the sync runs no mise bootstrap", harness.ReadFile(log) == "bootstrap --yes\n")
 }
 
+// beforeScripts adds a before script to the init-stage tool init, which
+// logs a line and the tool of its input to <log> and prints a line, and to
+// the main-stage tool core, which must not run. The script of init exits
+// with <code>.
+func beforeScripts(log string, code int) func(c *mcase) {
+	return func(c *mcase) {
+		c.write(filepath.Join(c.work, "tools", "init", "scripts", "before"), harness.Lines(
+			"#!/usr/bin/env bash",
+			`tool=$(jq -r .tool)`,
+			`echo "before $tool" >> "`+log+`"`,
+			`echo "the before script of init"`,
+			fmt.Sprintf("exit %d", code)))
+		c.write(filepath.Join(c.work, "tools", "core", "scripts", "before"), harness.Lines(
+			"#!/usr/bin/env bash",
+			`echo "before core" >> "`+log+`"`))
+	}
+}
+
+// caseFirstSetupBefore: the first setup runs the before script of each
+// init-stage tool after it writes the manifest and before mise bootstrap,
+// with the input of an after script and its output on the terminal (D25).
+// A sync runs no before script.
+func caseFirstSetupBefore(c *mcase) {
+	log := c.dir + "/mise.log"
+	c.useConfig("init")
+	c.caseTree(beforeScripts(log, 0))
+	c.logMise(log)
+	c.mac("migrate", "--yes")
+	c.exit(4)
+	c.has("the before script of init")
+	c.check("the before script runs before mise bootstrap", harness.ReadFile(log) == "before init\nbootstrap --yes\n")
+	c.syncWith(nil)
+	c.exit(0)
+	c.check("the sync runs no before script", harness.ReadFile(log) == "before init\nbootstrap --yes\n")
+}
+
+// caseFirstSetupBeforeFails: a before script that exits 1 stops the first
+// setup with code 1, before mise bootstrap.
+func caseFirstSetupBeforeFails(c *mcase) {
+	log := c.dir + "/mise.log"
+	c.useConfig("init")
+	c.caseTree(beforeScripts(log, 3))
+	c.logMise(log)
+	c.mac("migrate", "--yes")
+	c.exit(1)
+	c.has("macos/tools/init/scripts/before failed with exit code 3")
+	c.check("no mise bootstrap", harness.ReadFile(log) == "before init\n")
+	c.check("the manifest is written", exists(c.manifest))
+}
+
+// caseFirstSetupBeforeNoBootstrap: --no-bootstrap and a dry run run no before
+// script.
+func caseFirstSetupBeforeNoBootstrap(c *mcase) {
+	log := c.dir + "/mise.log"
+	c.useConfig("init")
+	c.caseTree(beforeScripts(log, 0))
+	c.mac("migrate", "--yes", "--dry-run")
+	c.exit(0)
+	c.mac("migrate", "--yes", "--no-bootstrap")
+	c.exit(0)
+	c.check("no before script ran", !exists(log))
+}
+
 func caseFirstSetupNoBootstrap(c *mcase) {
 	c.useConfig("init")
 	c.mac("migrate", "--yes", "--no-bootstrap")
@@ -1475,7 +1538,7 @@ func caseConfigLost(c *mcase) {
 	c.remove(c.values)
 	c.runReal()
 	c.exit(2)
-	c.has("a sync finished on this Mac, but " + c.values + " does not exist - move your macos.toml there (docs/sync/migrate.md, M56)")
+	c.has("a sync finished on this Mac, but " + c.values + " does not exist - move your macos.toml to " + filepath.Dir(c.values) + ", then run bootstrap mac migrate")
 	c.check("the files of the tools stay", exists(c.home+"/.config/context/context.txt"))
 	c.mac("migrate", "--yes", "--no-bootstrap")
 	c.exit(2)

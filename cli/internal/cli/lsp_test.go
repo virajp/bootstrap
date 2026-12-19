@@ -15,17 +15,19 @@ import (
 )
 
 // lspRepo is a clone with three tools, each with a language server: a pins
-// pa with requires_found = ["pyproject.toml"] and da in [mise_env.dev.tools],
+// pa with requires_found = ["pyproject.toml"] and da in [install_env.dev],
 // b has a host server, and c is selected in ci only. It gives the root of
 // the repository and the run function.
 func lspRepo(t *testing.T) (string, func(args ...string) (fail.Code, string, string)) {
 	t.Helper()
 	return lspRepoOf(t, map[string]string{"a": `
-[mise.tools.pa]
+[install.pa]
+via = "mise"
 requires_found = [ "pyproject.toml" ]
 version = "latest"
 
-[mise_env.dev.tools.da]
+[install_env.dev.da]
+via = "mise"
 version = "latest"
 
 [lsp.pa-lsp]
@@ -153,7 +155,8 @@ func TestLSPJSON(t *testing.T) {
 // found (D38), and left out when neither is.
 func TestLSPRequiresFound(t *testing.T) {
 	tool := map[string]string{"a": `
-[mise.tools.tls]
+[install.tls]
+via = "mise"
 envs = [ "dev" ]
 requires_found = [ "package.json", "tsconfig.json" ]
 version = "latest"
@@ -200,11 +203,12 @@ source = "tls"
 }
 
 // TestLSPMiseEnvRequiresFound: a server whose source pin is a
-// [mise_env.dev.tools] entry with requires_found is listed only when any one
+// [install_env.dev] entry with requires_found is listed only when any one
 // of its names is found (D40).
 func TestLSPMiseEnvRequiresFound(t *testing.T) {
 	tool := map[string]string{"a": `
-[mise_env.dev.tools.tls]
+[install_env.dev.tls]
+via = "mise"
 requires_found = [ "package.json", "tsconfig.json" ]
 version = "latest"
 
@@ -318,7 +322,8 @@ main_env = "base"
 [runner]
 exec = [ "r", "run" ]
 
-[mise_env.base.tools.da]
+[install_env.base.da]
+via = "mise"
 version = "latest"
 
 [lsp.da-lsp]

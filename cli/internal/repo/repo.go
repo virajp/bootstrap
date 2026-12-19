@@ -18,6 +18,7 @@ import (
 	"os"
 	"os/signal"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -118,6 +119,7 @@ type state struct {
 	pending     []pend              // _RS_PENDING
 	all         *source.Obj         // The values of the tools (_RS_VALUES_FILE).
 	allJSON     string
+	install     map[string]any         // The .install of a file render (D6).
 	derived     map[string]*source.Obj // The derived mise tables of each tool.
 	dirDone     map[string]bool        // The folders at their dir_perm.
 
@@ -422,10 +424,33 @@ func (s *state) sync(dryRun bool) fail.Code {
 			s.generated[tool+"/"+confDir+"/"+w] = true
 			files = append(files, source.File{Path: confDir + "/" + w, Target: confDir + "/" + w})
 		}
+		// The own [install] entries of tools.toml go into the folder of
+		// own_install_folder, a file of the tool that declares it (D3).
+		if s.idx.RunnerOwner["own_install_folder"] == tool {
+			own, oerr := g.OwnInstall(s.src.ToolDir(tool) + "/" + confDir)
+			for _, w := range own {
+				s.generated[tool+"/"+confDir+"/"+w] = true
+				files = append(files, source.File{Path: confDir + "/" + w, Target: confDir + "/" + w})
+			}
+			if code := s.logAll(oerr); code != fail.OK {
+				failed = append(failed, s.showTools+" [install]")
+				worst = max(worst, code)
+			}
+		}
 		sort.SliceStable(files, func(i, j int) bool { return files[i].Target < files[j].Target })
 		toolFiles[tool] = files
 		if code := s.logAll(err); code != fail.OK {
 			failed = append(failed, toolsShown+"/"+tool+"/tools.toml [mise]")
+			worst = max(worst, code)
+		}
+	}
+
+	// Own [install] entries with no selected tool that declares
+	// own_install_folder stop the sync.
+	if !slices.Contains(tools, s.idx.RunnerOwner["own_install_folder"]) {
+		_, oerr := g.OwnInstall("")
+		if code := s.logAll(oerr); code != fail.OK {
+			failed = append(failed, s.showTools+" [install]")
 			worst = max(worst, code)
 		}
 	}

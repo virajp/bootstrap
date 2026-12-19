@@ -31,11 +31,14 @@ func TestPackageKeys(t *testing.T) {
 summary = "x"
 category = "core"
 
-[mise.bootstrap.packages]
-"brew:bat" = "latest"
-"brew-cask:vlc" = "latest"
+[install.bat]
+via = "formula"
 
-[mise.tools.uv]
+[install.vlc]
+via = "cask"
+
+[install.uv]
+via = "mise"
 version = "latest"
 `
 	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
@@ -46,12 +49,12 @@ version = "latest"
 		t.Fatal(err)
 	}
 	got := packageKeys(raw)
-	want := []Package{{kindPackage, "brew-cask:vlc"}, {kindPackage, "brew:bat"}, {kindTool, "uv"}}
+	want := []Package{{"formula", "bat"}, {"mise", "uv"}, {"cask", "vlc"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("packageKeys = %v, want %v", got, want)
 	}
 	if got := packageKeys(source.NewObj()); got != nil {
-		t.Errorf("packageKeys of a file without [mise] = %v, want nil", got)
+		t.Errorf("packageKeys of a file without [install] = %v, want nil", got)
 	}
 }
 
@@ -60,8 +63,8 @@ func TestPkgExpr(t *testing.T) {
 		p           Package
 		expr, table string
 	}{
-		{Package{kindPackage, "brew-cask:htop"}, `.mise.bootstrap.packages["brew-cask:htop"] = "latest"`, "[mise.bootstrap.packages]"},
-		{Package{kindTool, "npm:codeburn"}, `.mise.tools["npm:codeburn"].version = "latest"`, "[mise.tools]"},
+		{Package{"cask", "htop"}, `.install["htop"].via = "cask"`, `[install."htop"]`},
+		{Package{"mise", "npm:codeburn"}, `.install["npm:codeburn"].via = "mise" | .install["npm:codeburn"].version = "latest"`, `[install."npm:codeburn"]`},
 	}
 	for _, c := range cases {
 		if got := c.p.expr(); got != c.expr {
@@ -73,18 +76,18 @@ func TestPkgExpr(t *testing.T) {
 	}
 }
 
-// pkgFixture is a Mac side with two backend tools, fb (the prefixes p:
-// and c:) and ab (a:), each with an inventory script that prints <fbOut>
-// and <abOut>, a tool of each kind, and a fake mise whose ls prints <ls>.
+// pkgFixture is a Mac side with two backend tools, fb (the vias p and c)
+// and ab (a), each with an inventory script that prints <fbOut> and
+// <abOut>, a tool of each kind, and a fake mise whose ls prints <ls>.
 func pkgFixture(t *testing.T, values, fbOut, abOut, ls string) *State {
 	t.Helper()
 	sd := fixture(t, source.Macos, map[string]string{
-		"fb": "[kinds.\"p:\"]\nkind = \"terminal app\"\nrank = 1\nnote = \"leaves later.\"\n" +
-			"[kinds.\"c:\"]\nkind = \"desktop app\"\nrank = 2\nnote = \"stays.\"\n[mise.bootstrap.packages]\n\"p:fb\" = \"latest\"\n",
-		"ab":   "[kinds.\"a:\"]\nkind = \"desktop app\"\nrank = 2\nnote = \"stays.\"\n",
-		"mt":   "[kinds.\"[mise.tools]\"]\nkind = \"terminal app\"\nrank = 1\n[mise.tools.mtool]\nversion = \"latest\"\n",
-		"both": "[mise.bootstrap.packages]\n\"p:x\" = \"latest\"\n\"c:y\" = \"latest\"\n",
-		"chan": "[defaults]\nchannel = \"\"\n[choices]\nchannel = [ \"\", \"beta\" ]\n[mise.bootstrap.packages]\n\"c:app<% with .config.channel %>@<% . %><% end %>\" = \"latest\"\n",
+		"fb": "[installers.p]\nkind = \"terminal app\"\nrank = 1\nnote = \"leaves later.\"\n" +
+			"[installers.c]\nkind = \"desktop app\"\nrank = 2\nnote = \"stays.\"\n[install.fb]\nvia = \"p\"\n",
+		"ab":   "[installers.a]\nkind = \"desktop app\"\nrank = 2\nnote = \"stays.\"\n",
+		"mt":   "[install.mtool]\nvia = \"mise\"\nversion = \"latest\"\n",
+		"both": "depends = [ \"fb\" ]\n[install.x]\nvia = \"p\"\n[install.y]\nvia = \"c\"\n",
+		"chan": "depends = [ \"fb\" ]\n[defaults]\nchannel = \"\"\n[choices]\nchannel = [ \"\", \"beta\" ]\n[install.\"app<% with .config.channel %>@<% . %><% end %>\"]\nvia = \"c\"\n",
 		"cfg":  "",
 	}, "[pack.base]\n", values)
 	for tool, out := range map[string]string{"fb": fbOut, "ab": abOut} {
@@ -108,15 +111,16 @@ func pkgFixture(t *testing.T, values, fbOut, abOut, ls string) *State {
 	return st
 }
 
-// The kind of a tool: the higher rank wins, a tool with no key is config
-// only, and a key of [mise.tools] matches the reserved name.
+// The kind of a tool: the installer of the via of its entries, the higher
+// rank wins, a tool with no entry is config only, and a mise entry has the
+// frame kind.
 func TestKindOf(t *testing.T) {
 	st := pkgFixture(t, "format = 2\n", "", "", "{}")
 	for tool, want := range map[string]AppKind{
 		"fb":   {Label: "terminal app", Note: "leaves later.", Rank: 1, Order: 1},
 		"both": {Label: "desktop app", Note: "stays.", Rank: 2, Order: 2},
 		"chan": {Label: "desktop app", Note: "stays.", Rank: 2, Order: 2},
-		"mt":   {Label: "terminal app", Rank: 1, Order: 3},
+		"mt":   {Label: "mise tool", Rank: 1, Order: 3},
 		"ab":   {ConfigOnly: true},
 		"cfg":  {ConfigOnly: true},
 	} {
@@ -126,46 +130,47 @@ func TestKindOf(t *testing.T) {
 	}
 }
 
-// The scan runs the inventory script of each tool with the package keys of
-// the side; installed wins over present, and a present key is never an
-// offer.
+// The scan runs the inventory script of each tool with the entries of the
+// side; installed wins over present, a present entry is never an offer, and
+// an entry matches by key and via (D47).
 func TestInstalledPackages(t *testing.T) {
 	st := pkgFixture(t, "format = 2\n[tools.cfg]\n",
-		`echo '{"installed": ["p:fb", "p:loose", "c:app@beta"], "present": ["p:x", "p:dep", "a:9"], "notes": ["fb note"]}'`,
-		`echo '{"installed": ["a:9", "p:loose"], "notes": ["ab note"]}'`,
+		`echo '{"installed": [{"key": "fb", "via": "p"}, {"key": "loose", "via": "p"}, {"key": "app@beta", "via": "c"}, {"key": "x", "via": "c"}], "present": [{"key": "x", "via": "p"}, {"key": "dep", "via": "p"}, {"key": "9", "via": "a"}], "notes": ["fb note"]}'`,
+		`echo '{"installed": [{"key": "9", "via": "a"}, {"key": "loose", "via": "p"}], "notes": ["ab note"]}'`,
 		`{"mtool": [], "loosetool": []}`)
 	inv, err := installedPackages(st)
 	if err != nil {
 		t.Fatal(problems(err))
 	}
 	in, _ := os.ReadFile(filepath.Join(st.Clone, "macos", "tools", "fb", "scripts", "inventory.in"))
-	if !strings.Contains(string(in), `"packages":["c:y","p:x","c:app","c:app@beta","p:fb"]`) {
+	if !strings.Contains(string(in), `"install":[{"key":"x","via":"p"},{"key":"y","via":"c"},{"key":"app","via":"c"},{"key":"app@beta","via":"c"},{"key":"fb","via":"p"},{"key":"mtool","via":"mise"}]`) {
 		t.Errorf("input of the script: %s", in)
 	}
 	if !reflect.DeepEqual(inv.notes, []string{"ab note", "fb note"}) {
 		t.Errorf("notes = %v", inv.notes)
 	}
-	want := map[Package]string{{kindPackage, "a:9"}: "ab", {kindPackage, "p:loose"}: "ab", {kindPackage, "p:fb"}: "fb", {kindPackage, "c:app@beta"}: "fb"}
+	want := map[Package]string{{"a", "9"}: "ab", {"p", "loose"}: "ab", {"p", "fb"}: "fb", {"c", "app@beta"}: "fb", {"c", "x"}: "fb"}
 	if !reflect.DeepEqual(inv.reporter, want) {
 		t.Errorf("reporter = %v", inv.reporter)
 	}
-	if !reflect.DeepEqual(inv.present, []Package{{kindPackage, "p:x"}, {kindPackage, "p:dep"}}) {
+	if !reflect.DeepEqual(inv.present, []Package{{"p", "x"}, {"p", "dep"}}) {
 		t.Errorf("present = %v", inv.present)
 	}
 	scan := scanMac(st, inv)
-	if f := scan.found["both"]; f.Result != "match" || !reflect.DeepEqual(f.Evidence, []string{"p:x"}) {
+	if f := scan.found["both"]; f.Result != "match" || !reflect.DeepEqual(f.Evidence, []string{"x"}) {
 		t.Errorf("both: %+v", f)
 	}
 	if c := scan.choice["chan"]; c != (Choice{"channel", "beta"}) {
 		t.Errorf("chan choice = %v", c)
 	}
-	wantUnknown := []Package{{kindPackage, "a:9"}, {kindTool, "loosetool"}, {kindPackage, "p:loose"}}
+	// x with via c is not the entry x with via p of both (D47).
+	wantUnknown := []Package{{"a", "9"}, {"p", "loose"}, {"mise", "loosetool"}, {"c", "x"}}
 	if !reflect.DeepEqual(scan.unknown, wantUnknown) {
 		t.Errorf("unknown = %v", scan.unknown)
 	}
 	d := &Detection{State: st, reporter: inv.reporter}
 	items := d.Items(nil, scan.unknown)
-	if items[0].Kind != AddTool || !reflect.DeepEqual(items[0].Names, []string{"ab"}) {
+	if items[0].Kind != AddTool || !reflect.DeepEqual(items[0].Names, []string{"ab", "fb"}) {
 		t.Errorf("items = %+v", items)
 	}
 }

@@ -75,7 +75,7 @@ func TestReadFolder(t *testing.T) {
 		{"no format", "repo_name = \"r\"\ncore_branches = [ \"main\" ]\n", "format = 3\n", "bootstrap/repo.toml without format = 3 is not valid - run bootstrap migrate"},
 		{"old format", repoHead, "format = 2\n", "format = 2 in bootstrap/tools.toml is not valid - the format of a values file is 3"},
 		{"unknown repo key", repoHead + "colour = 1\n", "format = 3\n", "colour in bootstrap/repo.toml is not a key of repo.toml"},
-		{"unknown tools key", repoHead, "format = 3\n[packs.x]\n", "packs is not a key of bootstrap/tools.toml - the top-level keys are format, [tools.<name>] and [overrides.*]"},
+		{"unknown tools key", repoHead, "format = 3\n[packs.x]\n", "packs is not a key of bootstrap/tools.toml - the top-level keys are format, [tools.<name>], [install.\"<key>\"], [install_env.<env>.\"<key>\"] and [overrides.*]"},
 		{"old override key", repoHead, "format = 3\n[overrides.tools.git]\ncommit_scopes = []\n", ""},
 		{"missing repo_name", "format = 3\ncore_branches = [ \"main\" ]\n", "format = 3\n", "bootstrap/repo.toml has no repo_name - it is a required key of repo.toml"},
 	}

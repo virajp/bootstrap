@@ -114,7 +114,7 @@ func LostValues(getenv func(string) string, dir string) string {
 	if NeedsFirstSetup(getenv) || isFile(dir+"/"+valuesName) {
 		return ""
 	}
-	return "a sync finished on this Mac, but " + dir + "/" + valuesName + " does not exist - move your " + valuesName + " there (docs/sync/migrate.md, M56)"
+	return "a sync finished on this Mac, but " + dir + "/" + valuesName + " does not exist - move your " + valuesName + " to " + dir + ", then run bootstrap mac migrate"
 }
 
 // NeedsFirstSetup tells if no sync finished on this Mac: it has no manifest.
@@ -167,11 +167,16 @@ type state struct {
 	res     *selection.Resolved
 	all     *source.Obj // _SS_ALL_VALUES
 	ctx     map[string]any
-	derived map[string]*source.Obj // The derived mise tables of each tool.
-	gen     []genFile
-	miseBad []badTool
-	plan    []planItem
-	handled []string // _SS_HANDLED
+	// install is the .install of a file render (D6): of each selected
+	// tool, and installInit of the init-stage tools only, for the first
+	// setup (D25). initRender: the run renders the init stage only.
+	install, installInit map[string]any
+	initRender           bool
+	derived              map[string]*source.Obj // The derived mise tables of each tool.
+	gen                  []genFile
+	miseBad              []badTool
+	plan                 []planItem
+	handled              []string // _SS_HANDLED
 
 	ok, total int
 	failed    string
@@ -467,15 +472,17 @@ func restartLine(idx *source.Index) string {
 // firstSetup is the first setup of a Mac, which mac migrate runs when no
 // sync finished on the Mac (no manifest). It writes the files of the init
 // stage (the shells and their depends: Homebrew, mise, uv, python), writes
-// their manifest rows, and runs the bootstrap command of [runner], which
-// installs them and sets the login shell. Then it runs the after scripts of
-// the init stage and stops with fail.Terminal: the rest needs a new
-// terminal, then bootstrap mac sync. Without <bootstrap>, or when no tool
-// declares bootstrap of [runner] (D7), it runs no bootstrap step, no after
-// script, prints no new-terminal warning, and gives fail.OK. It sets no
+// their manifest rows, runs the before script of each tool of the init stage
+// (D25), then the bootstrap command of [runner], which installs them and
+// sets the login shell. Then it runs the after scripts of the init stage
+// and stops with fail.Terminal: the rest needs a new terminal, then
+// bootstrap mac sync. Without <bootstrap>, or when no tool declares
+// bootstrap of [runner] (D7), it runs no before script, no bootstrap step,
+// no after script, prints no new-terminal warning, and gives fail.OK. It sets no
 // bootstrap_commit: only a sync of each tool does.
 func (s *state) firstSetup(dryRun, bootstrap bool, manifestFile string) fail.Code {
 	s.e.DryRun = dryRun
+	s.initRender = true
 	worst := s.render("init")
 	if worst != fail.OK {
 		s.reportFailed()
@@ -494,6 +501,10 @@ func (s *state) firstSetup(dryRun, bootstrap bool, manifestFile string) fail.Cod
 	if _, declared := s.idx.RunnerBootstrap(); !bootstrap || !declared {
 		s.r.Summary(0)
 		return fail.OK
+	}
+	if s.before() != fail.OK {
+		s.r.Summary(1)
+		return fail.Other
 	}
 	if s.bootstrap() != fail.OK {
 		s.r.Summary(1)
@@ -557,7 +568,7 @@ func (s *state) toolValues() fail.Code {
 	if err != nil {
 		return s.logAll(err)
 	}
-	m, err := values.Merge(values.Input{
+	in := values.Input{
 		Index:       s.idx,
 		Selected:    s.res.Tools,
 		Keep:        s.res.Keep,
@@ -567,12 +578,27 @@ func (s *state) toolValues() fail.Code {
 		Overrides:   over,
 		Derive:      s.derive,
 		NoPickCheck: s.noPick,
-		// The [overrides.mise] table of macos.toml, for .packages of a
-		// contribution render (D10).
-		MiseOverrides: values.MiseOverridesFile(s.valFile),
+		// The [install] and [overrides.install] tables of macos.toml, for
+		// .install of a contribution render (D6).
+		InstallValues: values.InstallValuesFile(s.valFile),
 		Getenv:        s.getenv,
-	})
+	}
+	m, err := values.Merge(in)
 	if err != nil {
+		return s.logAll(err)
+	}
+	// The .install of the file renders: a templated key or via is examined
+	// here, in each sync and check (D6).
+	if s.install, err = values.InstallOf(in, m, nil); err != nil {
+		return s.logAll(err)
+	}
+	var initTools []string
+	for _, t := range m.Tools {
+		if s.res.Init[t] {
+			initTools = append(initTools, t)
+		}
+	}
+	if s.installInit, err = values.InstallOf(in, m, initTools); err != nil {
 		return s.logAll(err)
 	}
 	if missing := questions.Missing(s.idx, s.res.Tools, s.values.User, over); len(missing) > 0 {

@@ -48,7 +48,7 @@ const (
 	RemoveTool
 	// Replace runs the migrate script of New for Old and swaps the tools.
 	Replace
-	// AddPackage writes Package to the own [mise] tables of macos.toml (Mac
+	// AddPackage writes Package to the own [install] of macos.toml (Mac
 	// only).
 	AddPackage
 	// SetValue writes Value to the key Key of the table of the tool of Names

@@ -1,0 +1,6 @@
+pre: rc=0
+overrides: rc=2
+| mise: overrides.install."fx" in values.toml: no selected tool has [install."fx"] - an override changes an entry of a selected tool; write an own entry [install."fx"] instead
+--- files
+
+--- end

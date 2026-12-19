@@ -1,9 +1,13 @@
 package values
 
 import (
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/BurntSushi/toml"
 
 	"github.com/virajp/bootstrap/cli/internal/source"
 )
@@ -17,17 +21,49 @@ func contribIndex(c map[string]any) *source.Index {
 	}}
 }
 
-// The render of a contribution with the values and the packages of its own
-// tool (D10).
+// contribClone writes the owner o and the contributing tool c, whose
+// tools.toml is <c>, into a new Mac clone and opens it: an [install] entry
+// needs the reader of the source.
+func contribClone(t *testing.T, c map[string]any) *source.Index {
+	t.Helper()
+	clone := t.TempDir()
+	write := func(p string, m map[string]any) {
+		var b strings.Builder
+		if err := toml.NewEncoder(&b).Encode(m); err != nil {
+			t.Fatal(err)
+		}
+		full := filepath.Join(clone, "macos", p)
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(b.String()), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("categories.toml", map[string]any{"category": map[string]any{"core": map[string]any{"title": "Core"}}})
+	write("tools/o/tools.toml", map[string]any{"summary": "O", "category": "core", "defaults": map[string]any{"path": "none"}})
+	cm := map[string]any{"summary": "C", "category": "core"}
+	for k, v := range c {
+		cm[k] = v
+	}
+	write("tools/c/tools.toml", cm)
+	idx, err := source.Source{Root: clone, Side: source.Macos}.Open()
+	if err != nil {
+		t.Fatalf("open: %v", source.Messages(err))
+	}
+	return idx
+}
+
+// The render of a contribution with the values and the install entries of
+// the selected tools (D6).
 func TestMergeContributionRender(t *testing.T) {
-	pkgs := map[string]any{"bootstrap": map[string]any{"packages": map[string]any{
-		"brew-cask:x<% with .config.channel %>@<% . %><% end %>": "latest",
-	}}}
-	const appdir = `<% $p := index .packages "brew-cask:x@beta" %><% if and (test.IsKind "map" $p) (has $p "appdir") %><% $p.appdir %><% else %>~/Applications<% end %>`
+	inst := map[string]any{"x<% with .config.channel %>@<% . %><% end %>": map[string]any{"via": "cask"}}
+	installers := map[string]any{"cask": map[string]any{"kind": "app", "rank": int64(1)}}
+	const appdir = `<% $p := index .install.cask "x@beta" %><% if has $p "appdir" %><% $p.appdir %><% else %>~/Applications<% end %>`
 	cases := []struct {
 		name  string
 		c     map[string]any
-		over  map[string]any // [overrides.mise]
+		over  map[string]any // [overrides.install]
 		want  any            // The value path of o.
 		err   string
 		other map[string]any // Other values of o to examine.
@@ -40,29 +76,31 @@ func TestMergeContributionRender(t *testing.T) {
 			"defaults":    map[string]any{"channel": "beta"},
 			"contributes": map[string]any{"o": map[string]any{"path": "plain", "list": []any{"<% .config.channel %>", "b"}}},
 		}, want: "plain", other: map[string]any{"list": []any{"beta", "b"}}},
-		{name: "packages without an override", c: map[string]any{
+		{name: "install without an override", c: map[string]any{
 			"defaults":    map[string]any{"channel": "beta"},
-			"mise":        pkgs,
+			"install":     inst,
+			"installers":  installers,
 			"contributes": map[string]any{"o": map[string]any{"path": appdir}},
 		}, want: "~/Applications"},
-		{name: "packages with a table override of a string", c: map[string]any{
+		{name: "install with a table override", c: map[string]any{
 			"defaults":    map[string]any{"channel": "beta"},
-			"mise":        pkgs,
+			"install":     inst,
+			"installers":  installers,
 			"contributes": map[string]any{"o": map[string]any{"path": appdir}},
-		}, over: map[string]any{"bootstrap": map[string]any{"packages": map[string]any{"brew-cask:x@beta": map[string]any{"appdir": "/Applications"}}}},
+		}, over: map[string]any{"x@beta": map[string]any{"appdir": "/Applications"}},
 			want: "/Applications"},
-		{name: "packages with a string override", c: map[string]any{
+		{name: "install with a string override", c: map[string]any{
 			"defaults":    map[string]any{"channel": "beta"},
-			"mise":        pkgs,
-			"contributes": map[string]any{"o": map[string]any{"path": `<% index .packages "brew-cask:x@beta" %>`}},
-		}, over: map[string]any{"bootstrap": map[string]any{"packages": map[string]any{"brew-cask:x@beta": "1.2"}}},
+			"install":     inst,
+			"installers":  installers,
+			"contributes": map[string]any{"o": map[string]any{"path": `<% (index .install.cask "x@beta").version %>`}},
+		}, over: map[string]any{"x@beta": "1.2"},
 			want: "1.2"},
-		{name: "packages with a table value and an override", c: map[string]any{
-			"mise": map[string]any{"bootstrap": map[string]any{"packages": map[string]any{
-				"brew-cask:y": map[string]any{"version": "latest", "appdir": "~/Apps"},
-			}}},
-			"contributes": map[string]any{"o": map[string]any{"path": `<% (index .packages "brew-cask:y").appdir %>-<% (index .packages "brew-cask:y").version %>`}},
-		}, over: map[string]any{"bootstrap": map[string]any{"packages": map[string]any{"brew-cask:y": map[string]any{"appdir": "/Applications"}}}},
+		{name: "install with a table value and an override", c: map[string]any{
+			"install":     map[string]any{"y": map[string]any{"via": "cask", "version": "latest", "appdir": "~/Apps"}},
+			"installers":  installers,
+			"contributes": map[string]any{"o": map[string]any{"path": `<% (index .install.cask "y").appdir %>-<% (index .install.cask "y").version %>`}},
+		}, over: map[string]any{"y": map[string]any{"appdir": "/Applications"}},
 			want: "/Applications-latest"},
 		{name: "a missing key", c: map[string]any{
 			"contributes": map[string]any{"o": map[string]any{"path": "<% .config.nope %>"}},
@@ -76,9 +114,9 @@ func TestMergeContributionRender(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			in := Input{Index: contribIndex(tc.c), Selected: []string{"o", "c"}, User: source.NewObj(), ShownRoot: "macos/tools", ShownValues: "macos.toml"}
+			in := Input{Index: contribClone(t, tc.c), Selected: []string{"o", "c"}, User: source.NewObj(), ShownRoot: "macos/tools", ShownValues: "macos.toml"}
 			if tc.over != nil {
-				in.MiseOverrides = obj(tc.over)
+				in.InstallValues = obj(map[string]any{"overrides": map[string]any{"install": tc.over}})
 			}
 			res, err := Merge(in)
 			if tc.err != "" {

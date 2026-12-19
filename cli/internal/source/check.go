@@ -24,8 +24,9 @@ type Index struct {
 	Source    Source
 	Names     []string // The tools with a tools.toml, sorted.
 	Manifests map[string]*Manifest
-	// MiseOwner maps a mise tool name to the tool that defines it (repo side).
-	MiseOwner map[string]string
+	// InstallOwner maps each literal entry of [install] and of
+	// [install_env.<env>], by InstallID, to the tool that defines it (D33).
+	InstallOwner map[string]string
 	// LSPOwner maps an [lsp.<server>] name to the tool that defines it (repo
 	// side).
 	LSPOwner map[string]string
@@ -57,7 +58,7 @@ type Index struct {
 
 	tasksRoot  string
 	candidates []string
-	kinds      []PackageKind
+	installers []Installer
 	envNames   []string
 	mainEnv    string
 	runner     Runner
@@ -93,7 +94,7 @@ func firstFrom(names []string, limit string) string {
 }
 
 func (s Source) openRepo() (*Index, error) {
-	x := &Index{Source: s, Manifests: map[string]*Manifest{}, MiseOwner: map[string]string{}, LSPOwner: map[string]string{}}
+	x := &Index{Source: s, Manifests: map[string]*Manifest{}, InstallOwner: map[string]string{}, LSPOwner: map[string]string{}}
 	shown := s.ToolsShown()
 	folders, err := s.ToolFolders()
 	if err != nil {
@@ -140,12 +141,9 @@ func (s Source) openRepo() (*Index, error) {
 			probs = append(probs, fail.New(fail.Usage, "default_envs of %s/%s/tools.toml has no %s - each tool must be in %s, for example default_envs = [\"%s\"]", shown, tool, main, main, strings.Join(names, "\", \"")))
 			return x, Problems(probs)
 		}
-		for _, mt := range m.Mise {
-			if _, dup := x.MiseOwner[mt.Name]; dup {
-				probs = append(probs, fail.New(fail.Usage, "mise tool '%s' is defined in %s/%s and in another tool - keep one", mt.Name, shown, tool))
-				return x, Problems(probs)
-			}
-			x.MiseOwner[mt.Name] = tool
+		if dup := x.installOwners(tool); dup != nil {
+			probs = append(probs, dup...)
+			return x, Problems(probs)
 		}
 		for _, srv := range m.LSP {
 			if other, dup := x.LSPOwner[srv.Name]; dup {
@@ -161,6 +159,7 @@ func (s Source) openRepo() (*Index, error) {
 		probs = append(probs, m.probs...)
 		probs = append(probs, x.parentRule(tool)...)
 	}
+	probs = append(probs, x.viaRules()...)
 	return x, Problems(probs)
 }
 
@@ -270,6 +269,8 @@ func (x *Index) runnerOwners() []*fail.Error {
 				x.runner.InstallHint = m.Runner.InstallHint
 			case "own_folder":
 				x.runner.OwnFolder = m.Runner.OwnFolder
+			case "own_install_folder":
+				x.runner.OwnInstallFolder = m.Runner.OwnInstallFolder
 			}
 		}
 	}
@@ -306,20 +307,10 @@ func (x *Index) repoRules(tool string, m *Manifest) []*fail.Error {
 				add("%s: seed is not supported; use [files.\"<target>\"] with mode = \"seed\"", at)
 			case "seed_requires":
 				add("%s: [seed_requires] is not supported; use requires in [files.\"<target>\"]", at)
-			case "files":
-				add("%s: files in [mise.tools.%s] is not supported; use requires_found in [files.\"<target>\"]", at, l.b)
-			case "requires":
-				add("%s: requires of mise tool %s is the old key - write requires_found = [\"%s\"]", at, l.b, l.c)
 			case "extensions":
 				add("%s: extensions is the old key - write extensions = [...] in [contributes.vscode]", at)
 			case "precommit":
 				add("%s: [[precommit]] is the old form - write [[contributes.pre-commit.repos]] with an id", at)
-			}
-		case "mise_env_key":
-			add("%s: %s of mise tool %s in [mise_env.%s.tools] is valid only in [mise.tools]", at, l.a, l.b, l.c)
-		case "mise_found":
-			if l.b == "" || strings.Contains(l.b, "/") {
-				add("%s: requires_found of mise tool %s: '%s' must be a file name, with no /", at, l.a, l.b)
 			}
 		}
 	}
@@ -331,7 +322,7 @@ func (x *Index) repoRules(tool string, m *Manifest) []*fail.Error {
 	}
 	for _, srv := range m.LSP {
 		if srv.Source != "host" && !m.PinsMise(srv.Source) {
-			add("%s: source '%s' of [lsp.%s] is not a mise tool of this tool - name its pin of [mise.tools] or [mise_env.<env>.tools], or write \"host\"", at, srv.Source, srv.Name)
+			add("%s: source '%s' of [lsp.%s] is not a mise tool of this tool - name the key of its [install] or [install_env.<env>] entry with via = \"mise\", or write \"host\"", at, srv.Source, srv.Name)
 		}
 	}
 	return out
@@ -369,7 +360,7 @@ func badBackupPath(p string) bool {
 }
 
 func (s Source) openMacos() (*Index, error) {
-	x := &Index{Source: s, Manifests: map[string]*Manifest{}, StageInit: map[string]bool{}}
+	x := &Index{Source: s, Manifests: map[string]*Manifest{}, StageInit: map[string]bool{}, InstallOwner: map[string]string{}}
 	shown := s.ToolsShown()
 	folders, err := s.ToolFolders()
 	if err != nil {
@@ -405,14 +396,16 @@ func (s Source) openMacos() (*Index, error) {
 	x.Categories = cats
 	probs = append(probs, x.taskKeyOwners()...)
 	probs = append(probs, owners...)
-	probs = append(probs, x.kindOwners()...)
+	probs = append(probs, x.installerOwners()...)
 	for _, name := range x.Names {
+		probs = append(probs, x.installOwners(name)...)
 		probs = append(probs, x.macosRules(name)...)
 		probs = append(probs, x.catalogRules(name)...)
 		probs = append(probs, x.categoryRule(name)...)
 		probs = append(probs, x.Manifests[name].probs...)
 		probs = append(probs, x.parentRule(name)...)
 	}
+	probs = append(probs, x.viaRules()...)
 	return x, Problems(probs)
 }
 
@@ -474,6 +467,8 @@ func (x *Index) macosRules(tool string) []*fail.Error {
 			if _, ok := v.(*Obj); !ok {
 				bad("[mise] must be a table")
 			}
+		case "install", "installers", "version":
+			// See installKeys and versionKey.
 		case "choices":
 			for _, text := range ChoicesMessages(v) {
 				bad("%s", text)
@@ -534,12 +529,12 @@ func (x *Index) macosRules(tool string) []*fail.Error {
 			// See taskKeys.
 		case "runner":
 			// See runnerKeys.
-		case "kinds":
-			// See kindKeys.
+		case "kinds", "install_env":
+			// See installKeys.
 		case "default_envs", "root_only", "mise_env", "formatter", "hosts", "ports", "part_pattern", "env_names", "main_env", "core_branch_candidates", ReaderKey:
 			bad("%s is for repo tools only", k)
 		default:
-			bad("%s is not a key of tools.toml - the keys are description, summary, category, selectable, stage, depends, parent, runtime, tasks_root, [defaults], [choices], [questions], [contributes], [files], [tasks], [mise], [runner], [hints] and [kinds]", k)
+			bad("%s is not a key of tools.toml - the keys are description, summary, category, selectable, stage, depends, parent, runtime, tasks_root, version, [defaults], [choices], [questions], [contributes], [files], [tasks], [install], [installers], [mise], [runner] and [hints]", k)
 		}
 	}
 	for _, text := range m.keyBad {
@@ -548,35 +543,152 @@ func (x *Index) macosRules(tool string) []*fail.Error {
 	return out
 }
 
-// kindOwners collects the [kinds] entries of the tools of the index, in the
-// order of the tools, then of each file. A prefix that two tools declare is
-// an error that names both tools.
-func (x *Index) kindOwners() []*fail.Error {
+// installerOwners collects the [installers] tables of the tools of the
+// index, in the order of the tools, then of each file. A via that two tools
+// declare is an error that names both tools.
+func (x *Index) installerOwners() []*fail.Error {
 	var out []*fail.Error
 	owner := map[string]string{}
-	x.kinds = nil
+	x.installers = nil
 	for _, tool := range x.Names {
 		m := x.Manifests[tool]
 		if m == nil {
 			continue
 		}
-		for _, k := range m.Kinds {
-			if other, has := owner[k.Prefix]; has {
+		for _, k := range m.Installers {
+			if other, has := owner[k.Via]; has {
 				shown := x.Source.ToolsShown()
-				out = append(out, fail.New(fail.Usage, "[kinds.\"%s\"] is declared in %s/%s and in %s/%s - keep one", k.Prefix, shown, other, shown, tool))
+				out = append(out, fail.New(fail.Usage, "[installers.%s] is declared in %s/%s and in %s/%s - keep one", k.Via, shown, other, shown, tool))
 				continue
 			}
-			owner[k.Prefix] = tool
-			x.kinds = append(x.kinds, k)
+			owner[k.Via] = tool
+			x.installers = append(x.installers, k)
 		}
 	}
 	return out
 }
 
-// Kinds gives the [kinds] entries of the tools of the side (Mac side), in
-// the order of the tools, then of each file.
-func (x *Index) Kinds() []PackageKind {
-	return x.kinds
+// Installers gives the [installers] tables of the tools of the side (Mac
+// side), in the order of the tools, then of each file. The frame installer
+// MiseInstaller is not in the list.
+func (x *Index) Installers() []Installer {
+	return x.installers
+}
+
+// Installer gives the installer of <via>: MiseInstaller for the frame
+// value, else the [installers.<via>] table of a tool of the side.
+func (x *Index) Installer(via string) (Installer, bool) {
+	if via == MiseVia {
+		return MiseInstaller, true
+	}
+	for _, k := range x.installers {
+		if k.Via == via {
+			return k, true
+		}
+	}
+	return Installer{}, false
+}
+
+// InstallID is the identity of an install entry (D47): its key, its via and,
+// for an [install_env.<env>] entry, its env.
+func InstallID(env, key, via string) string { return env + "\x00" + key + "\x00" + via }
+
+// installOwners records the literal entries of [install] and
+// [install_env.<env>] of <tool> in InstallOwner. An entry that another tool
+// has, with the same key and the same via, is an error that names both
+// tools (D33).
+func (x *Index) installOwners(tool string) []*fail.Error {
+	m := x.Manifests[tool]
+	if m == nil {
+		return nil
+	}
+	shown := x.Source.ToolsShown()
+	var out []*fail.Error
+	for _, e := range append(append([]InstallEntry(nil), m.Install...), m.InstallEnv...) {
+		if !e.Literal() {
+			continue
+		}
+		id := InstallID(e.Env, e.Key, e.Via)
+		other, dup := x.InstallOwner[id]
+		switch {
+		case dup && e.Env != "":
+			out = append(out, fail.New(fail.Usage, "[install_env.%s.%s] with via = %s is defined in %s/%s and in %s/%s - keep one", e.Env, JSON(e.Key), JSON(e.Via), shown, other, shown, tool))
+		case dup:
+			out = append(out, fail.New(fail.Usage, "[install.%s] with via = %s is defined in %s/%s and in %s/%s - keep one", JSON(e.Key), JSON(e.Via), shown, other, shown, tool))
+		default:
+			x.InstallOwner[id] = tool
+		}
+	}
+	return out
+}
+
+// viaRules is the catalog check of D6: each literal via of an [install]
+// entry of a tool, other than the frame value, must be declared by a tool in
+// the closure of the depends of the tool (the tool itself included) or by a
+// required member of the pack base.
+func (x *Index) viaRules() []*fail.Error {
+	base := map[string]bool{}
+	if packs, err := x.Source.ReadPacks(); err == nil && packs != nil {
+		for k, req := range packs.Required {
+			if name, ok := strings.CutPrefix(k, BasePack+"/"); ok && req {
+				base[name] = true
+			}
+		}
+	}
+	declares := func(tool, via string) bool {
+		m := x.Manifests[tool]
+		if m == nil {
+			return false
+		}
+		for _, k := range m.Installers {
+			if k.Via == via {
+				return true
+			}
+		}
+		return false
+	}
+	var out []*fail.Error
+	for _, tool := range x.Names {
+		m := x.Manifests[tool]
+		if m == nil {
+			continue
+		}
+		var closure []string
+		seen := map[string]bool{}
+		var walk func(string)
+		walk = func(t string) {
+			if seen[t] {
+				return
+			}
+			seen[t] = true
+			closure = append(closure, t)
+			if dm := x.Manifests[t]; dm != nil {
+				for _, d := range dm.Depends {
+					walk(d)
+				}
+			}
+		}
+		walk(tool)
+		for b := range base {
+			walk(b)
+		}
+		for _, e := range m.Install {
+			if e.Via == MiseVia || strings.Contains(e.Via, "<%") {
+				continue
+			}
+			found := false
+			for _, t := range closure {
+				if declares(t, e.Via) {
+					found = true
+					break
+				}
+			}
+			if !found {
+				out = append(out, fail.New(fail.Usage, "%s: [install.%s] has via = %s, but no tool in its depends or in the required members of the pack %s declares [installers.%s] - add the tool that declares it to depends", x.Source.ManifestShown(tool), JSON(e.Key), JSON(e.Via), BasePack, e.Via))
+			}
+		}
+	}
+	return out
 }
 
 // parentRule examines `parent`: the name of another tool of the clone.

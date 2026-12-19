@@ -17,7 +17,6 @@ import (
 	"github.com/virajp/bootstrap/cli/internal/header"
 	"github.com/virajp/bootstrap/cli/internal/source"
 	"github.com/virajp/bootstrap/cli/internal/tmpl"
-	"github.com/virajp/bootstrap/cli/internal/values"
 )
 
 // Generator holds the inputs of one run of the generator. Close removes its
@@ -60,6 +59,11 @@ type Generator struct {
 	Derived map[string]*source.Obj
 
 	work string
+
+	// The result of Install, once.
+	install     map[string]any
+	installErr  error
+	installDone bool
 }
 
 // ownFolder is the folder of the own config of the values file (macos):
@@ -176,7 +180,8 @@ func (g *Generator) Overrides(tools, envs []string, local bool) error {
 	if err != nil {
 		return bad()
 	}
-	ctx["o"] = o
+	ctx["o"] = withoutInstallOverrides(o)
+	rendered := map[string]map[string]any{}
 	for _, tool := range tools {
 		file := g.ToolsDir + "/" + tool + "/tools.toml"
 		if g.All != nil {
@@ -193,6 +198,9 @@ func (g *Generator) Overrides(tools, envs []string, local bool) error {
 			return bad()
 		}
 		ctx["tool_"+tool] = t
+		if m, ok := t.(map[string]any); ok {
+			rendered[tool] = m
+		}
 	}
 	vars := g.envData(map[string]string{
 		"BOOTSTRAP_MISE_SIDE":  string(g.Side),
@@ -214,6 +222,9 @@ func (g *Generator) Overrides(tools, envs []string, local bool) error {
 	}
 	show := g.ValuesShown
 	var list []*fail.Error
+	for _, msg := range g.installChecks(o, rendered, envw, local) {
+		list = append(list, usage("%s", msg))
+	}
 	for _, line := range bashLines(string(out)) {
 		problem, path, arg := readTabs(line)
 		var msg string
@@ -347,11 +358,10 @@ func (g *Generator) Render(tool, confd string) ([]string, error) {
 }
 
 // toolContext builds the context of the render of the tools.toml of <tool>:
-// .config is its values, .all the values of each tool, and .packages the
-// packages of the tool with the [overrides.mise] of the values file
-// (values.Packages), so a [contributes] template that reads .packages
-// renders here too (D16 e). The error names the package key that cannot
-// render.
+// .config is its values, .all the values of each tool, and .install the
+// install entries of the selected tools and the own entries (Install), so a
+// [contributes] template that reads .install renders here too (D6). The
+// error is a problem of the install entries.
 func (g *Generator) toolContext(tool string) func(all map[string]any) (map[string]any, error) {
 	return func(all map[string]any) (map[string]any, error) {
 		cfg := all[tool]
@@ -359,40 +369,17 @@ func (g *Generator) toolContext(tool string) func(all map[string]any) (map[strin
 			cfg = map[string]any{}
 		}
 		ctx := map[string]any{"config": cfg, "all": all}
-		pkgs, err := g.packages(tool, map[string]any{
-			"config": cfg, "all": all,
-			"env": map[string]any{"HOME": g.getenv("HOME"), "USER": g.getenv("USER")},
-		})
+		install, err := g.Install()
 		if err != nil {
-			return nil, err
+			var parts []string
+			for _, e := range source.Messages(err) {
+				parts = append(parts, e.Msg)
+			}
+			return nil, fmt.Errorf("%s", strings.Join(parts, "; "))
 		}
-		ctx["packages"] = pkgs
+		ctx["install"] = install
 		return ctx, nil
 	}
-}
-
-// packages gives the .packages of the render of the tools.toml of <tool>,
-// its package keys rendered with <ctx>. The error is a package key that
-// cannot render: "[mise.bootstrap.packages] <key>: cannot render: <reason>".
-func (g *Generator) packages(tool string, ctx map[string]any) (map[string]any, error) {
-	var raw *source.Obj
-	if g.Index != nil && g.Index.Manifests[tool] != nil {
-		raw = g.Index.Manifests[tool].Raw
-	} else if r, err := source.ReadTOML(g.ToolsDir + "/" + tool + "/tools.toml"); err == nil {
-		raw = r
-	}
-	if raw == nil {
-		return map[string]any{}, nil
-	}
-	var over *source.Obj
-	if g.Values != "" {
-		over = values.MiseOverridesFile(g.Values)
-	}
-	pkgs, err := values.Packages(raw, ctx, over, g.getenv)
-	if err != nil {
-		return nil, fmt.Errorf("[mise.bootstrap.packages] %s", err)
-	}
-	return pkgs, nil
 }
 
 // OwnConfig is `_se_mise_own_config`, only on the macos side: it generates
@@ -413,12 +400,13 @@ func (g *Generator) OwnConfig(confd string, tools []string) ([]string, error) {
 	if err != nil {
 		return nil, usage("cannot read %s", g.ValuesShown)
 	}
-	if m, isMap := v.(map[string]any); !isMap || !hasKey(m, "mise") {
+	m, isMap := v.(map[string]any)
+	if !isMap || (!hasKey(m, "mise") && miseEntries(m["install"]) == nil) {
 		return nil, nil
 	}
 	own := g.ownFolder()
 	if own == "" {
-		return nil, usage("%s has [mise] tables, but no tool of %s declares [runner] own_folder - declare it, or remove the [mise] tables", g.ValuesShown, g.Shown)
+		return nil, usage("%s has [mise] tables or [install] entries with via = \"%s\", but no tool of %s declares [runner] own_folder - declare it, or remove them", g.ValuesShown, source.MiseVia, g.Shown)
 	}
 	if err := g.workDir(); err != nil {
 		return nil, err
@@ -515,7 +503,7 @@ func (g *Generator) read(file, shown, name string, build func(all map[string]any
 	}
 	a, errA := jsonPaths(rawJSON)
 	b, errB := jsonPaths(copyJSON)
-	if errA != nil || errB != nil || !equalPaths(packageShape(a), packageShape(b)) {
+	if errA != nil || errB != nil || !equalPaths(installShape(a), installShape(b)) {
 		return "", usage("%s: a rendered value changes the keys of the file", shown)
 	}
 	return copyPath, nil
@@ -612,24 +600,32 @@ func jsonPaths(text string) (map[string]bool, error) {
 	return set, nil
 }
 
-// packageShape gives the paths of <set> with each key of
-// [mise.bootstrap.packages] as one "*" key and a "#<n>" path for the number
-// of those keys. A rendered package key can thus differ from its template,
-// for example the cask of a channel, but a render cannot add or remove a
-// package.
-func packageShape(set map[string]bool) map[string]bool {
+// installShape gives the paths of <set> with each key of [install] and of
+// [install_env.<env>] as one "*" key and a "#<n>" path for the number of
+// those keys. A rendered key can thus differ from its template, for example
+// the cask of a channel, but a render cannot add or remove an entry.
+func installShape(set map[string]bool) map[string]bool {
 	out := map[string]bool{}
 	keys := map[string]bool{}
 	for k := range set {
 		var p []any
-		if err := json.Unmarshal([]byte(k), &p); err != nil || len(p) < 4 || p[0] != "mise" || p[1] != "bootstrap" || p[2] != "packages" {
+		at := -1
+		if err := json.Unmarshal([]byte(k), &p); err == nil {
+			switch {
+			case len(p) >= 2 && p[0] == "install":
+				at = 1
+			case len(p) >= 3 && p[0] == "install_env":
+				at = 2
+			}
+		}
+		if at < 0 {
 			out[k] = true
 			continue
 		}
-		if name, ok := p[3].(string); ok {
-			keys[name] = true
+		if name, ok := p[at].(string); ok {
+			keys[fmt.Sprint(p[:at]...)+"\x00"+name] = true
 		}
-		p[3] = "*"
+		p[at] = "*"
 		j, _ := json.Marshal(p)
 		out[string(j)] = true
 	}
@@ -667,7 +663,7 @@ func (g *Generator) generate(tool, src, values, env, in, note, shown string) (bo
 	if values != "" {
 		own = ""
 		if o, err := readTOMLFile(values); err == nil {
-			ctx["o"] = o
+			ctx["o"] = overridesView(o)
 		} else {
 			terr = err
 		}

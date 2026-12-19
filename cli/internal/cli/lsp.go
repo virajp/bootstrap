@@ -95,8 +95,8 @@ func lspExec(x *source.Index) []string {
 	return run
 }
 
-// foundFor tells if the requires_found of the mise tool <pin> of <m>, in
-// [mise.tools] or in [mise_env.<main>.tools], is met. A pin without
+// foundFor tells if the requires_found of the mise tool <pin> of <m>, an
+// entry with via = "mise" of [install] or of [install_env.<main>], is met. A pin without
 // requires_found, and "host", always are.
 func foundFor(m *source.Manifest, pin, main string, has func(string) bool) bool {
 	for _, mt := range m.Mise {

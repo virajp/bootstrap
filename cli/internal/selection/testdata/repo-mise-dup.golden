@@ -1,4 +1,4 @@
 rc=2
 --- stderr
-repo-sync: mise tool 'ta' is defined in repo/tools/b and in another tool - keep one
+repo-sync: [install."ta"] with via = "mise" is defined in repo/tools/a and in repo/tools/b - keep one
 --- stdout

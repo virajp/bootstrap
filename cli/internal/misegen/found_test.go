@@ -18,11 +18,13 @@ root_only = false
 env_names = [ "dev", "ci" ]
 main_env = "dev"
 
-[mise.tools.pa]
+[install.pa]
+via = "mise"
 requires_found = [ "one.json", "two.json" ]
 version = "latest"
 
-[mise.tools.pb]
+[install.pb]
+via = "mise"
 version = "latest"
 `})
 	r := &selection.Resolved{

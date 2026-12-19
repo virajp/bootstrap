@@ -112,6 +112,8 @@ args = [ "--fast" ]
 		{"default_branch main with a list", head + "default_branch = \"main\"\n[branches.main]\nmerge_never = []\n", ""},
 		{"default_branch main alone", "format = 3\nrepo_name = \"r\"\ncore_branches = [ \"main\" ]\ndefault_branch = \"main\"\n", ""},
 		{"main direct-commit, no develop", "format = 3\nrepo_name = \"r\"\ncore_branches = [ \"main\" ]\n[branches.main]\nlanding = \"direct-commit\"\n", ""},
+		{"migrations keep", head + "[migrations]\nkeep = [ \"mise:3\" ]\n", ""},
+		{"migrations keep not strings", head + "[migrations]\nkeep = [ 1 ]\n", "migrations.keep in repo.toml must be a list of strings"},
 	}
 	for _, c := range cases {
 		if got := messages(CheckRepo(read(t, c.text), "repo.toml")); got != c.want {
@@ -221,10 +223,14 @@ func TestCheckToolsShape(t *testing.T) {
 		{"valid", "format = 3\n[tools.a]\nk = 1\n[overrides.tools.a]\nk = 2\n[overrides.mise.x]\nv = 1\n", ""},
 		{"no format", "[tools.a]\n", "tools.toml has no format - it is a required key of tools.toml"},
 		{"bad format", "format = 2\n", "format = 2 in tools.toml is not valid - the format of a values file is 3"},
-		{"unknown key", "format = 3\nrepo_name = \"r\"\n", "repo_name is not a key of tools.toml - the top-level keys are format, [tools.<name>] and [overrides.*]"},
+		{"unknown key", "format = 3\nrepo_name = \"r\"\n", "repo_name is not a key of tools.toml - the top-level keys are format, [tools.<name>], [install.\"<key>\"], [install_env.<env>.\"<key>\"] and [overrides.*]"},
 		{"override not table", "format = 3\n[overrides.tools]\na = 1\n", "[overrides.tools.a] in tools.toml must be a table"},
 		{"old tools key (CheckTools names it)", "format = 3\n[tools.git.branch.main]\nmerge_model = \"pr\"\n", ""},
 		{"old override key", "format = 3\n[overrides.tools.mise]\nworktree_files = []\n", ""},
+		{"own install", "format = 3\n[install.fd]\nvia = \"mise\"\nversion = \"1\"\n[install_env.ci.\"npm:x\"]\nvia = \"mise\"\n", ""},
+		{"own install no via", "format = 3\n[install.fd]\nversion = \"1\"\n", "[install.\"fd\"] in tools.toml needs via, a string"},
+		{"own install requires_found", "format = 3\n[install.fd]\nvia = \"mise\"\nrequires_found = [ \"a\" ]\n", "[install.\"fd\"] in tools.toml: requires_found is only for an entry of a tool - remove it"},
+		{"own install string", "format = 3\n[install]\nfd = \"1\"\n", "[install.\"fd\"] in tools.toml must be a table with via, for example via = \"mise\""},
 	}
 	for _, c := range cases {
 		if got := messages(CheckToolsShape(read(t, c.text), "tools.toml")); got != c.want {

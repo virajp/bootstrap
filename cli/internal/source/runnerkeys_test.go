@@ -31,6 +31,7 @@ main_env = "base"
 exec = [ "r", "x", "--" ]
 tasks = [ "r", "tasks", "--json" ]
 own_folder = "yy-own"
+own_install_folder = "yy-install"
 `),
 		"b/tools.toml": envTool(`[ "base", "q-1" ]`, ""),
 	})
@@ -51,6 +52,9 @@ own_folder = "yy-own"
 	}
 	if f, ok := x.OwnFolder(); !ok || f != "yy-own" || x.RunnerOwner["own_folder"] != "a" {
 		t.Errorf("own folder = %q %v", f, ok)
+	}
+	if f, ok := x.OwnInstallFolder(); !ok || f != "yy-install" || x.RunnerOwner["own_install_folder"] != "a" {
+		t.Errorf("own install folder = %q %v", f, ok)
 	}
 	if _, ok := x.RunnerBootstrap(); ok {
 		t.Error("bootstrap is declared")
@@ -117,12 +121,13 @@ func TestRunnerKeysRepoBad(t *testing.T) {
 		{"tasks not a list", "[runner]\ntasks = \"r\"\n", []string{at + "[runner] tasks must be a non-empty list of strings that are not empty"}},
 		{"own_folder path", "[runner]\nown_folder = \"a/b\"\n", []string{at + "[runner] own_folder must be one folder name [a-z0-9][a-z0-9-]*"}},
 		{"own_folder upper", "[runner]\nown_folder = \"Zz\"\n", []string{at + "[runner] own_folder must be one folder name [a-z0-9][a-z0-9-]*"}},
+		{"own_install_folder path", "[runner]\nown_install_folder = \"a/b\"\n", []string{at + "[runner] own_install_folder must be one folder name [a-z0-9][a-z0-9-]*"}},
 		{"Mac keys", "[runner]\npath = \"~/x\"\ninstall_hint = \"h\"\nbootstrap = [ \"r\" ]\n", []string{
 			at + "[runner] bootstrap is for Mac tools only",
 			at + "[runner] install_hint is for Mac tools only",
 			at + "[runner] path is for Mac tools only",
 		}},
-		{"unknown key", "[runner]\nshell = \"x\"\n", []string{at + "[runner] shell is not a key of [runner] - the keys are exec, tasks and own_folder"}},
+		{"unknown key", "[runner]\nshell = \"x\"\n", []string{at + "[runner] shell is not a key of [runner] - the keys are exec, tasks, own_folder and own_install_folder"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -227,7 +232,7 @@ func TestRunnerKeysMacosBad(t *testing.T) {
 		{"install_hint empty", "[runner]\npath = \"~/r\"\ninstall_hint = \"\"\n", []string{at + "[runner] install_hint must be a string that is not empty"}},
 		{"bootstrap empty", "[runner]\nbootstrap = []\n", []string{at + "[runner] bootstrap must be a non-empty list of strings that are not empty"}},
 		{"own_folder bad", "[runner]\nown_folder = \"-x\"\n", []string{at + "[runner] own_folder must be one folder name [a-z0-9][a-z0-9-]*"}},
-		{"unknown top-level key", "runners = 1\n", []string{at + "runners is not a key of tools.toml - the keys are description, summary, category, selectable, stage, depends, parent, runtime, tasks_root, [defaults], [choices], [questions], [contributes], [files], [tasks], [mise], [runner], [hints] and [kinds]"}},
+		{"unknown top-level key", "runners = 1\n", []string{at + "runners is not a key of tools.toml - the keys are description, summary, category, selectable, stage, depends, parent, runtime, tasks_root, version, [defaults], [choices], [questions], [contributes], [files], [tasks], [install], [installers], [mise], [runner] and [hints]"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

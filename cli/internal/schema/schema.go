@@ -104,6 +104,8 @@ var Repo = []Key{
 	{Path: "release.*.*.workflow", Type: String, Sync: true},
 	{Path: "release.*.*.task", Type: String, Sync: true},
 	{Path: "release.*.*.args", Type: StringList, Sync: true, Default: []any{}},
+	{Path: "migrations", Type: Table},
+	{Path: "migrations.keep", Type: StringList},
 }
 
 // The types of a `[release.<project>.<kind>]` table, and the version source
@@ -523,7 +525,7 @@ func CheckReleases(raw *source.Obj, shown string) error {
 }
 
 // toolsKeys are the top-level keys of `tools.toml`.
-const toolsKeys = "format, [tools.<name>] and [overrides.*]"
+const toolsKeys = "format, [tools.<name>], [install.\"<key>\"], [install_env.<env>.\"<key>\"] and [overrides.*]"
 
 // CheckToolsShape examines the `tools.toml` <raw>, shown as <shown>,
 // without the catalog: its top-level keys, the key format and the
@@ -540,6 +542,21 @@ func CheckToolsShape(raw *source.Obj, shown string) error {
 				probs = append(probs, usage("format = %s in %s is not valid - the format of a values file is %d", strings.TrimSpace(source.JSON(v)), shown, Format))
 			}
 		case "tools":
+		case "install":
+			for _, text := range OwnInstallMessages(v, "", shown) {
+				probs = append(probs, usage("%s", text))
+			}
+		case "install_env":
+			e, ok := v.(*source.Obj)
+			if !ok {
+				probs = append(probs, usage("install_env in %s must be a table of [install_env.<env>] tables", shown))
+				break
+			}
+			for _, env := range e.Keys() {
+				for _, text := range OwnInstallMessages(e.Get(env), env, shown) {
+					probs = append(probs, usage("%s", text))
+				}
+			}
 		case "overrides":
 			o, ok := v.(*source.Obj)
 			if !ok {
@@ -621,4 +638,66 @@ func CheckTools(idx *source.Index, raw *source.Obj, shown string) error {
 		}
 	}
 	return source.Problems(probs)
+}
+
+// OwnInstallMessages gives a message for each problem of the own [install]
+// table <v> of the values file <shown> (<env> empty), or of its
+// [install_env.<env>] table: a table of [install."<key>"] tables, each with
+// via, a string.
+func OwnInstallMessages(v any, env, shown string) []string {
+	where := "[install]"
+	if env != "" {
+		where = "[install_env." + env + "]"
+	}
+	t, ok := v.(*source.Obj)
+	if !ok {
+		return []string{fmt.Sprintf("%s in %s must be a table of %s.\"<key>\" tables", where, shown, strings.TrimSuffix(where, "]"))}
+	}
+	var out []string
+	for _, k := range t.Keys() {
+		name := fmt.Sprintf("[install.%s]", source.JSON(k))
+		if env != "" {
+			name = fmt.Sprintf("[install_env.%s.%s]", env, source.JSON(k))
+		}
+		e, ok := t.Get(k).(*source.Obj)
+		if !ok {
+			out = append(out, fmt.Sprintf("%s in %s must be a table with via, for example via = \"%s\"", name, shown, source.MiseVia))
+			continue
+		}
+		if via, ok := e.Get(source.ViaKey).(string); !ok || via == "" {
+			out = append(out, fmt.Sprintf("%s in %s needs via, a string", name, shown))
+		}
+		if e.Has(source.RequiresFoundKey) {
+			out = append(out, fmt.Sprintf("%s in %s: requires_found is only for an entry of a tool - remove it", name, shown))
+		}
+	}
+	return out
+}
+
+// MigrationsMessages gives a message for each problem of the [migrations]
+// table <v> of the values file <shown> (D48): its one key keep is a list of
+// strings, the item ids that the user answered.
+func MigrationsMessages(v any, shown string) []string {
+	t, ok := v.(*source.Obj)
+	if !ok {
+		return []string{fmt.Sprintf("migrations in %s must be a table", shown)}
+	}
+	var out []string
+	for _, k := range t.Keys() {
+		if k != "keep" {
+			out = append(out, fmt.Sprintf("[migrations] %s in %s is not a key - the one key is keep, a list of item ids", k, shown))
+			continue
+		}
+		l, ok := t.Get(k).([]any)
+		good := ok
+		for _, e := range l {
+			if _, isStr := e.(string); !isStr {
+				good = false
+			}
+		}
+		if !good {
+			out = append(out, fmt.Sprintf("[migrations] keep in %s must be a list of strings", shown))
+		}
+	}
+	return out
 }

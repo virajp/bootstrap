@@ -8,7 +8,7 @@ import (
 )
 
 // BasePack is the pack that every repo and every Mac gets.
-const BasePack = "base"
+const BasePack = source.BasePack
 
 // Resolved is the selection of one side, packs expanded and dependencies
 // included.

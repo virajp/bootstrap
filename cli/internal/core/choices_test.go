@@ -28,9 +28,11 @@ channel = ""
 [choices]
 channel = [ "", "beta", "nightly" ]
 
-[mise.bootstrap.packages]
-"brew-cask:app<% with .config.channel %>@<% . %><% end %>" = "latest"
-"brew:tool" = "latest"
+[install."app<% with .config.channel %>@<% . %><% end %>"]
+via = "cask"
+
+[install.tool]
+via = "formula"
 `
 
 // A template key is rendered with the defaults, then once for each other
@@ -38,10 +40,10 @@ channel = [ "", "beta", "nightly" ]
 func TestToolKeys(t *testing.T) {
 	got := toolKeys(readRaw(t, channelTool), "/home")
 	want := []choiceKey{
-		{Package: Package{kindPackage, "brew-cask:app"}, def: true},
-		{Package: Package{kindPackage, "brew-cask:app@beta"}, choice: Choice{"channel", "beta"}},
-		{Package: Package{kindPackage, "brew-cask:app@nightly"}, choice: Choice{"channel", "nightly"}},
-		{Package: Package{kindPackage, "brew:tool"}, def: true},
+		{Package: Package{"cask", "app"}, def: true},
+		{Package: Package{"cask", "app@beta"}, choice: Choice{"channel", "beta"}},
+		{Package: Package{"cask", "app@nightly"}, choice: Choice{"channel", "nightly"}},
+		{Package: Package{"formula", "tool"}, def: true},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("toolKeys = %+v, want %+v", got, want)
@@ -57,14 +59,14 @@ channel = ""
 [choices]
 channel = [ "", "beta", "nightly" ]
 
-[mise.bootstrap.packages]
-"brew-cask:app<% with .config.channel %>@<% . %><% end %>" = "latest"
+[install."app<% with .config.channel %>@<% . %><% end %>"]
+via = "cask"
 `)
 	keys := toolKeys(raw, "/home")
 	have := func(names ...string) map[Package]bool {
 		m := map[Package]bool{}
 		for _, n := range names {
-			m[Package{kindPackage, n}] = true
+			m[Package{"cask", n}] = true
 		}
 		return m
 	}
@@ -74,10 +76,10 @@ channel = [ "", "beta", "nightly" ]
 		want Choice
 		ok   bool
 	}{
-		{"default only", have("brew-cask:app"), Choice{}, false},
-		{"default and beta", have("brew-cask:app", "brew-cask:app@beta"), Choice{}, false},
-		{"beta", have("brew-cask:app@beta"), Choice{"channel", "beta"}, true},
-		{"nightly and beta", have("brew-cask:app@nightly", "brew-cask:app@beta"), Choice{"channel", "beta"}, true},
+		{"default only", have("app"), Choice{}, false},
+		{"default and beta", have("app", "app@beta"), Choice{}, false},
+		{"beta", have("app@beta"), Choice{"channel", "beta"}, true},
+		{"nightly and beta", have("app@nightly", "app@beta"), Choice{"channel", "beta"}, true},
 		{"none", have(), Choice{}, false},
 	}
 	for _, c := range cases {

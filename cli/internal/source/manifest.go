@@ -8,8 +8,6 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/BurntSushi/toml"
-
 	"github.com/virajp/bootstrap/cli/internal/fail"
 )
 
@@ -73,14 +71,14 @@ type LSPServer struct {
 	Source string
 }
 
-// MiseTool is one `[mise.tools.<name>]` entry (repo side).
+// MiseTool is one [install."<key>"] entry with via = "mise".
 type MiseTool struct {
 	Name          string
 	Envs          []string // nil when the entry has no envs.
 	RequiresFound []string
 }
 
-// MiseEnvTool is one `[mise_env.<env>.tools.<name>]` entry (repo side) with
+// MiseEnvTool is one [install_env.<env>."<key>"] entry (repo side) with
 // requires_found.
 type MiseEnvTool struct {
 	Env, Name     string
@@ -118,13 +116,24 @@ type Manifest struct {
 	RootOnly bool   // Repo side: `root_only = true`.
 	Parent   string // The parent tool, or empty.
 	Files    []FileEntry
-	Mise     []MiseTool // Repo side.
-	// MiseEnv holds the [mise_env.<env>.tools] entries with requires_found
-	// (repo side), sorted by env, then by name.
+	// Install holds the valid [install."<key>"] entries, in the order of the
+	// file.
+	Install []InstallEntry
+	// InstallEnv holds the valid [install_env.<env>."<key>"] entries (repo
+	// side), sorted by env, then by key.
+	InstallEnv []InstallEntry
+	// Mise holds the [install] entries with via = "mise", in the order of
+	// the file.
+	Mise []MiseTool
+	// MiseEnv holds the [install_env.<env>] entries with requires_found
+	// (repo side), sorted by env, then by key.
 	MiseEnv []MiseEnvTool
-	// MiseOrder holds the names of the [mise.tools] entries in the order of
-	// the file. A mise tool depends on the mise tools above it.
+	// MiseOrder holds the keys of the [install] entries with via = "mise" in
+	// the order of the file. A mise tool depends on the mise tools above it.
 	MiseOrder []string
+	// Version is the top-level key version (D30); 1 when unset or not
+	// valid.
+	Version int64
 	// Ports holds the task ports of `ports` (repo side), in the order of the
 	// file; nil when unset or not valid.
 	Ports []string
@@ -150,9 +159,9 @@ type Manifest struct {
 	MainEnv string
 	// Runner holds the keys of [runner].
 	Runner Runner
-	// Kinds holds the [kinds."<prefix>"] entries (Mac side), in the order
-	// of the file; nil when unset. Only a valid entry is kept.
-	Kinds []PackageKind
+	// Installers holds the [installers.<via>] tables (Mac side), in the
+	// order of the file; nil when unset. Only a valid table is kept.
+	Installers []Installer
 
 	// keyBad holds the texts of the problems of the task keys.
 	keyBad []string
@@ -174,6 +183,9 @@ type Runner struct {
 	Path        string   // The path of the runner, ~/<path> (Mac side).
 	InstallHint string   // The install command of the runner (Mac side).
 	OwnFolder   string   // The config folder that loads last.
+	// OwnInstallFolder is the generated config folder of the own [install]
+	// entries of the values file (repo side, D3).
+	OwnInstallFolder string
 	// Declared holds each key of the table whose value the manifest kept.
 	Declared map[string]bool
 }
@@ -274,10 +286,11 @@ func (s Source) LoadManifest(tool string) (*Manifest, error) {
 	}
 	m.keyBad = m.taskKeys(s.Side)
 	m.keyBad = append(m.keyBad, m.runnerKeys(s.Side)...)
-	m.keyBad = append(m.keyBad, m.kindKeys(s.Side, kindsOrder(s.ToolDir(tool)+"/tools.toml"))...)
+	file := s.ToolDir(tool) + "/tools.toml"
+	m.keyBad = append(m.keyBad, m.installKeys(s.Side, installOrder(file), installerOrder(file))...)
+	m.keyBad = append(m.keyBad, m.versionKey()...)
 	m.Files, m.probs = s.entries(s.ManifestShown(tool), s.ToolDir(tool), raw)
-	m.MiseOrder = miseOrder(s.ToolDir(tool) + "/tools.toml")
-	m.probs = append(m.probs, miseDependsKeys(s.ManifestShown(tool), raw)...)
+	m.probs = append(m.probs, s.migrationsRule(s.ManifestShown(tool), s.ToolDir(tool), m.Version)...)
 	return m, nil
 }
 
@@ -331,87 +344,8 @@ func (m *Manifest) repoLines() error {
 	if t.Has("seed_requires") {
 		add("old", "seed_requires", "", "")
 	}
-	if mise, has := t.Get("mise").(*Obj); has {
-		if tools, has := mise.Get("tools").(*Obj); has {
-			for _, k := range tools.Keys() {
-				v := tools.Get(k)
-				mt := MiseTool{Name: k}
-				ve, isMap := v.(*Obj)
-				if isMap {
-					if v, has := ve.Lookup("envs"); has {
-						l, isList := asList(v)
-						if !isList {
-							return fmt.Errorf("envs")
-						}
-						mt.Envs = strList(l)
-						if mt.Envs == nil {
-							mt.Envs = []string{}
-						}
-					}
-				}
-				envs := "-"
-				if mt.Envs != nil {
-					envs = strings.Join(mt.Envs, ",")
-				}
-				m.lines = append(m.lines, mline{field: "mise", a: k, b: envs})
-				if isMap {
-					if v, has := ve.Lookup("requires_found"); has {
-						items, good := checkedList(v)
-						if good {
-							for _, it := range items {
-								add("mise_found", k, it, "")
-							}
-							mt.RequiresFound = items
-						} else {
-							add("bad", fmt.Sprintf("requires_found of mise tool %s must be a non-empty list of file names", k), "", "")
-						}
-					}
-					if v, has := ve.Lookup("requires"); has {
-						add("old", "requires", k, str(v))
-					}
-					if ve.Has("files") {
-						add("old", "files", k, "")
-					}
-				}
-				m.Mise = append(m.Mise, mt)
-			}
-		}
-	} else if t.Has("mise") {
+	if _, has := t.Get("mise").(*Obj); !has && t.Has("mise") {
 		return fmt.Errorf("mise")
-	}
-	if me, has := t.Get("mise_env").(*Obj); has {
-		for _, en := range me.Keys() {
-			b, isMap := me.Get(en).(*Obj)
-			if !isMap {
-				continue
-			}
-			tools, isMap := b.Get("tools").(*Obj)
-			if !isMap {
-				continue
-			}
-			for _, k := range tools.Keys() {
-				v, isMap := tools.Get(k).(*Obj)
-				if !isMap {
-					continue
-				}
-				if rf, has := v.Lookup("requires_found"); has {
-					items, good := checkedList(rf)
-					if good {
-						for _, it := range items {
-							add("mise_found", k, it, "")
-						}
-						m.MiseEnv = append(m.MiseEnv, MiseEnvTool{Env: en, Name: k, RequiresFound: items})
-					} else {
-						add("bad", fmt.Sprintf("requires_found of mise tool %s in [mise_env.%s.tools] must be a non-empty list of file names", k, en), "", "")
-					}
-				}
-				for _, key := range []string{"requires", "files"} {
-					if v.Has(key) {
-						add("mise_env_key", key, k, en)
-					}
-				}
-			}
-		}
 	}
 	return nil
 }
@@ -538,26 +472,6 @@ func plainJSON(v any) any {
 	return v
 }
 
-// PinsMise tells if the tool pins the mise tool <name>, in [mise.tools] or in
-// [mise_env.<env>.tools] (repo side).
-func (m *Manifest) PinsMise(name string) bool {
-	for _, mt := range m.Mise {
-		if mt.Name == name {
-			return true
-		}
-	}
-	if me, ok := m.Raw.Get("mise_env").(*Obj); ok {
-		for _, env := range me.Keys() {
-			if b, ok := me.Get(env).(*Obj); ok {
-				if tools, ok := b.Get("tools").(*Obj); ok && tools.Has(name) {
-					return true
-				}
-			}
-		}
-	}
-	return false
-}
-
 // checkedList tells if <v> is a non-empty list of strings, and gives the items.
 func checkedList(v any) ([]string, bool) {
 	l, ok := asList(v)
@@ -575,56 +489,9 @@ func checkedList(v any) ([]string, bool) {
 	return out, true
 }
 
-// miseOrder gives the names of the [mise.tools] entries of the TOML file
-// <path>, in the order of the file.
-func miseOrder(path string) []string {
-	var m map[string]any
-	md, err := toml.DecodeFile(path, &m)
-	if err != nil {
-		return nil
-	}
-	var out []string
-	seen := map[string]bool{}
-	for _, k := range md.Keys() {
-		if len(k) >= 3 && k[0] == "mise" && k[1] == "tools" && !seen[k[2]] {
-			seen[k[2]] = true
-			out = append(out, k[2])
-		}
-	}
-	return out
-}
-
-// miseDependsKeys gives a message for each `depends` of a mise tool: the
-// engine computes it from the depends and the parent of the tool.
-func miseDependsKeys(shown string, raw *Obj) []*fail.Error {
-	var out []*fail.Error
-	check := func(where string, tools any) {
-		t, ok := tools.(*Obj)
-		if !ok {
-			return
-		}
-		for _, k := range t.Keys() {
-			if e, ok := t.Get(k).(*Obj); ok && e.Has("depends") {
-				out = append(out, fail.New(fail.Usage, "%s: depends of mise tool %s in [%s] - the sync computes it from depends and parent of the tool; remove it", shown, k, where))
-			}
-		}
-	}
-	if mise, ok := raw.Get("mise").(*Obj); ok {
-		check("mise.tools", mise.Get("tools"))
-	}
-	if me, ok := raw.Get("mise_env").(*Obj); ok {
-		for _, env := range me.Keys() {
-			if b, ok := me.Get(env).(*Obj); ok {
-				check("mise_env."+env+".tools", b.Get("tools"))
-			}
-		}
-	}
-	return out
-}
-
 // RunnerKeys are the keys of [runner] on each side.
 var RunnerKeys = map[Side][]string{
-	Repo:  {"exec", "tasks", "own_folder"},
+	Repo:  {"exec", "tasks", "own_folder", "own_install_folder"},
 	Macos: {"exec", "path", "install_hint", "bootstrap", "own_folder"},
 }
 
@@ -748,6 +615,13 @@ func (m *Manifest) runnerKeys(side Side) []string {
 				continue
 			}
 			m.Runner.OwnFolder = s
+		case "own_install_folder":
+			s, isStr := val.(string)
+			if !isStr || !ownFolderRe.MatchString(s) {
+				add("[runner] own_install_folder must be one folder name [a-z0-9][a-z0-9-]*")
+				continue
+			}
+			m.Runner.OwnInstallFolder = s
 		}
 		m.Runner.Declared[k] = true
 	}
@@ -770,104 +644,4 @@ func runnerPathOK(s string) bool {
 		return false
 	}
 	return rest != "." && rest != ".." && !strings.HasPrefix(rest, "../") && !strings.HasPrefix(rest, "/")
-}
-
-// MiseToolsKind is the reserved name of a [kinds] entry that matches each
-// key of [mise.tools], not a prefix of a key of [mise.bootstrap.packages].
-const MiseToolsKind = "[mise.tools]"
-
-// PackageKind is one [kinds."<prefix>"] entry of a Mac tool: the kind of each
-// package key that starts with Prefix, or of each key of [mise.tools] when
-// Prefix is MiseToolsKind.
-type PackageKind struct {
-	Prefix string
-	Label  string // `kind`: the text of the kind.
-	Rank   int64  // `rank`: the higher rank wins when a tool has two kinds.
-	Note   string // `note`: the line for a removed tool; empty for none.
-	Tool   string // The tool that declares it.
-}
-
-// kindsOrder gives the names of the [kinds] entries of the TOML file
-// <path>, in the order of the file.
-func kindsOrder(path string) []string {
-	var m map[string]any
-	md, err := toml.DecodeFile(path, &m)
-	if err != nil {
-		return nil
-	}
-	var out []string
-	seen := map[string]bool{}
-	for _, k := range md.Keys() {
-		if len(k) >= 2 && k[0] == "kinds" && !seen[k[1]] {
-			seen[k[1]] = true
-			out = append(out, k[1])
-		}
-	}
-	return out
-}
-
-// kindKeys reads the [kinds] table of the manifest into Kinds (Mac side),
-// in the order <order> of the file, and gives the text of each problem. The
-// repo side refuses the table.
-func (m *Manifest) kindKeys(side Side, order []string) []string {
-	v, has := m.Raw.Lookup("kinds")
-	if !has {
-		return nil
-	}
-	if side == Repo {
-		return []string{"kinds is for Mac tools only"}
-	}
-	ks, ok := v.(*Obj)
-	if !ok {
-		return []string{"[kinds] must be a table of [kinds.\"<prefix>\"] tables"}
-	}
-	var bad []string
-	add := func(format string, args ...any) { bad = append(bad, fmt.Sprintf(format, args...)) }
-	names := append([]string(nil), order...)
-	for _, p := range ks.Keys() {
-		if !oneOf(p, names) {
-			names = append(names, p)
-		}
-	}
-	for _, p := range names {
-		if !ks.Has(p) {
-			continue
-		}
-		e, ok := ks.Get(p).(*Obj)
-		if !ok {
-			add("[kinds.\"%s\"] must be a table", p)
-			continue
-		}
-		k, good := PackageKind{Prefix: p, Tool: m.Tool}, true
-		for _, key := range e.Keys() {
-			if !oneOf(key, []string{"kind", "rank", "note"}) {
-				add("[kinds.\"%s\"] %s is not a key of a kind - the keys are kind, rank and note", p, key)
-				good = false
-			}
-		}
-		if s, ok := e.Get("kind").(string); ok && s != "" {
-			k.Label = s
-		} else {
-			add("[kinds.\"%s\"] kind must be a string that is not empty", p)
-			good = false
-		}
-		if r, ok := e.Get("rank").(int64); ok {
-			k.Rank = r
-		} else {
-			add("[kinds.\"%s\"] rank must be an integer", p)
-			good = false
-		}
-		if n, has := e.Lookup("note"); has {
-			if s, ok := n.(string); ok {
-				k.Note = s
-			} else {
-				add("[kinds.\"%s\"] note must be a string", p)
-				good = false
-			}
-		}
-		if good {
-			m.Kinds = append(m.Kinds, k)
-		}
-	}
-	return bad
 }

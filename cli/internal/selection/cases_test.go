@@ -187,8 +187,8 @@ var repoCases = []repoCase{
 	{name: "depends-unknown", over: tree{"repo/tools/a/tools.toml": "default_envs = [ \"dev\" ]\ndepends = [ \"zzz\" ]\n"}, values: repoValues},
 	{name: "depends-not-list", over: tree{"repo/tools/a/tools.toml": "default_envs = [ \"dev\" ]\ndepends = \"b\"\n"}, values: repoValues},
 	{name: "mise-dup", over: tree{
-		"repo/tools/a/tools.toml": rt("[mise.tools.ta]\nversion = \"1\"\n"),
-		"repo/tools/b/tools.toml": rt("[mise.tools.ta]\nversion = \"2\"\n"),
+		"repo/tools/a/tools.toml": rt("[install.ta]\nvia = \"mise\"\nversion = \"1\"\n"),
+		"repo/tools/b/tools.toml": rt("[install.ta]\nvia = \"mise\"\nversion = \"2\"\n"),
 	}, values: repoValues},
 	{name: "missing-key", over: tree{"repo/tools/d/tools.toml": "RAW:default_envs = [ \"dev\" ]\ndepends = []\n" + catalogHead}, values: repoValues},
 	{name: "no-dev", over: tree{"repo/tools/d/tools.toml": "default_envs = [ \"ci\" ]\n"}, values: repoValues},
@@ -199,7 +199,7 @@ var repoCases = []repoCase{
 	{name: "root-only-sub", sub: true, over: tree{"repo/tools/c/tools.toml": "default_envs = [ \"dev\" ]\nroot_only = true\n", "repo/packs.toml": "[pack.base]\na = { required = true }\nc = { required = true }\n"}, values: repoValues},
 	{name: "root-only-sub-tools", sub: true, over: tree{"repo/tools/c/tools.toml": "default_envs = [ \"dev\" ]\nroot_only = true\n"}, values: repoValues + "[tools.c]\n"},
 	{name: "root-only-dep-sub", sub: true, over: tree{"repo/tools/c/tools.toml": "default_envs = [ \"dev\" ]\nroot_only = true\n", "repo/tools/a/tools.toml": "default_envs = [ \"dev\" ]\ndepends = [ \"c\" ]\n"}, values: repoValues},
-	{name: "old-keys", over: tree{"repo/tools/a/tools.toml": rt("seed = [ \"x\" ]\n[seed_requires]\nx = 1\n[mise.tools.ta]\nrequires = \"f\"\nfiles = [ \"g\" ]\nrequires_found = [ \"a/b\" ]\n[mise.tools.tb]\nrequires = \"h\"\nrequires_found = []\n[mise_env.ci.tools.ta]\nrequires = \"x\"\n")}, values: repoValues},
+	{name: "old-keys", over: tree{"repo/tools/a/tools.toml": rt("seed = [ \"x\" ]\n[seed_requires]\nx = 1\n[install.ta]\nvia = \"mise\"\nrequires = \"f\"\nfiles = [ \"g\" ]\nrequires_found = [ \"a/b\" ]\n[install.tb]\nvia = \"mise\"\nrequires = \"h\"\nrequires_found = []\n[install_env.ci.ta]\nvia = \"mise\"\nrequires = \"x\"\n")}, values: repoValues},
 	{name: "merge-contribute", over: tree{
 		"repo/tools/a/tools.toml": rt("[defaults]\nlist = [ 1, 2 ]\nflag = false\n[defaults.t]\nk = 1\n\n[contributes.d]\nlist = [ 2, 3 ]\n[contributes.d.t]\nj = 2\n"),
 		"repo/tools/b/tools.toml": rt("[contributes.d]\nlist = [ 4 ]\nname = \"x\"\n"),

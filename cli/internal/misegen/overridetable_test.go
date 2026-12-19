@@ -9,21 +9,27 @@ import (
 	"github.com/virajp/bootstrap/cli/internal/source"
 )
 
-// tableTool is a macos tool with a string package, a string tool, a table
-// tool and a string setting.
+// tableTool is a macos tool with an entry of another via, two mise tools
+// and a string setting.
 const tableTool = `summary = "T"
 category = "core"
 
-[mise.bootstrap.packages]
-"brew-cask:x" = "latest"
+[installers.p]
+kind = "app"
+rank = 1
+
+[install.x]
+via = "p"
 
 [mise.settings]
 k = "v"
 
-[mise.tools]
-st = "1"
+[install.st]
+via = "mise"
+version = "1"
 
-[mise.tools.tt]
+[install.tt]
+via = "mise"
 version = "2"
 `
 
@@ -59,60 +65,41 @@ func overrideTable(t *testing.T, tool, values string, all *source.Obj) ([]string
 	return nil, s
 }
 
-// TestOverrideTable: an [overrides.mise.<path>] leaf below a string package
-// or a string tool of [mise] changes the string to a table with version and
-// the leaf (D5). Each other path keeps the rule of today.
+// TestOverrideTable: an [overrides.install."<key>"] string is the version,
+// and a table merges into the entry (D4). An override of an entry of another
+// via is valid and never reaches the mise file. Each [overrides.mise] path
+// keeps the rule of today.
 func TestOverrideTable(t *testing.T) {
 	const note = "  # override: macos.toml"
 	for _, c := range []struct {
-		name, tool, values, want string
+		name, values, want string
 	}{
-		{
-			name:   "string package",
-			tool:   tableTool,
-			values: "[overrides.mise.bootstrap.packages.\"brew-cask:x\"]\nappdir = \"/Applications\"\n",
-			want:   "[bootstrap]\n[bootstrap.packages]\n[bootstrap.packages.\"brew-cask:x\"]\nappdir = \"/Applications\"" + note + "\nversion = \"latest\"\n",
-		},
-		{
-			name:   "string tool",
-			tool:   tableTool,
-			values: "[overrides.mise.tools.st]\nos = [ \"macos\" ]\n",
-			want:   "[tools.st]\nos = [ \"macos\" ]" + note + "\nversion = \"1\"\n",
-		},
-		{
-			name:   "version leaf",
-			tool:   tableTool,
-			values: "[overrides.mise.tools.st]\nversion = \"3\"\n",
-			want:   "[tools.st]\nversion = \"3\"" + note + "\n",
-		},
-		{
-			name:   "two leaves of one string",
-			tool:   tableTool,
-			values: "[overrides.mise.bootstrap.packages.\"brew-cask:x\"]\nadopt = true\nappdir = \"/Applications\"\n",
-			want:   "[bootstrap]\n[bootstrap.packages]\n[bootstrap.packages.\"brew-cask:x\"]\nadopt = true" + note + "\nappdir = \"/Applications\"" + note + "\nversion = \"latest\"\n",
-		},
+		{"table leaf", "[overrides.install.st]\nos = [ \"macos\" ]\n", "[tools.st]\nos = [ \"macos\" ]" + note + "\nversion = \"1\"\n"},
+		{"version leaf", "[overrides.install.st]\nversion = \"3\"\n", "[tools.st]\nversion = \"3\"" + note + "\n"},
+		{"string version", "[overrides.install]\nst = \"3\"\n", "[tools.st]\nversion = \"3\"" + note + "\n"},
+		{"another via", "[overrides.install.x]\nappdir = \"/Applications\"\n", "[tools.st]\nversion = \"1\"\n"},
 	} {
-		msgs, body := overrideTable(t, c.tool, c.values, nil)
+		msgs, body := overrideTable(t, tableTool, c.values, nil)
 		if msgs != nil {
 			t.Errorf("%s: messages %v", c.name, msgs)
 			continue
 		}
-		if !strings.Contains(body, c.want) {
+		if !strings.Contains(body, c.want) || strings.Contains(body, "appdir") {
 			t.Errorf("%s: the mise.toml\n%s\nhas no\n%s", c.name, body, c.want)
 		}
 	}
 
-	none := func(path, arg string) string {
-		return "overrides.mise." + path + " in macos.toml: no selected tool has mise." + arg + " - the path after overrides. is the path in macos/tools/<tool>/tools.toml"
-	}
 	for _, c := range []struct {
 		name, values, want string
 	}{
-		{"a path that the tool does not have", "[overrides.mise.tools.zz]\nappdir = \"/Applications\"\n", none("tools.zz.appdir", "tools.zz.appdir")},
-		{"a package that the tool does not have", "[overrides.mise.bootstrap.packages.\"brew-cask:y\"]\nappdir = \"/Applications\"\n", none("bootstrap.packages.brew-cask:y.appdir", "bootstrap.packages.brew-cask:y.appdir")},
-		{"a new leaf of a table tool", "[overrides.mise.tools.tt]\nappdir = \"/Applications\"\n", none("tools.tt.appdir", "tools.tt.appdir")},
-		{"a leaf below a string setting", "[overrides.mise.settings.k]\nleaf = 1\n", none("settings.k.leaf", "settings.k.leaf")},
-		{"a leaf two levels below a string tool", "[overrides.mise.tools.st.a]\nb = 1\n", none("tools.st.a.b", "tools.st.a.b")},
+		{"an entry that the tool does not have", "[overrides.install.zz]\nversion = \"1\"\n",
+			`overrides.install."zz" in macos.toml: no selected tool has [install."zz"] - an override changes an entry of a selected tool; write an own entry [install."zz"] instead`},
+		{"a via", "[overrides.install.st]\nvia = \"p\"\n",
+			`overrides.install."st".via in macos.toml: the via of an install entry is fixed - an override cannot change it`},
+		{"the old path", "[overrides.mise.tools.st]\nversion = \"3\"\n",
+			`[overrides.mise.tools] in macos.toml is the old path - write [overrides.install."<key>"]`},
+		{"a leaf below a string setting", "[overrides.mise.settings.k]\nleaf = 1\n",
+			"overrides.mise.settings.k.leaf in macos.toml: no selected tool has mise.settings.k.leaf - the path after overrides. is the path in macos/tools/<tool>/tools.toml"},
 	} {
 		msgs, _ := overrideTable(t, tableTool, c.values, nil)
 		if len(msgs) != 1 || msgs[0] != c.want {
@@ -122,47 +109,52 @@ func TestOverrideTable(t *testing.T) {
 }
 
 // TestOverrideTableRendered: with the merged values, the check reads the
-// rendered tools.toml, so an override at the rendered key of a template
-// package key is found and applied (D16 d).
+// rendered tools.toml, so an override at the rendered key of a template key
+// is found and applied (D16 d).
 func TestOverrideTableRendered(t *testing.T) {
-	tool := "summary = \"T\"\ncategory = \"core\"\n\n[defaults]\nchannel = \"beta\"\n\n[mise.bootstrap.packages]\n" +
-		"\"brew-cask:app<% with .config.channel %>@<% . %><% end %>\" = \"latest\"\n"
+	tool := "summary = \"T\"\ncategory = \"core\"\n\n[defaults]\nchannel = \"beta\"\n\n" +
+		"[install.\"npm:app<% with .config.channel %>@<% . %><% end %>\"]\nvia = \"mise\"\nversion = \"latest\"\n"
 	cfg := source.NewObj()
 	cfg.Set("channel", "beta")
 	all := source.NewObj()
 	all.Set("m", cfg)
-	values := "[overrides.mise.bootstrap.packages.\"brew-cask:app@beta\"]\nappdir = \"/Applications\"\n"
+	values := "[overrides.install.\"npm:app@beta\"]\nos = [ \"macos\" ]\n"
 	msgs, body := overrideTable(t, tool, values, all)
 	if msgs != nil {
 		t.Fatalf("messages %v", msgs)
 	}
-	want := "[bootstrap.packages.\"brew-cask:app@beta\"]\nappdir = \"/Applications\"  # override: macos.toml\nversion = \"latest\"\n"
+	want := "[tools.\"npm:app@beta\"]\nos = [ \"macos\" ]  # override: macos.toml\nversion = \"latest\"\n"
 	if !strings.Contains(body, want) {
 		t.Errorf("the mise.toml\n%s\nhas no\n%s", body, want)
 	}
 	// Without the values, the check reads the raw file: the rendered key is
 	// not there.
 	msgs, _ = overrideTable(t, tool, values, nil)
-	if len(msgs) != 1 || !strings.Contains(msgs[0], "no selected tool has mise.bootstrap.packages.brew-cask:app@beta.appdir") {
+	if len(msgs) != 1 || !strings.Contains(msgs[0], `no selected tool has [install."npm:app@beta"]`) {
 		t.Errorf("raw check: %v", msgs)
 	}
 }
 
-// TestOverrideTableMiseEnv: the change is only for [mise]: a string only in
-// [mise_env.<env>] keeps the none message (D15 j).
+// TestOverrideTableMiseEnv: an override of [install_env.<env>] needs the
+// entry in that environment, and the old path names the new one.
 func TestOverrideTableMiseEnv(t *testing.T) {
-	idx := openClone(t, source.Repo, map[string]string{"a/tools.toml": declaredTool + "\n[mise_env.base.tools]\nst = \"1\"\n"})
+	idx := openClone(t, source.Repo, map[string]string{"a/tools.toml": declaredTool + "\n[install_env.base.st]\nvia = \"mise\"\nversion = \"1\"\n"})
 	vals := filepath.Join(t.TempDir(), "tools.toml")
 	g := &Generator{Side: source.Repo, ToolsDir: idx.Source.ToolsDir(), Shown: "repo/tools", Values: vals, ValuesShown: "tools.toml", Index: idx, Tools: []string{"a"}}
 	defer func() { _ = g.Close() }()
-	for _, values := range []string{
-		"[overrides.mise.tools.st]\nos = [ \"macos\" ]\n",
-		"[overrides.mise_env.base.tools.st]\nos = [ \"macos\" ]\n",
+	for values, want := range map[string]string{
+		"[overrides.install.st]\nos = [ \"macos\" ]\n":             `no selected tool has [install."st"]`,
+		"[overrides.install_env.ship.st]\nos = [ \"macos\" ]\n":    `no selected tool has [install_env.ship."st"]`,
+		"[overrides.mise_env.base.tools.st]\nos = [ \"macos\" ]\n": `[overrides.mise_env.base.tools] in tools.toml is the old path - write [overrides.install_env.base."<key>"]`,
 	} {
 		writeFile(t, vals, values)
-		m := source.Messages(g.Overrides([]string{"a"}, []string{"base"}, false))
-		if len(m) != 1 || !strings.Contains(m[0].Msg, ": no selected tool has ") {
+		m := source.Messages(g.Overrides([]string{"a"}, []string{"base", "ship"}, false))
+		if len(m) != 1 || !strings.Contains(m[0].Msg, want) {
 			t.Errorf("%q: messages %v", values, m)
 		}
+	}
+	writeFile(t, vals, "[overrides.install_env.base.st]\nos = [ \"macos\" ]\n")
+	if m := source.Messages(g.Overrides([]string{"a"}, []string{"base", "ship"}, false)); m != nil {
+		t.Errorf("install_env override: %v", m)
 	}
 }

@@ -1,4 +1,4 @@
 rc=2
 --- stderr
-repo-sync: packs is not a key of bootstrap/tools.toml - the top-level keys are format, [tools.<name>] and [overrides.*]
+repo-sync: packs is not a key of bootstrap/tools.toml - the top-level keys are format, [tools.<name>], [install."<key>"], [install_env.<env>."<key>"] and [overrides.*]
 --- stdout
