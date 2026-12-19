@@ -266,6 +266,9 @@ func prepare(t *testing.T, f fixture) *scratch {
 		harness.WriteFile(t, p, string(b))
 		s.env = harness.SetEnv(s.env, "BOOTSTRAP_SELECTION="+p)
 	}
+	if _, err := os.Stat(filepath.Join(f.dir, "git")); err == nil && f.side != "repo" {
+		t.Fatal("the case file git is for the repo side only")
+	}
 	if f.side == "repo" {
 		s.gitInit(t)
 		s.env = harness.SetEnv(s.env, "GIT_DIR="+filepath.Join(s.root, ".git"), "GIT_WORK_TREE="+s.root)
@@ -314,6 +317,49 @@ func (s *scratch) gitInit(t *testing.T) {
 	run("-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "before")
 	for _, b := range branches[1:] {
 		run("branch", b)
+	}
+	s.gitSetup(t, env)
+}
+
+// gitSetup runs the lines of the case file git (repo side), in order, after
+// the branches: see the package comment.
+func (s *scratch) gitSetup(t *testing.T, env []string) {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(s.f.dir, "git"))
+	if err != nil {
+		return
+	}
+	out := func(args ...string) string {
+		cmd := exec.Command("git", append([]string{"-C", s.root}, args...)...)
+		cmd.Env = env
+		o, err := cmd.Output()
+		if err != nil {
+			msg := ""
+			if ee, ok := err.(*exec.ExitError); ok {
+				msg = string(ee.Stderr)
+			}
+			t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, msg)
+		}
+		return strings.TrimSpace(string(o))
+	}
+	for n, line := range strings.Split(string(b), "\n") {
+		f := strings.Fields(line)
+		if len(f) == 0 || strings.HasPrefix(f[0], "#") {
+			continue
+		}
+		switch {
+		case f[0] == "commit" && len(f) == 2:
+			head := "refs/heads/" + f[1]
+			parent := out("rev-parse", "--verify", head)
+			c := out("commit-tree", parent+"^{tree}", "-p", parent, "-m", fmt.Sprintf("git line %d", n+1))
+			out("update-ref", head, c, parent)
+		case f[0] == "ref" && len(f) == 3 && strings.HasPrefix(f[1], "refs/"):
+			out("update-ref", f[1], out("rev-parse", "--verify", f[2]+"^{commit}"))
+		case f[0] == "config" && len(f) == 3:
+			out("config", f[1], f[2])
+		default:
+			t.Fatalf("git line %d: %q is not commit <branch>, ref <ref> <rev> or config <key> <value>", n+1, line)
+		}
 	}
 }
 

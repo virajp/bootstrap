@@ -43,6 +43,7 @@ values folder), BOOTSTRAP_MANIFEST (the manifest of the side) and, for a
 step that gets it, BOOTSTRAP_SELECTION.
 """
 
+import hashlib
 import json
 import os
 import posixpath
@@ -474,6 +475,30 @@ def delete(rel, item_id, question):
   else:
     os.unlink(full)
   return True
+
+
+def delete_known(rel, hashes, item_id, question):
+  """Deletes the file <rel> when the sha256 of its bytes is in <hashes>, a list of hex digests (D55).
+
+  It is for a known old copy with no header and no manifest row. Else (a
+  changed file, or a folder) it prints the item <item_id> with <question>,
+  as delete() does, and deletes nothing. A missing path is no change. It
+  gives True when it deleted.
+  """
+  if isinstance(hashes, str) or not all(isinstance(h, str) and h for h in hashes):
+    raise Refused(f"{hashes!r} is not a list of sha256 digests")
+  known = {h.lower() for h in hashes}
+  full = path(rel)
+  if not os.path.lexists(full):
+    return False
+  if not os.path.isdir(full):
+    with open(full, "rb") as f:
+      digest = hashlib.sha256(f.read()).hexdigest()
+    if digest in known:
+      os.unlink(full)
+      return True
+  item(item_id, rel, question)
+  return False
 
 
 def retire(rel):

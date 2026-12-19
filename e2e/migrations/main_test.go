@@ -26,6 +26,18 @@
 //   - branches: repo side, optional: the branches of the scratch repository,
 //     one for each line; the first is the checked-out branch. Without it, the
 //     one branch main.
+//   - git: repo side, optional: lines that set up the scratch repository
+//     after the branches, run in order. A blank line and a line that starts
+//     with # are skipped; each other line has exactly these fields:
+//     commit <branch> adds one empty commit on top of the local branch
+//     <branch> (checked out or not; the work tree does not change);
+//     ref <ref> <rev> points the full ref <ref> (refs/..., for example
+//     refs/remotes/origin/main) at the commit of <rev> (a branch, or for
+//     example main~1); config <key> <value> runs git config <key> <value>
+//     in the repository (a value with no space), for example
+//     branch.develop.remote origin and branch.develop.merge
+//     refs/heads/develop. For main ahead of develop: branches main
+//     develop, then commit main.
 //   - side: library cases only, optional: repo (the default) or macos.
 //   - error: optional: a text that the stderr of the first run holds.
 //   - home: Mac side, optional: the folder of the tree that is HOME and the

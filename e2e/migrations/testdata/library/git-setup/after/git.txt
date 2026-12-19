@@ -1,0 +1,7 @@
+head develop
+remotes origin/develop origin/main
+main ahead of develop 1
+develop ahead of main 0
+origin/main git line 2
+remote origin
+merge refs/heads/develop

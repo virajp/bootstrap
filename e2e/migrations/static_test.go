@@ -18,7 +18,8 @@ import (
 // for a step or a removal script, "library" for a _*.py file of a tool. Its
 // stdout is a JSON list of {"path", "errors", "ids", "finish"}: the refused
 // parts, the literal item ids that the file can print (the id argument of
-// item() and of delete() of _migrate), and whether it calls finish().
+// item(), delete() and delete_known() of _migrate), and whether it calls
+// finish().
 const checker = `import ast
 import json
 import os
@@ -186,6 +187,8 @@ class Check(ast.NodeVisitor):
       self.literal_id(node, node, 0, "id")
     if self.lib_call(f, "delete"):
       self.literal_id(node, node, 1, "item_id")
+    if self.lib_call(f, "delete_known"):
+      self.literal_id(node, node, 2, "item_id")
     if self.lib_call(f, "finish"):
       self.finish = True
     if isinstance(f, ast.Name):
@@ -498,42 +501,43 @@ func TestChecker(t *testing.T) {
 	dir := harness.Dir(t)
 	head := "import os\nimport sys\nimport _migrate\n"
 	bad := map[string]string{
-		"open-w":         `open("x", "w")`,
-		"open-mode-var":  `m = "w"` + "\n" + `open("x", m)`,
-		"open-kw":        `open("x", mode="a")`,
-		"path-open":      `import pathlib` + "\n" + `pathlib.Path("x").open("w")`,
-		"os-remove":      `os.remove("x")`,
-		"os-alias":       `import os as o` + "\n" + `o.unlink("x")`,
-		"from-os":        `from os import rename`,
-		"os-system":      `os.system("true")`,
-		"os-exec":        `os.execv("/bin/true", ["true"])`,
-		"os-spawn":       `os.spawnl(os.P_WAIT, "/bin/true", "true")`,
-		"os-chmod":       `os.chmod("x", 0o777)`,
-		"os-chdir":       `os.chdir("/")`,
-		"shutil":         `import shutil` + "\n" + `shutil.rmtree("x")`,
-		"write-text":     `import pathlib` + "\n" + `pathlib.Path("x").write_text("y")`,
-		"path-unlink":    `import pathlib` + "\n" + `pathlib.Path("x").unlink()`,
-		"path-replace":   `import pathlib` + "\n" + `pathlib.Path("x").replace("y")`,
-		"subprocess":     `import subprocess`,
-		"socket":         `import socket`,
-		"urllib":         `import urllib.request`,
-		"http":           `from http import client`,
-		"ftplib":         `import ftplib`,
-		"smtplib":        `import smtplib`,
-		"ssl":            `import ssl`,
-		"ctypes":         `import ctypes`,
-		"eval":           `eval("1")`,
-		"exec":           `exec("1")`,
-		"dunder-import":  `__import__("os")`,
-		"getattr":        `getattr(os, "remove")("x")`,
-		"environ":        `os.environ["BOOTSTRAP_SIDE"] = "macos"`,
-		"environ-update": `os.environ.update({})`,
-		"private":        `_migrate._write("x", b"")`,
-		"third-party":    `import tomlkit`,
-		"star":           `from os import *`,
-		"id-not-literal": `x = "a"` + "\n" + `_migrate.item(x, "f", "q")`,
-		"id-fstring":     `_migrate.item(f"a{1}", "f", "q")`,
-		"delete-id":      `x = "a"` + "\n" + `_migrate.delete("f", x, "q")`,
+		"open-w":          `open("x", "w")`,
+		"open-mode-var":   `m = "w"` + "\n" + `open("x", m)`,
+		"open-kw":         `open("x", mode="a")`,
+		"path-open":       `import pathlib` + "\n" + `pathlib.Path("x").open("w")`,
+		"os-remove":       `os.remove("x")`,
+		"os-alias":        `import os as o` + "\n" + `o.unlink("x")`,
+		"from-os":         `from os import rename`,
+		"os-system":       `os.system("true")`,
+		"os-exec":         `os.execv("/bin/true", ["true"])`,
+		"os-spawn":        `os.spawnl(os.P_WAIT, "/bin/true", "true")`,
+		"os-chmod":        `os.chmod("x", 0o777)`,
+		"os-chdir":        `os.chdir("/")`,
+		"shutil":          `import shutil` + "\n" + `shutil.rmtree("x")`,
+		"write-text":      `import pathlib` + "\n" + `pathlib.Path("x").write_text("y")`,
+		"path-unlink":     `import pathlib` + "\n" + `pathlib.Path("x").unlink()`,
+		"path-replace":    `import pathlib` + "\n" + `pathlib.Path("x").replace("y")`,
+		"subprocess":      `import subprocess`,
+		"socket":          `import socket`,
+		"urllib":          `import urllib.request`,
+		"http":            `from http import client`,
+		"ftplib":          `import ftplib`,
+		"smtplib":         `import smtplib`,
+		"ssl":             `import ssl`,
+		"ctypes":          `import ctypes`,
+		"eval":            `eval("1")`,
+		"exec":            `exec("1")`,
+		"dunder-import":   `__import__("os")`,
+		"getattr":         `getattr(os, "remove")("x")`,
+		"environ":         `os.environ["BOOTSTRAP_SIDE"] = "macos"`,
+		"environ-update":  `os.environ.update({})`,
+		"private":         `_migrate._write("x", b"")`,
+		"third-party":     `import tomlkit`,
+		"star":            `from os import *`,
+		"id-not-literal":  `x = "a"` + "\n" + `_migrate.item(x, "f", "q")`,
+		"id-fstring":      `_migrate.item(f"a{1}", "f", "q")`,
+		"delete-id":       `x = "a"` + "\n" + `_migrate.delete("f", x, "q")`,
+		"delete-known-id": `x = "a"` + "\n" + `_migrate.delete_known("f", ["00"], x, "q")`,
 	}
 	var files []file
 	for name, body := range bad {
@@ -553,6 +557,7 @@ s = "a.b".replace(".", "/")
 _migrate.write_text("a", "b")
 _migrate.item("M01-a", "f", "q")
 _migrate.delete("f", item_id="M02-b", question="q")
+_migrate.delete_known("f", ["00"], "M03-c", "q")
 _migrate.finish()
 `)
 	files = append(files, file{Path: good, Kind: "script"})
@@ -563,5 +568,5 @@ _migrate.finish()
 	}
 	r := res[good]
 	harness.Check(t, "S2 passes a good script", len(r.Errors) == 0, strings.Join(r.Errors, "\n"))
-	harness.Check(t, "S3 reads the literal ids", strings.Join(r.IDs, ",") == "M01-a,M02-b" && r.Finish, fmt.Sprintf("%v, finish %v", r.IDs, r.Finish))
+	harness.Check(t, "S3 reads the literal ids", strings.Join(r.IDs, ",") == "M01-a,M02-b,M03-c" && r.Finish, fmt.Sprintf("%v, finish %v", r.IDs, r.Finish))
 }

@@ -197,9 +197,9 @@
       "waits": "The library writes TOML through the hidden bootstrap toml command, and its tests run the protocol of U1 (exit 6, the item lines).",
       "status": "green",
       "started": "2026-12-19T10:58:09.502Z",
-      "ended": "2026-12-19T11:49:47.577Z",
+      "ended": "2026-12-19T19:08:33.990Z",
       "commit": "9a51c16",
-      "rounds": 2
+      "rounds": 3
     },
     {
       "id": "U5",
@@ -227,11 +227,11 @@
         "U4"
       ],
       "waits": "Each script imports the library _migrate.py of U4, and the coverage test of U4 must find its fixtures.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-19T12:00:01.348Z",
+      "ended": "2026-12-19T19:06:16.204Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U6",
@@ -253,11 +253,11 @@
         "U4"
       ],
       "waits": "It writes the [install] form of U2 and U3, and imports the library of U4.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-19T12:00:01.455Z",
+      "ended": "2026-12-19T19:10:35.645Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U7",
@@ -278,11 +278,11 @@
         "U4"
       ],
       "waits": "It adds the version key to the tools.toml files that U3 rewrites, and imports the library of U4.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-19T12:00:01.570Z",
+      "ended": "2026-12-19T19:10:03.696Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 3
     },
     {
       "id": "U8",
@@ -428,8 +428,8 @@
     },
     {
       "id": "W3",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-19T12:00:01.311Z",
       "ended": ""
     },
     {
@@ -1051,6 +1051,53 @@
       "units": [
         "U3"
       ]
+    },
+    {
+      "id": "D54",
+      "decision": "Q5: How must repo/migrations/2.py and macos/migrations/2.py treat a format = 2 file that still has old-form parts?",
+      "ruling": "Migrate the leftovers: a file is already new only when it has no leftovers. A format-2 file with leftovers ([packs.*], top-level commit_scopes/branch/claude/extensions; [tools.macos-setup], config_path) gets the leftover part of the step, with no base tables and the format unchanged, for Go parity; the TestMigratePacks format-2 inputs become fixtures.",
+      "rejected": "Strict format >= 2 is already new; 3.py runs the leftover part before the split",
+      "units": [
+        "U5"
+      ]
+    },
+    {
+      "id": "D55",
+      "decision": "Q6: Must _migrate.py get a hash-verified delete for the known stackgen copies with no header?",
+      "ruling": "Add _migrate.delete_known(rel, hashes, item_id, question) to repo/migrations/_migrate.py (U4): it deletes the file when its sha256 is in the given list, else it prints the item. 4.py uses it for the known copies (full parity with dropCopies).",
+      "rejected": "Keep the item M42-old-copy for each known copy",
+      "units": [
+        "U6",
+        "U4"
+      ]
+    },
+    {
+      "id": "D56",
+      "decision": "Q7: Must format step 4 write a repo-wide [overrides.install.<key>] for a zz-repo env-only pin of a key that a selected tool ships for every env?",
+      "ruling": "Keep the item M76-env-pin: the owner decides each pin; nothing widens silently.",
+      "rejected": "Write [overrides.install.<key>] automatically",
+      "units": [
+        "U6"
+      ]
+    },
+    {
+      "id": "D57",
+      "decision": "Q8: How must the M49 and M58 branch cases of the git tool step be tested, when a fixture cannot hold .git?",
+      "ruling": "U4 (the harness owner) adds an optional git setup file to a case of e2e/migrations (refs such as origin/main and origin/develop, divergent branches, branch upstream config), and U7 adds the M49 and M58 cases with it, so both become fully tested.",
+      "rejected": "Leave it as now; drop the M49 detection and always print the item",
+      "units": [
+        "U7",
+        "U4"
+      ]
+    },
+    {
+      "id": "D58",
+      "decision": "Q9: Where must the old item M55 (claude-cli settings and lists into [tools.claude]) live?",
+      "ruling": "Home M55 at the Mac tool claude-cli: macos/tools/claude-cli/migrations/2.py, with version 2 in macos/tools/claude-cli/tools.toml. The Mac tool claude goes back to no version.",
+      "rejected": "Keep it at claude; move it to macos/migrations/3.py",
+      "units": [
+        "U7"
+      ]
     }
   ],
   "stages": {
@@ -1099,6 +1146,13 @@
       "unit": "U4",
       "stage": "",
       "text": "04-scripts-library.md Edit 1 gave repo/migrations/_migrate.py mode 644, but it has a shebang and the hook check-shebang-scripts-are-executable refuses it · set to mode 755, as the Python tasks rule of CLAUDE.md says for a library file; the static test exempts _migrate.py",
+      "state": "closed"
+    },
+    {
+      "id": "G4",
+      "unit": "U10",
+      "stage": "",
+      "text": "W3 wave review found docs passages falsified by U7 and not reported: docs/design/tools.md:45,89 (the table of top-level tools.toml keys has no version row, and :89 says any other top-level key stops the sync; D30 adds version = N to 16 tools.toml files). Also docs/plans/2026-12-19-install-and-migrations/index.md:235 names the M55 home as claude (Mac); D58 moved it to claude-cli, and D58 is the record of that change, so the plan prose stays as the planner wrote it · handed to the docs unit U10 as DOCS FALSIFIED lines; its owns already cover docs/design/**, so no widening",
       "state": "closed"
     }
   ],
