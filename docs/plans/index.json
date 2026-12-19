@@ -2,10 +2,10 @@
   "format": 1,
   "plans": [
     {
-      "id": "2026-12-18-homebrew-packages",
-      "folder": "docs/plans/2026-12-18-homebrew-packages",
+      "id": "2026-12-19-install-and-migrations",
+      "folder": "docs/plans/2026-12-19-install-and-migrations",
       "kind": "change",
-      "title": "Homebrew installs the Mac packages from one Brewfile",
+      "title": "One [install] table, Homebrew packages, and migration scripts for bootstrap and each tool",
       "target_repo": null,
       "priority": 10,
       "status": "APPROVED",
@@ -14,7 +14,8 @@
       "gaps": null,
       "requires": [],
       "backlog": [
-        "B34"
+        "B34",
+        "B32"
       ],
       "backlog_pieces": []
     }
