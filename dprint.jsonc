@@ -9,6 +9,7 @@
     "repo/packs.toml",
     "macos/packs.toml",
     "cli/internal/oldform/packs-v2/**",
+    "e2e/migrations/testdata/**",
     "**/*.merge.toml",
   ],
   "newLineKind": "lf",

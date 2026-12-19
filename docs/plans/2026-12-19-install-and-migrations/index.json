@@ -168,7 +168,7 @@
       "status": "green",
       "started": "2026-12-19T10:58:09.415Z",
       "ended": "2026-12-19T11:49:47.504Z",
-      "commit": "",
+      "commit": "2781f9d",
       "rounds": 2
     },
     {
@@ -199,7 +199,7 @@
       "started": "2026-12-19T10:58:09.502Z",
       "ended": "2026-12-19T11:49:47.577Z",
       "commit": "",
-      "rounds": 1
+      "rounds": 2
     },
     {
       "id": "U5",
@@ -422,9 +422,9 @@
     },
     {
       "id": "W2",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-19T10:58:09.371Z",
-      "ended": ""
+      "ended": "2026-12-19T11:57:34.314Z"
     },
     {
       "id": "W3",
@@ -1092,6 +1092,13 @@
       "unit": "U10",
       "stage": "",
       "text": "W2 wave review found docs passages falsified by U3 and not reported: docs/design/mac.md:68,75 (--no-bootstrap now also skips the before scripts); docs/setup/index.md:428 (casks install from the Brewfile through upgrade:brew, not mise bootstrap); docs/design/repo.md:20,573 ([mise_env.dev.tools], [mise.tools]); docs/sync/tools/kotlin.md:68,70, go.md:58,72, node.md:60-61, rust.md:64,67, java.md:47,50 ([mise_env.dev.tools]/[mise.tools]); README.md:141 ([mise.tools.android-sdk] sample); docs/sync/index.md:134,717 (zz-repo lines name M76, now \"bootstrap migrate moves it\"); docs/design/fnox.md:27 (M25, now \"run bootstrap migrate\") · handed to the docs unit U10 as DOCS FALSIFIED lines; its owns already cover these paths, so no widening",
+      "state": "closed"
+    },
+    {
+      "id": "G3",
+      "unit": "U4",
+      "stage": "",
+      "text": "04-scripts-library.md Edit 1 gave repo/migrations/_migrate.py mode 644, but it has a shebang and the hook check-shebang-scripts-are-executable refuses it · set to mode 755, as the Python tasks rule of CLAUDE.md says for a library file; the static test exempts _migrate.py",
       "state": "closed"
     }
   ],

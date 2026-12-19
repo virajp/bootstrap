@@ -1,0 +1,2 @@
+go go gopls [('dev', ['golangci-lint'])]
+jq  []
