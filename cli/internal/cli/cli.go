@@ -353,6 +353,12 @@ func (a *app) run(args []string) fail.Code {
 	}
 	mac := false
 	cmd, rest := args[0], args[1:]
+	if cmd == "toml" {
+		// The TOML writer of the migration scripts: a hidden command, not in
+		// the help, the commands of contract or the list of an error.
+		a.command = cmd
+		return a.tomlCmd(rest)
+	}
 	if cmd == "--version" {
 		cmd = "version"
 	}

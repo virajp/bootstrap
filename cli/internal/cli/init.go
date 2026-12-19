@@ -9,6 +9,7 @@ import (
 	"github.com/virajp/bootstrap/cli/internal/core"
 	"github.com/virajp/bootstrap/cli/internal/fail"
 	"github.com/virajp/bootstrap/cli/internal/field"
+	"github.com/virajp/bootstrap/cli/internal/migrate"
 	"github.com/virajp/bootstrap/cli/internal/questions"
 	"github.com/virajp/bootstrap/cli/internal/report"
 	"github.com/virajp/bootstrap/cli/internal/tui"
@@ -290,6 +291,42 @@ type entry struct {
 	step bool // A script that runs before the writes.
 	path string
 	note string
+}
+
+// migrateEntries gives the lines of the change list of a migration run:
+// each file that it creates, changes or deletes.
+func (a *app) migrateEntries(changes []migrate.Change) []entry {
+	out := make([]entry, 0, len(changes))
+	for _, c := range changes {
+		kind := report.Changed
+		switch {
+		case c.Remove:
+			kind = report.Removed
+		case !core.Exists(c.Path):
+			kind = report.New
+		}
+		out = append(out, entry{kind: kind, path: a.show(c.Path)})
+	}
+	return out
+}
+
+// decision ends a migration run that a step stopped for a decision (D9):
+// it renders the prompt of the side with the items, prints it in one block
+// (with --json, the prompt and the items go into the data of the envelope),
+// and gives code 6. <data> is the data of the write command so far.
+func (a *app) decision(clone, side, command, root string, items []migrate.Item, data writeData) fail.Code {
+	prompt, err := migrate.Prompt(clone, side, command, root, items)
+	if err != nil {
+		return a.logErr(err)
+	}
+	if a.json {
+		a.data = decisionDataOf(data, prompt, items)
+	}
+	a.printer().Warn(fmt.Sprintf("%s needs a decision: paste this prompt into your AI app", command))
+	_, _ = fmt.Fprintln(a.stdout)
+	_, _ = fmt.Fprint(a.stdout, strings.TrimRight(prompt, "\n")+"\n")
+	_, _ = fmt.Fprintln(a.stdout)
+	return fail.Decision
 }
 
 // printChanges prints the change list: a blank line, the header, one line for

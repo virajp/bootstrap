@@ -53,3 +53,17 @@ func TestSupported(t *testing.T) {
 		t.Errorf("Supported = %v, want [%d]", Supported, Version)
 	}
 }
+
+// TestWriteDecision: a run that stops for a decision has code 6 and ok
+// false, and keeps its data.
+func TestWriteDecision(t *testing.T) {
+	var b bytes.Buffer
+	code := Write(&b, Envelope{Command: "migrate", Code: fail.Decision, Data: map[string]any{"prompt": "p", "items": []any{}}})
+	if code != fail.Decision {
+		t.Errorf("code = %d, want 6", code)
+	}
+	want := `{"contract":1,"command":"migrate","ok":false,"code":6,"data":{"items":[],"prompt":"p"},"errors":[],"warnings":[]}` + "\n"
+	if b.String() != want {
+		t.Errorf("got %q, want %q", b.String(), want)
+	}
+}

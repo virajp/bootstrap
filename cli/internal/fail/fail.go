@@ -21,6 +21,7 @@ const (
 	Missing  Code = 3 // A name that the clone does not have.
 	Terminal Code = 4 // The Mac init stage changed: open a new terminal.
 	Network  Code = 5 // A failure of the network side or of the clone.
+	Decision Code = 6 // A migration step needs a decision: the prompt names it.
 )
 
 // Error is a failure with its exit code.

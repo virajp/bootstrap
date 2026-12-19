@@ -15,8 +15,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "APPROVED",
-    "detail": "APPROVED 2026-12-19 by the user"
+    "state": "RUNNING",
+    "detail": "RUNNING since 2026-12-19T15:42 in .worktrees/install-and-migrations"
   },
   "consent": {
     "merge": true,
@@ -91,11 +91,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-19T10:13:40.600Z",
+      "ended": "2026-12-19T10:42:22.938Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U2",
@@ -131,11 +131,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-19T10:13:40.681Z",
+      "ended": "2026-12-19T10:42:23.032Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U3",
@@ -416,8 +416,8 @@
   "waves": [
     {
       "id": "W1",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-19T10:13:40.561Z",
       "ended": ""
     },
     {
@@ -1017,6 +1017,22 @@
         "U3",
         "U10"
       ]
+    },
+    {
+      "id": "D50",
+      "decision": "Q1: What shape must the BOOTSTRAP_SELECTION JSON file have?",
+      "ruling": "Keep the bare key strings: {\"tools\":[{\"name\":\"<tool>\",\"install\":[\"<key>\",...],\"install_env\":{\"<env>\":[\"<key>\",...]}}]}, tools sorted by name, empty lists [] and {}. U4 and U8 build on this shape.",
+      "rejected": "Use objects {\"key\",\"via\"} in install and install_env",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D51",
+      "decision": "Q2: Can the migrations/ folder of a tool hold _ library files (and a __pycache__/)?",
+      "ruling": "Allow _*.py: the catalog check of U2 (cli/internal/source/inventory.go) accepts _*.py files in a tool migrations/ folder and skips __pycache__/ and dot names, as the U1 runtime does.",
+      "rejected": "Narrow the U1 runtime so a tool migrations/ folder holds only <N>.py and remove.py",
+      "units": []
     }
   ],
   "stages": {
@@ -1045,7 +1061,15 @@
       "ended": ""
     }
   },
-  "gaps": [],
+  "gaps": [
+    {
+      "id": "G1",
+      "unit": "U10",
+      "stage": "",
+      "text": "W1 wave review found docs passages falsified by U2 and not reported: docs/design/bootstrap-config.md:150-164 (no rows for own [install], [install_env], [overrides.install], [overrides.install_env], repo.toml [migrations] keep); docs/sync/index.md:700 (old [overrides.mise.tools.*] and [overrides.mise_env.ci.tools.*] example); docs/setup/index.md:380,415-421 ([overrides.mise.bootstrap.packages]); docs/setup/tools.md:94-102,165 ([mise.bootstrap.packages], [kinds], prefixed inventory keys); docs/sync/tools/python.md:89-90,232,262 and docs/sync/tools/java.md:94 ([overrides.mise.tools]/[overrides.mise_env.*.tools] pins) · handed to the docs unit U10 as DOCS FALSIFIED lines; its owns already cover these paths, so no widening",
+      "state": "closed"
+    }
+  ],
   "overrides": [],
   "run": {
     "worktree": ".worktrees/install-and-migrations",

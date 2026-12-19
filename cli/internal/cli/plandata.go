@@ -5,6 +5,7 @@ import (
 
 	"github.com/virajp/bootstrap/cli/internal/core"
 	"github.com/virajp/bootstrap/cli/internal/fail"
+	"github.com/virajp/bootstrap/cli/internal/migrate"
 	"github.com/virajp/bootstrap/cli/internal/report"
 )
 
@@ -14,6 +15,25 @@ import (
 type writeData struct {
 	Plan     planData      `json:"plan"`
 	Outcomes []outcomeData `json:"outcomes"`
+}
+
+// decisionData is the data of migrate with --json when a step stops for a
+// decision (code 6, D9): the data of a write command, the rendered prompt,
+// and the items in the order of the steps, each with the script that printed
+// it, relative to the clone.
+type decisionData struct {
+	writeData
+	Prompt string         `json:"prompt"`
+	Items  []migrate.Item `json:"items"`
+}
+
+// decisionDataOf gives the data of a stop for a decision, with items []
+// when it has none.
+func decisionDataOf(d writeData, prompt string, items []migrate.Item) decisionData {
+	if items == nil {
+		items = []migrate.Item{}
+	}
+	return decisionData{writeData: d, Prompt: prompt, Items: items}
 }
 
 // planData is data.plan (D23): the fields of core.PlanResult that a caller
