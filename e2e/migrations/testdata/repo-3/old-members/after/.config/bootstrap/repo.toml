@@ -1,0 +1,20 @@
+format = 3
+
+core_branches = [ "main" ]
+repo_name = "x"
+
+[members.api]
+folder = "services/api"
+type = "submodule"
+label = "API"
+worktree_install = "pnpm install"
+
+[members.docs]
+type = "folder"
+
+[members.web]
+folder = "web/"
+type = "submodule"
+
+[commits]
+style = "conventional"

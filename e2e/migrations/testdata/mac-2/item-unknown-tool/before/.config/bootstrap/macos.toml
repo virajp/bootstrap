@@ -1,0 +1,7 @@
+# My Mac.
+
+[tools.macos-setup]
+# The repository of macos.toml.
+config_path = "~/macos-setup"
+
+[tools.opt]

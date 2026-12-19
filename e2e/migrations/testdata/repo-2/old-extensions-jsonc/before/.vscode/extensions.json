@@ -1,0 +1,6 @@
+{
+	// The extensions.
+	"recommendations": [
+		"a.b", // first
+	],
+}

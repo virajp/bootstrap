@@ -1,0 +1,24 @@
+# Two packs with an env.
+
+format = 2
+
+[tools.grype]
+env = [ "dev" ]
+
+[tools.dprint]
+
+[tools.git]
+
+[tools.linter]
+
+[tools.mise]
+
+[tools.gitleaks]
+
+[tools.osv-scanner]
+
+[tools.pre-commit]
+
+[tools.node]
+
+[tools.python]

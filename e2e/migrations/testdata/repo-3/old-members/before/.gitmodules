@@ -1,0 +1,3 @@
+[submodule "web"]
+	path = web
+	url = https://example.com/web.git

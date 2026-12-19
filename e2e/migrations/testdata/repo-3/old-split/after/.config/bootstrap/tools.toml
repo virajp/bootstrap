@@ -1,0 +1,19 @@
+# The tools of bootstrap for this repository, and their values. See docs/sync/index.md of bootstrap.
+
+format = 3
+
+[tools.git]
+# The scopes.
+
+[tools.mise]
+
+[tools.node]
+version = "22"
+
+[overrides.mise.settings]
+jobs = 2
+
+[overrides.tools]
+
+[overrides.tools.node]
+version = "24"

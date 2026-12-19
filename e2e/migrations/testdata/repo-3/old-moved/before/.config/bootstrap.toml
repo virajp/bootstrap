@@ -1,0 +1,14 @@
+environments = [ "dev" ]
+format = 2
+[tools.git]
+commit_scopes = [ "api", "web" ]
+[tools.git.branch.main]
+merge_model = "pr"
+[tools.git.branch.develop]
+direct_commit = true
+merge_never = [ "main" ]
+[tools.mise]
+worktree_files = [ ".env" ]
+[member.web]
+folder = "projects/web"
+type = "folder"

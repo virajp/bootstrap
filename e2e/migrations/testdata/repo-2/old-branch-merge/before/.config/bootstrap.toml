@@ -1,0 +1,15 @@
+environments = [ "dev" ]
+
+[branch.main]
+merge_model = "pr"
+
+[branch.develop]
+direct_commit = true
+
+[tools.git.branch.main]
+# The table of the new form.
+merge_model = "direct"
+merge_from = [ "develop" ]
+
+[claude]
+model = "x"

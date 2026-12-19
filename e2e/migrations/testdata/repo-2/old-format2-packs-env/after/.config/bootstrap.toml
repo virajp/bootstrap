@@ -1,0 +1,31 @@
+format = 2
+
+[tools.grype]
+env = [ "dev" ]
+
+[tools.dprint]
+env = [ "ci" ]
+
+[tools.git]
+env = [ "ci" ]
+
+[tools.linter]
+env = [ "ci" ]
+
+[tools.mise]
+env = [ "ci" ]
+
+[tools.gitleaks]
+env = [ "ci", "dev" ]
+
+[tools.osv-scanner]
+env = [ "ci", "dev" ]
+
+[tools.pre-commit]
+env = [ "ci" ]
+
+[tools.node]
+env = [ "ci" ]
+
+[tools.python]
+env = [ "ci" ]

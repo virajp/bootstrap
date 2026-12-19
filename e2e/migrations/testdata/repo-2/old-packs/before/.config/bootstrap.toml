@@ -1,0 +1,7 @@
+environments = [ "dev", "ci" ]
+
+[packs.container-build]
+env = [ "dev" ]
+
+[tools.cosign]
+env = [ "dev", "ci" ]

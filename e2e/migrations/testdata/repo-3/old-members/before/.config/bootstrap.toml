@@ -1,0 +1,13 @@
+format = 2
+repo_name = "x"
+
+[member.api]
+folder = "services/api"
+type = "submodule"
+label = "API"
+worktree_install = "pnpm install"
+
+[member.docs]
+
+[member.web]
+folder = "web/"

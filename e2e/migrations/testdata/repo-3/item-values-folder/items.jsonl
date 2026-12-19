@@ -1,0 +1,1 @@
+{"id":"repo-3-values-folder","file":".config/bootstrap.toml","question":".config/bootstrap.toml and the values folder both hold the values of the repository. Which one holds the values to keep?","instruction":"Compare .config/bootstrap.toml with the values folder, and remove the one that the user does not keep, then run bootstrap migrate again."}

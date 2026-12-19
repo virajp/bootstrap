@@ -1,0 +1,34 @@
+environments = [ "dev", "ci" ]
+format = 2
+
+[tools.cosign]
+env = [ "dev", "ci" ]
+
+[tools.dprint]
+
+[tools.git]
+
+[tools.linter]
+
+[tools.mise]
+
+[tools.gitleaks]
+
+[tools.grype]
+
+[tools.osv-scanner]
+
+[tools.pre-commit]
+
+[tools.node]
+
+[tools.python]
+
+[tools.apko]
+env = [ "dev" ]
+
+[tools.crane]
+env = [ "dev" ]
+
+[tools.melange]
+env = [ "dev" ]

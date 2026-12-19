@@ -1,0 +1,25 @@
+# The header.
+
+format = 3
+
+core_branches = [ "main", "develop" ]
+repo_name = "x"
+environments = [ "dev" ]
+
+[branches.main]
+landing = "pr"
+
+[branches.develop]
+landing = "direct-merge"
+merge_from = [ "main" ]
+
+[members.web]
+folder = "web"
+type = "folder"
+
+[commits]
+scopes = [ "cli" ]
+style = "conventional"
+
+[worktree]
+files = [ ".env" ]

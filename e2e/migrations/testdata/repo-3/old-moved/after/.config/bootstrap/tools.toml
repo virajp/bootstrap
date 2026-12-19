@@ -1,0 +1,16 @@
+# The tools of bootstrap for this repository, and their values. See docs/sync/index.md of bootstrap.
+
+format = 3
+[tools.git]
+[tools.mise]
+
+[overrides.tools]
+
+[overrides.tools.git]
+
+[overrides.tools.git.files]
+
+[overrides.tools.git.files.".gitignore"]
+
+[overrides.tools.git.files.".gitignore"."*.log"]
+"$mode" = "remove"

@@ -1,0 +1,1 @@
+{"id":"mac-2-unknown-tool","file":"@ROOT@/.config/bootstrap/macos.toml","key":"tools.opt","question":"bootstrap no longer has the Mac tool opt. Remove [tools.opt] and its values, or replace it with another tool?","instruction":"Remove [tools.opt] from macos.toml, or rename it to the tool that the user names."}

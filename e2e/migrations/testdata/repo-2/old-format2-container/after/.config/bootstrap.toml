@@ -1,0 +1,9 @@
+format = 2
+environments = [ "dev" ]
+[tools.apko]
+
+[tools.cosign]
+
+[tools.crane]
+
+[tools.melange]

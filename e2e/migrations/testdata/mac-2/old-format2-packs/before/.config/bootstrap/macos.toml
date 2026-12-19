@@ -1,0 +1,7 @@
+# Mac.
+format = 2
+
+[tools.mise]
+config_path = "~/m"
+
+[packs.ai]

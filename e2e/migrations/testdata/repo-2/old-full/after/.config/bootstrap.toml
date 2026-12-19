@@ -1,0 +1,35 @@
+# The header.
+format = 2
+repo_name = "x"
+
+[tools.node]
+
+[tools.git.branch.main]
+# Inside.
+direct_commit = false
+
+[tools.claude.plugins.project]
+vwf = true
+
+[tools.dprint]
+
+[tools.git]
+commit_scopes = [ "api" ]
+
+[tools.linter]
+
+[tools.mise]
+worktree_files = [ ".env" ]
+
+[tools.gitleaks]
+
+[tools.grype]
+
+[tools.osv-scanner]
+
+[tools.pre-commit]
+
+[tools.python]
+
+[tools.git.files.".gitignore"."*.log"]
+"$mode" = "remove"
