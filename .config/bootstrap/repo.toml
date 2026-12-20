@@ -1,6 +1,6 @@
 # The values of bootstrap for this repository. See docs/sync/index.md of bootstrap.
 
-format = 3
+format = 4
 
 # The bootstrap commit of the last sync. The sync writes it.
 bootstrap_commit = "ee7e28b366c393d369dc6781bc31fe5fb94a69eb"
@@ -23,3 +23,18 @@ workflow = "release-engine.yml"
 [release.bootstrap.local]
 task = "p:cli:local"
 type = "task"
+
+[migrations]
+keep = [
+  "M09-marked-position",
+  "M09-vscode-d-block",
+  "M15-old-header",
+  "M30-package-manager",
+  "M35-version-prefix",
+  "M43-old-task-name",
+  "M47-ruff-format",
+  "M50-commit",
+  "M57-audit-ignore",
+  "M58-script",
+  "M71-trust",
+]
