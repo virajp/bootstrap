@@ -1,6 +1,6 @@
 # The tools of bootstrap for this repository, and their values. See docs/sync/index.md of bootstrap.
 
-format = 3
+format = 4
 
 [tools.claude]
 [tools.go]
@@ -33,3 +33,5 @@ exclude = [ "(^|/)e2e/migrations/testdata/" ]
 [tools.node]
 [tools.python]
 [tools.vscode]
+
+[tools.virajp-plugins]
