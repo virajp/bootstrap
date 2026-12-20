@@ -244,7 +244,7 @@ func sameFile(a, b string) bool {
 // pending (StepsPending), and adds their change list to the plan: the
 // edited file goes to p.Next, each other file to p.Changes, with the version
 // rows of the manifest (D31). A step that stops for a decision gives
-// p.Items; the plan then holds the changes of the steps before it.
+// p.Items and no change: the stop writes nothing (D73).
 func (p *PlanResult) runSteps() error {
 	sd := p.Side
 	msg, err := StepsPending(sd)
@@ -260,7 +260,10 @@ func (p *PlanResult) runSteps() error {
 		return err
 	}
 	p.Migrated = true
-	p.Items = res.Items
+	if res.Stopped() {
+		p.Items = res.Items
+		return nil
+	}
 	for _, s := range res.Ran {
 		p.Notes = append(p.Notes, "run "+s)
 	}
@@ -273,12 +276,6 @@ func (p *PlanResult) runSteps() error {
 	}
 	if err := p.versionChange(res.Versions); err != nil {
 		return err
-	}
-	if p.Stopped() {
-		if !bytes.Equal(p.Next, p.Cur) {
-			p.Changes = append([]Change{{Path: sd.EditFile(), Content: p.Next, Note: "migrated"}}, p.Changes...)
-		}
-		return nil
 	}
 	p.scanDue = sd.Mac && from < scanFormat && res.Format >= scanFormat
 	return nil
@@ -325,7 +322,7 @@ func (p *PlanResult) versionChange(versions map[string]int) error {
 
 // runRemoval runs the removal script of each tool of <dropped> that has
 // one, in name order, before the sync (D17). Its changes go to p.Removal,
-// and a stop for a decision gives p.Items.
+// and a stop for a decision gives p.Items and no change (D73).
 func (p *PlanResult) runRemoval(dropped []string) error {
 	sd := p.Side
 	side := migrate.Repo
@@ -350,7 +347,10 @@ func (p *PlanResult) runRemoval(dropped []string) error {
 	if err != nil {
 		return err
 	}
-	p.Items = res.Items
+	if res.Stopped() {
+		p.Items = res.Items
+		return nil
+	}
 	for _, s := range res.Ran {
 		p.Notes = append(p.Notes, "run "+s)
 	}

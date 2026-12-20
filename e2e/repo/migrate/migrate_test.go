@@ -152,8 +152,8 @@ const unknownTool = `environments = [ "dev" ]
 [tools.repo-sync]`
 
 // TestMigrateDecision: a step that needs a decision stops migrate with code
-// 6 and the prompt (D9); after the consent, the changes of the steps before
-// it are written, and a dry run writes nothing.
+// 6 and the prompt (D9), and writes nothing, also not the changes of the
+// steps before it (D73); a dry run writes nothing either.
 func TestMigrateDecision(t *testing.T) {
 	rc.Run(t, rc.Spec{Name: "a decision: code 6 and the prompt", Code: 6, NoFormat: true, Values: unknownTool,
 		Call: initYes, Message: "### repo-2-unknown-tool", Check: func(c *rc.Case) {
@@ -185,10 +185,11 @@ func TestMigrateDecision(t *testing.T) {
 		}})
 	// The step 2 finishes, and the step 3 stops: no main and no develop.
 	stopAt3 := func(c *rc.Case) { consumerNoCoreBranch(c) }
-	rc.Run(t, rc.Spec{Name: "a decision after a step: the consent writes the finished step", Code: 6, NoFormat: true, Values: devValues,
+	rc.Run(t, rc.Spec{Name: "a decision after a step: the stop writes nothing", Code: 6, NoFormat: true, Values: devValues,
 		Change: stopAt3, Call: initYes, Message: "### repo-3-core-branch", Check: func(c *rc.Case) {
-			c.CheckThat("a decision after a step: the step 2 is written", reIn(c.OldFile, `^format = 2$`))
+			c.CheckThat("a decision after a step: the step 2 is not written", !reIn(c.OldFile, `^format`))
 			c.CheckThat("a decision after a step: no values folder", !exists(c.Values))
+			c.CheckThat("a decision after a step: the tree is clean", git(c, "status", "--porcelain") == "")
 		}})
 	rc.Run(t, rc.Spec{Name: "a decision after a step: a dry run writes nothing", Code: 6, NoFormat: true, Values: devValues,
 		Change: stopAt3, Call: engineSeq(run("migrate", "--dry-run")), Message: "### repo-3-core-branch", Check: func(c *rc.Case) {
@@ -811,6 +812,42 @@ version = "0.20"
 via = "mise"
 [overrides.install.java]
 version = "21"`, Call: engineSeq(run("migrate", "--yes"), run("migrate")), Message: "Nothing to change"})
+}
+
+// TestMigrateDecisionLoop: the loop of the prompt with no commit (D69,
+// D73). The format step 4 finishes and the catch-up step of dprint stops:
+// migrate --yes exits 6 and leaves the tree clean (no format = 4, no
+// version row), the keep answer goes into repo.toml with bootstrap toml
+// set, migrate --yes then exits 0, and a second migrate has nothing to
+// change.
+func TestMigrateDecisionLoop(t *testing.T) {
+	rc.Run(t, rc.Spec{Name: "the decision loop: stop, keep answer, migrate, nothing to change", Values: devValues,
+		Change: func(c *rc.Case) {
+			c.Format3()
+			writeLines(c, filepath.Join(c.Values, "repo-generated.tsv"), manifestFirst, "dprint\tdprint.jsonc")
+			writeLines(c, c.Path("dprint.jsonc"), `{ "exec": { "commands": [ { "command": "own", "exts": [ "own" ], "cacheKeyFiles": [ "gone" ] } ] } }`)
+		}, Call: func(c *rc.Case) int {
+			if code := c.Engine("migrate", "--yes"); code != 6 {
+				c.T.Errorf("the first migrate --yes: code %d, want 6", code)
+				return code
+			}
+			c.CheckThat("the decision loop: the item", c.LogHas("### M40-exec"))
+			c.CheckThat("the decision loop: the stop leaves the tree clean", git(c, "status", "--porcelain") == "")
+			set := &harness.Cmd{Dir: c.Consumer, Env: c.Env, Args: []string{harness.Bin, "toml", "set",
+				".config/bootstrap/repo.toml", "migrations.keep", `["M40-exec"]`}}
+			if code, out := set.Run(); code != 0 {
+				c.T.Errorf("bootstrap toml set: code %d: %s", code, out)
+				return code
+			}
+			if code := c.Engine("migrate", "--yes"); code != 0 {
+				return code
+			}
+			return c.Engine("migrate")
+		}, Message: "Nothing to change", Check: func(c *rc.Case) {
+			c.CheckThat("the decision loop: repo.toml has format = 4", c.TomlQ(".format == 4", c.RepoValues))
+			c.CheckThat("the decision loop: the answer stays", c.TomlQ(`.migrations.keep[0] == "M40-exec"`, c.RepoValues))
+			c.CheckThat("the decision loop: the version row of dprint", lineIn(filepath.Join(c.Values, "repo-generated.tsv"), "#version\tdprint\t2"))
+		}})
 }
 
 // TestMigrateKeepAnswer: the answer of a decision item in [migrations] keep

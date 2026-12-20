@@ -246,6 +246,30 @@ func caseInitMigratePacks(c *mcase) {
 	c.exit(0)
 }
 
+// caseInitStopAfterStep: the step 2 finishes and the step 3 stops for a
+// decision, so mac migrate exits 6 and writes nothing, also not the change
+// of the step 2 (D73). After the answer, the steps run to the end.
+func caseInitStopAfterStep(c *mcase) {
+	c.useConfig("old-packs")
+	c.caseTree(func(c *mcase) { migrateTree(c); scriptsTree(c) })
+	fixed := strings.Replace(catT(c.values), "[tools.devtools]\n", "", 1)
+	c.write(c.values, fixed+"\n\n[mise.bootstrap.packages]\nplain = \"1\"\n")
+	c.commitConfig()
+	before := catT(c.values)
+	c.mac("init", "--yes", "--no-bootstrap")
+	c.exit(6)
+	c.has("### D27-unknown-kind")
+	c.check("the stop writes nothing: macos.toml is as before", catT(c.values) == before)
+	c.check("the stop writes nothing: no format", !hasRe(c.values, `^format`))
+	// The answer: remove the package. Then the steps run to the end.
+	c.write(c.values, fixed+"\n")
+	c.commitConfig()
+	c.mac("init", "--yes", "--no-bootstrap")
+	c.exit(0)
+	c.check("format = 3", hasLine(c.values, "format = 3"))
+	c.check("no [packs.*] table", !hasRe(c.values, `^\[packs\.`))
+}
+
 // ---- the required members of the pack base ---------------------------------
 
 func caseRequiredTable(c *mcase) {

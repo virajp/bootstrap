@@ -138,7 +138,7 @@ func (a *app) finish(sd core.Side, o opts, l core.List) fail.Code {
 		return a.logErr(err)
 	}
 	if p.Stopped() {
-		return a.stopped(sd, o, l, p, opt)
+		return a.stopped(sd, l, p)
 	}
 	// The offers of the package scan of mac migrate, then the plan with
 	// their items (D27).
@@ -151,17 +151,18 @@ func (a *app) finish(sd core.Side, o opts, l core.List) fail.Code {
 			return a.logErr(err)
 		}
 		if p.Stopped() {
-			return a.stopped(sd, o, l, p, opt)
+			return a.stopped(sd, l, p)
 		}
 	}
 	// The clean-target rule. The migrate that the Mac sync starts edits only
 	// keys of macos.toml, as the sync does, so it does not examine that file.
 	// migrate also skips a values file whose one change that is not
-	// committed is in [migrations] keep: it takes the answer (D69).
+	// committed is in [migrations] keep: it takes the answer (D69), and so
+	// do remove tool and replace tool, whose removal scripts ask too (D75).
 	var skip map[string]bool
 	if o.auto && sd.Mac {
 		skip = core.ValuesSkip(sd.Values)
-	} else if l.Init {
+	} else if l.Init || removes(l) {
 		skip = keepSkip(sd)
 	}
 	dirty := func(p *core.PlanResult, more ...string) []string {
@@ -304,46 +305,27 @@ func (a *app) changeEntries(p *core.PlanResult) []entry {
 }
 
 // stopped ends a command whose plan a step stopped for a decision (D9): it
-// shows the changes of the steps before it; a dry run writes nothing, else
-// after the consent it writes them, with their records, and runs no sync.
-// Then it prints the prompt, and gives code 6.
-func (a *app) stopped(sd core.Side, o opts, l core.List, p *core.PlanResult, opt core.Options) fail.Code {
+// writes nothing, also no change of the steps before the stop, and runs no
+// sync (D73). It prints the prompt, and gives code 6. The keep answers of
+// the prompt are the one change between two runs (D69).
+func (a *app) stopped(sd core.Side, l core.List, p *core.PlanResult) fail.Code {
 	command, side, root := cmdName(sd.Mac, "migrate"), migrate.Repo, sd.Root
 	if sd.Mac {
 		side, root = migrate.Macos, sd.Home()
 	}
-	if !l.Init && len(l.Items) > 0 {
-		switch l.Items[0].Kind {
-		case core.RemoveTool:
-			command = cmdName(sd.Mac, "remove tool")
-		case core.Replace:
+	if removes(l) {
+		command = cmdName(sd.Mac, "remove tool")
+		if l.Items[0].Kind == core.Replace {
 			command = cmdName(sd.Mac, "replace tool")
 		}
 	}
-	entries := a.changeEntries(p)
-	if len(entries) > 0 {
-		a.printChanges(entries)
-	}
-	data := writeData{Plan: planDataOf(p), Outcomes: outcomesOf(nil)}
-	if !o.dryRun && len(entries) > 0 {
-		var skip map[string]bool
-		if l.Init {
-			skip = keepSkip(sd)
-		}
-		if code := a.stopDirty(core.DirtyTargets(p.Paths(), skip)); code != fail.OK {
-			return code
-		}
-		if done, code := a.consent(o.yes || o.auto, len(entries)); done {
-			return code
-		}
-		opt.Step = a.step
-		code, _, _, err := core.Apply(p, opt)
-		if err != nil {
-			a.logErr(err)
-			return code
-		}
-	}
-	return a.decision(sd.Clone, side, command, root, p.Items, data)
+	return a.decision(sd.Clone, side, command, root, p.Items, writeData{Plan: planDataOf(p), Outcomes: outcomesOf(nil)})
+}
+
+// removes tells if <l> is the change list of remove tool or replace tool,
+// whose removal scripts can stop for a decision.
+func removes(l core.List) bool {
+	return !l.Init && len(l.Items) > 0 && (l.Items[0].Kind == core.RemoveTool || l.Items[0].Kind == core.Replace)
 }
 
 // keepSkip gives the values file of <sd> with [migrations] keep (repo.toml,

@@ -12,8 +12,8 @@ import (
 
 // The Mac side runs the steps in place (D20). The saver keeps a copy of the
 // values folder and of each path of a # PATHS line before the first step
-// that names it, and a snapshot of all of them before each step, so a
-// failure, a stop, a dry run or a decline can put them back.
+// that names it, so a failure, a stop, a dry run or a decline can put them
+// back.
 
 // entry is the copy of one saved path.
 type entry struct {
@@ -66,19 +66,6 @@ func (sv *saver) copyOf(e entry) (entry, error) {
 		return e, err
 	}
 	return e, nil
-}
-
-// snapshot copies each saved path as it is now.
-func (sv *saver) snapshot() ([]entry, error) {
-	out := make([]entry, 0, len(sv.roots))
-	for _, r := range sv.roots {
-		e, err := sv.copyOf(r)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, e)
-	}
-	return out, nil
 }
 
 // restore puts each path of <set> back as its copy holds it, and deletes a

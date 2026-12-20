@@ -439,6 +439,41 @@ func caseMacRemove(c *mcase) {
 	c.check("the file of opt is gone", !exists(c.home+"/.config/opt/opt.txt"))
 }
 
+// caseMacRemoveKeep: a removal script that needs a decision stops mac
+// remove tool with code 6 and writes nothing (D73); the keep answer in
+// macos.toml, not committed, then lets it finish (D75).
+func caseMacRemoveKeep(c *mcase) {
+	c.useConfig("ok")
+	c.caseTree(func(c *mcase) {
+		scriptsTree(c)
+		script := filepath.Join(c.work, "tools/opt/migrations/remove.py")
+		c.write(script, harness.Lines(
+			"#!/usr/bin/env python3",
+			"import os, sys",
+			"sys.path.insert(0, os.path.join(os.environ['BOOTSTRAP_CLONE'], 'repo', 'migrations'))",
+			"import _migrate",
+			"_migrate.item('opt-remove-probe', 'macos.toml', 'keep it?')",
+			"_migrate.finish()",
+		))
+		if err := os.Chmod(script, 0o755); err != nil {
+			c.t.Fatal(err)
+		}
+	})
+	c.runReal()
+	c.commitConfig()
+	c.mac("remove", "tool", "--yes", "--no-bootstrap", "opt")
+	c.exit(6)
+	c.has("### opt-remove-probe")
+	c.check("the stop writes nothing: opt stays selected", hasStr(c.values, "[tools.opt]"))
+	c.check("the stop writes nothing: the config folder is clean", c.git("-C", c.cfg, "status", "--porcelain") == "")
+	c.execIn(c.cfg, harness.SetEnv(c.env, "BOOTSTRAP_CLONE="+c.clone), harness.Bin, "toml", "set", "macos.toml", "migrations.keep", `["opt-remove-probe"]`)
+	c.exit(0)
+	c.mac("remove", "tool", "--yes", "--no-bootstrap", "opt")
+	c.exit(0)
+	c.check("opt is not selected", !hasStr(c.values, "[tools.opt]"))
+	c.check("the answer stays", hasStr(c.values, "opt-remove-probe"))
+}
+
 func caseMacRemoveRefused(c *mcase) {
 	c.useConfig("ok")
 	c.mac("remove", "tool", "--yes", "--no-bootstrap", "mise")

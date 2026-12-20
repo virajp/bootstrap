@@ -223,8 +223,8 @@ exit 6`),
 	emptyCache(t, f.cache)
 }
 
-// TestStopSecondStep: exit 6 in step 2 of 3 keeps the changes of step 1
-// only.
+// TestStopSecondStep: exit 6 in step 2 of 3 gives no change, also not
+// the changes of step 1 (D73).
 func TestStopSecondStep(t *testing.T) {
 	f := newRepo(t, "1", map[string]string{
 		"repo/migrations/2.py": script("2", `echo two > run.sh; printf 'format = 2\n' > "$BOOTSTRAP_VALUES/repo.toml"`),
@@ -235,9 +235,8 @@ func TestStopSecondStep(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{filepath.Join(f.root, ".config/bootstrap/repo.toml"), filepath.Join(f.root, "run.sh")}
-	if got := paths(res.Changes); !reflect.DeepEqual(got, want) {
-		t.Errorf("changes = %v, want %v", got, want)
+	if len(res.Changes) != 0 || res.Versions != nil {
+		t.Errorf("changes = %v, versions %v; want none", paths(res.Changes), res.Versions)
 	}
 	if res.Format != 2 || !res.Stopped() {
 		t.Errorf("format %d, stopped %v; want 2 and a stop", res.Format, res.Stopped())
@@ -309,8 +308,8 @@ func TestOrder(t *testing.T) {
 	}
 }
 
-// TestStopToolStep: exit 6 in a tool step keeps the records of the steps
-// that finished.
+// TestStopToolStep: exit 6 in a tool step gives no record and no change,
+// also not of the steps that finished (D73).
 func TestStopToolStep(t *testing.T) {
 	f := newRepo(t, "2", map[string]string{
 		"repo/migrations/2.py":             formatStep("2"),
@@ -327,8 +326,8 @@ func TestStopToolStep(t *testing.T) {
 	if got := f.ran(t); !reflect.DeepEqual(got, []string{"2", "alpha/2", "alpha/3"}) { // D59: the step 2 again
 		t.Errorf("ran %v", got)
 	}
-	if want := map[string]int{"alpha": 2, "beta": 1}; !reflect.DeepEqual(res.Versions, want) {
-		t.Errorf("versions %v, want %v", res.Versions, want)
+	if res.Versions != nil || len(res.Changes) != 0 {
+		t.Errorf("versions %v, changes %v; want none", res.Versions, paths(res.Changes))
 	}
 }
 
@@ -684,8 +683,8 @@ func TestMacFailure(t *testing.T) {
 	emptyCache(t, f.cache)
 }
 
-// TestMacStop: exit 6 puts back the paths of the step that stopped; the
-// changes of the steps before it stay until Apply or Discard.
+// TestMacStop: exit 6 puts back each saved path, also the changes of the
+// steps before it, and gives no change (D73).
 func TestMacStop(t *testing.T) {
 	f := newMac(t, false, map[string]string{
 		"macos/migrations/2.py": macStep("2", `printf 'format = 2\n' > "$BOOTSTRAP_VALUES/macos.toml"; echo two > .zshrc`),
@@ -696,15 +695,11 @@ func TestMacStop(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{filepath.Join(f.root, ".config/bootstrap/macos.toml"), filepath.Join(f.root, ".zshrc")}
-	if got := paths(res.Changes); !reflect.DeepEqual(got, want) || res.Format != 2 || !res.Stopped() {
-		t.Errorf("changes %v, format %d; want %v and 2", got, res.Format, want)
+	if len(res.Changes) != 0 || res.Format != 2 || !res.Stopped() {
+		t.Errorf("changes %v, format %d; want none and 2", paths(res.Changes), res.Format)
 	}
-	if b, _ := os.ReadFile(filepath.Join(f.root, ".zshrc")); string(b) != "two\n" {
-		t.Errorf(".zshrc = %q, want the change of step 2", b)
-	}
-	if _, err := os.Lstat(filepath.Join(f.root, ".new")); err == nil {
-		t.Error(".new of the stopped step stays")
+	if after := hashTree(t, f.root); !reflect.DeepEqual(before, after) {
+		t.Error("the stop did not put HOME back")
 	}
 	if err := res.Discard(); err != nil {
 		t.Fatal(err)

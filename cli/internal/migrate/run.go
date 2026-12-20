@@ -21,8 +21,8 @@ import (
 // Result is the outcome of a run. The caller calls Apply after the consent,
 // else Discard, and exactly one of them.
 type Result struct {
-	// Changes is the change list of the steps that finished with exit 0,
-	// sorted by path.
+	// Changes is the change list of the steps, sorted by path; empty when a
+	// step stopped the run (D73).
 	Changes []Change
 	// Items holds the open points of the step that exited 6, in the order of
 	// its lines; empty when no step stopped.
@@ -30,8 +30,8 @@ type Result struct {
 	// Format is the format after the steps that finished; 0 when the run
 	// has no values file.
 	Format int
-	// Versions is the version record of each selected tool after the steps
-	// that finished; nil when no tool step was planned.
+	// Versions is the version record of each selected tool after the
+	// steps; nil when no tool step was planned or a step stopped the run.
 	Versions map[string]int
 	// Ran lists the steps that finished with exit 0, in order.
 	Ran []string
@@ -96,9 +96,6 @@ type runner struct {
 	sig   chan os.Signal
 	got   os.Signal
 	paths map[string]bool
-	// stopped is the change list of the repo side before the step that
-	// exited 6.
-	stopped []Change
 }
 
 // start makes the folder of the run: the scratch copy of the repository, or
@@ -161,7 +158,8 @@ func (r *runner) inTree(p string) (string, bool) {
 // selected tool in name order, each from its recorded version + 1 to its
 // version (D7, D16, D31, D44). A failure of a step leaves the real files as
 // they were (code 2). A step that exits 6 stops the run: the result holds
-// its items and the changes of the steps before it.
+// its items and no change, and on the Mac side each saved path goes back
+// (D73).
 func Run(o Options) (*Result, error) {
 	r, err := start(o)
 	if err != nil {
@@ -184,13 +182,14 @@ func Remove(o Options, tools []string) (*Result, error) {
 }
 
 // end gives the result of a run: the change list, and on the Mac side the
-// put back of a stopped step or of a failure.
+// put back of a stopped run or of a failure. A stopped run gives no change
+// and no version record: the stop writes nothing (D73).
 func (r *runner) end(res *Result, err error) (*Result, error) {
+	if err == nil && res.Stopped() {
+		res.Versions = nil
+	}
 	if r.o.Side == Repo {
-		switch {
-		case err == nil && res.Stopped():
-			res.Changes = r.stopped
-		case err == nil:
+		if err == nil && !res.Stopped() {
 			res.Changes, err = r.diffRepo()
 		}
 		if res != nil {
@@ -208,10 +207,11 @@ func (r *runner) end(res *Result, err error) (*Result, error) {
 	if err == nil {
 		err = r.interrupted()
 	}
-	if err == nil {
+	stopped := err == nil && res.Stopped()
+	if err == nil && !stopped {
 		res.Changes, err = r.sv.diff()
 	}
-	if err != nil || r.o.DryRun {
+	if err != nil || r.o.DryRun || stopped {
 		if rerr := r.sv.restore(r.sv.orig); rerr != nil {
 			return nil, errors.Join(err, kept(rerr, r.tmp))
 		}
@@ -511,27 +511,9 @@ func (r *runner) step(s Step, selection string) ([]Item, error) {
 			return nil, err
 		}
 	}
-	// D9: the changes of a step that stops go. On the Mac side its paths go
-	// back; on the repo side the change list is the one before the step.
-	var before []entry
-	var changes []Change
-	if r.sv != nil {
-		before, err = r.sv.snapshot()
-	} else {
-		changes, err = r.diffRepo()
-	}
-	if err != nil {
-		return nil, err
-	}
-	items, err := r.exec(s, selection)
-	if err == nil && len(items) > 0 {
-		if r.sv != nil {
-			err = r.sv.restore(before)
-		} else {
-			r.stopped = changes
-		}
-	}
-	return items, err
+	// D73: a step that stops discards the run; end puts back each saved
+	// path of the Mac side.
+	return r.exec(s, selection)
 }
 
 // env gives the environment of a step.

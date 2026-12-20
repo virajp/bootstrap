@@ -2,6 +2,7 @@ package detect
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -151,6 +152,44 @@ func TestRemove(t *testing.T) {
 		}, Call: removeTool("go"), Message: "Synced: ", Check: func(c *rc.Case) {
 			c.CheckThat("remove: the removal script wrote its file", fileHas(c.Path("removed-go.txt"), "go was removed"))
 			c.CheckThat("remove: the values file without go", notGrep(c.ToolsValues, "go]"))
+		}})
+	// D73, D75: a removal script that needs a decision stops remove tool
+	// with code 6 and writes nothing; the keep answer in repo.toml, not
+	// committed, then lets remove tool finish.
+	rc.Run(t, rc.Spec{Name: "remove: the decision loop of a removal script", Values: devValues + "\n[tools.go]",
+		Change: func(c *rc.Case) {
+			script := c.ClonePath("repo/tools/go/migrations/remove.py")
+			harness.WriteFile(c.T, script, strings.Join([]string{
+				"#!/usr/bin/env python3",
+				"import os, sys",
+				"sys.path.insert(0, os.path.join(os.environ['BOOTSTRAP_CLONE'], 'repo', 'migrations'))",
+				"import _migrate",
+				"_migrate.write_text('removed-go.txt', 'go was removed\\n')",
+				"_migrate.item('go-remove-probe', 'removed-go.txt', 'keep it?')",
+				"_migrate.finish()",
+			}, "\n")+"\n")
+			if err := os.Chmod(script, 0o755); err != nil {
+				c.T.Fatal(err)
+			}
+		}, Call: func(c *rc.Case) int {
+			if code := c.Engine("remove", "tool", "--yes", "go"); code != 6 {
+				c.T.Errorf("the first remove tool --yes: code %d, want 6", code)
+				return code
+			}
+			c.CheckThat("remove loop: the item", c.LogHas("### go-remove-probe"))
+			out, _ := exec.Command("git", "-C", c.Consumer, "status", "--porcelain").Output()
+			c.CheckThat("remove loop: the stop leaves the tree clean", len(out) == 0)
+			set := &harness.Cmd{Dir: c.Consumer, Env: c.Env, Args: []string{harness.Bin, "toml", "set",
+				".config/bootstrap/repo.toml", "migrations.keep", `["go-remove-probe"]`}}
+			if code, out := set.Run(); code != 0 {
+				c.T.Errorf("bootstrap toml set: code %d: %s", code, out)
+				return code
+			}
+			return c.Engine("remove", "tool", "--yes", "go")
+		}, Message: "Synced: ", Check: func(c *rc.Case) {
+			c.CheckThat("remove loop: the removal script wrote its file", fileHas(c.Path("removed-go.txt"), "go was removed"))
+			c.CheckThat("remove loop: the values file without go", notGrep(c.ToolsValues, "go]"))
+			c.CheckThat("remove loop: the answer stays", c.TomlQ(`.migrations.keep[0] == "go-remove-probe"`, c.RepoValues))
 		}})
 	rc.Run(t, rc.Spec{Name: "remove: a tool that is not selected", Code: 2, Values: devValues, Call: removeTool("go"),
 		Message: "go is not selected"})
