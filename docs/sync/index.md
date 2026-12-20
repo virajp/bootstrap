@@ -154,7 +154,10 @@ This file holds the instructions. Each rule of the sync has one place in
     there that bootstrap ships and that the repository can set in
     `.config/bootstrap/`. Each line names the fix. The format step 4 of
     `bootstrap migrate` moves the own `[tools]` entries of `zz-repo` to the own
-    `[install]` and `[install_env.<env>]` tables of `tools.toml`.
+    `[install]` and `[install_env.<env>]` tables of `tools.toml`, and each
+    `[env]` or `[settings]` key there that a selected tool ships for that
+    environment to `[overrides.mise_env.<env>.env]` or
+    `[overrides.mise_env.<env>.settings]` of `tools.toml`. The value stays.
   - functions of the own tasks: the Python module
     `.config/mise/tasks/_scripts/local.py`.
   - tasks: any task name that no tool ships. Each task is a Python uv script

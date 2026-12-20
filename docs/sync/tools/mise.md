@@ -412,5 +412,8 @@ paste its prompt into an AI app. See
   `[settings]` key there that bootstrap ships. The six settings of
   `.config/mise.toml` are also in `[mise.settings]`. The format step 4 moves
   the own `[tools]` entries of `zz-repo` to the own `[install]` and
-  `[install_env.<env>]` tables of `tools.toml`, and asks about each other
-  refused key.
+  `[install_env.<env>]` tables of `tools.toml`. It moves each `[env]` or
+  `[settings]` key there that a selected tool ships for that environment to
+  `[overrides.mise_env.<env>.env]` or `[overrides.mise_env.<env>.settings]` of
+  `tools.toml`, with no question, so the value stays. It asks about
+  `REPO_NAME` and `MEMBERS`.

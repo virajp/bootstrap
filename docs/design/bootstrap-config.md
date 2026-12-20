@@ -932,6 +932,10 @@ items of the repository:
   [`[install]` or `[install_env.<env>]`](#installkey-and-install_envenvkey)
   of `tools.toml`, with `via = "mise"`. A key that a selected tool ships
   becomes an override of the changed properties.
+- Each `[env]` or `[settings]` key of `zz-repo/mise.<env>.toml` that a selected
+  tool ships for `<env>` goes, with no item, to
+  [`[overrides.mise_env.<env>.env]` or `[overrides.mise_env.<env>.settings]`](mise.md#the-rule-of-zz-repo)
+  of `tools.toml`. The effective value stays.
 - `[overrides.mise.tools]` goes to `[overrides.install]`, and
   `[overrides.mise_env.<env>.tools]` to `[overrides.install_env.<env>]`.
 - The own test tasks move into `50-local` parts (below), and a known old copy

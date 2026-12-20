@@ -14,7 +14,8 @@ tomlkit, exit code 3 or 2 for the hand-over
 
 The user settled this in the interview of
 `docs/plans/2026-12-19-install-and-migrations` (D7 to D21, D29 to D32, D34 to
-D37, D40 to D42, D44, D48) and in its run (D50 to D62, D64). The install table
+D37, D40 to D42, D44, D48) and in its run (D50 to D62, D64, D69, D70, D72). The
+install table
 of the same plan has its own record:
 `docs/memory/decisions/2026-12-19-install-table.md`.
 
@@ -87,6 +88,20 @@ scripts [...] We will use AI only for non-deterministic migrations".
   step 4. `oldform` is deleted.
 - **D48, keep.** `[migrations] keep = [...]` in `repo.toml` and `macos.toml`
   lists the item ids that the user answered with "keep it as is".
+- **D69, the keep answers and the clean-target rule.** `migrate` and
+  `mac migrate` do not stop on a values file whose only uncommitted change,
+  staged or not, is in `[migrations] keep`: the parsed TOML equals `HEAD` with
+  `migrations.keep` removed, and the lines outside `[migrations]` equal `HEAD`.
+  Each other change still stops the run, so the keep answers go into the commit
+  of the migrate result.
+- **D70, a shipped zz-repo setting.** The format step 4 moves a `[settings]` key
+  of `zz-repo/mise.<env>.toml` that a selected tool ships for `<env>` to
+  `[overrides.mise_env.<env>.settings]` of `tools.toml`, with no item. The
+  effective value stays, and the check script of `mise` passes.
+- **D72, a shipped zz-repo env value.** The format step 4 also moves such an
+  `[env]` key to `[overrides.mise_env.<env>.env]`, with no item: a string as
+  `K = v`, and as `K.value = v` when the tool ships a table. The item of a
+  shipped zz-repo key is gone.
 
 ## Rejected
 
@@ -115,3 +130,8 @@ scripts [...] We will use AI only for non-deterministic migrations".
 - D48: each item must have a fix in a file.
 - D59: keep the order from format + 1 and refuse a format-2 file with old parts.
 - D64: accept the forced-stop finding as contested.
+- D69: the prompt tells the AI to commit the answers before it runs migrate
+  again.
+- D70: the check script accepts a kept key whose item id is in
+  `[migrations].keep`.
+- D72: keep the `[env]` item and have the prompt move it by hand.

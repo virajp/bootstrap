@@ -254,7 +254,11 @@ for it, and the TUI calls the same functions:
 - `Plan` applies the items in order to a temporary copy of the values (a
   temporary values folder on the repo side), examines the answers, finds the
   questions without an answer, and runs a quiet dry run of the front-end with
-  the new values, with `BOOTSTRAP_VALUES` set to the temporary folder. It
+  the new values, with `BOOTSTRAP_VALUES` set to the temporary folder. The
+  temporary folder has the path of the values folder below the root (for
+  example `<temp>/.config/bootstrap/`), so the dry run names the real values
+  file, and a second `migrate` after a successful one prints "Nothing to
+  change". It
   gives the new values, the migrations, and each file that the sync writes,
   changes or removes. It runs the pending migration steps and the removal
   scripts in a scratch copy (see
@@ -365,6 +369,13 @@ writes nothing.
   of `macos.toml`, as the sync does, so it does not apply the rule to
   `macos.toml`. A task of `updateall`, for example `vorssaint:backup`, can
   write `macos.toml` before that sync.
+- `migrate` and `mac migrate` do not apply the rule to a values file
+  (`repo.toml` on the repo side, `macos.toml` on the Mac) when its only
+  uncommitted change, staged or not, is in `keep` of `[migrations]`. The test:
+  the parsed TOML equals the TOML of `HEAD` with `migrations.keep` removed, and
+  the lines outside the `[migrations]` table equal the lines of `HEAD`. Each
+  other change still stops the run. Thus the answers of an item (code 6) go
+  into the commit of the migrate result, and the AI does not commit them first.
 - A command that asks a question or a pick applies the rule before the first
   question, also to the file that gets the answers, so that no answer is lost.
   It applies the rule again before it writes.
@@ -1714,15 +1725,16 @@ The engine runs each step through its shebang (`uv run --script`), after the
 the root: the root of the repository (its scratch copy) on the repo side, and
 `HOME` on the Mac side. The environment has:
 
-| Variable              | Value                                                                                                                                                   |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BOOTSTRAP_BIN`       | The engine, for `bootstrap toml`.                                                                                                                       |
-| `BOOTSTRAP_CLONE`     | The clone of bootstrap.                                                                                                                                 |
-| `BOOTSTRAP_VALUES`    | The values folder. On the Mac side it can be a link, and can be outside `HOME`.                                                                         |
-| `BOOTSTRAP_SIDE`      | `repo` or `macos`.                                                                                                                                      |
-| `BOOTSTRAP_MANIFEST`  | The manifest of the side.                                                                                                                               |
-| `BOOTSTRAP_SELECTION` | A JSON file with the selected tools and their install keys: `{"tools": [{"name", "install": [...], "install_env": {"<env>": [...]}}]}`, sorted by name. |
-| `GIT_OPTIONAL_LOCKS`  | `0`. On the repo side, `GIT_DIR` and `GIT_WORK_TREE` also name the git folder of the repository and the scratch copy.                                   |
+| Variable                    | Value                                                                                                                                                                 |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BOOTSTRAP_BIN`             | The engine, for `bootstrap toml`.                                                                                                                                     |
+| `BOOTSTRAP_CLONE`           | The clone of bootstrap.                                                                                                                                               |
+| `BOOTSTRAP_VALUES`          | The values folder. On the Mac side it can be a link, and can be outside `HOME`.                                                                                       |
+| `BOOTSTRAP_SIDE`            | `repo` or `macos`.                                                                                                                                                    |
+| `BOOTSTRAP_MANIFEST`        | The manifest of the side.                                                                                                                                             |
+| `BOOTSTRAP_SELECTION`       | A JSON file with the selected tools and their install keys: `{"tools": [{"name", "install": [...], "install_env": {"<env>": [...]}}]}`, sorted by name.               |
+| `GIT_OPTIONAL_LOCKS`        | `0`. On the repo side, `GIT_DIR` and `GIT_WORK_TREE` also name the git folder of the repository and the scratch copy.                                                 |
+| `MISE_TRUSTED_CONFIG_PATHS` | Repo side only: the value of the run, then the scratch copy, so that mise trusts the config of the scratch copy, also in paranoid mode. No other path gets the trust. |
 
 `BOOTSTRAP_SELECTION` is set only for a format step whose input is at format 3
 or newer on the repo side (2 or newer on the Mac side), and for each tool

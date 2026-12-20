@@ -720,7 +720,13 @@ repository go in the own `[install]` and `[install_env.<env>]` of
 `.config/bootstrap/tools.toml` (see
 [The own install entries](#the-own-install-entries)). The repo format step 4
 moves each own `[tools]` entry of `zz-repo` there (see
-[cli.md](cli.md#the-migration-scripts)).
+[cli.md](cli.md#the-migration-scripts)). The step also moves each `[env]` or
+`[settings]` key of `zz-repo/mise.<env>.toml` that a selected tool ships for
+`<env>`, as this script compares it, to `[overrides.mise_env.<env>.env]` or
+`[overrides.mise_env.<env>.settings]` of `.config/bootstrap/tools.toml`, with no
+item. An `[env]` string goes as `K = v`; when the tool ships the variable as a
+table, it goes as `K.value = v`. The effective value stays, and the check
+script then passes. `REPO_NAME` and `MEMBERS` are an item.
 
 | Key of `zz-repo/mise.<env>.toml`                                                                                                                            | Refused when                                                                                                    | Fix of the line                                                                                 |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
