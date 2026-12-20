@@ -263,13 +263,21 @@ for it, and the TUI calls the same functions:
   changes or removes. It runs the pending migration steps and the removal
   scripts in a scratch copy (see
   [The migration scripts](#the-migration-scripts)), and takes their change
-  list. It writes nothing. A command that changes the values
+  list. It writes nothing. On the repo side, when the change list has a file
+  outside the values folder, for example a `zz-repo` file that the format step 4
+  changes, the
+  dry run of the sync runs no check script, because a check script reads the
+  files on disk, without the planned changes. Thus `migrate --dry-run` and the
+  consent screen do not show a check problem that stays after the planned
+  changes; only the real run shows it. A command that changes the values
   also adds the missing tables of the required members of `base`, so
   `tools.toml` gets one write.
 - `Apply` writes the changes of the removal scripts, runs the script that
   comes before the writes, writes the values and the changes of the migration
   steps, and runs the sync, with `BOOTSTRAP_VALUES` set to the values folder.
-  Thus each command writes one time and syncs one time. When the sync fails,
+  Thus each command writes one time and syncs one time. The check scripts of
+  the real sync run before it writes a file of a tool, so they examine the
+  written changes. When the sync fails,
   `Apply` puts each file that it wrote before the sync back as it was before
   the command, and removes a file that did not exist. The other files stay as
   the sync left them. A plan that a step stopped for a decision (exit 6) runs
@@ -2547,13 +2555,13 @@ a slow step runs. The lines of the step show above the spinner, and the
 spinner line goes at the end of the step. The spinner shows only when stderr
 is a terminal, and never with `--json`.
 
-| Step                                         | Text                                  | Commands                                                                                                                                                |
-| -------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The fetch of the clone (not with `--clone`)  | `Updating the clone of bootstrap ...` | Each command that uses the clone, except `config get`, which never fetches                                                                              |
-| The plan: the dry run of the sync            | `Planning ...`                        | `migrate`, `sync`, `add`, `remove`, `replace`, `detect --add`. With no tool to add and no pick answer, `detect --add` runs only the merge of the picks. |
-| The write and the sync                       | `Syncing ...`                         | `migrate`, `sync`, `add`, `remove`, `replace`, `detect --add`                                                                                           |
-| The detect scripts, or the package scan      | `Detecting ...`                       | `detect`                                                                                                                                                |
-| The check scripts, or the dry run of the Mac | `Checking ...`                        | `check`                                                                                                                                                 |
+| Step                                         | Text                                  | Commands                                                                                                                                                                                                                                                                    |
+| -------------------------------------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The fetch of the clone (not with `--clone`)  | `Updating the clone of bootstrap ...` | Each command that uses the clone, except `config get`, which never fetches                                                                                                                                                                                                  |
+| The plan: the dry run of the sync            | `Planning ...`                        | `migrate`, `sync`, `add`, `remove`, `replace`, `detect --add`. With no tool to add and no pick answer, `detect --add` runs only the merge of the picks. With a planned change outside the values folder, the dry run runs no check script (see [`Plan`](#the-change-list)). |
+| The write and the sync                       | `Syncing ...`                         | `migrate`, `sync`, `add`, `remove`, `replace`, `detect --add`                                                                                                                                                                                                               |
+| The detect scripts, or the package scan      | `Detecting ...`                       | `detect`                                                                                                                                                                                                                                                                    |
+| The check scripts, or the dry run of the Mac | `Checking ...`                        | `check`                                                                                                                                                                                                                                                                     |
 
 A step that asks the user for input never spins: the questions and the consent
 come between the spinners. The first setup of a Mac does not spin, because

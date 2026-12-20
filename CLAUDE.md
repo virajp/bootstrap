@@ -748,8 +748,12 @@ the module of the test (see "The test cache" below).
   loop with no commit (code 6 with a clean tree, the keep answer, code 0, then
   "Nothing to change"), the tool steps (a catch-up step runs once and writes its
   version row; a new tool runs no step), the stop of a sync with a pending
-  step (code 2), a failed step (the repository stays), and an error after the
-  steps that names the real values file, not its scratch copy;
+  step (code 2), a failed step (the repository stays), an error after the
+  steps that names the real values file, not its scratch copy, and the
+  zz-repo cases: `migrate` moves a `zz-repo` `[tools]` key and a shipped
+  `[settings]` key with code 0, also after a decision, and then `check` exits
+  0; a check script that fails after the writes puts the repository back, with
+  code 2;
   the selection cases run `bootstrap add tool <tool…>`,
   `bootstrap add pack <pack…>`, `bootstrap remove tool <tool…>` (also with
   the `migrations/remove.py` of the tool, and the decision loop of a removal
