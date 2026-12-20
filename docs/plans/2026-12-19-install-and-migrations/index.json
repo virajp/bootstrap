@@ -389,11 +389,11 @@
         "U9"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-20T07:23:01.842Z",
+      "ended": "2026-12-20T08:34:33.789Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 3
     },
     {
       "id": "U11",
@@ -447,8 +447,8 @@
     },
     {
       "id": "W6",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-20T07:23:01.000Z",
       "ended": ""
     },
     {
@@ -1152,6 +1152,45 @@
       "rejected": "Accept the finding as contested",
       "units": [
         "U8"
+      ]
+    },
+    {
+      "id": "D65",
+      "decision": "Q15: upgrade-tailscale.py still runs mise bootstrap packages upgrade brew:tailscale, which mise no longer installs after D24. What must happen?",
+      "ruling": "Fix it in this plan: U3 changes the task to upgrade tailscale through Homebrew (brew upgrade tailscale), with its test; U10 updates the tailscale doc line.",
+      "rejected": "A separate plan; leave the task broken",
+      "units": [
+        "U3",
+        "U10"
+      ]
+    },
+    {
+      "id": "D66",
+      "decision": "Q16: the hand-written format-3 macos.toml of the dotfiles move runs no D27 package scan. What must the doc tell the agent?",
+      "ruling": "docs/setup/migrate-dotfiles.md adds a step after the first bootstrap mac migrate --yes and before the first mise run updateall: run bootstrap mac detect --add (a dry run first), so each installed entry of no tool goes into the own [install] and the first cleanup removes nothing.",
+      "rejected": "Write format = 2 in the hand-written file so step 3 runs the scan",
+      "units": [
+        "U10"
+      ]
+    },
+    {
+      "id": "D67",
+      "decision": "Q17: is the env scope part of the identity of an [install] entry? A tool [install.\"X\"] and an own [install_env.dev.\"X\"] with the same via never collide today, so a later catalog entry X lets a moved zz-repo pin win silently.",
+      "ruling": "Key and via identify an entry across the scopes [install] and [install_env.<env>]. An own entry in either scope with the key and the via of an entry of a selected tool in either scope stops the sync with code 2 and the fix ([overrides.install.\"X\"], or the item of D56). U8 changes values/install.go with a test; the docs say so, and a new catalog entry needs no migration step for it.",
+      "rejected": "Keep the env-scoped identity and document that an own env entry silently wins",
+      "units": [
+        "U8",
+        "U10"
+      ]
+    },
+    {
+      "id": "D68",
+      "decision": "Q18: must the D67 stop count only scopes whose environments overlap? An own [install_env.ci.X] against a tool [install_env.dev.X] stops, and the override fix cannot add X to ci.",
+      "ruling": "The D67 stop counts a tool entry only when its environments overlap the environments of the own entry ([install] without envs is every env; envs = [...] narrows it; [install_env.<env>] is that env). A disjoint own entry stays and installs. U8 adds the check and a test; the docs say in an environment of the tool entry.",
+      "rejected": "Stop in every scope and tell the owner to change the tool selection",
+      "units": [
+        "U8",
+        "U10"
       ]
     }
   ],

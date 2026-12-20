@@ -5,7 +5,7 @@
 # requires-python = ">=3.11"
 # dependencies = []
 # ///
-# MISE description="Upgrade Tailscale (mise-poured formula, runs as a root brew service)"
+# MISE description="Upgrade the Tailscale formula (runs as a root brew service)"
 # MISE hide=true
 # MISE dir="~"
 # MISE tools={uv="latest", python="3"}
@@ -87,7 +87,7 @@ def main():
     helpers.print_warn("Cannot find the Tailscale keg: skipping the ownership step")
 
   helpers.print_subheader("Upgrading Tailscale ...")
-  run("mise", "bootstrap", "packages", "upgrade", "brew:tailscale", "--yes")
+  run("brew", "upgrade", "--formula", "tailscale")
 
   helpers.print_subheader("Cleaning up old Tailscale versions ...")
   run("sudo", "brew", "cleanup", "tailscale")
