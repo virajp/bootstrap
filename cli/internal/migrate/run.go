@@ -8,9 +8,11 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"sort"
 	"strings"
+	"syscall"
 
 	"github.com/virajp/bootstrap/cli/internal/fail"
 )
@@ -56,11 +58,16 @@ func (r *Result) Discard() error {
 	if r.side != Macos || r.sv == nil {
 		return r.close()
 	}
-	err := r.sv.restore(r.sv.orig)
-	if cerr := r.close(); err == nil {
-		err = cerr
+	if err := r.sv.restore(r.sv.orig); err != nil {
+		return kept(err, r.tmp)
 	}
-	return err
+	return r.close()
+}
+
+// kept gives the error <err> of a put back that failed: the save of the run
+// stays in <tmp>, and the error names it.
+func kept(err error, tmp string) error {
+	return fail.Wrap(fail.Other, err, "the files of the run are not all back: the save stays in %s", filepath.Join(tmp, "save"))
 }
 
 func (r *Result) close() error {
@@ -83,7 +90,11 @@ type runner struct {
 	gitDir   string // Repo side: the real git folder.
 	copied   map[string]bool
 	sv       *saver // Mac side.
-	paths    map[string]bool
+	// sig gets SIGINT and SIGTERM during the in-place run of the Mac side,
+	// so the put back still runs; got is the first signal.
+	sig   chan os.Signal
+	got   os.Signal
+	paths map[string]bool
 	// stopped is the change list of the repo side before the step that
 	// exited 6.
 	stopped []Change
@@ -106,7 +117,10 @@ func start(o Options) (*runner, error) {
 	if o.Side == Macos {
 		r.cwd, r.values, r.manifest = o.Root, o.Values, o.Manifest
 		r.sv = &saver{dir: filepath.Join(tmp, "save")}
+		r.sig = make(chan os.Signal, 1)
+		signal.Notify(r.sig, os.Interrupt, syscall.SIGTERM)
 		if err := r.sv.add(o.Values, true); err != nil {
+			signal.Stop(r.sig)
 			_ = os.RemoveAll(tmp)
 			return nil, err
 		}
@@ -189,15 +203,18 @@ func (r *runner) end(res *Result, err error) (*Result, error) {
 		}
 		return res, nil
 	}
+	defer signal.Stop(r.sig)
+	if err == nil {
+		err = r.interrupted()
+	}
 	if err == nil {
 		res.Changes, err = r.sv.diff()
 	}
 	if err != nil || r.o.DryRun {
-		rerr := r.sv.restore(r.sv.orig)
-		_ = os.RemoveAll(r.tmp)
-		if err == nil {
-			err = rerr
+		if rerr := r.sv.restore(r.sv.orig); rerr != nil {
+			return nil, errors.Join(err, kept(rerr, r.tmp))
 		}
+		_ = os.RemoveAll(r.tmp)
 		if err != nil {
 			return nil, err
 		}
@@ -206,6 +223,20 @@ func (r *runner) end(res *Result, err error) (*Result, error) {
 	}
 	res.side, res.tmp, res.sv = Macos, r.tmp, r.sv
 	return res, nil
+}
+
+// interrupted gives the error of a signal that came during the run, or nil.
+func (r *runner) interrupted() error {
+	if r.got == nil {
+		select {
+		case r.got = <-r.sig:
+		default:
+		}
+	}
+	if r.got == nil {
+		return nil
+	}
+	return fail.New(fail.Other, "the run stopped on the signal %s", r.got)
 }
 
 func (r *runner) migrate() (*Result, error) {
@@ -529,7 +560,10 @@ func (r *runner) exec(s Step, selection string) ([]Item, error) {
 	cmd.Env = r.env(selection)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	err := cmd.Run()
+	err := r.wait(cmd)
+	if serr := r.interrupted(); serr != nil {
+		return nil, fail.Wrap(fail.Other, serr, "%s", s.Shown)
+	}
 	code := 0
 	if err != nil {
 		var ee *exec.ExitError
@@ -573,6 +607,29 @@ func (r *runner) exec(s Step, selection string) ([]Item, error) {
 	}
 	errs = append(errs, fail.New(fail.Usage, "%s failed with exit code %d", s.Shown, code))
 	return nil, errors.Join(errs...)
+}
+
+// wait runs <cmd>. On the Mac side, a SIGINT or SIGTERM during the run goes
+// on to the step, and the run then stops, so the put back runs.
+func (r *runner) wait(cmd *exec.Cmd) error {
+	if r.sig == nil {
+		return cmd.Run()
+	}
+	if err := r.interrupted(); err != nil {
+		return err
+	}
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	select {
+	case err := <-done:
+		return err
+	case r.got = <-r.sig:
+		_ = cmd.Process.Signal(r.got)
+		return <-done
+	}
 }
 
 // parseItem reads one item line: a JSON object with the strings id, file

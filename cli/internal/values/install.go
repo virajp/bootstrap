@@ -17,7 +17,11 @@ import (
 // InstallInput is the input of Install.
 type InstallInput struct {
 	Index *source.Index
-	Tools []string // The selected tools.
+	Tools []string // The tools whose entries .install holds.
+	// Selected is each selected tool, for the check of a via (D6): a subset
+	// in Tools (the init stage) still checks the own entries against the
+	// whole selection. Nil: Tools.
+	Selected []string
 	// Configs holds the values of each selected tool, with the types of a
 	// template context; nil: no values. A key or a value of an entry renders
 	// with .config (the values of its tool), .all (Configs) and .env.
@@ -63,7 +67,10 @@ func Install(in InstallInput) (map[string]any, error) {
 		all = map[string]any{}
 	}
 	selected := map[string]bool{}
-	for _, t := range in.Tools {
+	if in.Selected == nil {
+		in.Selected = in.Tools
+	}
+	for _, t := range in.Selected {
 		selected[t] = true
 	}
 	declared := func(via string) bool {
@@ -333,7 +340,7 @@ func InstallOf(in Input, res *Result, tools []string) (map[string]any, error) {
 			configs[n] = c
 		}
 	}
-	return Install(InstallInput{Index: in.Index, Tools: tools, Configs: configs, Values: in.InstallValues, ShownValues: in.ShownValues, Getenv: in.Getenv})
+	return Install(InstallInput{Index: in.Index, Tools: tools, Selected: res.Tools, Configs: configs, Values: in.InstallValues, ShownValues: in.ShownValues, Getenv: in.Getenv})
 }
 
 // InstallKeys gives the keys of the [install] entries (install) and of the

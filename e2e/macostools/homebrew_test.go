@@ -1,6 +1,7 @@
 package macostools
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -63,6 +64,32 @@ func TestBrewfileCraftedKeys(t *testing.T) {
 		c.check(hasLine(text, line), "the Brewfile has "+line, "the Brewfile has no line "+line+"\n"+text)
 	}
 	c.check(!strings.Contains(text, `"x#{`), "no key in a double-quoted string", "a key in a double-quoted string\n"+text)
+}
+
+// The Brewfile with an own mas entry (D6): a via of a selected tool that is
+// not in the init stage. An all-digit id gives one mas line with the name of
+// the entry; a key that is not all digits stops the render.
+func TestBrewfileOwnMas(t *testing.T) {
+	t.Parallel()
+	c := newCase(t, "brewfile-own-mas")
+	harness.WriteFile(t, filepath.Join(c.config, "macos.toml"), harness.ReadFile(example)+
+		"\n[install.\"361285480\"]\nname = \"Keynote\"\nvia = \"mas\"\n")
+	c.commitConfig()
+	c.runReal()
+	c.checkSyncExit()
+	text := harness.ReadFile(filepath.Join(c.home, ".config", "brewfile"))
+	c.check(hasLine(text, `mas 'Keynote', id: 361285480`), "the Brewfile has the own mas line", "the Brewfile has no own mas line\n"+text)
+
+	bad := newCase(t, "brewfile-own-mas-bad")
+	harness.WriteFile(t, filepath.Join(bad.config, "macos.toml"), harness.ReadFile(example)+
+		"\n[install.\"keynote\"]\nvia = \"mas\"\n")
+	bad.commitConfig()
+	bad.runReal()
+	// The render error is a JSON log line, with each quote escaped.
+	log := strings.ReplaceAll(bad.logText(), `\"`, `"`)
+	bad.check(bad.code == 2 && strings.Contains(log, `the mas key "keynote" of [install] is not an App Store id of digits only`),
+		"the render stops on the mas key", fmt.Sprintf("exit %d, expected 2 and the error of the mas key", bad.code))
+	bad.check(!strings.Contains(log, "no selected tool declares"), "no via error", "the via check refuses the own mas entry")
 }
 
 // runBrewScript runs the script <name> of homebrew with BOOTSTRAP_BREW at

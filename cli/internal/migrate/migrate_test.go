@@ -10,7 +10,9 @@ import (
 	"reflect"
 	"sort"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/virajp/bootstrap/cli/internal/fail"
 )
@@ -779,4 +781,102 @@ func TestMacDryRun(t *testing.T) {
 		}
 		emptyCache(t, f.cache)
 	}
+}
+
+// TestMacRestoreFailure: a put back that cannot copy a save never deletes
+// the path first, keeps the save, and names it in the error.
+func TestMacRestoreFailure(t *testing.T) {
+	f := newMac(t, false, map[string]string{
+		// The save of .zshrc (entry 2, after the values folder) cannot be read.
+		"macos/migrations/2.py": macStep("2", `echo two > .zshrc; chmod 000 "$CACHE"/migrate.*/save/2/x; exit 1`),
+	})
+	f.o.Environ = append(f.o.Environ, "CACHE="+f.cache)
+	t.Cleanup(func() { _ = exec.Command("chmod", "-R", "u+rwx", f.cache).Run() })
+	_, err := Run(f.o)
+	if err == nil || !strings.Contains(err.Error(), "the save stays in "+f.cache+"/migrate.") {
+		t.Fatalf("error %v, want one that names the save", err)
+	}
+	if b, rerr := os.ReadFile(filepath.Join(f.root, ".zshrc")); rerr != nil || string(b) != "two\n" {
+		t.Errorf(".zshrc = %q (%v), want the file of the step: no delete before the copy", b, rerr)
+	}
+	saves, _ := filepath.Glob(filepath.Join(f.cache, "migrate.*", "save", "2", "x"))
+	if len(saves) != 1 {
+		t.Errorf("the save of .zshrc is gone: %v", saves)
+	}
+	if left, _ := filepath.Glob(filepath.Join(f.root, ".zshrc.bootstrap-*")); len(left) != 0 {
+		t.Errorf("a stage folder stays: %v", left)
+	}
+}
+
+// TestMacRestoreSwap: a values folder behind a link with a folder that
+// cannot be emptied (mode 0555) comes back whole, and the link stays; only
+// the old copy of the swap stays, and the error names it.
+func TestMacRestoreSwap(t *testing.T) {
+	f := newMac(t, true, map[string]string{
+		"macos/migrations/2.py": macStep("2", `printf 'format = 2\n' > "$BOOTSTRAP_VALUES/macos.toml"; exit 1`),
+	})
+	f.o.Values = filepath.Join(f.root, ".config/bootstrap")
+	f.o.ValuesFile = filepath.Join(f.o.Values, "macos.toml")
+	real, err := filepath.EvalSymlinks(f.o.Values)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(real, "sub/f"), "f\n", 0o644)
+	if err := os.Chmod(filepath.Join(real, "sub"), 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = exec.Command("chmod", "-R", "u+rwx", filepath.Dir(real), f.cache).Run() })
+	before := hashTree(t, real)
+	_, err = Run(f.o)
+	if err == nil || !strings.Contains(err.Error(), "is back, but cannot remove") {
+		t.Fatalf("error %v, want the leftover of the swap", err)
+	}
+	if after := hashTree(t, real); !reflect.DeepEqual(before, after) {
+		t.Errorf("the values folder is not back:\nbefore %v\nafter  %v", before, after)
+	}
+	if fi, err := os.Lstat(f.o.Values); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		t.Errorf("the link of the values folder is gone (%v)", err)
+	}
+}
+
+// TestMacSignal: a SIGINT during the in-place run stops the step, and each
+// saved path goes back.
+func TestMacSignal(t *testing.T) {
+	f := newMac(t, false, map[string]string{
+		"macos/migrations/2.py": macStep("2", `echo two > .zshrc; rm -r .config/app; touch "$CACHE/started"; exec sleep 30`),
+	})
+	f.o.Environ = append(f.o.Environ, "CACHE="+f.cache)
+	before := hashTree(t, f.root)
+	done := make(chan error, 1)
+	go func() {
+		_, err := Run(f.o)
+		done <- err
+	}()
+	for i := 0; ; i++ {
+		if _, err := os.Stat(filepath.Join(f.cache, "started")); err == nil {
+			break
+		}
+		if i == 1000 {
+			t.Fatal("the step did not start")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if err := syscall.Kill(os.Getpid(), syscall.SIGINT); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-done:
+		if err == nil || !strings.Contains(err.Error(), "the run stopped on the signal interrupt") {
+			t.Errorf("error %v, want the stop on the signal", err)
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("the run did not stop on the signal")
+	}
+	if after := hashTree(t, f.root); !reflect.DeepEqual(before, after) {
+		t.Errorf("HOME is not back:\nbefore %v\nafter  %v", before, after)
+	}
+	if err := os.Remove(filepath.Join(f.cache, "started")); err != nil {
+		t.Fatal(err)
+	}
+	emptyCache(t, f.cache)
 }

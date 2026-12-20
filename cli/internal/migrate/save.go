@@ -93,54 +93,62 @@ func (sv *saver) restore(set []entry) error {
 	return nil
 }
 
+// restoreEntry puts the path of <e> back. It never deletes the path first:
+// it stages the copy in a folder beside the path, moves the path into that
+// folder and the staged copy to the path, each with a rename, and only then
+// deletes the folder. A failure before the swap leaves the path as it is,
+// and the copy stays in the save.
 func restoreEntry(e entry) error {
 	target := e.path
+	src := filepath.Join(e.copy, "x")
 	fi, err := os.Lstat(e.path)
-	linked := err == nil && e.follow && fi.Mode()&os.ModeSymlink != 0
-	if linked {
-		// Empty the folder of the link, and keep the link.
-		dir, err := filepath.EvalSymlinks(e.path)
-		if err != nil {
-			return fail.Wrap(fail.Other, err, "cannot read the link %s", e.path)
+	exists := err == nil
+	if exists && e.follow && fi.Mode()&os.ModeSymlink != 0 {
+		// The link stays: its folder is the path that goes back.
+		if target, err = filepath.EvalSymlinks(e.path); err != nil {
+			return fail.Wrap(fail.Other, err, "cannot read the link %s; its save is in %s", e.path, src)
 		}
-		ents, err := os.ReadDir(dir)
-		if err != nil {
-			return fail.Wrap(fail.Other, err, "cannot read %s", dir)
-		}
-		for _, x := range ents {
-			if err := os.RemoveAll(filepath.Join(dir, x.Name())); err != nil {
-				return fail.Wrap(fail.Other, err, "cannot put back %s", e.path)
-			}
-		}
-		target = dir
-	} else if err := os.RemoveAll(e.path); err != nil {
-		return fail.Wrap(fail.Other, err, "cannot put back %s", e.path)
 	}
-	if !e.existed {
+	if !exists && !e.existed {
 		return nil
 	}
-	src := filepath.Join(e.copy, "x")
-	sfi, err := os.Lstat(src)
+	parent := filepath.Dir(target)
+	if err := os.MkdirAll(parent, 0o755); err != nil {
+		return fail.Wrap(fail.Other, err, "cannot put back %s; its save is in %s", e.path, src)
+	}
+	stage, err := os.MkdirTemp(parent, "."+filepath.Base(target)+".bootstrap-")
 	if err != nil {
-		return fail.Wrap(fail.Other, err, "cannot read the save of %s", e.path)
+		return fail.Wrap(fail.Other, err, "cannot put back %s; its save is in %s", e.path, src)
 	}
-	if linked {
-		ents, err := os.ReadDir(src)
+	staged, old := filepath.Join(stage, "new"), filepath.Join(stage, "old")
+	if e.existed {
+		sfi, err := os.Lstat(src)
+		if err == nil {
+			err = copyTree(src, staged, sfi)
+		}
 		if err != nil {
-			return fail.Wrap(fail.Other, err, "cannot read the save of %s", e.path)
+			_ = os.RemoveAll(stage)
+			return fail.Wrap(fail.Other, err, "cannot put back %s; its save is in %s", e.path, src)
 		}
-		for _, x := range ents {
-			xfi, err := os.Lstat(filepath.Join(src, x.Name()))
-			if err != nil {
-				return fail.Wrap(fail.Other, err, "cannot read the save of %s", e.path)
-			}
-			if err := copyTree(filepath.Join(src, x.Name()), filepath.Join(target, x.Name()), xfi); err != nil {
-				return err
-			}
-		}
-		return os.Chmod(target, sfi.Mode().Perm())
 	}
-	return copyTree(src, target, sfi)
+	if exists {
+		if err := os.Rename(target, old); err != nil {
+			_ = os.RemoveAll(stage)
+			return fail.Wrap(fail.Other, err, "cannot put back %s; its save is in %s", e.path, src)
+		}
+	}
+	if e.existed {
+		if err := os.Rename(staged, target); err != nil {
+			if exists {
+				_ = os.Rename(old, target)
+			}
+			return fail.Wrap(fail.Other, err, "cannot put back %s; its save is in %s", e.path, src)
+		}
+	}
+	if err := os.RemoveAll(stage); err != nil {
+		return fail.Wrap(fail.Other, err, "%s is back, but cannot remove %s", e.path, stage)
+	}
+	return nil
 }
 
 // copyTree copies <src> (a file, a link, or a folder with all its files)

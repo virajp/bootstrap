@@ -98,6 +98,20 @@ func TestInstallVias(t *testing.T) {
 	}
 }
 
+// TestInstallSubsetOwn: with a subset of the selection in Tools (the init
+// stage), an own entry is checked against each selected tool (D6, D25).
+func TestInstallSubsetOwn(t *testing.T) {
+	idx := installClone(t, source.Macos, map[string]string{
+		"c": "[installers.cask]\nkind = \"app\"\nrank = 1\n",
+		"m": "[installers.store]\nkind = \"app\"\nrank = 2\n",
+	})
+	vals := obj(map[string]any{"install": map[string]any{"1": map[string]any{"via": "store"}}})
+	got, err := Install(InstallInput{Index: idx, Tools: []string{"c"}, Selected: []string{"c", "m"}, Values: vals, ShownValues: "macos.toml"})
+	if err != nil || fmt.Sprint(got) != "map[store:map[1:map[]]]" {
+		t.Errorf("subset: %v %v", got, installMsgs(err))
+	}
+}
+
 // TestInstallOverrideVia: an override never changes the via of an entry.
 func TestInstallOverrideVia(t *testing.T) {
 	props := obj(map[string]any{"version": "1"})
