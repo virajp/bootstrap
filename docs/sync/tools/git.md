@@ -283,21 +283,29 @@ None.
 
 ## Migration
 
-- The general items M10, M11 and M18 of `migrate.md` are about the files of
-  this tool.
-- M34 of `migrate.md`: `bootstrap migrate` moves the top-level `commit_scopes`
+`bootstrap migrate` runs the tool step
+`repo/tools/git/migrations/8.py`, which brings an older form of this tool
+to version 8. It moves the scopes of an old commit config to `[commits] scopes`,
+and the lines of `.config/repo-sync/gitignore` to `.gitignore`. It asks about a
+merge of `origin/main` into `develop`, an own script that commits after
+`setup:configs`, an own release task, a work branch that tracks a core branch,
+and an own script that runs `git:worktree:create` for a branch of `origin`. When
+`bootstrap migrate` exits 6, paste its prompt into an AI app. See
+[The migration scripts](../../design/cli.md#the-migration-scripts).
+
+- The format step 2 of `bootstrap migrate` moves the top-level `commit_scopes`
   and `[branch.*]` into `[tools.git]`. It moves the `add` lines of
   `[overrides.gitignore]` into `.gitignore`, and its `remove` lines into
   `[tools.git.files.".gitignore"]`.
-- M41 of `migrate.md`: `bootstrap migrate` moves `commit_scopes` to
+- The format step 3 of `bootstrap migrate` moves `commit_scopes` to
   `[commits].scopes`
   and `[tools.git.branch.*]` to `[branches.*]` of `repo.toml`, with `landing`
   in place of `merge_model` and `direct_commit`. The merge tasks and the
   scripts need `bootstrap` 4.0.0 or newer.
-- M44 of `migrate.md`: the spec no longer has the vwf lines. Add the
+- The spec no longer has the vwf lines. Add the
   `virajp-plugins` tool to keep them.
-- M52 of `migrate.md`: `release_env` and `[deploy.<env>]` are not keys of
-  `repo.toml`.
-- M53 of `migrate.md`: an own release task moves to a
-  `[release.<project>.<kind>]` table.
-- M54 of `migrate.md`: the type `local` of a release table is now `task`.
+- `release_env` and `[deploy.<env>]` are not keys of `repo.toml`: the format
+  step 4 deletes them.
+- An own release task moves to a `[release.<project>.<kind>]` table.
+- The type `local` of a release table is now `task`: the format step 4
+  changes it.

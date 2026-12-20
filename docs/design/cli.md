@@ -25,13 +25,14 @@ lower case, whole and also split on `-`:
   exact allow list (the clone URL and some message words).
 - `TestEngineNamesNoGitValue` fails a word that equals a value of the `git`
   tool of a side (each string of `core_branch_candidates`, `[defaults]` and
-  `[choices]`), or a `[kinds]` prefix of a Mac tool without its `:`. The
+  `[choices]`), or the via of an `[installers.<via>]` table of a Mac tool. The
   common words `remote`, `folder` and `both` do not count. Its allow list
   lets `main` in the Mac stage `main` and in the branch of the clone of
   bootstrap. The test fails when it finds no value of the `git` tool.
 
-Both tests skip the two files of the old forms of a values file,
-`internal/oldform/oldform.go` and `internal/oldform/folder.go`.
+Both tests skip no file: the old forms of a values file are in the migration
+scripts of the clone, not in the engine (see
+[The migration scripts](#the-migration-scripts)).
 
 The engine knows only its frame:
 
@@ -53,8 +54,12 @@ The engine knows only its frame:
   selects (see [packs.md](packs.md); a side with no pack `base` selects no
   pack automatically), and the Mac stages `init` and `main`.
 
-Each tool installs only through mise: `[mise.tools]`, and the entries of
-`[mise.bootstrap.packages]` on the Mac. bootstrap
+Each tool lists what it installs in its `[install."<key>"]` table (see
+[tools.md](tools.md)). An entry with `via = "mise"` goes into the mise config:
+`via = "mise"` is the one via that the engine knows. Each other via comes from
+the `[installers.<via>]` table of a tool: on the Mac, Homebrew installs each
+entry with `via = "formula"`, `"cask"` or `"mas"` from the Brewfile of the
+`homebrew` tool. bootstrap
 touches only the files of the tools that a values file selects. Each other
 file belongs to the user. Each sync handles only its own repository, never a
 submodule: each submodule runs its own sync.
@@ -64,35 +69,35 @@ submodule: each submodule runs its own sync.
 `cli/` is not a tool. The sync never copies it to a consumer. It is the
 Go module `github.com/virajp/bootstrap/cli`.
 
-| Path                 | Job                                                                                                                                                                                                                                                                                                                                |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `VERSION`            | The minimum version of the engine that a clone of `main` needs. See [The version check](#the-version-check).                                                                                                                                                                                                                       |
-| `go.mod`             | The module.                                                                                                                                                                                                                                                                                                                        |
-| `cmd/bootstrap`      | The command `bootstrap`. It calls `internal/cli`. `version` prints `main.version`, which the release build sets. A local build has `dev`.                                                                                                                                                                                          |
-| `internal/cli`       | The command line: it parses the arguments, calls `internal/core`, prints the results and the errors, and asks the questions and the consent, or starts `internal/tui`.                                                                                                                                                             |
-| `internal/core`      | The preflight, the clone and its lock, the version check, the change list (`Plan`, `Apply`, `Effect`), the change and the state of `migrate` (`InitChange`, `InitState`), the scan of `detect` (`DetectState`) and its projects, the kind of a Mac tool (`KindOf`), and the clean-target rule. It never prints or asks.            |
-| `internal/contract`  | The JSON contract: the envelope and its version. See [The JSON contract](#the-json-contract).                                                                                                                                                                                                                                      |
-| `internal/tui`       | The TUI. See [The TUI](#the-tui). It calls `internal/core`, and never `internal/cli`.                                                                                                                                                                                                                                              |
-| `internal/config`    | The user config file of the engine: its path, its keys and its checks. See [The config file](#the-config-file).                                                                                                                                                                                                                    |
-| `internal/oldform`   | The old forms of a values file, and their migration. It is the one place of the old names.                                                                                                                                                                                                                                         |
-| `internal/questions` | The questions of the selected tools, their proposals and their answers.                                                                                                                                                                                                                                                            |
-| `internal/field`     | The text field of a question: the question, its note, and a field that starts with the detected value, or the list of the candidates of a detect. It uses Bubble Tea v2 and the `textinput` of Bubbles v2.                                                                                                                         |
-| `internal/scripts`   | The run of the scripts of a tool. See [The scripts of a tool](#the-scripts-of-a-tool).                                                                                                                                                                                                                                             |
-| `internal/fail`      | The typed errors of the exit codes, and a collector where the highest code wins. See [The exit codes](#the-exit-codes).                                                                                                                                                                                                            |
-| `internal/report`    | The output of a run. See [The output of a run](#the-output-of-a-run).                                                                                                                                                                                                                                                              |
-| `internal/source`    | The read of the clone: the packs file, the categories file, the `tools.toml` of each tool, the entries and the files of a tool folder, and the checks of these files.                                                                                                                                                              |
-| `internal/projects`  | The projects of a repository: the `[projects.<name>]` tables, the names, the declared folders of a tool (`Declared`), the rule of a `projects` list of a detect script (`Refused`), the folders that git does not ignore, and the run of the workspace readers of the tools. `detect` and `check` use it. See [`detect`](#detect). |
-| `internal/values`    | The values files and the overrides files of both sides, and the values merge. See [The values of a tool](#the-values-of-a-tool).                                                                                                                                                                                                   |
-| `internal/selection` | The checks of the packs, the required members of `base`, the depth-first walk of the `depends`, and the stages of the Mac.                                                                                                                                                                                                         |
-| `internal/tmpl`      | `text/template` with the delimiters `<%` and `%>`, and our own copy of the gomplate functions that the templates use. It does not import gomplate.                                                                                                                                                                                 |
-| `internal/format`    | The parse check, and the merge of a shared file: JSON, JSONC, YAML, TOML and text. See [Shared files](#shared-files).                                                                                                                                                                                                              |
-| `internal/header`    | The header of a synced file and of a shared file, and its detection. See [The header](#the-header).                                                                                                                                                                                                                                |
-| `internal/target`    | The write of one target, the modes, `bootstrap_commit`, and the tables of the required members of `base`. See [The write of one target](#the-write-of-one-target).                                                                                                                                                                 |
-| `internal/tomledit`  | The line editor of a values file, which keeps each other line. See [The layout of a values file](#the-layout-of-a-values-file).                                                                                                                                                                                                    |
-| `internal/manifest`  | The manifest and the stale rule, in the link modes `repo` and `macos`. See [The manifest](#the-manifest-and-the-stale-rule).                                                                                                                                                                                                       |
-| `internal/misegen`   | The mise config generator of both sides. See [mise.md](mise.md).                                                                                                                                                                                                                                                                   |
-| `internal/repo`      | The repo front-end, the sync of `bootstrap sync`. See [repo.md](repo.md).                                                                                                                                                                                                                                                          |
-| `internal/macos`     | The Mac front-end, the sync of `bootstrap mac sync`. See [mac.md](mac.md).                                                                                                                                                                                                                                                         |
+| Path                 | Job                                                                                                                                                                                                                                                                                                                                                 |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VERSION`            | The minimum version of the engine that a clone of `main` needs. See [The version check](#the-version-check).                                                                                                                                                                                                                                        |
+| `go.mod`             | The module.                                                                                                                                                                                                                                                                                                                                         |
+| `cmd/bootstrap`      | The command `bootstrap`. It calls `internal/cli`. `version` prints `main.version`, which the release build sets. A local build has `dev`.                                                                                                                                                                                                           |
+| `internal/cli`       | The command line: it parses the arguments, calls `internal/core`, prints the results and the errors, and asks the questions and the consent, or starts `internal/tui`. It also holds the hidden command `toml` (`toml.go`), the TOML writer of the migration scripts.                                                                               |
+| `internal/core`      | The preflight, the clone and its lock, the version check, the change list (`Plan`, `Apply`, `Effect`), the change and the state of `migrate` (`InitChange`, `InitState`), the scan of `detect` (`DetectState`) and its projects, the kind of a Mac tool (`KindOf`), and the clean-target rule. It never prints or asks.                             |
+| `internal/contract`  | The JSON contract: the envelope and its version. See [The JSON contract](#the-json-contract).                                                                                                                                                                                                                                                       |
+| `internal/tui`       | The TUI. See [The TUI](#the-tui). It calls `internal/core`, and never `internal/cli`.                                                                                                                                                                                                                                                               |
+| `internal/config`    | The user config file of the engine: its path, its keys and its checks. See [The config file](#the-config-file).                                                                                                                                                                                                                                     |
+| `internal/migrate`   | The runtime of the migration steps: the plan of the format steps and the tool steps, the run of each step, the scratch copy of the repository and the save of the Mac paths, the change list, the version records and the items of a step that exits 6. It names no tool and no format number. See [The migration scripts](#the-migration-scripts). |
+| `internal/questions` | The questions of the selected tools, their proposals and their answers.                                                                                                                                                                                                                                                                             |
+| `internal/field`     | The text field of a question: the question, its note, and a field that starts with the detected value, or the list of the candidates of a detect. It uses Bubble Tea v2 and the `textinput` of Bubbles v2.                                                                                                                                          |
+| `internal/scripts`   | The run of the scripts of a tool. See [The scripts of a tool](#the-scripts-of-a-tool).                                                                                                                                                                                                                                                              |
+| `internal/fail`      | The typed errors of the exit codes, and a collector where the highest code wins. See [The exit codes](#the-exit-codes).                                                                                                                                                                                                                             |
+| `internal/report`    | The output of a run. See [The output of a run](#the-output-of-a-run).                                                                                                                                                                                                                                                                               |
+| `internal/source`    | The read of the clone: the packs file, the categories file, the `tools.toml` of each tool, the entries and the files of a tool folder, and the checks of these files.                                                                                                                                                                               |
+| `internal/projects`  | The projects of a repository: the `[projects.<name>]` tables, the names, the declared folders of a tool (`Declared`), the rule of a `projects` list of a detect script (`Refused`), the folders that git does not ignore, and the run of the workspace readers of the tools. `detect` and `check` use it. See [`detect`](#detect).                  |
+| `internal/values`    | The values files and the overrides files of both sides, and the values merge. See [The values of a tool](#the-values-of-a-tool).                                                                                                                                                                                                                    |
+| `internal/selection` | The checks of the packs, the required members of `base`, the depth-first walk of the `depends`, and the stages of the Mac.                                                                                                                                                                                                                          |
+| `internal/tmpl`      | `text/template` with the delimiters `<%` and `%>`, and our own copy of the gomplate functions that the templates use. It does not import gomplate.                                                                                                                                                                                                  |
+| `internal/format`    | The parse check, and the merge of a shared file: JSON, JSONC, YAML, TOML and text. See [Shared files](#shared-files).                                                                                                                                                                                                                               |
+| `internal/header`    | The header of a synced file and of a shared file, and its detection. See [The header](#the-header).                                                                                                                                                                                                                                                 |
+| `internal/target`    | The write of one target, the modes, `bootstrap_commit`, and the tables of the required members of `base`. See [The write of one target](#the-write-of-one-target).                                                                                                                                                                                  |
+| `internal/tomledit`  | The line editor of a values file, which keeps each other line. See [The layout of a values file](#the-layout-of-a-values-file).                                                                                                                                                                                                                     |
+| `internal/manifest`  | The manifest and the stale rule, in the link modes `repo` and `macos`. See [The manifest](#the-manifest-and-the-stale-rule).                                                                                                                                                                                                                        |
+| `internal/misegen`   | The mise config generator of both sides. See [mise.md](mise.md).                                                                                                                                                                                                                                                                                    |
+| `internal/repo`      | The repo front-end, the sync of `bootstrap sync`. See [repo.md](repo.md).                                                                                                                                                                                                                                                                           |
+| `internal/macos`     | The Mac front-end, the sync of `bootstrap mac sync`. See [mac.md](mac.md).                                                                                                                                                                                                                                                                          |
 
 The task `test` of this repository runs `go test` in the module, and the
 task `test:10-go`, a part of `test` that runs before `test:50-local`, runs
@@ -122,29 +127,35 @@ The kind word tells what the names are: `tool` or `pack`. `add` takes `tool` or
 `pack`. `remove` and `replace` take `tool` only. The other commands take no
 kind word.
 
-| Command                    | Job                                                                                                                                                                                                                                                                                                                                       |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `migrate`                  | Migrates an old form, or creates the values folder with a table for each member of `base`, removes the known old copies of the test parts, moves the own test tasks into parts, renames the old command of the worktree setup, asks each question without an answer, then syncs (`mac migrate` does not sync). See [`migrate`](#migrate). |
-| `tui`                      | Opens the TUI on the values. It needs a terminal, and stops when `migrate` has a change to make. See [The TUI](#the-tui).                                                                                                                                                                                                                 |
-| `sync`                     | The sync of the side. When `migrate` has a change to make, `sync` does the `migrate` first. `setup:configs` and `updateall:configs` run it. See [`migrate` before `sync`](#migrate-before-sync).                                                                                                                                          |
-| `check`                    | Examines the values folder against its schema and runs the check scripts. On the Mac, a dry run of the sync. `--json` reports each stage and its findings.                                                                                                                                                                                |
-| `questions [tool…]`        | Lists the questions, their proposals and their answers. Without names, the questions of the selected tools. `--json` prints the envelope with the questions in `data`.                                                                                                                                                                    |
-| `add tool <tool…>`         | Selects the tools and their dependencies, asks their questions, then syncs.                                                                                                                                                                                                                                                               |
-| `add pack <pack…>`         | Selects each member of the packs that is not selected, and their dependencies, asks their questions, then syncs. See [`add` and `remove`](#add-and-remove).                                                                                                                                                                               |
-| `remove tool <tool…>`      | Removes the tools, and each dependency that no other tool needs, then syncs. Each seed of a removed tool stays, with a line.                                                                                                                                                                                                              |
-| `replace tool <old> <new>` | Runs the migrate script of `<new>` for `<old>`, swaps the tools, then syncs. See [`replace`](#replace).                                                                                                                                                                                                                                   |
-| `detect`                   | Runs the detect scripts, or on the Mac the package scan, and lists each tool that matches. See [`detect`](#detect).                                                                                                                                                                                                                       |
-| `list`, `ls`               | Prints the selected tools as a tree. See [`list`](#list). It writes nothing.                                                                                                                                                                                                                                                              |
-| `config get <key>`         | Prints the value of a key of `.config/bootstrap/`, with its source. See [`config`](#config). There is no `mac config`.                                                                                                                                                                                                                    |
-| `config set <key> <value>` | Writes a key of `.config/bootstrap/`, and changes nothing else. See [`config`](#config).                                                                                                                                                                                                                                                  |
-| `config unset <key>`       | Removes a key of `.config/bootstrap/`. See [`config`](#config).                                                                                                                                                                                                                                                                           |
-| `config show [<file>]`     | Prints `repo.toml`, `tools.toml` or `releases.toml`, or the three files as one table by file name. See [`config`](#config).                                                                                                                                                                                                               |
-| `settings`                 | Prints the config file and each setting, with its value and its source. See [The config file](#the-config-file). There is no `mac settings`.                                                                                                                                                                                              |
-| `contract`                 | Prints the versions of the JSON contract, the version of the engine, the commands that take `--json` and the names of the task ports. It needs no repository. It reads the config file and opens the clone for the ports, but a clone that does not open is not an error: see [The task ports](#the-json-contract).                       |
-| `catalog`                  | Prints the tools of the clone by category. `--json` also gives the categories, the questions and defaults of each tool, and the packs. It needs no repository.                                                                                                                                                                            |
-| `describe`                 | Prints the values of `repo.toml`, the selected tools with their values, the members, the task ports of the repository, each port present or missing. Only `--json` also gives its language servers, in `lsp`.                                                                                                                             |
-| `lsp`                      | Prints the language servers of the selected tools of the repository, one line each: the server, its tool, its command and its extensions. See [`lsp`](#lsp).                                                                                                                                                                              |
-| `version`, `--version`     | Prints the version. There is no `mac version`.                                                                                                                                                                                                                                                                                            |
+| Command                    | Job                                                                                                                                                                                                                                                                                                                     |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `migrate`                  | Creates the values folder with a table for each member of `base`, or runs the pending migration steps (the format steps and the tool steps), asks each question without an answer, then syncs (`mac migrate` does not sync). A step that needs a decision stops it with code 6 and a prompt. See [`migrate`](#migrate). |
+| `tui`                      | Opens the TUI on the values. It needs a terminal, and stops when `migrate` has a change to make. See [The TUI](#the-tui).                                                                                                                                                                                               |
+| `sync`                     | The sync of the side. A pending migration step stops it with code 2. When `migrate` has another change to make, `sync` does the `migrate` first. `setup:configs` and `updateall:configs` run it. See [`migrate` before `sync`](#migrate-before-sync).                                                                   |
+| `check`                    | Examines the values folder against its schema and runs the check scripts. On the Mac, a dry run of the sync. `--json` reports each stage and its findings.                                                                                                                                                              |
+| `questions [tool…]`        | Lists the questions, their proposals and their answers. Without names, the questions of the selected tools. `--json` prints the envelope with the questions in `data`.                                                                                                                                                  |
+| `add tool <tool…>`         | Selects the tools and their dependencies, asks their questions, then syncs.                                                                                                                                                                                                                                             |
+| `add pack <pack…>`         | Selects each member of the packs that is not selected, and their dependencies, asks their questions, then syncs. See [`add` and `remove`](#add-and-remove).                                                                                                                                                             |
+| `remove tool <tool…>`      | Removes the tools, and each dependency that no other tool needs, then syncs. Each seed of a removed tool stays, with a line.                                                                                                                                                                                            |
+| `replace tool <old> <new>` | Runs the removal script of `<old>` and the migrate script of `<new>` for `<old>`, swaps the tools, then syncs. See [`replace`](#replace).                                                                                                                                                                               |
+| `detect`                   | Runs the detect scripts, or on the Mac the package scan, and lists each tool that matches. See [`detect`](#detect).                                                                                                                                                                                                     |
+| `list`, `ls`               | Prints the selected tools as a tree. See [`list`](#list). It writes nothing.                                                                                                                                                                                                                                            |
+| `config get <key>`         | Prints the value of a key of `.config/bootstrap/`, with its source. See [`config`](#config). There is no `mac config`.                                                                                                                                                                                                  |
+| `config set <key> <value>` | Writes a key of `.config/bootstrap/`, and changes nothing else. See [`config`](#config).                                                                                                                                                                                                                                |
+| `config unset <key>`       | Removes a key of `.config/bootstrap/`. See [`config`](#config).                                                                                                                                                                                                                                                         |
+| `config show [<file>]`     | Prints `repo.toml`, `tools.toml` or `releases.toml`, or the three files as one table by file name. See [`config`](#config).                                                                                                                                                                                             |
+| `settings`                 | Prints the config file and each setting, with its value and its source. See [The config file](#the-config-file). There is no `mac settings`.                                                                                                                                                                            |
+| `contract`                 | Prints the versions of the JSON contract, the version of the engine, the commands that take `--json` and the names of the task ports. It needs no repository. It reads the config file and opens the clone for the ports, but a clone that does not open is not an error: see [The task ports](#the-json-contract).     |
+| `catalog`                  | Prints the tools of the clone by category. `--json` also gives the categories, the questions and defaults of each tool, and the packs. It needs no repository.                                                                                                                                                          |
+| `describe`                 | Prints the values of `repo.toml`, the selected tools with their values, the members, the task ports of the repository, each port present or missing. Only `--json` also gives its language servers, in `lsp`.                                                                                                           |
+| `lsp`                      | Prints the language servers of the selected tools of the repository, one line each: the server, its tool, its command and its extensions. See [`lsp`](#lsp).                                                                                                                                                            |
+| `version`, `--version`     | Prints the version. There is no `mac version`.                                                                                                                                                                                                                                                                          |
+
+`toml set|delete|table <file> <path> [<json-value>]` is a hidden command: the
+TOML writer of the migration scripts, not a command for users. It keeps each
+comment of the file, and refuses text after the JSON value. The help, the
+commands of `contract` and the list of an error do not name it. See
+[The migration scripts](#the-migration-scripts).
 
 | Flag                            | Commands                                                                                                                                           | Effect                                                                                                                                   |
 | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -156,7 +167,7 @@ kind word.
 | `--answer <tool>.<key>=<value>` | `migrate`, `sync`, `add`, `replace`, `detect --add`                                                                                                | The answer of a question. The flag can repeat. `--answer <tool>.<key>=` gives an empty answer, only for an optional or a group question. |
 | `--json`                        | `contract`, `catalog`, `describe`, `lsp`, `check`, `questions`, `mac questions`, `config`, `migrate`, `sync`, `add`, `remove`, `replace`, `detect` | Prints one JSON envelope on stdout, and each other line on stderr, for an AI agent. See [The JSON contract](#the-json-contract).         |
 | `--format json\|yaml\|toml`     | `config get`, `config show`                                                                                                                        | The output format. The default is `json` when stdout is not a terminal, else `toml`. With `--json`, it is a usage error (code 2).        |
-| `--no-bootstrap`                | each `mac` command except `questions`                                                                                                              | Skips the `mise bootstrap` of the first setup of a Mac. See [mac.md](mac.md#the-first-setup-and-exit-4).                                 |
+| `--no-bootstrap`                | each `mac` command except `questions`                                                                                                              | Skips the `before` scripts and the `mise bootstrap` of the first setup of a Mac. See [mac.md](mac.md#the-first-setup-and-exit-4).        |
 | `--jobs <n>`                    | each command except `questions`, `list`, `config`, `contract`, `catalog`, `describe`, `lsp` and `version`                                          | The jobs at a time. The default is 2 × the CPU count.                                                                                    |
 | `--verbose`                     | `migrate`, `tui`, `sync`, `check`, `add`, `remove`, `replace`, `detect`                                                                            | Sets `BOOTSTRAP_VERBOSE=1`. See [The output of a run](#the-output-of-a-run).                                                             |
 | `--config <path>`               | each command except `version`                                                                                                                      | The config file. See [The config file](#the-config-file).                                                                                |
@@ -211,13 +222,17 @@ code 2 and the fix "run bootstrap migrate". `add`, `remove`, `replace` and
 need the values on both sides. The old values file `.config/bootstrap.toml`
 stops each command except `migrate`, `version`, `settings`, `contract`,
 `catalog`
-and the `mac` commands with "run bootstrap migrate". The old file next to the
+and the `mac` commands with "run bootstrap migrate, then bootstrap sync". The
+old file next to the
 folder stops each command except `version`, `settings`, `contract`, `catalog`
 and the `mac` commands, `migrate` included, with the fix "remove one: compare
-.config/bootstrap.toml with .config/bootstrap/". A values file in an old form
-stops each command except `migrate` with "run bootstrap migrate" ("run bootstrap
-mac
-migrate" on the Mac). An unknown key, a wrong type or a value outside its enum
+.config/bootstrap.toml with .config/bootstrap/". A values file at an old
+format, or with no key `format`, stops each command that reads the values
+except `migrate` with "run bootstrap migrate, then bootstrap sync" ("run
+bootstrap mac migrate, then bootstrap mac sync" on the Mac). A tool step that
+did not run stops `sync` and `check` in the same way (see
+[`migrate` before `sync`](#migrate-before-sync)). An unknown key, a wrong type
+or a value outside its enum
 in
 the values folder stops each command that reads the values with code 2. See
 [bootstrap-config.md](bootstrap-config.md#the-schema). `sync` and `check` also
@@ -241,19 +256,20 @@ for it, and the TUI calls the same functions:
   questions without an answer, and runs a quiet dry run of the front-end with
   the new values, with `BOOTSTRAP_VALUES` set to the temporary folder. It
   gives the new values, the migrations, and each file that the sync writes,
-  changes or removes. It writes nothing. A command that changes the values
+  changes or removes. It runs the pending migration steps and the removal
+  scripts in a scratch copy (see
+  [The migration scripts](#the-migration-scripts)), and takes their change
+  list. It writes nothing. A command that changes the values
   also adds the missing tables of the required members of `base`, so
   `tools.toml` gets one write.
-- `Apply` runs the script that comes before the writes, writes the values and
-  the migrations, and runs the sync, with `BOOTSTRAP_VALUES` set to the values
-  folder. Thus each command writes one time and syncs one time. The move of
-  `migrate` (see [`migrate`](#migrate)) moves its files before the sync. When
-  the sync
-  fails, `Apply` moves those files back, puts the values back as they were
-  before the command, or removes a file that did not exist. After a failed
-  migration it puts back `.config/bootstrap.toml`,
-  `.config/bootstrap.overrides.toml` and `.config/repo-generated.tsv`, and
-  removes `.config/bootstrap/`. The other files stay as the sync left them. The
+- `Apply` writes the changes of the removal scripts, runs the script that
+  comes before the writes, writes the values and the changes of the migration
+  steps, and runs the sync, with `BOOTSTRAP_VALUES` set to the values folder.
+  Thus each command writes one time and syncs one time. When the sync fails,
+  `Apply` puts each file that it wrote before the sync back as it was before
+  the command, and removes a file that did not exist. The other files stay as
+  the sync left them. A plan that a step stopped for a decision (exit 6) runs
+  no sync. The
   exceptions are code 4 of the Mac (a new terminal is necessary), and a sync
   whose only failures are errors of `default-<feature>` scripts: the sync did
   its work, so the values file stays. `mac migrate` runs no sync: on a Mac
@@ -364,7 +380,7 @@ Mac. It takes no tool or pack names: `add tool` and `add pack` select tools.
 `contract` name only `migrate`, and the JSON envelope names `migrate`.
 
 1. On the repo side, a new values folder gets `tools.toml` and `repo.toml`,
-   each with a header comment and `format = 3`. `repo.toml` also gets
+   each with a header comment and `format = 4`. `repo.toml` also gets
    `core_branches`, `environments = [ "<main env>" ]` and `repo_name`, the name
    of the folder, because the templates need it. `<main env>` is `main_env` of
    the catalog of the clone (see [tools.md](tools.md#the-mise-keys)), also of a
@@ -382,82 +398,48 @@ Mac. It takes no tool or pack names: `add tool` and `add pack` select tools.
    table for each member of `base`, as `add pack base` does, when the side has
    the pack `base`. A folder without one of the two
    files gets the missing file. A new Mac values file starts with a header
-   comment and `format = 2`.
-2. An old `.config/bootstrap.toml` gets the migration of each old form, then
-   the split into `.config/bootstrap/`. See
+   comment and `format = 3`. The engine records the version of each tool of a
+   new values file, and runs no tool step of it (see
+   [The migration scripts](#the-migration-scripts)).
+2. When a step is pending, `migrate` runs the migration steps: the format
+   steps of the side from the format of the values file to the newest format,
+   then the tool steps of each selected tool. See
+   [The migration scripts](#the-migration-scripts). An old
+   `.config/bootstrap.toml` (formats 1 and 2) gets the format steps 2 and 3,
+   which split it into `.config/bootstrap/`, then step 4. See
    [bootstrap-config.md](bootstrap-config.md#old-forms) for the old forms. On
-   the Mac, an existing values file gets the migration of each old form, with
-   its comments kept. Only `migrate` migrates: `sync` runs `migrate` first (see
-   [`migrate` before `sync`](#migrate-before-sync)), and `check` stops with
-   code 2 and "run bootstrap migrate" ("run bootstrap mac migrate" on the Mac)
-   when
-   they
-   find an old form. A later `migrate` does not add a removed member of `base`
-   again.
-3. On the repo side, `migrate` removes each known old copy of a part of a
-   selected tool: a regular file at the old path of the group of the part, for
-   example `test/golden`, or at `<group>/50-local`, whose sha256 is in the
-   `replaces` of the part. See
-   [tools.md](tools.md#the-tasks-table). The stackgen packs wrote such copies,
-   for example the old `test/golden` task of the compose pack. Each tool with
-   copies is one change, `remove old copies of the <tool> test parts`, and its
-   detail lists each file. It comes before the move of step 4, so the move
-   does not move a removed file. A file with another hash stays, and so does a
-   copy of a tool that is not selected: step 4 moves it as a task of the
-   repository. `migrate` follows no link. On a failed sync, `migrate` writes
-   each
-   removed file back. `sync` runs `migrate` first, and `check` stops with code 2
-   and "run bootstrap migrate" on a known copy at `<group>/50-local`. At the old
-   path, the stop of
-   step 4 for a task at the place of a test port comes first.
-4. On the repo side, `migrate` moves each task of the repository at the place of
-   a test port to the part `50-local` of its group, so the sync can write the
-   dispatcher there. These are the paths below `.config/mise/tasks/`:
-
-   | Path                                  | Moves to               |
-   | ------------------------------------- | ---------------------- |
-   | `test`, `test/_default`               | `test/50-local`        |
-   | `test/e2e`, `test/e2e/_default`       | `test/e2e/50-local`    |
-   | `test/golden`, `test/golden/_default` | `test/golden/50-local` |
-
-   A path is a task of the repository when it is a regular file, the manifest
-   does not list it, and it has no bootstrap header. A file with the header is
-   bootstrap's own, and `migrate` does not move it (see the next paragraph).
-   `migrate` follows
-   no link: a path that is a link, or is below a linked folder, stays, and so
-   does a path whose target is. All the moves are one change,
-   `move own test tasks into 50-local parts`, and its detail lists each file
-   and its target. A file moves through the temp name `<path>.bootstrap-move`
-   next to it, so a file can become a part of the folder at its own path.
-   `migrate` examines each path before it moves a file. When a target
-   `<group>/50-local` exists, or a temp name exists, it stops with code 2,
-   names both paths, and moves nothing. `sync` runs `migrate` first, and
-   `check` stops with code 2 and "run bootstrap migrate" on such a task.
-
-   Each dispatcher is a `.py` file, for example `test/_default.py`. mise runs
-   the file without the extension first, so an old copy `<dir>/_default`
-   hides the new dispatcher. On the repo side, `migrate` removes each old copy
-   of a dispatcher: a regular file `<dir>/_default` with the bootstrap header,
-   which the manifest does not list, in a group folder of the `dispatches` of
-   the selected tools, below the `tasks_root` of the catalog, when a selected
-   tool ships `<dir>/_default.py` (see
-   [tools.md](tools.md#the-task-keys)). With no selected tool that declares
-   `dispatches`, `migrate` finds no old copy. A group with no `_default`, for
-   example `setup/deps`, has no old copy. All the removals are one change,
-   `remove old copies of the dispatchers`, after the changes of step 3, and
-   its detail lists each file. `migrate` follows no link. The sync removes a
-   listed copy by its manifest. Only `migrate` acts on an unlisted copy:
-   `core.MigrateNeeded` does not count it, so `sync` and the TUI do not run
-   `migrate` for such a copy alone, and `check` does not report it.
-5. On the repo side, `migrate` renames the old task `setup:worktree` to
-   `git:worktree:setup` where the sync cannot. The seed `.config/wt.toml` and
-   each `[members.<name>].worktree_install` of `repo.toml` can run
-   `mise run setup:worktree`, and `migrate` writes `mise run git:worktree:setup`
-   in its place. Only that command text changes, and `repo.toml` keeps its
-   comments. Both files are one change, `rename setup:worktree`, and its detail
-   lists each file and key. On a failed sync, `migrate` writes both files back.
-   `sync` runs `migrate` first, and `check` stops with code 2 and "run
-   bootstrap migrate" when it finds the old command in either place.
+   the repo side, the format step 4 also removes each known old copy of a test
+   part and each old copy of a dispatcher, moves each own task at the place of
+   a test port to the part `50-local` of its group, and writes
+   `mise run git:worktree:setup` in place of `mise run setup:worktree` in
+   `.config/wt.toml` and `repo.toml`. A later `migrate` does not add a removed
+   member of `base` again.
+3. The steps run in a scratch copy of the repository, or on the Mac in place
+   with a save of each path that they change, which goes back after the run.
+   Thus the plan of `migrate` writes nothing. The changes of the steps are a
+   part of the change list of `migrate`, with the note `migrated`, and `Apply`
+   writes them after the consent. A dry run shows them and writes nothing.
+4. A step that needs a decision exits 6 with its items. `migrate` then runs no
+   later step and no sync. It shows the changes of the steps before that step,
+   and after the consent writes them with their format and version records.
+   Then it prints the prompt of the side, which names each item, and exits 6
+   (see [The exit codes](#the-exit-codes)). The user pastes the prompt into an
+   AI app. The AI asks the user each question, writes each answer with
+   `bootstrap toml`, and runs `migrate` again. A dry run writes nothing, and
+   also prints the prompt and exits 6. With `--json`, the prompt and the items
+   are in `data` (see [The JSON contract](#the-json-contract)).
+5. `mac migrate` runs the package scan of `mac detect` (see
+   [The package scan of `mac detect`](#the-package-scan-of-mac-detect)) when
+   its steps moved `macos.toml` to format 3, or when it makes a new
+   `macos.toml`. Each installed entry of a catalog tool offers that tool: in a
+   terminal the user accepts or declines each offer, and with `--yes` each
+   offered tool is selected. Each installed entry of a declined tool, and each
+   installed entry of no tool, goes into the own `[install]` table of
+   `macos.toml`, so the first cleanup of `upgrade:brew` removes nothing that
+   the user has now. A dry run runs no scan. A failed scan writes nothing and
+   stops with code 2. A real `mac migrate` with no terminal and no `--yes`
+   stops with code 2 before any step, when a step is pending or `macos.toml`
+   is not there.
 6. The command asks each question of a selected tool that has no answer. See
    [The questions](#the-questions).
 7. It plans the sync, shows the change list, and after the consent writes the
@@ -473,14 +455,21 @@ it. `migrate` does not run the detect scripts.
 
 ### `migrate` before `sync`
 
-A user does not know when a repository needs a `migrate`. Thus `sync` and
-`mac sync` first examine whether `migrate` has a change to make
-(`core.MigrateNeeded`):
+A migration step can need the consent of the user, so `sync` never runs a
+migration step. `sync` and `mac sync` (also `--dry-run`, and `setup:configs`
+and `updateall:configs` through them) stop with code 2 and write nothing when a
+step is pending: a values file at an old format or with no key `format`, the
+old values file `.config/bootstrap.toml`, or a tool step of a selected tool
+that did not run. The message names the file and its format, or each tool
+step as `<tool> <recorded> to <version>`, and the hint is
+`run bootstrap migrate, then bootstrap sync` (on the Mac,
+`run bootstrap mac migrate, then bootstrap mac sync`). `check` stops in the
+same way.
 
-- an old form of the values, or a values folder without `repo.toml` or
-  `tools.toml`;
-- a known old copy of a test part, an own test task to move, or the old
-  worktree command;
+Two other changes of `migrate` need no consent, so `sync` still does them
+first (`core.MigrateNeeded`):
+
+- a values folder without `repo.toml` or `tools.toml`;
 - in a terminal only, a question of a selected tool without an answer. Without
   a terminal, the sync names such a question, with "run bootstrap migrate".
 
@@ -489,19 +478,17 @@ nothing to migrate is as fast as before. A repository without values, and
 without an old form, is not adopted: `sync` does not migrate it, because the
 adoption is an explicit `migrate`.
 
-When `migrate` has a change to make, `sync` prints the clone line and the info
-line `bootstrap migrate has a change to make: it runs before the sync`. Then it
-does the steps of `migrate`, with no consent, because `sync` writes with no
-consent. In a terminal, it asks each question without an answer. Without a
-terminal, a question without an answer of a tool that the migration selects
-stops it with code 2, with the hint `--answer`. `sync --answer` is a usage error
-(code 2) when `migrate` has no
-change to make. `sync --dry-run` shows the change list and writes nothing.
-`sync --json` keeps the plan and the outcomes in `data`, as `migrate --json`.
-`mac migrate` runs no sync, so after it `mac sync` runs its own sync, unless
-the migrate was a first setup that stopped with exit 4.
-`check` does not migrate: it stops with code 2 and "run bootstrap migrate" on
-an old form.
+When `migrate` has such a change to make, `sync` prints the clone line and the
+info line `bootstrap migrate has a change to make: it runs before the sync`.
+Then it does the steps of `migrate`, with no consent, because `sync` writes
+with no consent. In a terminal, it asks each question without an answer.
+Without a terminal, a question without an answer of a tool that the migration
+selects stops it with code 2, with the hint `--answer`. `sync --answer` is a
+usage error (code 2) when `migrate` has no change to make. `sync --dry-run`
+shows the change list and writes nothing. `sync --json` keeps the plan and the
+outcomes in `data`, as `migrate --json`. `mac migrate` runs no sync, so after
+it `mac sync` runs its own sync, unless the migrate was a first setup that
+stopped with exit 4.
 
 ### The TUI
 
@@ -559,13 +546,16 @@ search and the help, and refuses each key that changes the change list
 - A quit by the user after the TUI opened exits 0, also after a failed sync:
   the TUI shows the failure. Each error before the TUI opens keeps its code.
 - On the Mac, the detail of a tool and its removed line show its kind: the
-  `kind` of the `[kinds."<prefix>"]` entry of the side that its package keys
-  match (see [tools.md](tools.md#the-kinds-table)), else `config only`. Under
+  `kind` of the `[installers.<via>]` table of the side for the via of its
+  `[install]` entries (see [tools.md](tools.md)), or `mise tool` for
+  `via = "mise"`, else `config only`. Of two kinds, the higher `rank` wins.
+  Under
   a change that removes Mac tools, the review prints one line for each pair of
   kind and `note` of the removed tools, `<tools> — <kind>: <note>`, from the
   highest `rank` down, then in the order of the entries of the side. A kind
   with no note and a `config only` tool get no line. The engine names no
-  kind: with no `[kinds]` entry, each Mac tool is `config only`.
+  kind but the frame installer `mise tool`: with no `[installers]` table,
+  each Mac tool with no `via = "mise"` entry is `config only`.
 
 ### The questions
 
@@ -728,6 +718,16 @@ It also removes each dependency of a removed tool that has a
 `[tools]` table goes too. An unknown tool name is code 3 for `add tool` and
 `remove tool`, and an unknown pack name is code 3 for `add pack`.
 
+Before the sync deletes the files of the removed tools, `remove tool` (also
+`mac remove tool`) runs the removal script `migrations/remove.py` of each
+removed tool that has one, in name order, with the protocol of a migration
+step (see [The migration scripts](#the-migration-scripts)). A script that
+exits 6 stops the command with code 6 and the prompt. No tool of the catalog
+ships a removal script today. The command also removes the version record of
+each removed tool, and each `[overrides.install."<key>"]` and
+`[overrides.install_env.<env>."<key>"]` of a key that no selected tool ships
+after the removal.
+
 #### Named tools that a command refuses
 
 `add tool` and `replace tool` refuse a tool that the command names, with code 2,
@@ -756,9 +756,10 @@ selected, and an old tool that another tool needs. It refuses a new tool with
 `selectable = false`, or whose `hosts` do not name the host. See
 [Named tools that a command refuses](#named-tools-that-a-command-refuses).
 
-The migrate script runs after the consent and before the writes. Its input has
-`tool` = the new tool and `values` = the old `[tools.<old>]` table. The new
-table gets only the `env` of the old table.
+The removal script `migrations/remove.py` of the old tool, when it has one,
+runs first, as in `remove tool`. The migrate script runs after the consent
+and before the writes. Its input has `tool` = the new tool and `values` = the
+old `[tools.<old>]` table. The new table gets only the `env` of the old table.
 
 ### `list`
 
@@ -793,8 +794,8 @@ vscode
 table of a selected tool (see
 [tools.md](tools.md#the-lsp-table)). It writes nothing. A server is listed only
 when its tool is in the main environment (`main_env`), and the
-`requires_found` of its source pin, in
-`[mise.tools]` or `[mise_env.<main env>.tools]`, is met: any one of its names is
+`requires_found` of its source pin, an entry with `via = "mise"` in
+`[install]` or `[install_env.<main env>]`, is met: any one of its names is
 found
 at the root or down to 4 folders below it. A pin without `requires_found`, and
 the source `host`, are always met. An `[lsp]` table has no gate of its own.
@@ -983,31 +984,36 @@ Projects, not written
 
 `mac detect` runs no detect script. It lists the installed packages of the
 Mac with the inventory scripts of the catalog, and the installed mise tools
-itself. The engine names no package manager, no command and no prefix of a
-package key. Today the `homebrew` and `mas` tools of `macos/tools/` ship an
-`inventory` script (see [the Mac tools](../setup/tools.md)):
+itself. The engine names no package manager, no command and no via other than
+`mise`. Today the `homebrew` and `mas` tools of `macos/tools/` ship an
+`inventory` script (see [the Mac tools](../setup/tools.md)). An entry is its
+key and its via together: `node` with `via = "formula"` and `node` with
+`via = "mise"` are two entries.
 
-| Source                                            | Key                                               |
-| ------------------------------------------------- | ------------------------------------------------- |
-| The `inventory` script of each Mac tool           | A key of `[mise.bootstrap.packages]`              |
-| `mise ls --global --installed --json`, in `$HOME` | `<name>` of `[mise.tools]` (mise is a frame tool) |
+| Source                                            | Entry                                               |
+| ------------------------------------------------- | --------------------------------------------------- |
+| The `inventory` script of each Mac tool           | A key and a via of an `[install]` entry             |
+| `mise ls --global --installed --json`, in `$HOME` | `<name>` with `via = "mise"` (mise is a frame tool) |
 
 - The engine runs `scripts/inventory` of each Mac tool that has one, also of a
   tool that is not selected (see
   [The scripts of a tool](#the-scripts-of-a-tool)). Its input has the key
-  `packages`: each package key of `[mise.bootstrap.packages]` of all the Mac
-  tools, rendered as the scan below renders it, each once. Its output is one
-  JSON object `{"installed": [...], "present": [...], "notes": [...]}`.
-  `installed` are the keys that the user installed: each one can be an offer.
-  `present` are the other keys on the Mac, for example a dependency: they
-  match a Mac tool, but they are never an offer. Each line of `notes` is an
-  info line, for example that a package manager is not installed.
-- A key that two scripts report is listed once, and `installed` wins over
+  `install`: each `[install]` entry of all the Mac tools as
+  `{"key", "via"}`, rendered as the scan below renders it, each once. Its
+  output is one JSON object
+  `{"installed": [{"key", "via"}, ...], "present": [...], "notes": [...]}`.
+  `installed` are the entries that the user installed: each one can be an
+  offer. `present` are the other entries on the Mac, for example a
+  dependency: they match a Mac tool, but they are never an offer. Each line of
+  `notes` is an info line, for example that a package manager is not
+  installed. The inventory of `homebrew` reads all the leaves of Homebrew, so
+  an orphan dependency is also an installed entry.
+- An entry that two scripts report is listed once, and `installed` wins over
   `present`. A script that fails, or that prints no such object, stops
   `mac detect` with code 2. A failed `mise ls` stops the run.
-- The scan compares each key exactly: the inventory script gives each key in
-  the form of the catalog.
-- A key of `[mise.bootstrap.packages]` that holds `<% %>` is a template (see
+- The scan compares each key and via exactly: the inventory script gives each
+  key in the form of the catalog.
+- An `[install]` key that holds `<% %>` is a template (see
   [mise.md](mise.md)). The scan renders it with the `[defaults]` of the tool,
   then once for each other value of each key of `[choices]` (see
   [tools.md](tools.md#the-defaults-questions-and-contributes-tables)). The
@@ -1019,25 +1025,28 @@ package key. Today the `homebrew` and `mas` tools of `macos/tools/` ship an
   `macos.toml` when it adds the tool, for example `channel = "beta"`. An
   installed default key wins, and a second installed channel is an offered
   package of no tool.
-- Each key of `[mise.bootstrap.packages]` and `[mise.tools]` in a `tools.toml`
-  belongs to that tool. A Mac tool with one or more installed keys gives
-  `match`, with those keys as the evidence and the reason `installed`. A Mac
-  tool with keys and none installed gives `none`, with the reason
-  `no package installed`. The tree and the offers of tools are as above.
-- An installed key of no Mac tool, and not in the own `[mise]` tables of
+- Each `[install]` entry of a `tools.toml` belongs to that tool. A Mac tool
+  with one or more installed entries gives `match`, with their keys as the
+  evidence and the reason `installed`. A Mac tool with entries and none
+  installed gives `none`, with the reason `no package installed`. The tree and
+  the offers of tools are as above.
+- An installed entry of no Mac tool, and not in the own `[install]` table of
   `macos.toml`, is an offered row of the group `Found, not selected`, with the
-  reason `no Mac tool has it: add it to <table> of macos.toml`.
-- An accepted key goes into `[mise.bootstrap.packages]` or `[mise.tools]` of
-  `macos.toml`, with the version `latest`. See [mac.md](mac.md) for the own
-  config of the values file.
-- An accepted key also adds the tool whose inventory script reported it as
+  reason `no Mac tool has it: add it to [install."<key>"] of macos.toml`.
+- An accepted entry goes into the own `[install]` table of `macos.toml` with
+  its `via`, and a mise tool also with the version `latest`. See
+  [mac.md](mac.md) for the own config of the values file.
+- An accepted entry also adds the tool whose inventory script reported it as
   installed (the first one in the order of the tools of the side), when it is
   not selected: the own config has no `depends`.
-- Without `--add`, each offered key prints
+- Without `--add`, each offered entry prints
   `✗ <key> is installed, but no Mac tool has it` with the fix
-  `Add it to <table> of macos.toml, or run bootstrap mac detect --add`, and
-  `mac detect` exits 1. `--add` adds each offered tool and each offered key, in
-  one write of the values file and one sync.
+  `add it to [install."<key>"] of macos.toml, or run bootstrap mac detect
+  --add`,
+  and `mac detect` exits 1. `--add` adds each offered tool and each offered
+  entry, in one write of the values file and one sync.
+- `mac migrate` runs the same scan once, when its steps move `macos.toml` to
+  format 3 or when it makes a new `macos.toml` (see [`migrate`](#migrate)).
 
 ### The layout of a values file
 
@@ -1049,11 +1058,16 @@ or a table. Each other line stays as it is: the comments, the blank lines and
 the layout of the values. A new value has the layout of dprint, for example
 `[ "a", "b" ]`. Thus the format hook of the repository does not change the file
 again. These writes use it: `config set`, `config unset`, the `[home]` of a
-member sync and the empty `[tools.<name>]` tables of a sync.
+member sync, the empty `[tools.<name>]` tables of a sync, and the hidden
+command `bootstrap toml` of the migration scripts.
 
-For a form that the editor does not edit, an array of tables, a dotted key or
-an inline table on the path of the change, the engine uses `yq`, which keeps
-the comments but writes the file in its own layout. The plans of `add`,
+The editor also edits a dotted key (`a.b = 1`) and a quoted key with dots or
+slashes (`"a/b.c" = 1`). It writes an inline table on the path of the change
+again as one inline table, with its keys sorted, and keeps the comment after
+it. For a form that the editor does not edit, an array of tables, a dotted key
+that a change turns into a `[table]`, a value inside an array, or a date or a
+time in an inline table on the path, the engine uses `yq`, which keeps the
+comments but writes the file in its own layout. The plans of `add`,
 `remove` and `migrate` also still use `yq`.
 
 ### `config`
@@ -1136,7 +1150,7 @@ A key is a path whose first segment names the file: `repo.<key>`,
   `unset repo.projects.<name>` stops with code 2 while a tool lists the name,
   and the error names those tools.
 - `set releases.<project> <level>` keeps the higher level when the file already
-  has one, and creates `releases.toml` with `format = 3` when it is not there.
+  has one, and creates `releases.toml` with `format = 4` when it is not there.
   `show` of a missing `releases.toml` prints an empty table.
 - With `BOOTSTRAP_VALUES` set, `config` reads and writes that folder and skips
   the stop of the old form. Else, without `.config/bootstrap/`, or without its
@@ -1196,18 +1210,18 @@ keeps it. A removed or renamed field, or a changed type or meaning, raises it.
 
 **The data of each command.**
 
-| Command                                                       | `data`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `contract`                                                    | `{"versions": [1], "cli_version", "commands", "ports"}`. `cli_version` is the version of the binary, `dev` for a local build. `commands` are the full words of each command that takes `--json`. `ports` are the names of the task ports of the catalog, sorted, else an empty list (see [The task ports](#the-json-contract)). It needs no repository.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `catalog`                                                     | `{"fetched_at", "categories", "tools", "packs"}`. `fetched_at` is the time of the last successful fetch in ISO-8601 UTC, `""` under `--clone` or `BOOTSTRAP_CLONE`. Each tool has `name`, `category`, `description`, `questions` and `defaults`. It reads the repo side of the clone, and needs no repository.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `describe`                                                    | `{"repo", "tools", "members", "ports", "lsp"}`: the values of `repo.toml`, each selected tool with `name`, its `category` in the catalog and its `values` of `tools.toml` (with its `projects` list, without `env`), each `[members.<name>]` with `name`, `type`, `folder`, `url` and `present` (the folder exists), each port with `name` and `present`, and `lsp`, the `data` of `lsp`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `lsp`                                                         | `{"servers", "checks"}`: each listed server as an entry of the `lspServers` of Claude, and its command and source. See [`lsp`](#lsp).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `check`                                                       | `{"valid", "checks"}`. `checks` has one entry for each stage, in order: `{"name", "status", "findings"}`, with `status` `pass`, `fail` or `skipped`, and each finding `{"code", "severity", "message", "path"}`, with `severity` `error` or `warning`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `questions`, `mac questions`                                  | The list of the questions. See [The questions](#the-questions).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `config get`, `config show`                                   | The object of `get`, and the files of `show`. See [`config`](#config).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `config set`, `config unset`                                  | `{"key", "value"}` for `set`, and `{"key"}` for `unset`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `migrate`, `sync`, `add`, `remove`, `replace`, `detect --add` | `{"plan", "outcomes"}`. `plan` is `{"changes", "files", "skipped", "pending", "notes"}`: the writes before the sync (`path`, `content`, `remove`, `note`; the move of `migrate` is one change with the absolute `path` `<root>/.config/mise/tasks`, an empty `content`, and its files and targets only in `note`; the removal of the known old copies of `migrate` is one change for each tool with the same `path`, an empty `content`, and its files only in `note`; the rename of `migrate` is one change with the `path` `<root>/.config`, an empty `content`, and its files and keys only in `note`), the files of the sync (`path`, `kind`), the members that `add pack` leaves out (`tool`, `why`), the questions without an answer, and the notes. `outcomes` has one `{"kind", "path", "message"}` for each target of the sync, `[]` for a dry run, and one with the kind `script` and the path `scripts/default-<feature> of <tool>` for each error of a feature script of the Mac sync. The warnings of the plan, and the line of each pick without a pick (see [The picks](#the-picks)), are the warnings of the envelope. |
-| `detect`                                                      | `{"detected", "projects", "links"}`: one entry in `detected` for each tool that `detect` reports, with `tool`, `selected`, `result`, `evidence`, `message`, `offered`, `shared` and `of`. `projects` maps the name of each new project to `{"folder"}`, and `links` maps a tool to the project names to add to its `projects` list. Both are `{}` on the Mac side.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Command                                                       | `data`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `contract`                                                    | `{"versions": [1], "cli_version", "commands", "ports"}`. `cli_version` is the version of the binary, `dev` for a local build. `commands` are the full words of each command that takes `--json`. `ports` are the names of the task ports of the catalog, sorted, else an empty list (see [The task ports](#the-json-contract)). It needs no repository.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `catalog`                                                     | `{"fetched_at", "categories", "tools", "packs"}`. `fetched_at` is the time of the last successful fetch in ISO-8601 UTC, `""` under `--clone` or `BOOTSTRAP_CLONE`. Each tool has `name`, `category`, `description`, `questions` and `defaults`. It reads the repo side of the clone, and needs no repository.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `describe`                                                    | `{"repo", "tools", "members", "ports", "lsp"}`: the values of `repo.toml`, each selected tool with `name`, its `category` in the catalog and its `values` of `tools.toml` (with its `projects` list, without `env`), each `[members.<name>]` with `name`, `type`, `folder`, `url` and `present` (the folder exists), each port with `name` and `present`, and `lsp`, the `data` of `lsp`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `lsp`                                                         | `{"servers", "checks"}`: each listed server as an entry of the `lspServers` of Claude, and its command and source. See [`lsp`](#lsp).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `check`                                                       | `{"valid", "checks"}`. `checks` has one entry for each stage, in order: `{"name", "status", "findings"}`, with `status` `pass`, `fail` or `skipped`, and each finding `{"code", "severity", "message", "path"}`, with `severity` `error` or `warning`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `questions`, `mac questions`                                  | The list of the questions. See [The questions](#the-questions).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `config get`, `config show`                                   | The object of `get`, and the files of `show`. See [`config`](#config).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `config set`, `config unset`                                  | `{"key", "value"}` for `set`, and `{"key"}` for `unset`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `migrate`, `sync`, `add`, `remove`, `replace`, `detect --add` | `{"plan", "outcomes"}`. `plan` is `{"changes", "files", "skipped", "pending", "notes"}`: the writes before the sync (`path`, `content`, `remove`, `note`: first the changes of the removal scripts, with the note `removal`, then the changes of the migration steps, with the note `migrated`, and the version rows of the manifest, with the note `record the tool versions`), the files of the sync (`path`, `kind`), the members that `add pack` leaves out (`tool`, `why`), the questions without an answer, and the notes (one `run <step>` for each step that ran). `outcomes` has one `{"kind", "path", "message"}` for each target of the sync, `[]` for a dry run, and one with the kind `script` and the path `scripts/default-<feature> of <tool>` for each error of a feature script of the Mac sync. The warnings of the plan, and the line of each pick without a pick (see [The picks](#the-picks)), are the warnings of the envelope. When a step stops for a decision (code 6), `data` also has `prompt`, the rendered prompt, and `items`, each `{"step", "id", "file", "key", "question", "instruction"}` in the order of the steps (`key` and `instruction` only when set), and `outcomes` is `[]`. See [The migration scripts](#the-migration-scripts). |
+| `detect`                                                      | `{"detected", "projects", "links"}`: one entry in `detected` for each tool that `detect` reports, with `tool`, `selected`, `result`, `evidence`, `message`, `offered`, `shared` and `of`. `projects` maps the name of each new project to `{"folder"}`, and `links` maps a tool to the project names to add to its `projects` list. Both are `{}` on the Mac side.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 **The stages of `check`.** `envs`, `values`, `old-forms`, `env-rules`,
 `core-tools`, `overrides`, `members`, `releases`, `projects`, `scripts` and
@@ -1247,14 +1261,11 @@ concept, for example a cloud or a forge tool, reports no project, so each link
 of its `projects` list gets the link warning: remove the list with
 `bootstrap config unset tools.<tool>.projects`.
 
-`scripts` also holds an error (code 2) for each known old copy of a
-part of a selected tool at `<group>/50-local` (see [`migrate`](#migrate)). A
-known copy at the old path of the group is the error of `old-forms` for a task
-at the place of a test port. `old-forms` also holds an error for each task of
-the repository at the place of a test port (see [`migrate`](#migrate)), an error
-for `mise run setup:worktree` in `.config/wt.toml` or in a
-`[members.<name>].worktree_install`, and a warning for each executable file
-in a group folder whose file name and task name do not match the part rule.
+`old-forms` holds an error for each tool step of a selected tool that did not
+run, with the hint `run bootstrap migrate, then bootstrap sync` (see
+[`migrate` before `sync`](#migrate-before-sync)), and a warning for each
+executable file in a group folder whose file name and task name do not match
+the part rule.
 When `BOOTSTRAP_CLONE` is a clone, `check` opens the catalog before its
 `envs` stage. The `envs` and `env-rules` stages read the environment names and
 the main environment from it (see [tools.md](tools.md#the-mise-keys)): from a
@@ -1565,15 +1576,16 @@ that no tool declares has no command: see
 A tool can have scripts in `scripts/` of its tool folder. The engine runs them
 from the clone, and never copies them.
 
-| Script               | When                                                                                                                                                   | Output                                                                                                                                                                          |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `derive`             | Each sync and each plan, before the render.                                                                                                            | One JSON object: the derived values of the tool. It can have a `mise` and a `mise_env` table, which merge into the mise config of the tool. See [mise.md](mise.md).             |
-| `default-<feature>`  | Mac only: at the end of a sync that is not a dry run, after the `after` scripts, for the picked tool of each `{ from }` choice.                        | Nothing, or `{ "warnings": [...], "errors": [...], "restart": "<reason>" }`, each key optional. It never stops the sync. See [tools.md](tools.md#the-from-choices).             |
-| `check`              | `sync` and `check`, before a write.                                                                                                                    | Exit 0. Or each line of stdout is a message, and the exit code is 2.                                                                                                            |
-| `after`              | Mac only: at the end of a sync, and of a first setup.                                                                                                  | Nothing, or `{ "restart": "<reason>" }`, which asks for a new terminal (exit 4). See [mac.md](mac.md).                                                                          |
-| `detect`             | Repo side, `detect`, and `check` for the projects of a tool. One time, in the root.                                                                    | `{ "result": "match" \| "none" \| "mismatch", "evidence": [...], "projects": [...], "message": "..." }`. See [tools.md](tools.md#the-detect-script).                            |
-| `inventory`          | Mac only: `mac detect`, for each Mac tool that has one, also a tool that is not selected. The repo side refuses the file with `is for Mac tools only`. | `{ "installed": [...], "present": [...], "notes": [...] }`, each key optional, each a list of strings. See [The package scan of `mac detect`](#the-package-scan-of-mac-detect). |
-| `migrate-<old tool>` | `replace tool <old tool> <this tool>` only.                                                                                                            | Exit 0. It moves the repository from the old tool to this tool.                                                                                                                 |
+| Script               | When                                                                                                                                                                                                                                                                                                                            | Output                                                                                                                                                                                                                                          |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `derive`             | Each sync and each plan, before the render.                                                                                                                                                                                                                                                                                     | One JSON object: the derived values of the tool. It can have a `mise` and a `mise_env` table, which merge into the mise config of the tool. See [mise.md](mise.md).                                                                             |
+| `default-<feature>`  | Mac only: at the end of a sync that is not a dry run, after the `after` scripts, for the picked tool of each `{ from }` choice.                                                                                                                                                                                                 | Nothing, or `{ "warnings": [...], "errors": [...], "restart": "<reason>" }`, each key optional. It never stops the sync. See [tools.md](tools.md#the-from-choices).                                                                             |
+| `check`              | `sync` and `check`, before a write.                                                                                                                                                                                                                                                                                             | Exit 0. Or each line of stdout is a message, and the exit code is 2.                                                                                                                                                                            |
+| `before`             | Mac only: the first setup of a Mac, for each selected tool of the init stage, one at a time in the order of the `after` scripts, after the write of the manifest and before `mise bootstrap`. `--no-bootstrap` skips it; a dry run and a normal sync never run it. The repo side refuses the file with `is for Mac tools only`. | Its output goes to the terminal. A code that is not 0 ends the first setup with code 1. See [mac.md](mac.md#the-first-setup-and-exit-4).                                                                                                        |
+| `after`              | Mac only: at the end of a sync, and of a first setup.                                                                                                                                                                                                                                                                           | Nothing, or `{ "restart": "<reason>" }`, which asks for a new terminal (exit 4). See [mac.md](mac.md).                                                                                                                                          |
+| `detect`             | Repo side, `detect`, and `check` for the projects of a tool. One time, in the root.                                                                                                                                                                                                                                             | `{ "result": "match" \| "none" \| "mismatch", "evidence": [...], "projects": [...], "message": "..." }`. See [tools.md](tools.md#the-detect-script).                                                                                            |
+| `inventory`          | Mac only: `mac detect` and the package scan of `mac migrate`, for each Mac tool that has one, also a tool that is not selected. The repo side refuses the file with `is for Mac tools only`.                                                                                                                                    | `{ "installed": [...], "present": [...], "notes": [...] }`, each key optional: `installed` and `present` each a list of `{ "key", "via" }`, `notes` a list of strings. See [The package scan of `mac detect`](#the-package-scan-of-mac-detect). |
+| `migrate-<old tool>` | `replace tool <old tool> <this tool>` only.                                                                                                                                                                                                                                                                                     | Exit 0. It moves the repository from the old tool to this tool.                                                                                                                                                                                 |
 
 - The engine runs each script as `bash
   <clone>/<side>/tools/<tool>/scripts/<name>`,
@@ -1600,10 +1612,10 @@ from the clone, and never copies them.
 - `values` of a `derive` script is the values of levels 1 and 2. `values` of a
   `check` and an `after` script is the merged values of the tool. `values` of a
   `detect` script is the `[tools.<tool>]` table of `tools.toml`. A
-  `default-<feature>` script gets the input of an `after` script. `values` of
-  an `inventory` script is the `[tools.<tool>]` table of `macos.toml`, else
-  `{}`, and its input also has `packages`: the package keys of
-  `[mise.bootstrap.packages]` of all the Mac tools.
+  `default-<feature>` and a `before` script get the input of an `after`
+  script. `values` of an `inventory` script is the `[tools.<tool>]` table of
+  `macos.toml`, else `{}`, and its input also has `install`: each `[install]`
+  entry of all the Mac tools as `{ "key", "via" }`.
 - The scripts of one kind run in parallel, at most `--jobs` at a time. The
   results come back in tool order, so the writes and the report stay in a fixed
   order.
@@ -1628,6 +1640,224 @@ from the clone, and never copies them.
   [`detect`](#detect).
 
 Any other file in `scripts/` stops the sync. See [tools.md](tools.md).
+
+The migration steps and the removal script of a tool are not in `scripts/`:
+they are Python scripts in `migrations/` of the tool folder. See
+[The migration scripts](#the-migration-scripts).
+
+## The migration scripts
+
+A migration moves the files of a consumer from an older form to the newest
+form. Python scripts in the clone hold each migration: the engine runs them,
+and the sync never copies them. The engine names no format number, no tool
+and no old key: it reads the scripts of the clone (`internal/migrate`).
+
+### The two levels
+
+- A format step changes the structure of bootstrap: the values files, the
+  layout, the generator or the contract of the engine. It is
+  `repo/migrations/<N>.py` on the repo side and `macos/migrations/<N>.py` on
+  the Mac side. Each side has its own format numbers. Step `<N>` brings the
+  values from format `<N> - 1` to format `<N>`, and writes `format = <N>`
+  last. The newest format of a side is its highest step: 4 on the repo side
+  and 3 on the Mac side. The old values file `.config/bootstrap.toml` has the
+  formats 1 (no key `format`) and 2; the repo steps 2 and 3 read it, and step
+  3 splits it into `.config/bootstrap/`. `repo/migrations/packs-v2/repo.toml`
+  and `macos/migrations/packs-v2/macos.toml` are the frozen packs that the
+  steps 2 read. See [bootstrap-config.md](bootstrap-config.md#old-forms).
+- A tool step changes one tool: a renamed or removed value key, a renamed or
+  removed shipped file or task, or a moved file. It is
+  `<side>/tools/<tool>/migrations/<N>.py`. The top-level `version` of the
+  `tools.toml` of the tool is its version: no key is version 1, with no step.
+  Each structural change raises the version by 1, and the step of the new
+  version brings each older form of the tool to the newest form in one run.
+  Thus a tool has one step, for its version; the catalog check refuses a tool
+  whose highest `migrations/<N>.py` is not its `version`.
+- A removal script `<side>/tools/<tool>/migrations/remove.py` is optional. It
+  runs when `remove tool`, `replace tool` or their `mac` commands drop the
+  tool, also for each dependency that the removal drops, in name order,
+  before the sync deletes the files of the tool. No tool of the catalog ships
+  one today.
+
+A file `_<name>.py` of a `migrations/` folder is a helper library of the
+steps of that folder. The engine skips it, and skips `__pycache__/` and each
+name that starts with a dot.
+
+### The order and the records
+
+`migrate` (and `mac migrate`) runs the format steps first: from the format of
+the values file + 1 to the newest. A file at format `<N>` above 1 also runs
+step `<N>` again, then each step above it: a clean file finishes step `<N>`
+unchanged, and a file with a leftover of an older form migrates. Then, from
+the values in their newest form, it runs the tool steps of each selected tool,
+in the order of the tool names, each from its recorded version + 1 to its
+version.
+
+The manifest of the side (`repo-generated.tsv`, `macos-generated.tsv`) holds
+one version row for each selected tool:
+`#version<TAB><tool><TAB><N>`. The reader of an older engine skips a line that
+starts with `#`, so it ignores the row. A tool with no row and no file row is
+new: the engine records its current version and runs no step of it, because
+its files come new from the sync. This is so for `add tool`, `add pack`,
+`replace tool`, a selection in the TUI, a new required member of `base`, a new
+`depends`, a `[tools.<tool>]` added by hand, a new adoption and a new
+`macos.toml`. A tool with file rows and no version row is at version 1. The
+rows of a step change only when that step finished with exit 0 and the user
+consented. `migrate` writes them with the sync that follows, or itself when a
+step stopped with exit 6; `mac migrate` writes them at its end. Each sync keeps
+the version rows of the selected tools, and a removed tool loses its row.
+
+### The protocol
+
+The engine runs each step through its shebang (`uv run --script`), after the
+`exec` prefix of `[runner]` of the side, with no stdin. The working folder is
+the root: the root of the repository (its scratch copy) on the repo side, and
+`HOME` on the Mac side. The environment has:
+
+| Variable              | Value                                                                                                                                                   |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BOOTSTRAP_BIN`       | The engine, for `bootstrap toml`.                                                                                                                       |
+| `BOOTSTRAP_CLONE`     | The clone of bootstrap.                                                                                                                                 |
+| `BOOTSTRAP_VALUES`    | The values folder. On the Mac side it can be a link, and can be outside `HOME`.                                                                         |
+| `BOOTSTRAP_SIDE`      | `repo` or `macos`.                                                                                                                                      |
+| `BOOTSTRAP_MANIFEST`  | The manifest of the side.                                                                                                                               |
+| `BOOTSTRAP_SELECTION` | A JSON file with the selected tools and their install keys: `{"tools": [{"name", "install": [...], "install_env": {"<env>": [...]}}]}`, sorted by name. |
+| `GIT_OPTIONAL_LOCKS`  | `0`. On the repo side, `GIT_DIR` and `GIT_WORK_TREE` also name the git folder of the repository and the scratch copy.                                   |
+
+`BOOTSTRAP_SELECTION` is set only for a format step whose input is at format 3
+or newer on the repo side (2 or newer on the Mac side), and for each tool
+step. The engine reads it from the `[tools.*]` tables, the packs and the
+members alone, with the keys of each selected tool from the catalog of the
+clone, rendered as a sync renders them.
+
+- Exit 0: the step is done, and it prints nothing on stdout.
+- Exit 6: the step needs a decision. Each line of stdout is one item, a JSON
+  object `{"id", "file", "key", "question", "instruction"}`: `key` and
+  `instruction` are optional, and `file` is a path of the input of the step.
+  The engine runs no later step, and discards the changes of that step, so
+  each item names a file that exists in the real tree.
+- Each other exit, a line that is not an item, and a line with exit 0 are a
+  failure with code 2: the stderr lines of the step go into the messages, and
+  the real files do not change.
+
+A step stops with exit 6 only for a point that a script cannot decide. The
+engine renders the prompt of the side, `repo/migrations/prompt.md.tmpl` or
+`macos/migrations/prompt.md.tmpl`, with the template engine of the catalog
+(see [Templates](#templates)): `.items` (each item with its `step`, the script
+relative to the clone), `.clone`, `.command` (`bootstrap migrate`, or the
+command of the run) and `.root`. It prints the prompt in one block and exits 6
+(see [The exit codes](#the-exit-codes)); with `--json` the prompt and the
+items are in `data` (see [The JSON contract](#the-json-contract)). The user
+pastes the prompt into an AI app. The AI asks the user each question, writes
+each answer with `bootstrap toml`, does each instruction, and runs the command
+again. When the user keeps a file as it is, the AI adds the item id to the
+list `keep` of the table `[migrations]` of `repo.toml` (on the Mac, of
+`macos.toml`): an id in that list never asks again.
+
+### The protection of the real files
+
+- Repo side: the engine copies the tracked and the untracked, not ignored
+  files of the repository (`git ls-files --cached --others
+  --exclude-standard`), with their modes and links, into a scratch folder, and
+  runs each step there. A `# PATHS <path>…` header line of a step also copies
+  each ignored path that it names. The difference of the scratch copy is the
+  change list of the steps: the engine shows it, also in a dry run, and writes
+  it into the real repository only after the consent. A failure of any step
+  leaves the real repository unchanged.
+- Mac side: the steps run in place. A step declares each path that it changes
+  outside the values folder on a `# PATHS` header line, relative to `HOME`,
+  with no `..` part. Before a step, the engine saves the values folder and
+  each declared path, and after the run it puts them back: the plan of
+  `mac migrate` writes nothing, and `Apply` writes the change list after the
+  consent. The put back swaps each saved path in with a rename. When a put
+  back fails, the engine keeps the save and names its folder in the error.
+  During the run, the engine traps `SIGINT`, `SIGTERM` and `SIGHUP`. Each step
+  runs in its own process group, and a signal goes on to that group. A step
+  that has not ended 5 s after the first signal, or after a second signal, is
+  killed with its group. The put back runs only after each process of the
+  group is gone, so no child of a step writes to `HOME` during the put back.
+
+An error after the steps names the real path of a file, never the path of the
+scratch copy.
+
+### The library
+
+Each step changes a file only through the guarded library
+`repo/migrations/_migrate.py`, which the Mac steps and the tool steps also
+import:
+
+```python
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(os.environ["BOOTSTRAP_CLONE"], "repo", "migrations"))
+import _migrate  # noqa: E402
+```
+
+| Function                                               | Job                                                                                                                                                         |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `root()`, `path(rel)`, `values(rel)`                   | The root, and the checked absolute path of a path relative to the root or to the values folder.                                                             |
+| `read_toml(rel)`                                       | Reads a TOML file with `tomllib`, or `None`.                                                                                                                |
+| `toml_set`, `toml_delete`, `toml_table`                | Write a TOML file through `bootstrap toml`, which keeps each comment.                                                                                       |
+| `write_text`, `replace_text`, `move`                   | Write, edit or move a file.                                                                                                                                 |
+| `delete(rel, item_id, question)`                       | Deletes a file or a folder whose files are synced files (the `Synced from bootstrap` header in the first 5 lines, or a manifest row), else prints the item. |
+| `delete_known(rel, hashes, item_id, question)`         | Deletes a file whose sha256 is in `hashes`, else prints the item.                                                                                           |
+| `retire(rel)`                                          | Deletes an old values file (`.config/bootstrap.toml`, `.config/bootstrap.overrides.toml` or `.config/repo-generated.tsv`) after a step wrote its content.   |
+| `selection()`                                          | Reads `BOOTSTRAP_SELECTION`.                                                                                                                                |
+| `git(*args)`                                           | Runs a git read command: `ls-files`, `rev-parse`, `config --get`, `branch --list`, `show-ref`, `status --porcelain` or `log`.                               |
+| `item(id, file, question, key=None, instruction=None)` | Prints one item, except for an id in `[migrations] keep`.                                                                                                   |
+| `set_format(rel, n)`                                   | Writes `format = <n>`: the last write of a format step.                                                                                                     |
+| `finish()`                                             | The last call of each step: exits 6 after an item, else 0.                                                                                                  |
+
+The library refuses (with the exception `Refused`) an absolute path outside
+the values folder, a `..` part, a link below the root (the values folder
+itself can be a link), a `.git` part in any case, an ignored path of the
+repository that no `# PATHS` line names, and on the Mac a path outside the
+values folder and the `# PATHS` lines.
+
+### The safety tests
+
+The tests of `e2e/migrations` and of `internal/migrate` hold each script to
+these rules:
+
+- S1: each step writes, moves and deletes only through `_migrate.py`, and a
+  delete needs the header or a manifest row, else it is an item.
+- S2: `TestStatic` reads each step and each helper of a tool with the Python
+  `ast` module, and refuses a write, a move, a delete or a mode change outside
+  the library, an import of a network module, a subprocess call and `eval`.
+  Each step starts with the shebang and the header, has mode 755, and calls
+  `finish()`.
+- S3: `TestCoverage` refuses a step with no fixtures: each step has a case
+  `old-*`, a case `new-*` (exit 0, no item, no change) and a case for each
+  item id that its source can print.
+- S4 and S5: `TestCases` runs each case two times. The first run must give
+  the tree `after/` byte for byte (each written and deleted file, each mode),
+  the item lines of `items.jsonl` and the exit code of `code`. The second run
+  must change nothing and give the same items and code.
+- S6: `test:60-python` runs the package on each Python minor from 3.11.
+- S8: the tests of `internal/migrate` and `internal/core`: a failure in any
+  step leaves the real tree byte-identical, a dry run writes nothing, no write
+  comes before the consent, the records of a step change only after exit 0
+  and the consent, and exit 6 stops before the next step and discards the
+  changes of that step. On the Mac side, a signal and a failed put back.
+
+The fixtures are below `e2e/migrations/testdata/`: `repo-<N>/<case>/`,
+`mac-<N>/<case>/`, `tools/<side>/<tool>/<N>/<case>/`,
+`tools/<side>/<tool>/remove/<case>/` and `library/<case>/`. A case holds
+`code`, `items.jsonl`, `before/`, `after/`, and optional files such as
+`selection.json`, `manifest.tsv`, `branches` and `git`. See the package
+comment of `e2e/migrations/main_test.go`.
+
+### Add a step
+
+- A format step: add `<side>/migrations/<N + 1>.py`, which ends with
+  `set_format` and `finish()`, and raise the format of the side in the engine
+  (`schema.Format` or `macos.Format`; `TestFormats` holds them to the highest
+  step). Update the examples and the fixtures to the new format.
+- A tool step: raise the top-level `version` of the `tools.toml` of the tool
+  to `<N>`, and write `migrations/<N>.py`, which brings each older form of
+  the tool to the newest form. A tool with an older step deletes it: the new
+  step does its work too.
+- Each new step gets its fixture set: an old-form case, an already-new case,
+  and a case for each item id that it can print. Run `mise run test`.
 
 ## Templates
 
@@ -2315,8 +2545,8 @@ its `mise bootstrap` can ask for a password; with `--no-bootstrap`, it spins.
 ## The exit codes
 
 A failure of one file does not stop the other files. A run returns the highest
-code of all its failures. This section is the one place of the codes 1, 2, 3
-and 5. Code 4 is only for the Mac side: see
+code of all its failures. This section is the one place of the codes 1, 2, 3,
+5 and 6. Code 4 is only for the Mac side: see
 [mac.md](mac.md#the-first-setup-and-exit-4).
 
 | Code | Meaning                                                                                                                                                                                                |
@@ -2326,6 +2556,7 @@ and 5. Code 4 is only for the Mac side: see
 | 2    | A usage error, or a config that breaks a rule. See the lists below.                                                                                                                                    |
 | 3    | A name that the clone does not have. See the lists below.                                                                                                                                              |
 | 5    | A failure of the network side or of the clone. See the lists below.                                                                                                                                    |
+| 6    | A migration step or a removal script needs a decision: the command prints the prompt. See the list below.                                                                                              |
 
 **Code 2, of the command line:**
 
@@ -2343,9 +2574,16 @@ and 5. Code 4 is only for the Mac side: see
 - The old values file `.config/bootstrap.toml` (except for `migrate`, `version`,
   `settings`, `contract`, `catalog` and `mac`), and the old file next to the
   values folder (each command but `version`, `settings`, `contract`, `catalog`
-  and `mac`). An old form of the Mac values file (except for `mac migrate`): a
-  file without `format = 2`, and a `[packs.*]` table. A `format` other than `3`
-  in the values folder, or `2` on the Mac, is not valid.
+  and `mac`). A values file at an old format or with no key `format` (except
+  for `migrate` and `mac migrate`), with the hint
+  `run bootstrap migrate, then bootstrap sync` (on the Mac,
+  `run bootstrap mac migrate, then bootstrap mac sync`). A `format` above `4`
+  in the values folder, or above `3` on the Mac, is not valid.
+- A tool step of a selected tool that did not run, for `sync` (also
+  `--dry-run`) and `check`, with the same hint. See
+  [`migrate` before `sync`](#migrate-before-sync).
+- A real `mac migrate` with no terminal and no `--yes`, before any step, when
+  a step is pending or `macos.toml` is not there: `changes need --yes`.
 - A fresh `migrate` with no branch of `core_branch_candidates` and a detached
   `HEAD`, and a migration of a repository with no `main` and no `develop`, or
   with a `[tools.git.branch.<b>]` table of another branch or of a branch that
@@ -2418,9 +2656,10 @@ and 5. Code 4 is only for the Mac side: see
   side or an unknown one, a second tool that declares one of them,
   `env_names` and `main_env` that are not together in one tool, and a `path`
   without `install_hint` or the reverse.
-- A file of a tool folder outside `files/`, `tasks/` and `scripts/` (the old
-  form), a file below `files/` or `tasks/` without an entry, and a file of
-  `scripts/` that is not a script of a tool.
+- A file of a tool folder outside `files/`, `tasks/`, `scripts/` and
+  `migrations/` (the old form), a file below `files/` or `tasks/` without an
+  entry, a file of `scripts/` that is not a script of a tool, and a file of
+  `migrations/` that is not `<N>.py`, `remove.py` or a `_*.py` helper.
 - A tool that ships a mise file that the sync also generates.
 - A bad `[files]` or `[tasks]` table: another key, a target or a source that
   fails, or a bad value. A `parent` that is not another tool. A `replaces`
@@ -2448,9 +2687,28 @@ and 5. Code 4 is only for the Mac side: see
   rule, and a live shared file that cannot merge.
 - A `[mise.*]` config that the generator cannot write: another section, a failed
   render, a rendered copy that is not valid TOML or that changes the key paths.
-- A bad `[overrides.mise*]`: a path that no selected tool has, another key of
-  `[overrides]`, an environment outside `environments`, and the `envs`, the
-  `depends`, the `requires`, the `requires_found` or the `files` of a mise tool.
+- A bad `[install]` or `[install_env]` entry of a `tools.toml`: no `via`, a key
+  of an entry that is not valid, and an old install table, with the fix to
+  write `[install."<key>"]` (or `[installers.<via>]` for the old kinds table).
+  Two selected tools with the same key and the same via on one side, with the
+  fix `keep one`. An entry, also a rendered one, whose via no selected tool
+  declares in `[installers.<via>]`, with the fix
+  `select the tool that declares it`.
+- A bad `[overrides.mise.<path>]`: a path that no selected tool has, another
+  key of `[overrides]`, and an environment outside `environments`.
+- A bad `[overrides.install."<key>"]` or
+  `[overrides.install_env.<env>."<key>"]`:
+  a key that no selected tool ships (the fix names the own entry to write),
+  a `via` (the via of an entry is fixed), the `envs`, the `depends`, the
+  `requires`, the `requires_found` or the `files` of an entry, and an old
+  override path (`[overrides.mise.tools]` and the others), with the fix that
+  names the new path.
+- A script of a migration step or a removal script that fails, prints a line
+  that is not an item, or exits 0 with a line on stdout, and a path of a
+  `# PATHS` line that is not a relative path with no `..` part. See
+  [The migration scripts](#the-migration-scripts).
+- A `version` of a `tools.toml` that is not an integer of 1 or more, and a
+  tool whose highest `migrations/<N>.py` is not its `version`.
 
 **Code 2, only on the repo side:**
 
@@ -2465,10 +2723,19 @@ and 5. Code 4 is only for the Mac side: see
   the main environment, also of a tool that is not selected.
 - An environment that a mise tool does not allow in its `envs`, also of a
   dependency or through `default_envs`.
-- `requires` or `files` in a `[mise_env.<env>.tools]` entry, and a
-  `requires_found` there that is not a non-empty list of file names.
-- Two tools that define the same mise tool, and two selected tools with a
-  `[formatter]`.
+- A via other than `mise` in an `[install]` or an `[install_env]` entry, of a
+  tool or of the values folder: no repo tool declares an installer.
+- `envs` in an `[install_env]` entry, and a `requires_found` that is not a
+  non-empty list of file names.
+- An own `[install."<key>"]` or `[install_env.<env>."<key>"]` entry of
+  `tools.toml` whose key and via a selected tool also ships, in `[install]` or
+  in `[install_env.<env>]` (the scope is not part of the identity), when the
+  environments of the two entries overlap (see
+  [mise.md](mise.md#the-own-install-entries)), for `sync` and `check`, with
+  the fix that names the override of the scope of the overlapping tool
+  entry: `use [overrides.install."<key>"]`, or
+  `use [overrides.install_env.<env>."<key>"]`.
+- Two selected tools with a `[formatter]`.
 - A bad `[lsp]` of a `tools.toml`, also of a tool that is not selected: an
   `[lsp]` that is not a table, an `[lsp.<server>]` that is not a table, a key
   of a server other than `command`, `args`, `extensions`, `startup_timeout`
@@ -2497,16 +2764,8 @@ and 5. Code 4 is only for the Mac side: see
 - A shared file that is a symlink or is below a symlinked folder.
 - A `.config/bootstrap/repo-generated.tsv` that is a symlink, is below a
   symlinked folder or is not a regular file.
-- A task of the repository at the place of a test port, for `sync` and
-  `check`, with the fix "run bootstrap migrate". On `migrate`, a target
-  `<group>/50-local` of its move that exists, and a temp name
-  `<path>.bootstrap-move` that exists. See [`migrate`](#migrate).
-- A known old copy of a part of a selected tool at `<group>/50-local`, for
-  `sync` and `check`, with the message
-  `<path> is an old copy of the task <part> of the tool <tool> - run bootstrap
-  migrate`.
-  At the old path of the group, the message is that of a task at the place of
-  a test port. See [`migrate`](#migrate).
+- A `before` script in a repo tool, and an `[installers]` table in a repo
+  tool: each is for Mac tools only.
 
 **Code 2, only on the Mac side:**
 
@@ -2516,12 +2775,13 @@ and 5. Code 4 is only for the Mac side: see
 - A Mac with a manifest and no `macos.toml` at its fixed place. See
   [mac.md](mac.md#the-place-of-macostoml).
 - A `BOOTSTRAP_CLONE` without `cli/` or `macos/tools/`.
-- A `macos.toml` that breaks a rule, also a `[overrides.mise_env.*]` table.
+- A `macos.toml` that breaks a rule, also a `[overrides.mise_env.*]` or an
+  `[overrides.install_env]` table, and an `[install_env]` table.
 - A nested run of `updateall:configs`.
 - A key of a Mac `tools.toml` that is for repo tools only (also `env_names`
   and `main_env`), a `requires_found` of
-  a `[files]` table, and a `[mise_env.*]`, an `envs` or a `requires_found` of a
-  mise tool.
+  a `[files]` table, and an `[install_env]` table, an `envs` or a
+  `requires_found` of an `[install]` entry.
 - Two selected tools that ship one target, and a tool that ships a file below
   `.config/mise/conf.d/`.
 
@@ -2534,10 +2794,6 @@ and 5. Code 4 is only for the Mac side: see
   with no `[pack.base]` is no error: the side selects no pack automatically.
 - A tool name of `add tool`, `remove tool`, `replace tool` or `questions`, or a
   pack name of `add pack`, that is not in the clone.
-- An old values file that names a pack that the frozen copy of the migration
-  does not have: `migrate` stops with
-  `<pack> is not a bootstrap pack (named in <file>)`. See
-  [bootstrap-config.md](bootstrap-config.md#old-forms).
 - A contribution of a selected tool to a tool that is not in the clone.
 
 **Code 5:**
@@ -2546,6 +2802,14 @@ and 5. Code 4 is only for the Mac side: see
   clone cannot be used: see [The cache and the clone](#the-cache-and-the-clone).
 - A `cli/VERSION` of the clone that is not `MAJOR.MINOR.PATCH`.
 - A `BOOTSTRAP_CLONE` that is not usable, on the repo side.
+
+**Code 6:**
+
+- A migration step (`migrate`, `mac migrate`) or a removal script
+  (`remove tool`, `replace tool` and their `mac` commands) that exits 6 with
+  its items. The command writes the changes of the steps before it after the
+  consent, runs no sync, prints the prompt of the side, and exits 6, also with
+  `--dry-run`. See [The migration scripts](#the-migration-scripts).
 
 `bootstrap check` returns the highest code of its stages. See
 [The JSON contract](#the-json-contract) for the stages. With `--json`, the

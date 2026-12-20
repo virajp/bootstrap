@@ -50,7 +50,6 @@ the tools. See [`vwf.md`](vwf.md).
 | File                | Use                                                                                                                             |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `index.md`          | This file: the general steps of an adoption.                                                                                    |
-| `migrate.md`        | The items for a repository that has older copies, or the old name.                                                              |
 | `kotlin-dsl.md`     | A static prompt that migrates a Gradle build from the Groovy DSL to the Kotlin DSL.                                             |
 | `./tools/<tool>.md` | One file for each folder in `repo/tools/`: when the tool is relevant, and usage.                                                |
 | `packs/<pack>.md`   | One file for each pack of `repo/packs.toml`: the tools that it adds, and its questions.                                         |
@@ -81,12 +80,13 @@ This file holds the instructions. Each rule of the sync has one place in
   `tools.toml`: its keys, the `[files]` and `[tasks]` tables, the shared
   files, the scripts, the seeds and the header.
 - Read [`docs/design/mise.md`](../design/mise.md) before you select an
-  environment or write `[overrides.mise*]`.
+  environment or write `[overrides.install*]` or `[overrides.mise*]`.
 - Read [`docs/design/repo.md`](../design/repo.md) before you select the
   branch model or the members.
 - Read [`docs/design/cli.md`](../design/cli.md) for the
-  commands of `bootstrap`, the clone, a parse failure, a stale file or an exit
-  code.
+  commands of `bootstrap`, the clone, a parse failure, a stale file, an exit
+  code or a migration step (see
+  [The migration scripts](../design/cli.md#the-migration-scripts)).
 - Read [`docs/design/fnox.md`](../design/fnox.md) before you select `fnox`.
 
 ## Rules
@@ -113,31 +113,52 @@ This file holds the instructions. Each rule of the sync has one place in
   agent has no terminal, so it gives `--yes` after the user agrees to the
   list. Run the command with `--dry-run` first to get the list.
 - `bootstrap migrate` never opens the TUI. Do not run `bootstrap tui`: it is
-  for a person. `bootstrap sync` runs `bootstrap migrate` first when it has a
-  change to make.
+  for a person. `bootstrap sync` runs no migration step: when the values file
+  has an older format, or a tool step is pending, `bootstrap sync` and
+  `bootstrap check` stop with code 2 and write nothing. The hint is
+  `run bootstrap migrate, then bootstrap sync`. `bootstrap sync` still does
+  the other changes of `migrate` first, with no consent: a values folder
+  without `repo.toml` or `tools.toml`, and, in a terminal only, a question of
+  a selected tool without an answer.
+- When `bootstrap migrate` exits 6, a migration step needs a decision. The
+  command prints a prompt in one block. Paste the prompt into an AI app, or do
+  its steps: ask the user each question, write each answer with
+  `bootstrap toml`, then run `bootstrap migrate` again.
 - `bootstrap` writes no file that has changes that are not committed. It
   stops with code 2 and names the file. Thus commit or discard the changes of
   each target before a command that writes. Ask the user before each commit.
 - Do not edit a synced file in the consumer repository. The next sync replaces
   it. Put repository-owned content in the places that the sync never writes:
-  - a different default of a mise tool, for example a version, a mise setting
-    or an env value: `[overrides.mise*]` of `tools.toml` (see step 6). This
-    includes the settings of `.config/mise.toml`, which the `mise` tool also
-    ships in `[mise.settings]`. A mise tool of a catalog tool that is not
-    selected: `bootstrap add tool <tool>`.
-  - mise config and environment variables that no tool has: the seeds
+  - a different default of a mise tool of a selected tool, for example its
+    version: `[overrides.install."<key>"]`, or
+    `[overrides.install_env.<env>."<key>"]` for an entry of one environment, of
+    `tools.toml` (see step 6). A different mise setting or env value:
+    `[overrides.mise*]` of `tools.toml`. This includes the settings of
+    `.config/mise.toml`, which the `mise` tool also ships in
+    `[mise.settings]`. A mise tool of a catalog tool that is not selected:
+    `bootstrap add tool <tool>`.
+  - a mise tool that no selected tool ships: an own `[install."<key>"]` entry
+    with `via = "mise"` of `tools.toml`, or an own
+    `[install_env.<env>."<key>"]` entry for one environment. The sync writes
+    the own entries into `.config/mise/conf.d/zz-install/`. An own entry, in
+    `[install]` or `[install_env.<env>]`, with the key and the via of an entry
+    of a selected tool in an environment of that entry stops the sync with
+    code 2: write the override that the message names. An own entry in other
+    environments stays and installs.
+  - environment variables and mise settings that no tool has: the seeds
     `.config/mise/conf.d/zz-repo/mise.<env>.toml`, one for each environment.
-    mise loads the folders of `conf.d/` in name order, and `zz-repo` sorts
-    last, so its keys win over the config of each tool. Thus the check script
-    of the `mise` tool stops the sync on a `[tools]`, `[env]` or `[settings]`
-    key there that bootstrap ships and that the repository can set in
-    `.config/bootstrap/`. Each line names the fix and M76 of
-    [`migrate.md`](migrate.md).
+    They hold only `[env]` and `[settings]`. mise loads the folders of
+    `conf.d/` in name order, and `zz-repo` sorts last, so its keys win over the
+    config of each tool. Thus the check script of the `mise` tool stops the
+    sync on each `[tools]` key there, and on an `[env]` or `[settings]` key
+    there that bootstrap ships and that the repository can set in
+    `.config/bootstrap/`. Each line names the fix. The format step 4 of
+    `bootstrap migrate` moves the own `[tools]` entries of `zz-repo` to the own
+    `[install]` and `[install_env.<env>]` tables of `tools.toml`.
   - functions of the own tasks: the Python module
     `.config/mise/tasks/_scripts/local.py`.
   - tasks: any task name that no tool ships. Each task is a Python uv script
-    `<name>.py` that imports `helpers`, as the shared tasks are (M48 and M51
-    of `migrate.md`).
+    `<name>.py` that imports `helpers`, as the shared tasks are.
   - formatters, linters and type checks: a task `code:format:NN-<name>`,
     `code:lint:NN-<name>` or `code:check:NN-<name>`
     (`.config/mise/tasks/code/format/NN-<name>.py`). `code:format`, `code:lint`
@@ -283,19 +304,40 @@ The members are separate checkouts next to the base repository, for example
 Do not stop. Find whether the repository is up to date, then do only the
 steps that are not. Show the result of each check to the user before you
 change a file. `bootstrap migrate` on existing values is the update: it
-examines the version, migrates each old form of the values, asks each
-new question, then syncs. The old values file `.config/bootstrap.toml` is an
-old form: `bootstrap migrate` splits it into `.config/bootstrap/` (M41 of
-`migrate.md`). A values file without `format = 2`, or with a `[packs.*]`
-table, is an older form: `bootstrap migrate` also moves it to a
-`[tools.<name>]` table for each tool (M38 of `migrate.md`). A task of the
-repository at the place of `test`, `test:e2e` or `test:golden` is an old form
-too: `bootstrap migrate` moves it to the part `50-local` of its group (M42 of
-`migrate.md`). An old stackgen copy of a test part of the `android` or `swift`
-tool, with the hash of that copy, is not moved when the repository selects
-that tool: `bootstrap migrate` removes it. An edited copy, or a copy of a tool
-that the repository does not select, is a task of the repository:
-`bootstrap migrate` moves it to the part `50-local` of its group.
+examines the version, runs the migration steps, asks each new question, then
+syncs. The migration steps are scripts in the clone (see
+[The migration scripts](../design/cli.md#the-migration-scripts)):
+
+- The format steps of bootstrap, `repo/migrations/<N>.py`, bring the values
+  file and the layout of the repository to the newest format, `format = 4`,
+  one format at a time. The old values file `.config/bootstrap.toml`, a values
+  file without `format`, with `format = 2` or with a `[packs.*]` table, the
+  own `[tools]` entries of `conf.d/zz-repo/` and the old
+  `[overrides.mise.tools.*]` entries are old forms.
+- The tool steps, `repo/tools/<tool>/migrations/<N>.py`, bring the files of
+  each selected tool to its newest version.
+
+`bootstrap migrate` runs the steps in a scratch copy, and shows the change
+list first. When a step needs a decision of the user, `bootstrap migrate`
+applies the steps before it (after the consent), exits 6 and prints a prompt
+in one block. Paste the prompt into an AI app, or do its steps: ask the user
+each question, write each answer with `bootstrap toml`, then run
+`bootstrap migrate` again. When the user keeps a file as it is, the prompt
+writes the id of the question into `keep` of `[migrations]` in `repo.toml`, so
+the step does not ask it again.
+
+A task of the repository at the place of `test`, `test:e2e` or `test:golden`
+is an old form too: the format step 4 moves it to the part `50-local` of its
+group. An old stackgen copy of a test part of the `android` or `swift` tool,
+with the hash of that copy, is not moved when the repository selects that
+tool: the step removes it. An edited copy, or a copy of a tool that the
+repository does not select, is a task of the repository: the step moves it to
+the part `50-local` of its group.
+
+When a sync stops with code 2 on a key of a `tools.toml` of the clone that it
+does not know, for example `install`, `installers` or `version`, the engine is
+older than the clone. Run `mise upgrade github:virajp/bootstrap`, then run the
+command again.
 
 1. Make the clone of step 1, and get the newest commit of `bootstrap`:
    `git -C "$tmp" rev-parse HEAD`.
@@ -304,11 +346,11 @@ that the repository does not select, is a task of the repository:
    writes it after each sync without a failure that changed a file.
 3. Use `bootstrap_commit` to select the checks of step 4:
 
-   | `bootstrap_commit` | The checks of the kind `bootstrap`                                                                                             | The checks of the kind `repository` |
-   | ------------------ | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------- |
-   | The same as `main` | Skip them. The shared files are current.                                                                                       | Do them.                            |
-   | Older than `main`  | Do them only for the tools and the migrate items that changed: `git -C "$tmp" log --oneline <commit>..HEAD -- repo docs/sync`. | Do them.                            |
-   | Missing or empty   | Do them all.                                                                                                                   | Do them.                            |
+   | `bootstrap_commit` | The checks of the kind `bootstrap`                                                                                               | The checks of the kind `repository` |
+   | ------------------ | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+   | The same as `main` | Skip them. The shared files are current.                                                                                         | Do them.                            |
+   | Older than `main`  | Do them only for the tools and the migration steps that changed: `git -C "$tmp" log --oneline <commit>..HEAD -- repo docs/sync`. | Do them.                            |
+   | Missing or empty   | Do them all.                                                                                                                     | Do them.                            |
 
    The checks of the kind `repository` are always necessary: the repository
    can change also when `bootstrap` does not, for example with a new
@@ -316,17 +358,16 @@ that the repository does not select, is a task of the repository:
 4. Do the selected checks of this table. Each check that fails sends you to
    a step:
 
-   | Check                                                                                                                       | Kind       | If it fails, do     |
-   | --------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------------- |
-   | No item of `migrate.md` applies, and no "Migration" item of a selected tool applies.                                        | bootstrap  | Step 4              |
-   | No own task has the name of a shipped task: see "Own tasks with the name of a shipped task" of step 4.                      | repository | Step 4              |
-   | No path of "Files that bootstrap no longer ships" exists.                                                                   | bootstrap  | Step 4              |
-   | `bootstrap migrate --dry-run` shows no change. It shows the migration of an old form, a new question and each file to sync. | bootstrap  | Step 3, then step 5 |
-   | `bootstrap check` shows no error in the values.                                                                             | repository | Step 6              |
-   | `bootstrap detect` exits 0: each tool that a detect script finds is selected.                                               | repository | Step 1              |
-   | The selected tools agree with the signs of their tool files: no tool is missing, and no tool is selected without a reason.  | repository | Step 1              |
-   | Each value that you can find agrees with the file, for example `repo_url` and `origin`, or the members and `.gitmodules`.   | repository | Step 6              |
-   | Each file of "Files the repository supplies" of a selected tool exists.                                                     | repository | Step 7              |
+   | Check                                                                                                                      | Kind       | If it fails, do     |
+   | -------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------------- |
+   | No own task has the name of a shipped task: see "Own tasks with the name of a shipped task" of step 4.                     | repository | Step 4              |
+   | No path of "Files that bootstrap no longer ships" exists.                                                                  | bootstrap  | Step 4              |
+   | `bootstrap migrate --dry-run` shows no change. It shows the migration steps, a new question and each file to sync.         | bootstrap  | Step 3, then step 5 |
+   | `bootstrap check` shows no error in the values.                                                                            | repository | Step 6              |
+   | `bootstrap detect` exits 0: each tool that a detect script finds is selected.                                              | repository | Step 1              |
+   | The selected tools agree with the signs of their tool files: no tool is missing, and no tool is selected without a reason. | repository | Step 1              |
+   | Each value that you can find agrees with the file, for example `repo_url` and `origin`, or the members and `.gitmodules`.  | repository | Step 6              |
+   | Each file of "Files the repository supplies" of a selected tool exists.                                                    | repository | Step 7              |
 
 5. If all the checks pass, tell the user that the repository is up to date,
    and stop.
@@ -337,30 +378,32 @@ For an update, step 5 runs `bootstrap migrate`. Add a new tool with
 ### Files that bootstrap no longer ships
 
 An earlier sync wrote these paths, and the sync of today does not write them.
-Step 4 deletes them with the item of `migrate.md`. Delete a file only when it
-starts with the bootstrap header. A file without the header belongs to the
-repository: keep it.
+`bootstrap migrate` removes most of them in a migration step: the format step
+4 (`repo/migrations/4.py`) or the tool step of the tool that shipped the file.
+A step deletes a file only when it starts with the bootstrap header or has a
+row in the manifest. For each other file, the step asks the user in the
+prompt of exit 6: a file without the header can belong to the repository.
 
-| Path                                                                                                                                                                             | Do                                                                                                                                                                            |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.graphifyignore`                                                                                                                                                                | Delete it (M24).                                                                                                                                                              |
-| `.config/mise/tasks/code/graph`                                                                                                                                                  | Delete it (M24).                                                                                                                                                              |
-| The `post-commit` and `post-merge` git hooks                                                                                                                                     | Uninstall them with pre-commit (M24).                                                                                                                                         |
-| `.config/mise/conf.d/_repo/`                                                                                                                                                     | Rename it to `conf.d/zz-repo/` (M17).                                                                                                                                         |
-| A `.config/mise/conf.d/*/mise*.toml` that the manifest does not list and the sync did not write, for example in `conf.d/_base/`, `conf.d/_env/` and `conf.d/claude/`             | Delete it (M29).                                                                                                                                                              |
-| `.config/mise/tasks/setup/configs/sync`                                                                                                                                          | Delete it (M31, M34).                                                                                                                                                         |
-| `.config/mise/tasks/code/format/20-gofmt`                                                                                                                                        | Delete it (M39).                                                                                                                                                              |
-| `.config/bootstrap.toml`, `.config/bootstrap.overrides.toml` and `.config/repo-generated.tsv`                                                                                    | `bootstrap migrate` moves them (M41).                                                                                                                                         |
-| `.config/mise/tasks/code/merge/_default`, `code/merge/develop`, `code/merge/main`, `code/worktrees` and `setup/worktree`                                                         | The sync removes them (M43).                                                                                                                                                  |
-| `.config/mise/tasks/code/format/40-ruff`                                                                                                                                         | The sync removes it. Move the ruff format settings of `pyproject.toml` (M47).                                                                                                 |
-| `.config/mise/tasks/code/lint/50-pyrefly.py`: `code/check/50-pyrefly.py` replaces it                                                                                             | The sync removes it. Change each caller of the old task (M75).                                                                                                                |
-| `.config/mise/tasks/_scripts/helpers`: `_scripts/helpers.py` replaces it                                                                                                         | The sync removes it. Move a task of the repository that sources it to Python (M48).                                                                                           |
-| `.config/mise/tasks/_scripts/checks`: `_scripts/checks.py` replaces it                                                                                                           | The sync removes it. Move a task of the repository that sources it to Python (M48).                                                                                           |
-| `.config/mise/tasks/_scripts/placeholder`: `_scripts/placeholder.py` replaces it                                                                                                 | The sync removes it. Move a task of the repository that sources it to Python (M48).                                                                                           |
-| `.config/mise/tasks/_scripts/worktrees-page`: `_scripts/worktrees_page.py` replaces it                                                                                           | The sync removes it. Move a task of the repository that sources it to Python (M48).                                                                                           |
-| `.config/mise/tasks/_scripts/merge`: `_scripts/merge.py` replaces it                                                                                                             | The sync removes it. Move a task of the repository that sources it to Python (M48).                                                                                           |
-| `.config/mise/tasks/_scripts/xcode`: `_scripts/xcode.py` replaces it                                                                                                             | The sync removes it. Move a task of the repository that sources it to Python (M48).                                                                                           |
-| Each synced task file without an extension, for example `.config/mise/tasks/setup/mise`: the task file now has a `.py` name, for example `setup/mise.py`, and the same task name | The sync removes the old copy that the manifest lists (the stale rule). `bootstrap migrate` removes an old dispatcher `<dir>/_default` that the manifest does not list (M48). |
+| Path                                                                                                                                                                             | Do                                                                                                                                                                    |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.graphifyignore`                                                                                                                                                                | The format step 4 deletes it.                                                                                                                                         |
+| `.config/mise/tasks/code/graph`                                                                                                                                                  | The format step 4 deletes it.                                                                                                                                         |
+| The `post-commit` and `post-merge` git hooks                                                                                                                                     | Uninstall them with pre-commit.                                                                                                                                       |
+| `.config/mise/conf.d/_repo/`                                                                                                                                                     | The format step 4 renames it to `conf.d/zz-repo/`.                                                                                                                    |
+| A `.config/mise/conf.d/*/mise*.toml` that the manifest does not list and the sync did not write, for example in `conf.d/_base/`, `conf.d/_env/` and `conf.d/claude/`             | The format step 4 deletes it.                                                                                                                                         |
+| `.config/mise/tasks/setup/configs/sync`                                                                                                                                          | The tool step of `mise` and the format step 4 delete it.                                                                                                              |
+| `.config/mise/tasks/code/format/20-gofmt`                                                                                                                                        | The tool step of `go` deletes it.                                                                                                                                     |
+| `.config/bootstrap.toml`, `.config/bootstrap.overrides.toml` and `.config/repo-generated.tsv`                                                                                    | The format step 3 moves them to `.config/bootstrap/`.                                                                                                                 |
+| `.config/mise/tasks/code/merge/_default`, `code/merge/develop`, `code/merge/main`, `code/worktrees` and `setup/worktree`                                                         | The sync removes them. The format step 4 asks about each file of the repository that names an old task.                                                               |
+| `.config/mise/tasks/code/format/40-ruff`                                                                                                                                         | The sync removes it. The tool step of `python` asks about the ruff format settings of `pyproject.toml`.                                                               |
+| `.config/mise/tasks/code/lint/50-pyrefly.py`: `code/check/50-pyrefly.py` replaces it                                                                                             | The sync removes it. Change each caller of the old task.                                                                                                              |
+| `.config/mise/tasks/_scripts/helpers`: `_scripts/helpers.py` replaces it                                                                                                         | The sync removes it. The tool step of `mise` asks about each task of the repository that sources it: move the task to Python.                                         |
+| `.config/mise/tasks/_scripts/checks`: `_scripts/checks.py` replaces it                                                                                                           | The sync removes it. The tool step of `mise` asks about each task of the repository that sources it: move the task to Python.                                         |
+| `.config/mise/tasks/_scripts/placeholder`: `_scripts/placeholder.py` replaces it                                                                                                 | The sync removes it. The tool step of `mise` asks about each task of the repository that sources it: move the task to Python.                                         |
+| `.config/mise/tasks/_scripts/worktrees-page`: `_scripts/worktrees_page.py` replaces it                                                                                           | The sync removes it. The tool step of `mise` asks about each task of the repository that sources it: move the task to Python.                                         |
+| `.config/mise/tasks/_scripts/merge`: `_scripts/merge.py` replaces it                                                                                                             | The sync removes it. The tool step of `mise` asks about each task of the repository that sources it: move the task to Python.                                         |
+| `.config/mise/tasks/_scripts/xcode`: `_scripts/xcode.py` replaces it                                                                                                             | The sync removes it. The tool step of `mise` asks about each task of the repository that sources it: move the task to Python.                                         |
+| Each synced task file without an extension, for example `.config/mise/tasks/setup/mise`: the task file now has a `.py` name, for example `setup/mise.py`, and the same task name | The sync removes the old copy that the manifest lists (the stale rule). The format step 4 removes an old dispatcher `<dir>/_default` that the manifest does not list. |
 
 The sync removes these old paths itself, so they need no step:
 
@@ -373,8 +416,10 @@ The sync removes these old paths itself, so they need no step:
 - An item of a shared file that `bootstrap` added and that no selected tool
   has now.
 
-When a change removes a shipped file from `repo/tools/`, add its path to this
-table and to an item of `migrate.md`.
+A structural change needs a migration step: a format step for the structure
+of bootstrap, a tool step for one tool. When a change removes a shipped file
+from `repo/tools/`, add its path to this table, and give the step that removes
+it.
 
 ## Step 1: Select the tools
 
@@ -413,7 +458,8 @@ For each selected tool, and each tool of the `base` pack, do the items in
 
 The form of a pack is in [`docs/design/packs.md`](../design/packs.md). The keys
 of a `tools.toml` are in [`docs/design/tools.md`](../design/tools.md). The
-`[mise.*]` tables and the environments of each tool are in
+`[install]`, `[install_env.<env>]` and `[mise.*]` tables and the environments
+of each tool are in
 [`docs/design/mise.md`](../design/mise.md).
 
 A file with `requires` or `requires_found` in its `[files]` or `[tasks]` table
@@ -531,20 +577,20 @@ Without questions, the command prints `[]`.
 
 ## Step 4: Migrate the existing files
 
-The items of [`migrate.md`](migrate.md) that apply come before the first
-sync. So do the "Migration" sections of each selected tool file, and of each
-tool of the `base` pack. If the repository has no mise config and no task
-files, skip this step.
+The migration steps of `bootstrap migrate` (step 5) do the migration of the
+old copies: see "A repository that already has its values". Before the first
+sync, do the "Migration" sections of each selected tool file, and of each
+tool of the `base` pack, and find each conflict of "Own tasks with the name of
+a shipped task". If the repository has no mise config and no task files, skip
+this step.
 
 1. Find the items that apply. For an update, find only the items of the
-   checks of "A repository that already has its values". Also find each conflict
-   of "Own tasks with the name of a shipped task".
+   checks of "A repository that already has its values".
 2. Show the user the list, with the files that each item changes.
 3. Ask one question: do all the items? The user can name the items to leave
    out.
-4. Do the items, without a question for each step. The warning of
-   `migrate.md` still applies: move the repository-owned content before you
-   delete a file.
+4. Do the items, without a question for each step. Move the
+   repository-owned content before you delete a file.
 5. `bootstrap` writes no target that has changes that are not committed.
    Thus ask the user to commit the changes of this step before step 5.
 
@@ -588,8 +634,8 @@ update, and the add of a tool.
    tree needs `--all`, for example `mise run code:check --all`, because a group
    without `--all` examines only the uncommitted files.
 
-`bootstrap migrate` does this itself only for `test`, `test:e2e` and
-`test:golden` (M42).
+The format step 4 of `bootstrap migrate` does this itself only for `test`,
+`test:e2e` and `test:golden`.
 
 ## Step 5: Run `bootstrap migrate` and `bootstrap add tool <tool…>`
 
@@ -605,7 +651,8 @@ update, and the add of a tool.
 
    `bootstrap migrate` takes no tool names. For an update, this is the only
    command
-   of this step.
+   of this step. When it exits 6, do the steps of its prompt (see "A
+   repository that already has its values"), then do this item again.
 3. Examine the change list, and the diff of each file that already exists in
    the repository.
 4. If the dry run replaces repository-owned content, stop. Move that content
@@ -626,13 +673,15 @@ update, and the add of a tool.
    `bootstrap remove tool vscode`.
 
 Without values, `bootstrap migrate` writes `.config/bootstrap/repo.toml` with
-`format = 3`, `core_branches`, `environments` and `repo_name`, the name of the
-folder, and `.config/bootstrap/tools.toml` with `format = 3` and a
+`format = 4`, `core_branches`, `environments` and `repo_name`, the name of the
+folder, and `.config/bootstrap/tools.toml` with `format = 4` and a
 `[tools.<name>]` table for each member of the `base` pack and each answer, then
 syncs. `bootstrap add tool <tool…>` adds a table for each named tool and each
 new dependency, and each answer, then syncs. A sync without a failure removes
 the stale files, writes `.config/bootstrap/repo-generated.tsv` and sets
-`bootstrap_commit` in `repo.toml`.
+`bootstrap_commit` in `repo.toml`. The manifest also gets a version row for
+each selected tool. A new tool gets its current version, and no tool step runs
+for it.
 
 ## Step 6: Write the other values and sync again
 
@@ -677,7 +726,7 @@ Read it, and write the values with these instructions:
   example has an empty value. `bootstrap sync` writes the `bootstrap` commit
   of each sync without a failure.
 - Do not write a `[packs.<name>]` table: it is an old form. Keep the
-  `[tools.<name>]` tables and `format = 3` of step 5.
+  `[tools.<name>]` tables and `format = 4` of step 5.
 - A tool value goes into the `[tools.<name>]` table of that tool in
   `tools.toml`, next to `env`: `tools.<tool>.<key>`. A fact of the repository
   goes into `repo.toml`: `repo.<key>`.
@@ -691,18 +740,23 @@ Read it, and write the values with these instructions:
 ### Overrides of a mise default
 
 `[overrides]` replaces a default of a mise tool, a mise setting or an env
-value. The path after `overrides.` is the path in
+value. `[overrides.install."<key>"]` changes the properties of the
+`[install."<key>"]` entry of a selected tool, and
+`[overrides.install_env.<env>."<key>"]` changes an entry of
+`[install_env.<env>]`. The `via` of an entry is fixed: an override that sets
+`via`, or that names a key that no selected tool has, stops with code 2. For
+`[overrides.mise.*]`, the path after `overrides.` is the path in
 `repo/tools/<tool>/tools.toml`, without the tool name. The sync applies the
 override to each selected tool that has a value at that path.
 
 ```toml
 # Java 21, not lts, in all environments.
-[overrides.mise.tools.java]
+[overrides.install.java]
 version = "21"
 
-# Node 22 in CI only. This wins over [overrides.mise.tools.node].
-[overrides.mise_env.ci.tools.node]
-version = "22"
+# The language server of TypeScript at a pinned version, in dev only.
+[overrides.install_env.dev."npm:typescript-language-server"]
+version = "4.3.3"
 
 # A mise setting and an env value of the python tool.
 [overrides.mise.settings]
@@ -712,14 +766,16 @@ python.compile = true
 UV_PYTHON_DOWNLOADS = "automatic"
 ```
 
-An override cannot add a key. Put a new key, which no tool ships, in
-`conf.d/zz-repo/mise.<env>.toml`. A key there that a selected tool ships stops
-the sync: write it as an override (M76 of [`migrate.md`](migrate.md)). An
-override has an effect only in an environment of the tool: when the `env` of
-`[tools.<tool>]` leaves out the environment, add it. The only keys of
-`[overrides]` are `tools`
-(the local values of a tool, `[overrides.tools.<tool>]`), `mise` and
-`mise_env`. The other rules are in
+An override cannot add a key. Put a mise tool that no tool ships in the own
+`[install."<key>"]` or `[install_env.<env>."<key>"]` of `tools.toml`, with
+`via = "mise"`. An own key that a selected tool ships stops the sync with code
+2: write it as an override. Put a new env value or mise setting, which no tool
+ships, in `conf.d/zz-repo/mise.<env>.toml`. A key there that a selected tool
+ships stops the sync: write it as an override. An override has an effect only
+in an environment of the tool: when the `env` of `[tools.<tool>]` leaves out
+the environment, add it. The only keys of `[overrides]` are `tools` (the local
+values of a tool, `[overrides.tools.<tool>]`), `install`, `install_env`, `mise`
+and `mise_env`. The other rules are in
 [`docs/design/mise.md`](../design/mise.md).
 
 ### Overrides of an item of a shared file
@@ -748,19 +804,23 @@ If a command of `bootstrap` fails, read its messages and its exit code. A
 failure does not change an existing file. The full list is in
 [`docs/design/cli.md`](../design/cli.md).
 
-| Code | Cause                                                                                                                                            | Action                                                           |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
-| 2    | An old form of the values, also the old file `.config/bootstrap.toml`, or no `.config/bootstrap/`. The message ends with `run bootstrap migrate` | Run `bootstrap migrate` (step 5)                                 |
-| 2    | A target has changes that are not committed                                                                                                      | Commit or discard the changes of the target                      |
-| 2    | A question without an answer, or a group without an answer that is not empty, with `--yes` or without a terminal                                 | Give the answer with `--answer <tool>.<key>=<value>` (step 3)    |
-| 2    | `changes need --yes`                                                                                                                             | Ask the user, then run the command with `--yes`                  |
-| 2    | An unknown key, or a bad key or value of the values, a root-only tool in a submodule, or a check script that failed. The message names the cause | Correct the value with `bootstrap config set`, or the repository |
-| 2    | A bad `tools.toml`, packs file or merge spec of `bootstrap`                                                                                      | Tell the `bootstrap` owner                                       |
-| 2    | `bootstrap` is older than the version that the clone needs                                                                                       | Run `mise use -g github:virajp/bootstrap`                        |
-| 2    | Not a git repository, or mise is not available                                                                                                   | Run `git init`, or install mise                                  |
-| 3    | A tool or a pack that is not in `bootstrap`                                                                                                      | Correct the `[tools.*]` entries, or the names of the command     |
-| 5    | The clone or the fetch failed, or `cli/VERSION` of the clone is not `MAJOR.MINOR.PATCH`                                                          | Examine the network and the access                               |
-| 1    | A local file system error. `bootstrap detect` also exits 1 for a detected tool that is not selected                                              | Read the `bootstrap:` lines on stderr                            |
+| Code | Cause                                                                                                                                               | Action                                                                               |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| 2    | An old form of the values, also the old file `.config/bootstrap.toml`, or no `.config/bootstrap/`. The message ends with `run bootstrap migrate`    | Run `bootstrap migrate` (step 5)                                                     |
+| 2    | An older format of the values, or a tool step that did not run. The hint is `run bootstrap migrate, then bootstrap sync`                            | Run `bootstrap migrate`, then `bootstrap sync`                                       |
+| 2    | A key of a `tools.toml` of the clone that the engine does not know, for example `install`, `installers` or `version`                                | Run `mise upgrade github:virajp/bootstrap`                                           |
+| 2    | A migration step failed. The real files do not change                                                                                               | Read the message of the step, and tell the `bootstrap` owner                         |
+| 2    | A target has changes that are not committed                                                                                                         | Commit or discard the changes of the target                                          |
+| 2    | A question without an answer, or a group without an answer that is not empty, with `--yes` or without a terminal                                    | Give the answer with `--answer <tool>.<key>=<value>` (step 3)                        |
+| 2    | `changes need --yes`                                                                                                                                | Ask the user, then run the command with `--yes`                                      |
+| 2    | An unknown key, or a bad key or value of the values, a root-only tool in a submodule, or a check script that failed. The message names the cause    | Correct the value with `bootstrap config set`, or the repository                     |
+| 2    | A bad `tools.toml`, packs file or merge spec of `bootstrap`                                                                                         | Tell the `bootstrap` owner                                                           |
+| 2    | `bootstrap` is older than the version that the clone needs                                                                                          | Run `mise use -g github:virajp/bootstrap`                                            |
+| 2    | Not a git repository, or mise is not available                                                                                                      | Run `git init`, or install mise                                                      |
+| 3    | A tool or a pack that is not in `bootstrap`                                                                                                         | Correct the `[tools.*]` entries, or the names of the command                         |
+| 5    | The clone or the fetch failed, or `cli/VERSION` of the clone is not `MAJOR.MINOR.PATCH`                                                             | Examine the network and the access                                                   |
+| 6    | A migration step of `bootstrap migrate` needs a decision. The prompt is on stdout; with `--json`, in `.data.prompt`, and the items in `.data.items` | Paste the prompt into an AI app, or do its steps, then run `bootstrap migrate` again |
+| 1    | A local file system error. `bootstrap detect` also exits 1 for a detected tool that is not selected                                                 | Read the `bootstrap:` lines on stderr                                                |
 
 ## Step 7: Supply the files that `bootstrap` does not have
 

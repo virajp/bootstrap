@@ -135,5 +135,7 @@ and `.github/pull_request_template.md`.
    files.
 3. Run `mise run setup --upgrade` to pin each action to a commit SHA. Until
    then, `code:lint:07-pinact` fails on each action with a tag. For a
-   repository that already selects `github`, see M67 of
-   [`migrate.md`](../migrate.md).
+   repository that already selects `github`, `bootstrap migrate` runs the
+   tool step `repo/tools/github/migrations/2.py` (version 2). It asks about
+   each file with a tag: the pins need the network and a token. When
+   `bootstrap migrate` exits 6, paste its prompt into an AI app.

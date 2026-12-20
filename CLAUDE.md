@@ -116,7 +116,8 @@ SSH keys of a user is a detect script of the `git` tool that prints the keys;
 the engine only shows the lines of a detect. `TestEngineNamesNoTool` and
 `TestEngineNamesNoGitValue` examine a part of this rule: the second fails a
 word that equals a value of the `git` tool (`core_branch_candidates`,
-`[defaults]`, `[choices]`) or a `[kinds]` prefix of a Mac tool. See
+`[defaults]`, `[choices]`) or the via of an `[installers.<via>]` table of a
+Mac tool. See
 `docs/design/cli.md` ("The engine knows features, not
 tools") and
 `docs/memory/decisions/2026-11-28-engine-names-no-domain-knowledge.md`.
@@ -125,14 +126,17 @@ tools") and
 
 The shared files of a repository are in `repo/tools/<tool>/`, one folder for
 each tool: a `tools.toml`, the config files and merge specs in `files/`, the
-task files in `tasks/` and the scripts in `scripts/`. Each file of `files/` and
+task files in `tasks/`, the scripts in `scripts/` and the migration steps of
+the tool in `migrations/` (`<N>.py` for the top-level `version = N` of its
+`tools.toml`, and an optional `remove.py`). Each file of `files/` and
 `tasks/` has an entry in `tools.toml`. A tool folder can also hold a Claude
 Code skill in `files/.claude/skills/<skill>/`, with `when = "claude.skills"`
 on each entry (see `docs/design/tools.md`, "Skills"). The `claude` tool of
 `repo/tools/` owns the bootstrap section at the top of the `CLAUDE.md` of a
 consumer, and the other tools add its dependency and gate lines. The engine runs
 a script from the clone
-and never copies it. The packs are in
+and never copies it; this is also true for each migration script. The packs are
+in
 `repo/packs.toml`, outside each tool folder, so the
 sync never copies it. The examples are in `repo/examples/`. The Mac tools are in
 `macos/tools/<tool>/`, one folder for
@@ -144,20 +148,29 @@ files are for this repository only:
   excludes of this repository), `eslint.config.mjs` and `go.mod` (the Go
   module of the end-to-end tests).
 - `e2e/`: the end-to-end tests, Go tests of the root module (see "Tests").
+- `repo/migrations/` and `macos/migrations/`: the format steps of each side
+  (`<N>.py`; the newest repo format is 4 and the newest Mac format is 3), the
+  frozen packs of the old format steps (`packs-v2/`), the prompt template
+  `prompt.md.tmpl`, and the guarded library `repo/migrations/_migrate.py` that
+  each step uses. `bootstrap migrate` and `bootstrap mac migrate` run them from
+  the clone, so the sync never copies them. See `docs/design/cli.md` ("The
+  migration scripts").
 - `cli/`: the engine of the sync. It is not a tool, so the sync never
   copies it to a consumer. It is the Go module
   `github.com/virajp/bootstrap/cli` (`go.mod`, `cmd/bootstrap/` and
   `internal/`), the CLI `bootstrap` with the commands `migrate`, `tui`, `check`,
   `sync`, `questions`, `detect`, `add`, `remove`, `replace`, `list`, `config`
   (`get`, `set`, `unset` and `show` of a value of `.config/bootstrap/`),
-  `settings`, `contract`, `catalog`, `describe`, `lsp` and the group `mac`. A
+  `settings`, `contract`, `catalog`, `describe`, `lsp` and the group `mac`,
+  and the hidden command `toml` (the TOML writer of the migration scripts, not
+  for users). A
   plugin
   reads and drives it through the JSON envelope of `--json`: see
   `docs/design/cli.md` ("The JSON contract").
   No Go
   file of the engine names a tool: `TestEngineNamesNoTool` examines this rule,
   and `TestEngineNamesNoGitValue` examines the values of the `git` tool and
-  the `[kinds]` prefixes.
+  the vias of the `[installers.<via>]` tables.
   The engine also names no other domain knowledge (task groups, ports, task
   paths, env names, branch names, package kinds, pack names, tool history):
   the tool config owns it (see
@@ -214,7 +227,6 @@ consumer in sync.
   envelope), then `bootstrap migrate --answer …` and
   `bootstrap add tool <tool…> --answer …`, and it brings an adopted
   repository up to date with `bootstrap migrate`.
-- `docs/sync/migrate.md`: the items for a repository with older copies.
 - `docs/sync/kotlin-dsl.md`: the static prompt that migrates a Gradle build
   from the Groovy DSL to the Kotlin DSL. `vwf.md` and the "Migration"
   sections of `kotlin.md`, `android.md` and `flutter.md` send an agent there.
@@ -525,10 +537,14 @@ differs in these points:
     reports the `# noqa: E402` of the preamble as RUF100, so a hand ruff
     check of a task runs with `--extend-ignore RUF100`.
   - A file that mise runs as a task in the consumer uses the preamble above.
-    A file that the engine runs from its clone (today only the six workspace
-    readers, which `detect` and `check` run) uses these lines in place of the
-    `MISE_PROJECT_ROOT` line, because mise did not start it and the consumer
-    can have no `_scripts/` yet:
+    The engine also runs Python files from its clone: the six workspace
+    readers, which `detect` and `check` run, and each migration step and
+    removal script (`migrations/<N>.py` and `migrations/remove.py`), which
+    `migrate`, `remove` and `replace` run. A migration step or a removal
+    script imports `_migrate` from `repo/migrations/` of `BOOTSTRAP_CLONE`
+    (see `docs/design/cli.md`, "The library"). A workspace reader uses these
+    lines in place of the `MISE_PROJECT_ROOT` line, because mise did not start
+    it and the consumer can have no `_scripts/` yet:
 
     ```python
     _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -725,9 +741,17 @@ the module of the test (see "The test cache" below).
   `commands`: the repo cases. They run `bootstrap sync --dry-run`,
   `bootstrap check` and, for a case that compares a written file,
   `bootstrap sync`; the migrate cases run `bootstrap migrate` on a new values
-  folder, on an old values file and on its migration to `.config/bootstrap/`;
+  folder (`format = 4`), on an old values file and on its migration to
+  `.config/bootstrap/`, a file at `format = 2` with a `[packs.*]` table (the
+  step 2 runs again), a step that needs a decision (code 6 and the prompt,
+  the changes of the steps before it after the consent, and a dry run that
+  writes nothing), the tool steps (a catch-up step runs once and writes its
+  version row; a new tool runs no step), the stop of a sync with a pending
+  step (code 2), a failed step (the repository stays), and an error after the
+  steps that names the real values file, not its scratch copy;
   the selection cases run `bootstrap add tool <tool…>`,
-  `bootstrap add pack <pack…>`, `bootstrap remove tool <tool…>`,
+  `bootstrap add pack <pack…>`, `bootstrap remove tool <tool…>` (also with
+  the `migrations/remove.py` of the tool),
   `bootstrap replace tool <old> <new>` and `bootstrap detect --add`; the
   config verb cases run `bootstrap config get|set|unset|show`; the settings
   cases point `BOOTSTRAP_CONFIG` or `--config` at a file of the case; the JSON
@@ -753,8 +777,10 @@ the module of the test (see "The test cache" below).
   `go.work`, and a manifest that does not parse (code 2 in `detect` and in
   `check`). The examples cases run `bootstrap sync --dry-run` with each example
   of `repo/examples/`. The zz-repo cases (`TestZzRepo`) run the check script of
-  `mise` through the sync, `bootstrap check` and directly: each refused key of
-  `[tools]`, `[env]` and `[settings]` with its exact line (also with the `env`
+  `mise` through the sync, `bootstrap check` and directly: each `[tools]` key
+  (refused, with the move to `[install_env.<env>]` of `tools.toml`), each
+  refused key of `[env]` and `[settings]` with its exact line (also with the
+  `env`
   fix, and with the fix of each line written, the sync passes), each permitted
   key, a file that yq cannot parse, file names with control characters, a byte
   order mark, and an engine, yq, jq or `mise registry` that fails. The claude
@@ -868,12 +894,22 @@ the module of the test (see "The test cache" below).
   scripts of the fixture backends `fmlaback` and `appcmd` and the fake
   commands `fmlalist` and `applist`: the offers and the auto-add of the
   backend tool, a note when a fake command is missing, and code 2 for a script
-  that fails or prints no JSON object. The override table case changes a
-  string package to a table with an `[overrides.mise]` leaf. The feature
+  that fails or prints no JSON object. The override table case merges an
+  `[overrides.install."<key>"]` table into the entry of a tool. The feature
   script cases run `default-<feature>` with a warning, an error, an exit code,
   a restart (exit 4 wins) and a dry run (no script). The contribution render
-  cases render a contribution template with `.packages`, with and without an
-  override of the package. Each case has its own temporary `HOME`.
+  cases render a contribution template with `.install`, with and without an
+  `[overrides.install]` of the entry. The stop cases: a pending format step
+  stops `mac sync` and `mac check` with code 2 and the hint (D29). The
+  migrate cases: a new `macos.toml` has `format = 3`; a step that needs a
+  decision stops `mac migrate` with code 6 and the prompt; the package scan
+  of `mac migrate` (with `--yes`, on a terminal with a declined tool, a dry
+  run with no scan, and an inventory script that fails: code 2 and no
+  `macos.toml`). The before cases: the first setup runs the `before` script
+  of each init-stage tool after it writes the manifest and before
+  `mise bootstrap`; a script that exits 1 stops it with code 1; a sync,
+  `--no-bootstrap` and a dry run run no `before` script. Each case has its
+  own temporary `HOME`.
 - `e2e/macostools`: `bootstrap mac sync` with each tool of `macos/tools/` and a
   copy of `macos/examples/macos.toml`, in a temporary `HOME`. No `[files]`
   table gives `mode = "seed"` to a JSON, YAML or TOML target; the example
@@ -908,11 +944,30 @@ the module of the test (see "The test cache" below).
   (`TestInventoryHomebrew`, `TestInventoryMas`) run the `inventory` script of
   `homebrew` and of `mas` directly, with a fake `brew` or `mas`, the `jq` of
   PATH (skipped with one line when jq is not on PATH) and a scratch `HOME`:
-  the installed and present keys (a tapped catalog key matches its short brew
-  name, a tapped brew line with no key keeps its tap, and two keys with one
-  short name both match), an indented `mas list` line and a line with no
+  the installed and present entries, each a key and a via (each leaf formula,
+  also a dependency that no formula needs now, and each cask; a tapped
+  catalog key matches its short brew name, a tapped brew line with no key
+  keeps its tap, and two keys with one short name both match), an indented `mas
+  list` line and a line with no
   leading number, `No installed apps found` (an empty list), a missing command
-  (one note, exit 0), and a command that fails (exit 1 with its stderr).
+  (one note, exit 0), and a command that fails (exit 1 with its stderr). The
+  homebrew cases (`TestBrewfile`, `TestBrewfileCraftedKeys`,
+  `TestBrewfileOwnMas`, `TestHomebrewCheck`, `TestHomebrewBefore`) render the
+  Brewfile of the example (the `cask_args` line, a tap line for each key with
+  two slashes, one `brew`, `cask` and `mas` line for each entry, each value a
+  single-quoted Ruby string) and run the `check` and `before` scripts of
+  `homebrew` with `BOOTSTRAP_BREW`.
+- `e2e/migrations`: the migration scripts (`repo/migrations/`,
+  `macos/migrations/`, the `migrations/` folder of each tool, and
+  `_migrate.py`). `TestCases` runs each case folder of `testdata/` (`repo-<N>/`,
+  `mac-<N>/`, `tools/<side>/<tool>/<N>/` and `library/`) two times in a scratch
+  tree, and compares the exit code, the item lines and the whole tree byte for
+  byte; the second run changes nothing. `TestStatic` reads each script with
+  the Python `ast` module and refuses a write, a delete or a move outside the
+  library, a network module and a subprocess call outside the library.
+  `TestCoverage` refuses a script with no old-form case, no already-new case,
+  or no case for an item id that it can print. See `docs/design/cli.md` ("The
+  migration scripts").
 
 Each check of a case logs one line `CHECK <name>`, and each step of a case one
 line `TIMING <step> <seconds>s`. The cases run in parallel (`t.Parallel`), and
@@ -953,7 +1008,7 @@ The tasks:
   `test:60-python` runs.
 - `test:60-python` runs the packages `e2e/repo/tasks`, `e2e/repo/commands`,
   `e2e/repo/pylib`, `e2e/repo/migrate`, `e2e/repo/detect`,
-  `e2e/repo/langtasks`, `e2e/mac` and `e2e/macostools` once
+  `e2e/repo/langtasks`, `e2e/mac`, `e2e/macostools` and `e2e/migrations` once
   for each Python minor from 3.11 to the major.minor of `mise latest python`
   (30 s timeout; on a failure, the newest installed minor and one warning),
   each on the newest installed plain `X.Y.Z` patch of that minor. It installs
@@ -967,7 +1022,8 @@ The tasks:
   `docs/design/cli.md` ("The files of `cli/`"). `TestEngineNamesNoTool`
   fails when a string literal of the engine code names a tool, outside its
   allow list, and `TestEngineNamesNoGitValue` when it names a value of the
-  `git` tool or a `[kinds]` prefix. The task runs the Go of the `go` tool,
+  `git` tool or the via of an `[installers.<via>]` table. The task runs the Go
+  of the `go` tool,
   which this repository selects.
 - To run one package or one case: `mise x -- go test ./e2e/repo/detect/` or
   `mise x -- go test ./e2e/repo/detect/ -run 'TestDetect/detect_--yes'`.
@@ -983,14 +1039,15 @@ not have the tests. Run `mise run test` by hand before you commit.
    (`claude-tool.md` for `claude`). A
    new tool needs a new file in `docs/sync/tools/`, and a line in the list of
    `docs/sync/index.md`. A removed file needs a row in "Files that bootstrap no
-   longer ships" of `docs/sync/index.md`, and a `migrate.md` item. A change to
+   longer ships" of `docs/sync/index.md`. A structural change needs a
+   migration step: a format step (`repo/migrations/<N>.py` or
+   `macos/migrations/<N>.py`) for the structure of bootstrap, or a tool step
+   (`migrations/<N>.py` with the top-level `version = N` of the tool) for one
+   tool; see `docs/design/cli.md` ("The migration scripts"). A change to
    `repo/packs.toml` changes
    `docs/sync/packs/<pack>.md` too, and a new pack needs a new file there. A
    change to a tool in `macos/tools/` changes its section in
-   `docs/setup/tools.md` too. A new mise tool of a tool of `repo/tools/`, also
-   in a new tool folder, needs a `migrate.md` item for the repositories that pin
-   it in `conf.d/zz-repo/`, because the check script of `mise` then stops their
-   next sync (see `docs/design/mise.md`, "The rule of `zz-repo`").
+   `docs/setup/tools.md` too.
 3. Commit on a local work branch. Land it on `main` with
    `mise run git:merge:main <branch>`, which merges and pushes.
 4. In this repository and in each consumer repository, run

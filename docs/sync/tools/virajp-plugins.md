@@ -65,5 +65,5 @@ None.
 
 ## Migration
 
-- M44 of `migrate.md`: the `git` tool no longer ships the vwf lines, and
+- The `git` tool no longer ships the vwf lines, and
   `setup:ai` no longer runs the `pnpx` install of vwf. Add this tool.

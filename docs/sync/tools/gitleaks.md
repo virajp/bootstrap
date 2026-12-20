@@ -72,4 +72,5 @@ None.
 ## Migration
 
 - Remove `gitleaks` from the mise files of the repository.
-- Remove an old `gitleaks` hook (M12 of `migrate.md`).
+- Remove an old `gitleaks` hook. The tool step of `pre-commit` of
+  `bootstrap migrate` asks about it.

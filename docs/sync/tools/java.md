@@ -44,10 +44,10 @@ when the repository selects the `claude` tool and its value `skills` is
 | mise tool    | Version               | Environments | Note                                                                                                                                                             |
 | ------------ | --------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `java`       | `lts`                 | dev, ci      | mise resolves `lts` to the newest LTS release. The mise setting `java.shorthand_vendor = "temurin"` selects the vendor, so each machine installs the same build. |
-| `http:jdtls` | `1.63.0-202610191322` | dev          | The language server, from the Eclipse jdtls milestone downloads. In `[mise_env.dev.tools]`.                                                                      |
+| `http:jdtls` | `1.63.0-202610191322` | dev          | The language server, from the Eclipse jdtls milestone downloads. In `[install_env.dev]`.                                                                         |
 
 The tool declares the language server `jdtls` (`.java`), from the `http:jdtls`
-pin. The pin is in `[mise_env.dev.tools]`, so it stays in dev and does not stop
+pin. The pin is in `[install_env.dev]`, so it stays in dev and does not stop
 `java` in ci. No version list gives the build timestamp of a jdtls milestone,
 so the pin names one milestone: bump its version by hand. Its launcher
 `bin/jdtls` is a Python script that runs on the host `python3`. The language
@@ -91,12 +91,12 @@ None.
    dev only). `flutter` adds `android`, and `android` adds `java` and
    `kotlin`, in the environments of `flutter`.
 2. If the repository pins a different JDK, tell the user. The values file
-   can set it with `[overrides.mise.tools.java]`, for example
+   can set it with `[overrides.install.java]`, for example
    `version = "21"`, and a different vendor with `[overrides.mise.settings]`,
    for example `java.shorthand_vendor = "openjdk"`.
 
 ## Migration
 
 - Remove `java` and jdtls from the repository-owned mise files.
-- Delete the old stackgen copy of `.claude/skills/gradle/` before the next sync
-  (M62 of `migrate.md`).
+- The tool step of `claude` of `bootstrap migrate` deletes the old stackgen
+  copy of `.claude/skills/gradle/`, or asks about it.

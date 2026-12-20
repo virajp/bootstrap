@@ -25,7 +25,7 @@ The exit code of each rule that stops the sync or the render is in
 | `config-files.toml`  | The file lists of the gates, global and for each group, from `code_files` of the `mise` tool. See [mise.md](mise.md#the-file-sets-of-the-gates) | The sync (a template file of the `mise` tool)     |
 
 The three TOML files `repo.toml`, `tools.toml` and `releases.toml` carry
-`format = 3`. The engine writes `format` first, after the header comments, in
+`format = 4`. The engine writes `format` first, after the header comments, in
 a block of its own: a blank line follows it, because the dprint `sortKeys` of a
 consumer sorts only the keys of one block. `bootstrap_commit` goes in the next
 block. The manifest and `config-files.toml` have no format line. The
@@ -37,7 +37,7 @@ values file.
 `repo.toml`:
 
 ```toml
-format = 3
+format = 4
 
 bootstrap_commit = ""
 core_branches = [ "main", "develop" ]
@@ -70,7 +70,7 @@ type = "folder"
 `tools.toml`:
 
 ```toml
-format = 3
+format = 4
 
 [tools.claude]
 
@@ -107,7 +107,7 @@ env = [ "dev", "ci" ]
 
 ```toml
 backend = "MINOR"
-format = 3
+format = 4
 web = "PATCH"
 ```
 
@@ -117,7 +117,7 @@ web = "PATCH"
 
 | Key                                 | Type            | Necessary | Read by                                                                       |
 | ----------------------------------- | --------------- | --------- | ----------------------------------------------------------------------------- |
-| `format`                            | Integer         | Yes       | The engine: `3`, the form of the file                                         |
+| `format`                            | Integer         | Yes       | The engine: `4`, the form of the file                                         |
 | `repo_name`                         | String          | Yes       | `mise.toml`, `gitleaks.toml`, `fnox.toml`                                     |
 | `product_name`                      | String          | No        | `fnox.toml`                                                                   |
 | `repo_url`                          | String          | No        | `github` tool, `[home].url` of a member                                       |
@@ -144,30 +144,35 @@ web = "PATCH"
 | `[projects.<name>].folder`          | String          | Yes       | `detect`, `check`                                                             |
 | `[release.<project>.<kind>]`        | Table           | No        | The sync: one `release:<project>:<kind>` task for each table                  |
 | `[release.<project>.<kind>].<key>`  | See below       | No        | `release:<project>:<kind>`                                                    |
+| `[migrations].keep`                 | List of strings | No        | The migration steps; the AI writes it                                         |
 
 `tools.toml`:
 
-| Key                                 | Type            | Necessary | Read by                                                                           |
-| ----------------------------------- | --------------- | --------- | --------------------------------------------------------------------------------- |
-| `format`                            | Integer         | Yes       | The engine: `3`, the form of the file                                             |
-| `[tools.<folder>]`                  | Table           | No        | The sync                                                                          |
-| `[tools.<folder>].env`              | List of strings | No        | The sync                                                                          |
-| `[tools.<folder>].projects`         | List of strings | No        | `check`, `describe`; `detect` writes it                                           |
-| `[tools.<folder>].<key>`            | Any             | No        | The templates and the scripts of the tools                                        |
-| `[tools.<folder>.files."<target>"]` | Table           | No        | The sync: the overrides of a shared file                                          |
-| `[tools.claude].skills`             | Boolean         | No        | The sync: `when = "claude.skills"` of each skill entry of a tool (default `true`) |
-| `[tools.claude.plugins.user]`       | Table           | No        | `setup:ai`                                                                        |
-| `[tools.claude.plugins.project]`    | Table           | No        | `setup:ai`                                                                        |
-| `[tools.claude.plugins].installed`  | List of strings | No        | `setup:ai`, which writes it                                                       |
-| `[overrides.tools.<folder>]`        | Table           | No        | The sync: the local values of a tool                                              |
-| `[overrides.mise.<path>]`           | Any             | No        | The sync                                                                          |
-| `[overrides.mise_env.<env>.<path>]` | Any             | No        | The sync                                                                          |
+| Key                                     | Type            | Necessary | Read by                                                                           |
+| --------------------------------------- | --------------- | --------- | --------------------------------------------------------------------------------- |
+| `format`                                | Integer         | Yes       | The engine: `4`, the form of the file                                             |
+| `[tools.<folder>]`                      | Table           | No        | The sync                                                                          |
+| `[tools.<folder>].env`                  | List of strings | No        | The sync                                                                          |
+| `[tools.<folder>].projects`             | List of strings | No        | `check`, `describe`; `detect` writes it                                           |
+| `[tools.<folder>].<key>`                | Any             | No        | The templates and the scripts of the tools                                        |
+| `[tools.<folder>.files."<target>"]`     | Table           | No        | The sync: the overrides of a shared file                                          |
+| `[tools.claude].skills`                 | Boolean         | No        | The sync: `when = "claude.skills"` of each skill entry of a tool (default `true`) |
+| `[tools.claude.plugins.user]`           | Table           | No        | `setup:ai`                                                                        |
+| `[tools.claude.plugins.project]`        | Table           | No        | `setup:ai`                                                                        |
+| `[tools.claude.plugins].installed`      | List of strings | No        | `setup:ai`, which writes it                                                       |
+| `[install."<key>"]`                     | Table           | No        | The sync: an own entry, with `via = "mise"`                                       |
+| `[install_env.<env>."<key>"]`           | Table           | No        | The sync: an own entry for one environment                                        |
+| `[overrides.tools.<folder>]`            | Table           | No        | The sync: the local values of a tool                                              |
+| `[overrides.install."<key>"]`           | Table or string | No        | The sync: the properties of an entry of a selected tool                           |
+| `[overrides.install_env.<env>."<key>"]` | Table or string | No        | The sync: the properties of an environment entry of a selected tool               |
+| `[overrides.mise.<path>]`               | Any             | No        | The sync: a value of the mise config, not an install entry                        |
+| `[overrides.mise_env.<env>.<path>]`     | Any             | No        | The sync: a value of the mise config of one environment, not an install entry     |
 
 `releases.toml`:
 
 | Key         | Type    | Necessary | Read by                               |
 | ----------- | ------- | --------- | ------------------------------------- |
-| `format`    | Integer | Yes       | The engine: `3`, the form of the file |
+| `format`    | Integer | Yes       | The engine: `4`, the form of the file |
 | `<project>` | String  | No        | `bootstrap config`; the release tasks |
 
 Keys are snake case. A key of a question is a `[tools.<folder>].<key>`:
@@ -220,8 +225,10 @@ breaks a rule, and write nothing.
 
 ### `format`
 
-The form of the file. The value is `3`. `bootstrap migrate` writes it in a new
-file and in a migrated file. Another value stops the command with code 2.
+The form of the file. The value is `4`. `bootstrap migrate` writes it in a new
+file and in a migrated file: each format step writes its number last. Another
+value stops the command with code 2. A lower value, or no key `format`, is an
+old form: see [Old forms](#old-forms).
 
 ### `repo_name`
 
@@ -552,11 +559,21 @@ script of `git` refuses a version file that is not a `.json` file or a
 `Cargo.toml`, and a file whose name is only `.json`. A change of a table needs
 a sync, because the sync writes the tasks.
 
+### `[migrations].keep`
+
+A list of item ids of the migration steps, for example
+`[ "M76-env-pin" ]`. A step that exits 6 prints an item for each open point
+(see [cli.md](cli.md#the-migration-scripts)). When the user keeps a file as it
+is, the AI writes the item id into this list with `bootstrap toml`, as the
+prompt of the run says. A step prints no item for an id of the list, so it can
+finish, and that question does not come again. `[migrations]` has no other
+key.
+
 ## The keys of `tools.toml`
 
 ### `format`
 
-The form of the file. The value is `3`, as in `repo.toml`.
+The form of the file. The value is `4`, as in `repo.toml`.
 
 ### `[tools.<folder>]`
 
@@ -719,10 +736,51 @@ the keys of that table. See [cli.md](cli.md#the-values-of-a-tool). A key of
 `repo.toml` has no override: change it in `repo.toml`, with
 `bootstrap config set`.
 
+### `[install."<key>"]` and `[install_env.<env>."<key>"]`
+
+The own install entries of the repository: a mise tool that no selected tool
+ships, for example `[install."npm:cowsay"]` with `via = "mise"` and
+`version = "latest"`. The key is the mise tool key, and the other properties
+are the options of mise, as in the `[install]` table of a tool (see
+[tools.md](tools.md)). An own repo entry installs only through mise: another
+`via` stops the sync with code 2. An entry of `[install]` with no `envs` goes
+into each environment; an entry with `envs`, and each entry of
+`[install_env.<env>]`, go only into those environments. An own entry has no
+`requires_found`. The sync renders the own entries into the generated folder
+`conf.d/zz-install/` (the key `own_install_folder` of the `mise` tool). See
+[mise.md](mise.md).
+
+The key and the via identify an entry across the scopes `[install]` and
+`[install_env.<env>]`. An own entry with the key and the via of an entry of a
+selected tool stops the sync and `bootstrap check` with code 2 when the
+environments of the two entries overlap (an `[install_env.<env>]` entry has
+`<env>`, an `[install]` entry has its `envs`, else each environment). An own
+entry that does not overlap stays and installs. The fix names the override of
+the scope of the overlapping tool entry: `[overrides.install."<key>"]` for a
+tool entry of `[install]`, else `[overrides.install_env.<env>."<key>"]`. See
+[mise.md](mise.md#the-own-install-entries).
+`bootstrap migrate` moves the `[tools]` keys of
+`.config/mise/conf.d/zz-repo/` into these tables (format step 4).
+
+### `[overrides.install."<key>"]` and `[overrides.install_env.<env>."<key>"]`
+
+The local properties of an install entry of a selected tool, for example
+`[overrides.install.node]` with `version = "24"`. A string is the version. The
+`via` of an entry is fixed: an override that sets `via`, `envs`, `depends`,
+`requires`, `requires_found` or `files` stops the sync with code 2. An override
+of a key that no selected tool ships stops the sync with code 2, with the fix
+"write an own entry". An override never changes an own entry: edit the own
+entry directly.
+
+The old paths `[overrides.mise.tools]`, the `packages` table of
+`[overrides.mise.bootstrap]` and `[overrides.mise_env.<env>.tools]` stop the
+sync with code 2, and the message names the new path.
+
 ### `[overrides.mise.<path>]` and `[overrides.mise_env.<env>.<path>]`
 
-Values that replace the defaults of the mise config of the tools. See
-[mise.md](mise.md#the-overrides).
+Values that replace the defaults of the mise config of the tools, for
+example `[overrides.mise.env]` or `[overrides.mise.settings]`. They do not
+change an install entry. See [mise.md](mise.md#the-overrides).
 
 ## The keys of `releases.toml`
 
@@ -731,7 +789,7 @@ Values that replace the defaults of the mise config of the tools. See
 The release level of a project: `NONE`, `PATCH`, `MINOR` or `MAJOR`. The
 default is `NONE`. `bootstrap config set releases.<project> <level>` keeps the
 higher level when the file already has one, and creates the file with
-`format = 3` when it is not there. `bootstrap config unset releases.<project>`
+`format = 4` when it is not there. `bootstrap config unset releases.<project>`
 clears it. The task `release:<project>:<kind>` of a tag kind reads the level,
 and its release commit clears it. The release tasks of the plugins still read
 `.config/releases.yaml` until they move to `[release.<project>.<kind>]`;
@@ -749,23 +807,77 @@ has `member`, the old name of `[members.*]`, with the same tables.
 
 ## Old forms
 
-`bootstrap migrate` migrates each old form, and `bootstrap sync` runs `migrate`
-first (see [cli.md](cli.md#migrate-before-sync)). Each other command stops with
-code 2 and the message "run bootstrap migrate", except `version`, `settings` and
-each `mac` command. A dry run of `migrate` shows the migration and writes
-nothing. A
-task of the repository at the place of a test port is an old form too, though
-it is not a value. It stops only `sync`, the sync of `add`, `remove` and
-`replace`, and `check`: see [The own test tasks](#the-own-test-tasks). The
-old worktree command is an old form in the same way: see
-[The old worktree command](#the-old-worktree-command).
+A values file with a `format` below `4`, or with no key `format`, is an old
+form. `bootstrap migrate` brings it to the newest form with the format steps of
+`repo/migrations/` of the clone, then runs the pending tool steps of the
+selected tools (see [cli.md](cli.md#the-migration-scripts)). The steps run in a
+scratch copy of the repository, and the engine writes their changes only after
+consent (a terminal answer, or `--yes`). A dry run of `migrate` shows the
+change list and writes nothing.
 
-### The values file `.config/bootstrap.toml`
+`bootstrap sync` runs no migration step. With an old form, or with a tool step
+that
+did not run, `sync` (also with `--dry-run`, and `setup:configs` through it) and
+`check` stop with code 2 and write nothing. The message names the old format or
+the tool versions, and the hint is "run bootstrap migrate, then bootstrap sync".
+The old file `.config/bootstrap.toml` alone stops each command but `migrate`
+in the same way.
+
+When a step needs a decision of the user, it prints an item, and `migrate`
+stops with code 6 and prints a prompt for an AI app. Run `bootstrap migrate`.
+When it exits 6, paste the prompt that it prints into an AI app. When the user
+keeps a file as it is, the item id goes into
+[`[migrations].keep`](#migrationskeep).
+
+| Step                   | Input                                         | Output                                                                                         |
+| ---------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `repo/migrations/2.py` | `.config/bootstrap.toml` with no key `format` | `format = 2`: a table for each tool of the old packs, and the old top-level keys moved (below) |
+| `repo/migrations/3.py` | `.config/bootstrap.toml` with `format = 2`    | The values folder `.config/bootstrap/` with `format = 3` (below)                               |
+| `repo/migrations/4.py` | The values folder with `format = 3`           | `format = 4`: the `[install]` tables, and the old files and keys of the repository (below)     |
+
+The engine runs each step from the format of the file to the newest. For a
+file at a format N above 1, it runs step N again first: a clean file finishes
+step N with no change, and a file that still has a part of an old form gets
+that part. Each step is idempotent, and writes its format number last.
+
+### Step 2: the packs and the old top-level keys
+
+A file with no key `format`, or with a `[packs.<name>]` table, is an older
+form. Step 2 expands each `[packs.<name>]` table and the old implicit pack
+`base` with the frozen copy of the packs file of before `format = 2`,
+`repo/migrations/packs-v2/repo.toml` (only the `default = true` members, and
+the nested packs). It writes a `[tools.<name>]` table for each such tool and
+each new dependency that has no table, and removes the `[packs.*]` tables. A
+new table gets the `env` of its old pack. A tool that already has a table keeps
+its own `env`. When two old packs give one tool different `env` lists, the
+table gets both. When one source has no `env`, the table has no `env`. A tool
+of the frozen copy that the clone no longer has gets no table. A file with a
+key `format` and a `[packs.*]` table, or another old key of the table below,
+gets only that part: no tables of the pack `base`, and its format does not
+change.
+
+| Old form                | Step 2 moves it to                                                                                 |
+| ----------------------- | -------------------------------------------------------------------------------------------------- |
+| No key `format`         | A table for each tool of the old pack `base`                                                       |
+| `[packs.<name>]`        | A `[tools.<name>]` table for each tool of the old pack, with the `env` of the pack                 |
+| `commit_scopes`         | `[tools.git].commit_scopes` (step 3 moves it to `[commits].scopes`)                                |
+| `[branch.<branch>]`     | `[tools.git.branch.<branch>]` (step 3 moves it to `[branches.<branch>]`)                           |
+| `worktree_files`        | `[tools.mise].worktree_files` (step 3 moves it to `[worktree].files`)                              |
+| `[claude.plugins.*]`    | `[tools.claude.plugins.*]`                                                                         |
+| `extensions`            | `.vscode/extensions.json`, as own items of the shared file                                         |
+| `[overrides.gitignore]` | `add`: lines of `.gitignore`. `remove`: `[tools.git.files.".gitignore"]` with `"$mode" = "remove"` |
+
+The items of step 2: a `[packs.<name>]` table of a pack that the frozen copy
+does not have, a `[tools.<name>]` table of a tool that the clone does not have,
+and a `.vscode/extensions.json` that does not parse. With an item, the step
+writes the rest, and no format.
+
+### Step 3: the values folder
 
 `.config/bootstrap.toml`, with its overrides file
 `.config/bootstrap.overrides.toml` and its manifest
-`.config/repo-generated.tsv`, is the old form of the values folder. `migrate`
-first migrates each older form of the file (below), then splits it:
+`.config/repo-generated.tsv`, is the old form of the values folder. Step 3
+splits it:
 
 - `repo.toml` gets each top-level key of the old file, with the moves of the
   table below, `core_branches` and `format = 3`.
@@ -779,25 +891,9 @@ first migrates each older form of the file (below), then splits it:
 - `.config/releases.yaml` stays where it is.
 
 `core_branches` is the `main` and `develop` that exist in git, locally or on
-origin, in that order. With neither, `migrate` stops with code 2. A
-`[tools.git.branch.<b>]` table of a branch that is not `main` or `develop`, or
-that does not exist, stops `migrate` with code 2, and the message names the
-table
-with the fix "remove the table or create the branch".
+origin, in that order. The comments of the old file stay.
 
-The migration is atomic: it writes the folder to a temporary path, renames it
-into place, then removes the old files. When the sync after it fails, the old
-files come back and the folder goes. The comments of a table that moves to
-`repo.toml` are lost; the comments of each other key stay.
-
-With both the old file and the folder, each command, `migrate` included, stops
-with code 2 and the fix "remove one: compare .config/bootstrap.toml with
-.config/bootstrap/". A leftover `.config/bootstrap.overrides.toml` next to the
-folder is not read and stops nothing. A folder without `repo.toml` or
-`tools.toml` stops each command but `migrate` with code 2; `migrate` creates the
-missing file.
-
-| Old key                                                       | `bootstrap migrate` moves it to                                                                                |
+| Old key                                                       | Step 3 moves it to                                                                                             |
 | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | `[tools.git].commit_scopes`                                   | `[commits].scopes` of `repo.toml`                                                                              |
 | `[tools.git.branch.<b>].merge_model = "pr"`                   | `[branches.<b>].landing = "pr"`                                                                                |
@@ -814,81 +910,69 @@ missing file.
 `[commits].style = "conventional"` is written too. A sibling member and its
 `url` are not migrated: add them with `bootstrap config set`.
 
-### Older forms of the values file
+The items of step 3: a `[tools.git.branch.<b>]` table of a branch that is not
+`main` or `develop`, or that does not exist; no branch `main` and no branch
+`develop`; and a values folder next to the old file. With an item, the step
+writes nothing.
 
-A file without `format = 2`, or with a `[packs.<name>]` table, is an older
-form. `migrate` expands each `[packs.<name>]` table and the old implicit pack
-`base` with a frozen copy of the packs files of before `format = 2` (only the
-`default = true` members, and the nested packs). It writes a
-`[tools.<name>]` table for each such tool and each new dependency that has no
-table, removes the `[packs.*]` tables, and then splits the file as above. A new
-table gets the `env` of its old pack. A tool that already has a table keeps its
-own `env`. When two old packs give one tool different `env` lists, the table
-gets both. When one source has no `env`, the table has no `env`. A tool of the
-frozen copy that the clone no longer has gets no table. A `[tools.<name>]`
-table of a tool that the clone no longer has (for example `devtools` on the
-Mac) is removed, and the change list names it. A file with `format = 2` and a
-`[packs.*]` table gets only the tables of its packs, not the members of
-`base` again. A `[packs.<name>]` table of a pack that the frozen copy does not
-have stops `migrate` with code 3 and the message
-`<pack> is not a bootstrap pack (named in <file>)`, as the old sync did. The
-user fixes the values file by hand, then runs `migrate` again.
+With both the old file and the folder, each command, `migrate` included, stops
+with code 2 and the fix "remove one: compare .config/bootstrap.toml with
+.config/bootstrap/". A leftover `.config/bootstrap.overrides.toml` next to the
+folder is not read and stops nothing. A folder without `repo.toml` or
+`tools.toml` stops each command but `migrate` with code 2; `migrate` creates the
+missing file.
 
-| Old form                        | `bootstrap migrate` moves it to                                                                                                                                                                                      |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| No `format = 2`                 | A table for each tool of the old pack `base`                                                                                                                                                                         |
-| `[packs.<name>]`                | A `[tools.<name>]` table for each tool of the old pack, with the `env` of the pack                                                                                                                                   |
-| `commit_scopes`                 | `[commits].scopes`                                                                                                                                                                                                   |
-| `[branch.<branch>]`             | `[branches.<branch>]`, with `landing`                                                                                                                                                                                |
-| `worktree_files`                | `[worktree].files`                                                                                                                                                                                                   |
-| `[claude.plugins.*]`            | `[tools.claude.plugins.*]`                                                                                                                                                                                           |
-| `extensions`                    | `.vscode/extensions.json`, as own items of the shared file                                                                                                                                                           |
-| `[overrides.gitignore]`         | `add`: lines of `.gitignore`. `remove`: `[tools.git.files.".gitignore"]` with `"$mode" = "remove"`                                                                                                                   |
-| The table of the old entry tool | Removed: the `mise` tool has the entry now                                                                                                                                                                           |
-| The old file of the own hooks   | Its hooks move to `.config/pre-commit-config.yaml` as own blocks, and the file goes. The file holds its blocks in `repos`, or is a list of the blocks. A hook whose `id` is already in the config is not added again |
+### Step 4: the `[install]` table and the old files
 
-`docs/sync/migrate.md` names the old entry tool and its old files. These old
-items are not migrated:
+Step 4 moves the install entries to the `[install]` form and does the old
+items of the repository:
 
-| Old item                     | Effect                                                                                                                  |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `[overrides.graphifyignore]` | Stops the sync: remove the table.                                                                                       |
-| `core_tools`                 | Not used. The sync prints a message: delete it. The `env` of each entry, else `default_envs`, decides the environments. |
+- Each `[tools]` key of `.config/mise/conf.d/zz-repo/mise.<env>.toml` goes into
+  the own
+  [`[install]` or `[install_env.<env>]`](#installkey-and-install_envenvkey)
+  of `tools.toml`, with `via = "mise"`. A key that a selected tool ships
+  becomes an override of the changed properties.
+- `[overrides.mise.tools]` goes to `[overrides.install]`, and
+  `[overrides.mise_env.<env>.tools]` to `[overrides.install_env.<env>]`.
+- The own test tasks move into `50-local` parts (below), and a known old copy
+  of a shipped part goes.
+- `mise run setup:worktree` becomes `mise run git:worktree:setup` (below).
+- The old files and keys of earlier versions of bootstrap go, for example
+  `[overrides.graphifyignore]` and the files of the old repo-sync tool. A file
+  with the `Synced from bootstrap` header, or with a row in the manifest, goes
+  without a question. Each other old file is an item: the user decides.
+
+`core_tools` in `repo.toml` is not used. The sync prints a message: delete it.
+The `env` of each entry, else `default_envs`, decides the environments.
 
 ### The own test tasks
 
 The `mise` tool ships the dispatchers `test`, `test:e2e` and `test:golden`. A
 task of the repository at one of their paths is an old form. It is a regular
-file that the manifest does not list, without the bootstrap header.
+file that the manifest does not list, without the bootstrap header. Step 4
+moves it:
 
-| Old form, below `.config/mise/tasks/` | `bootstrap migrate` moves it to |
-| ------------------------------------- | ------------------------------- |
-| `test`, `test/_default`               | `test/50-local`                 |
-| `test/e2e`, `test/e2e/_default`       | `test/e2e/50-local`             |
-| `test/golden`, `test/golden/_default` | `test/golden/50-local`          |
+| Old form, below `.config/mise/tasks/` | Step 4 moves it to     |
+| ------------------------------------- | ---------------------- |
+| `test`, `test/_default`               | `test/50-local`        |
+| `test/e2e`, `test/e2e/_default`       | `test/e2e/50-local`    |
+| `test/golden`, `test/golden/_default` | `test/golden/50-local` |
 
-`check` reports it in the stage `old-forms`, and `sync` stops on it, both with
-code 2. When the target exists, `migrate` stops with code 2 and moves nothing.
-See [cli.md](cli.md#migrate).
+When the target exists, the step prints an item and moves nothing.
 
-A known old copy of a part of a selected tool is not moved: `migrate` removes
-it first. It is a file at the old path or at `<group>/50-local` whose sha256
-is in the `replaces` of the part, for example the old `test/golden` task of
-the compose pack of stackgen. See
-[tools.md](tools.md#the-tasks-table). At the old path, `check` reports it in
-the stage `old-forms` as above. At `<group>/50-local`, `check` reports it in
-the stage `scripts`, and `sync` stops on it, both with code 2 and "run
-bootstrap migrate".
+A known old copy of a part of a selected tool is not moved: step 4 deletes it.
+It is a file at the old path or at `<group>/50-local` whose sha256 is in the
+`replaces` of the part, for example the old `test/golden` task of the compose
+pack of stackgen. See [tools.md](tools.md#the-tasks-table). A file at the old
+path with another content is an item.
 
 ### The old worktree command
 
 `mise run setup:worktree` runs the old name of `git:worktree:setup`, and no
 task has that name now. It is an old form in the seed `.config/wt.toml` and in
-a `[members.<name>].worktree_install` of `repo.toml`. `bootstrap migrate` writes
+a `[members.<name>].worktree_install` of `repo.toml`. Step 4 writes
 `mise run git:worktree:setup` in its place, and the rest of the file or value
-stays. `check` reports it in the stage `old-forms`, with code 2 and "run
-bootstrap
-migrate". `bootstrap sync` runs `migrate` first. See [cli.md](cli.md#migrate).
+stays. Another file that names an old task name is an item.
 
 ## The location of the folder
 

@@ -24,7 +24,10 @@ settings, so a repository never gets values from `default`.
 - The check script of the `fnox` tool examines `.config/fnox.toml` when
   `fnox` is selected. The sync and `bootstrap check` stop with code 2 on a
   top-level `[secrets]` table, a `[profiles.default]` table, or no named
-  profile. The message names M25 of `docs/sync/migrate.md`.
+  profile. The message ends with `(run bootstrap migrate)`. The tool step
+  `repo/tools/fnox/migrations/3.py` moves the secrets of a top-level
+  `[secrets]` table to the profile of the repository when the file has no
+  named profile, and asks the user about a `[profiles.default]` table.
 
 ## The exception of the user token
 

@@ -91,7 +91,11 @@ task.
 | `images` | `[]`    | The container images that the repository builds: an image name, for example `"app:dev"`, or the path of an image archive from the root, for example `"dist/app.tar"`. No questions. |
 
 The `node` and `go` tools no longer have the value `audit`: osv-scanner is
-their one audit (M73 of `migrate.md`).
+their one audit. The format step 4 of `bootstrap migrate` removes the value.
+`bootstrap migrate` also runs the tool step
+`repo/tools/osv-scanner/migrations/3.py` (version 3): it asks about an audit
+exception of a pnpm or aube workspace file, and about an entry of
+`.config/osv-scanner.toml` that only a local image needs.
 
 ## Files the repository supplies
 

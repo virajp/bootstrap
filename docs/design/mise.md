@@ -4,8 +4,8 @@ This document describes the way mise will be used across all projects. It is the
 base tool which is required in all repos and is expected to be already installed
 in the machine before setting up with `bootstrap`. It holds the mise generator
 of
-both sides, the environments, `[overrides.mise*]`, `zz-repo` and `zz-macos`, and
-the tasks.
+both sides, the `[install]` table, the environments, `[overrides.mise*]` and
+`[overrides.install*]`, `zz-install`, `zz-repo` and `zz-macos`, and the tasks.
 
 See also: [tools.md](tools.md), [packs.md](packs.md),
 [cli.md](cli.md) for the stale rule,
@@ -62,7 +62,7 @@ mise has three jobs in a consumer repository:
 
 | Job          | Files                                                  |
 | ------------ | ------------------------------------------------------ |
-| Tools        | `[mise.tools.*]` tables of each `tools.toml`           |
+| Tools        | `[install."<key>"]` entries with `via = "mise"`        |
 | Environments | `.config/mise.toml` and `.config/mise/conf.d/`         |
 | Tasks        | The task scripts in `.config/mise/tasks/` of each tool |
 
@@ -83,6 +83,7 @@ mise files from these tables.
 └── mise/
     ├── conf.d/
     │   ├── <tool>/mise.<env>.toml  # generated from repo/tools/<tool>/tools.toml
+    │   ├── zz-install/mise*.toml   # generated from the own [install] of tools.toml
     │   └── zz-repo/mise.<env>.toml # seeds; the repository owns them; loads last
     └── tasks/
         ├── _scripts/               # libraries, not tasks
@@ -90,18 +91,24 @@ mise files from these tables.
         └── setup/                  # setup:* tasks
 ```
 
-| File                                          | Kind      | Owner          | Loads when                  |
-| --------------------------------------------- | --------- | -------------- | --------------------------- |
-| `.config/mise.toml`                           | Template  | `mise`         | Always                      |
-| `.config/mise/conf.d/<tool>/mise.<env>.toml`  | Generated | `<tool>`       | `MISE_ENV` includes `<env>` |
-| `.config/mise/conf.d/zz-repo/mise.<env>.toml` | Seed      | The repository | `MISE_ENV` includes `<env>` |
+| File                                             | Kind      | Owner          | Loads when                  |
+| ------------------------------------------------ | --------- | -------------- | --------------------------- |
+| `.config/mise.toml`                              | Template  | `mise`         | Always                      |
+| `.config/mise/conf.d/<tool>/mise.<env>.toml`     | Generated | `<tool>`       | `MISE_ENV` includes `<env>` |
+| `.config/mise/conf.d/zz-install/mise.toml`       | Generated | `mise`         | Always                      |
+| `.config/mise/conf.d/zz-install/mise.<env>.toml` | Generated | `mise`         | `MISE_ENV` includes `<env>` |
+| `.config/mise/conf.d/zz-repo/mise.<env>.toml`    | Seed      | The repository | `MISE_ENV` includes `<env>` |
 
 Each file in `.config/mise/conf.d/` is for one environment: `mise.<env>.toml`.
 mise
 loads it only when `MISE_ENV` includes that environment. Without `MISE_ENV`, no
 file
-in `conf.d/` loads. In a repository, no tool ships or generates a
-`conf.d/*/mise.toml`. Only the `macos` side of the generator writes that name.
+in `conf.d/` loads, except `conf.d/zz-install/mise.toml`. In a repository, no
+tool ships or generates a
+`conf.d/<tool>/mise.toml`. The one exception is
+`conf.d/zz-install/mise.toml`, which holds the own `[install]` entries with no
+`envs` (see [The own entries](#the-own-install-entries)). Only the `macos` side
+of the generator writes that name for a tool.
 See
 [The two sides](#the-two-sides-of-the-generator).
 
@@ -168,8 +175,9 @@ the same values. A comment at each of the two places names the other, because
 the values must agree. The sync writes them in each
 `conf.d/mise/mise.<env>.toml`, which wins over `.config/mise.toml`. Thus a
 repository changes them in `[overrides.mise.settings]`, or for one environment
-in `[overrides.mise_env.<env>.settings]`. Without `MISE_ENV`, no file of
-`conf.d/` loads, and only the values of `.config/mise.toml` apply.
+in `[overrides.mise_env.<env>.settings]`. Without `MISE_ENV`, no
+`mise.<env>.toml` of `conf.d/` loads, and only the values of
+`.config/mise.toml` apply.
 `minimum_release_age_excludes` is not in `[mise.settings]`, because mise adds
 the items of each file together.
 
@@ -193,7 +201,9 @@ A tool does not ship mise files. The exceptions are the `mise` tool of
 the top-level key `min_version`, which no `[mise.*]` section holds.
 
 A tool writes its mise config in `[mise.*]`
-tables of its `tools.toml`, in mise syntax. The sync removes the prefix
+tables of its `tools.toml`, in mise syntax, and its mise tools in
+`[install."<key>"]` entries with `via = "mise"` (see
+[The `[install]` table](#the-install-table)). The sync removes the prefix
 `mise.` and writes each table into `.config/mise/conf.d/<tool>/mise.<env>.toml`
 as a normal mise section: `[mise.settings]` becomes `[settings]`, `[mise.env]`
 becomes `[env]`, and `[mise.shell_alias]` becomes `[shell_alias]`. The
@@ -228,17 +238,26 @@ The sync sorts each `[mise.<section>]` table into one of three classes:
 CI is not a machine to provision. "Dev only" is the main environment:
 `main_env`.
 
+The `[install."<key>"]` entries with `via = "mise"` are the `tools` section of
+the Entry class: the sync writes each into `[tools]` of
+`conf.d/<tool>/mise.<env>.toml`. A tool has no `[mise.tools]` table: the sync
+stops on it with `[mise.tools] is the old table - write each mise tool as
+[install."<key>"] with via = "mise"`.
+
 A `[mise_env.<env>.<section>]` table adds content to one environment only. Its
-section must be in one of the three classes. The sync writes it only when the
-tool is in that environment. If `[mise.<section>]` has the same section, the
-sync merges the two, and `[mise_env.<env>.<section>]` wins on a key that is in
-both. It can add a dev-only section. `[mise_env.<env>.tools]` holds a mise tool
-that is only in that environment, and its tool gets no `envs` check for it. For
-example, `kotlin-lsp` of `kotlin` is in `[mise_env.dev.tools]`, so `kotlin` can
-be in `ci`. A `[mise_env.<env>.tools]` entry can have `requires_found`: the sync
-writes the entry only when the list is met, and does not write the key. For
-example, the dev pin of the TypeScript server of `node` needs a `package.json`
-or a `tsconfig.json`.
+section must be in one of the three classes, except `tools`. The sync writes it
+only when the tool is in that environment. If `[mise.<section>]` has the same
+section, the sync merges the two, and `[mise_env.<env>.<section>]` wins on a key
+that is in both. It can add a dev-only section. An
+`[install_env.<env>."<key>"]` entry holds a mise tool that is only in that
+environment, and its tool gets no `envs` check for it. For example,
+`kotlin-lsp` of `kotlin` is in `[install_env.dev]`, so `kotlin` can be in `ci`.
+An `[install_env.<env>]` entry can have `requires_found`: the sync writes the
+entry only when the list is met, and does not write the key. For example, the
+dev pin of the TypeScript server of `node` needs a `package.json` or a
+`tsconfig.json`. A `[mise_env.<env>.tools]` table stops the sync with
+`[mise_env.<env>.tools] is the old table - write each mise tool as
+[install_env.<env>."<key>"] with via = "mise"`.
 
 Any other section stops the mise config of that tool. The sync keeps
 the
@@ -312,17 +331,18 @@ overrides of the values file are not rendered.
 
 The render context is the same on both sides:
 
-| Key         | Value                                                                                                                                                                 |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.config`   | The values of the tool                                                                                                                                                |
-| `.all`      | The values of each selected tool                                                                                                                                      |
-| `.env`      | `HOME` and `USER`                                                                                                                                                     |
-| `.packages` | Each key of `[mise.bootstrap.packages]` of the tool, rendered, to its value with `[overrides.mise.bootstrap.packages.<key>]` of the values file: a string or a table. |
+| Key        | Value                                                                                                              |
+| ---------- | ------------------------------------------------------------------------------------------------------------------ |
+| `.config`  | The values of the tool                                                                                             |
+| `.all`     | The values of each selected tool                                                                                   |
+| `.env`     | `HOME` and `USER`                                                                                                  |
+| `.install` | The entries of the selected tools and the own entries, by via (see [The `.install` context](#the-install-context)) |
 
-`.packages` is also in the context of a `[contributes.<tool>]` template, so
-that template renders the same here and in the merge of the values (see
-[tools.md](tools.md#the-defaults-questions-and-contributes-tables)). A package
-key that cannot render stops the sync with code 2.
+`.install` is also in the context of a `[contributes.<tool>]` template and of a
+file template, so that template renders the same here and in the merge of the
+values (see
+[tools.md](tools.md#the-defaults-questions-and-contributes-tables)). An
+`[install]` key or value that cannot render stops the sync with code 2.
 
 An expression sits inside a TOML basic string (`"..."`), and each string literal
 inside the expression is a Go raw string in backticks:
@@ -359,13 +379,14 @@ message `<shown>: not valid TOML before render: <message>` comes only from a
 direct call of the generator, as in the tests of `internal/misegen`.
 
 The rendered copy must have the same key paths as the raw file, so a rendered
-value cannot add a key or a table. The one exception is a key of
-`[mise.bootstrap.packages]`: it can hold `<% %>`, and its rendered name can
-differ from the raw key, for example the cask of a channel
-(`"brew-cask:firefox<% with .config.channel %>@<% . %><% end %>"`). The table
-must keep the same number of keys and the same paths below each key, so a
-render cannot add or remove a package. Two keys that render to one name stop
-the render with the same message. See
+value cannot add a key or a table. The one exception is a key of `[install]`:
+it can hold `<% %>`, and its rendered name can differ from the raw key, for
+example the cask of a channel
+(`[install."firefox<% with .config.channel %>@<% . %><% end %>"]` with
+`via = "cask"`). The `via` of an entry can also hold `<% %>`. The table must
+keep the same number of keys and the same paths below each key, so a render
+cannot add or remove an entry. Two keys with one via that render to one name
+stop the render with the same message. See
 [tools.md](tools.md#the-defaults-questions-and-contributes-tables) for
 `[choices]`, which limits the values of such a key.
 
@@ -381,16 +402,22 @@ error. The `repo` side writes one
 file for each environment. The `macos` side writes one file for each tool and
 refuses environments.
 
-| Rule                            | `repo`                                                    | `macos`                                                                                                                 |
-| ------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Output                          | `conf.d/<tool>/mise.<env>.toml`, one for each environment | `conf.d/<tool>/mise.toml`, one for each tool with content                                                               |
-| Dev-only sections               | Only in the main environment (`main_env`)                 | Written, because the Mac uses no environments                                                                           |
-| `[mise_env.*]`                  | Valid                                                     | A manifest error                                                                                                        |
-| `envs` of a mise tool           | Valid                                                     | A tool error                                                                                                            |
-| `requires_found` of a mise tool | Valid                                                     | A tool error                                                                                                            |
-| `[overrides.mise.*]`            | Valid                                                     | Valid. An override cannot add a key, except a leaf below a string package or tool (see [The overrides](#the-overrides)) |
-| `[overrides.mise_env.*]`        | Valid                                                     | A values-file error                                                                                                     |
-| Override comment                | `# override: .config/bootstrap/tools.toml`                | `# override: macos.toml` (the file name only)                                                                           |
+| Rule                            | `repo`                                                                 | `macos`                                                                   |
+| ------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Output                          | `conf.d/<tool>/mise.<env>.toml`, one for each environment              | `conf.d/<tool>/mise.toml`, one for each tool with content                 |
+| Dev-only sections               | Only in the main environment (`main_env`)                              | Written, because the Mac uses no environments                             |
+| `[mise_env.*]`                  | Valid                                                                  | A manifest error                                                          |
+| `[install_env.*]`               | Valid                                                                  | A manifest error                                                          |
+| `via` other than `"mise"`       | A manifest error                                                       | Valid when a selected tool declares `[installers.<via>]`                  |
+| `envs` of a mise tool           | Valid                                                                  | A tool error                                                              |
+| `requires_found` of a mise tool | Valid                                                                  | A tool error                                                              |
+| `[overrides.mise.*]`            | Valid                                                                  | Valid. An override cannot add a key (see [The overrides](#the-overrides)) |
+| `[overrides.mise_env.*]`        | Valid                                                                  | A values-file error                                                       |
+| `[overrides.install.*]`         | Valid                                                                  | Valid                                                                     |
+| `[overrides.install_env.*]`     | Valid                                                                  | A values-file error                                                       |
+| Own `[install]`                 | `conf.d/zz-install/` (see [The own entries](#the-own-install-entries)) | The own config of `zz-macos`, and the Brewfile                            |
+| Own `[install_env.*]`           | `conf.d/zz-install/mise.<env>.toml`                                    | A values-file error                                                       |
+| Override comment                | `# override: .config/bootstrap/tools.toml`                             | `# override: macos.toml` (the file name only)                             |
 
 After a tool error, the files of that tool stay, the other tools continue, and
 the run fails. A values-file error stops the whole run before any write. A
@@ -400,6 +427,7 @@ clone, selected or not. See [tools.md](tools.md#the-toolstoml-file).
 ### The own config of a values file
 
 The own config, only on the `macos` side, writes the `[mise.*]` tables
+and the own `[install]` entries with `via = "mise"` (as `[tools]`)
 of the values file into `conf.d/<own folder>/mise.toml`: `own_folder` of
 `[runner]` of the Mac `mise` tool. Without `own_folder`, `[mise.*]` tables in
 the values file stop the sync with an error that names `[runner]`
@@ -414,19 +442,50 @@ list. The header is:
 
 A `<% %>` string renders with `.all` and `.env`, and has no `.config`.
 `[overrides.mise.*]` does not apply to this file. A values file without a
-`[mise]` table gets no file.
+`[mise]` table and without an own `[install]` entry with `via = "mise"` gets no
+file. An own entry of another via goes only into `.install` (see
+[The `.install` context](#the-install-context)), and so into the Brewfile of
+the `homebrew` tool.
 
-### The keys of a mise tool
+### The `[install]` table
 
-A `[mise.tools.<name>]` table has the mise keys of the tool, for example
-`version`, and two keys for the sync:
+Each thing that a tool installs is one `[install."<key>"]` entry of its
+`tools.toml`, on both sides. The key is the native name: a mise tool key (for
+example `npm:typescript-language-server`), a Homebrew formula or cask (for
+example `google-chrome@beta`), or an App Store id. `via` names the installer
+and is necessary:
+
+| `via`                 | Installer                                                                                   | Side       |
+| --------------------- | ------------------------------------------------------------------------------------------- | ---------- |
+| `"mise"`              | mise: the sync writes the entry into `[tools]` of the mise config                           | Both sides |
+| The via of a Mac tool | The tool that declares `[installers.<via>]` (see [tools.md](tools.md#the-installers-table)) | Mac only   |
+
+`via = "mise"` is the one via that the engine knows. The `homebrew` tool of
+`macos/tools/` declares `formula` and `cask`, and the `mas` tool declares
+`mas`. A repo tool installs only through `"mise"`. An entry with a via that no
+selected tool declares stops the sync with code 2.
+
+An entry is identified by its key and its via together: `node` with
+`via = "formula"` and `node` with `via = "mise"` are two entries. Two selected
+tools with the same key and the same via on one side stop the catalog check
+with code 2 and name both tools.
+
+Each other key of an entry passes through: to `[tools]` of the mise config for
+`via = "mise"`, and to `.install` (see
+[The `.install` context](#the-install-context)) for each via. An entry with
+`via = "mise"` has the mise keys of the tool, for example `version`, and two
+keys for the sync:
 
 | Key              | Meaning                                                                                                                                         |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `envs`           | The environments that the mise tool allows. The default is the main environment, `["dev"]`. Not written.                                        |
+| `envs`           | The environments that the mise tool allows. The default is the main environment, `["dev"]`. Not written. Repo side only.                        |
 | `requires_found` | A list of file names. The sync writes the entry only when it finds any one of the names at the root or down to 4 folders below it. Not written. |
 
-A `[mise.tools.<name>]` table has no `depends`: the sync computes it, and a
+`[install_env.<env>."<key>"]` holds an entry for the environment `<env>` only,
+with `via = "mise"`, on the repo side only. Its keys are the keys of an
+`[install]` entry without `envs`.
+
+An entry has no `depends`: the sync computes it, and a
 written `depends` stops the sync. Each mise tool depends on the mise tools of
 the selected tools in `depends` and `parent` of its tool, and on the mise tools
 above it in the same `tools.toml`. The sync writes the computed `depends`, so
@@ -434,9 +493,9 @@ mise installs the tools in that order.
 
 A file that follows the same condition, for example the task of that mise tool,
 states it in its own `[files]` table. See [tools.md](tools.md#the-files-table).
-`envs` is only for `[mise.tools]`. `requires_found` is also valid in a
-`[mise_env.<env>.tools]` entry, with the same meaning, but `requires` or
-`files` there stops the sync. A mise entry has no
+`envs` is only for `[install]`. `requires_found` is also valid in an
+`[install_env.<env>]` entry, with the same meaning, but `requires` or
+`files` there stops the sync. An install entry has no
 list of
 files. For example, `python` installs `ruff` only with a `pyproject.toml`, and
 it writes
@@ -444,6 +503,73 @@ it writes
 has
 `requires_found = ["pyproject.toml"]`. The search is in
 [repo.md](repo.md#requires_found).
+
+### The `.install` context
+
+A template of a tool gets `.install`: a map from each via to a map from the
+rendered key to the properties of the entry, without `via`. It holds each
+`[install]` entry of the selected tools, with the overrides of the values file
+(see [The overrides](#the-overrides)), and each own `[install]` entry of the
+values file. It does not hold an `[install_env]` entry. For example, the
+`homebrew` tool renders its Brewfile from `.install.formula`, `.install.cask`
+and `.install.mas`, and a `chromium` contribution reads the `appdir` of its
+cask with `index .install.cask "google-chrome"`.
+
+### The own install entries
+
+A repository writes a mise tool that no selected tool ships in the own
+`[install."<key>"]` or `[install_env.<env>."<key>"]` of
+`.config/bootstrap/tools.toml`, with `via = "mise"`. The sync renders these
+entries into the folder that `own_install_folder` of `[runner]` of the `mise`
+tool names, `zz-install`:
+
+- An own `[install]` entry with no `envs` goes into
+  `conf.d/zz-install/mise.toml`, which mise loads in each environment.
+- An own `[install]` entry with `envs` goes into
+  `conf.d/zz-install/mise.<env>.toml` of each of its environments that the
+  values file selects.
+- An own `[install_env.<env>]` entry goes into
+  `conf.d/zz-install/mise.<env>.toml`.
+
+Each file has only `[tools]`, and the manifest rows of its files name the
+`mise` tool. `zz-install` sorts before `zz-repo`, so the seeds of `zz-repo`
+still load last. Own entries with no selected tool that declares
+`own_install_folder` stop the sync with code 2.
+
+The key and the via identify an entry across the scopes `[install]` and
+`[install_env.<env>]`. An own entry with the key and the via of an entry of a
+selected tool stops the sync and `bootstrap check` with code 2 when the
+environments of the two entries overlap. The environments of an entry are the
+environments of the entry itself, where the sync writes it, not the
+environments of its tool or of the repository:
+
+- An `[install_env.<env>."<key>"]` entry has the one environment `<env>`.
+- An `[install."<key>"]` entry with no `envs` has each environment.
+- An `[install."<key>"]` entry with `envs = [...]` has exactly those
+  environments. `envs = []` has no environment and overlaps nothing.
+
+Two entries overlap when they share an environment, or when one has each
+environment and the other has at least one environment. An own entry that
+does not overlap stays, and installs as an own entry. When both are
+`[install]` entries with `envs` that do not overlap, the `.install` context
+keeps the entry of the tool, and the sync writes both into the mise config,
+each in its environments.
+
+The fix names the override of the scope of the overlapping tool entry: the
+same scope, else `[install]`, else the first environment:
+
+```text
+.config/bootstrap/tools.toml: [install."node"]: the selected tool repo/tools/node ships it - use [overrides.install."node"]
+.config/bootstrap/tools.toml: [install_env.dev."node"]: the selected tool repo/tools/node ships it in [install."node"] - use [overrides.install."node"]
+.config/bootstrap/tools.toml: [install."node"]: the selected tool repo/tools/node ships it in [install_env.dev."node"] - use [overrides.install_env.dev."node"]
+```
+
+The first form is for the same scope; for an own `[install_env.<env>]` entry
+and a tool entry of the same environment, its fix is
+`[overrides.install_env.<env>."<key>"]`.
+
+On the Mac side an own `[install]` entry of `macos.toml` replaces the entry of
+a selected tool with the same key, the same via and the same scope.
 
 ### The environments of a mise tool
 
@@ -478,11 +604,12 @@ A tool gets other tools with the `depends` key of its `tools.toml`. For example,
 `kotlin` has `depends = ["java"]`, so the sync adds the tool `java`. The sync
 resolves the tools depth first. A dependency comes before the tool that needs
 it. The mise `depends` of each mise tool come from `depends` and `parent`: see
-[The keys of a mise tool](#the-keys-of-a-mise-tool).
+[The `[install]` table](#the-install-table).
 
-Two tools must not define the same mise tool. The sync reads all the
-`tools.toml` files of `bootstrap`, also the files of the tools that are not
-selected, and stops for a duplicate. This stop applies to the repo side only.
+Two tools must not define the same `[install]` entry: the same key with the
+same via. The sync reads all the `tools.toml` files of `bootstrap`, also the
+files of the tools that are not selected, and stops for a duplicate, on each
+side.
 
 ### The generated files
 
@@ -523,21 +650,24 @@ example `doppler`.
   key by key; any other value replaces the default. An override replaces only a
   key that a
   selected tool has: it cannot add a key.
-- The one exception is a leaf of `[overrides.mise.<path>]` below a string at
-  one of the two paths whose value is a string or a table with `version`:
-  `bootstrap.packages.<key>` and `tools.<name>`. The sync changes the string
-  to `{ version = <string> }`, then merges the leaf. For example,
-  `[overrides.mise.bootstrap.packages."brew-cask:slack"]` with
-  `appdir = "/Applications"` over `"brew-cask:slack" = "latest"` gives
-  `{ version = "latest", appdir = "/Applications" }`. This applies only below
-  `[mise]`: a string only in `[mise_env.<env>]` keeps the path error.
+- `[overrides.install."<key>"]` changes the properties of the `[install]`
+  entry `<key>` of a selected tool, on each side, and
+  `[overrides.install_env.<env>."<key>"]` the `[install_env.<env>]` entry
+  `<key>`, on the repo side only. A string is the version: the sync changes it
+  to `{ version = <string> }`. A table merges over the properties of the entry.
+  For example, `[overrides.install."slack"]` with `appdir = "/Applications"`
+  over the cask entry `slack` gives the entry an `appdir`. An override changes
+  only the entry of a selected tool, never an own entry: the owner edits an own
+  entry directly.
 - These stop the sync: a path that no selected tool has, a key of
-  `[overrides]`
-  other than `mise` and `mise_env`, an environment outside
-  `environments`, and
-  the `envs`, the `depends`, the `requires`, the `requires_found` or the `files`
-  of a mise
-  tool.
+  `[overrides]` other than `mise`, `mise_env`, `install` and `install_env`, an
+  environment outside `environments`, and the `envs`, the `depends`, the
+  `requires`, the `requires_found` or the `files` of a mise tool. An install
+  override that sets `via`, or that names a key that no selected tool has,
+  also stops the sync with code 2: the via of an entry is fixed. The old paths
+  `[overrides.mise.tools]`, `[overrides.mise_env.<env>.tools]` and the
+  packages path of `[overrides.mise.bootstrap]` stop the sync, and the
+  message names the new path.
 - Each overridden line gets an `# override: <values file>` comment.
 - The sync examines the overrides before any write. `bootstrap check`
   examines
@@ -547,7 +677,7 @@ example `doppler`.
   template key is found. The repo side examines the raw file.
 - The overrides are not rendered.
 
-The Mac side has only `[overrides.mise.*]`. See
+The Mac side has only `[overrides.mise.*]` and `[overrides.install.*]`. See
 [The two sides](#the-two-sides-of-the-generator). An override of a shared file
 is different: see [cli.md](cli.md#overrides-of-a-shared-file).
 
@@ -580,16 +710,21 @@ its stage `scripts`. The rule is for the repo side only: `zz-macos` and the
 other mise files of a repository do not change.
 
 The script examines `[tools]`, `[env]` and `[settings]` of each
-`zz-repo/mise.<env>.toml`, against the catalog entries that cover `<env>`. It
-does not examine `zz-repo/mise.toml`, because the `mise.<env>.toml` files of
-bootstrap and `.config/mise.toml` win over it. It does not examine
-`mise.local.toml` and `mise.<env>.local.toml`, because `.gitignore` ignores
-them, so they are personal.
+`zz-repo/mise.<env>.toml`. It does not examine `zz-repo/mise.toml`, because the
+`mise.<env>.toml` files of bootstrap and `.config/mise.toml` win over it. It
+does not examine `mise.local.toml` and `mise.<env>.local.toml`, because
+`.gitignore` ignores them, so they are personal.
+
+`zz-repo` keeps only `[env]` and `[settings]`. The own mise tools of a
+repository go in the own `[install]` and `[install_env.<env>]` of
+`.config/bootstrap/tools.toml` (see
+[The own install entries](#the-own-install-entries)). The repo format step 4
+moves each own `[tools]` entry of `zz-repo` there (see
+[cli.md](cli.md#the-migration-scripts)).
 
 | Key of `zz-repo/mise.<env>.toml`                                                                                                                            | Refused when                                                                                                    | Fix of the line                                                                                 |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| A `[tools]` entry                                                                                                                                           | A selected tool ships the same mise tool for `<env>`                                                            | Remove it, and set the version in `[overrides.mise_env.<env>.tools.<name>]`                     |
-| A `[tools]` entry                                                                                                                                           | A tool of the catalog that is not selected has the same mise tool for `<env>`                                   | Remove it, then run `bootstrap add tool <tool>`                                                 |
+| A `[tools]` entry                                                                                                                                           | Always                                                                                                          | Move it to `[install_env.<env>."<key>"]` of `.config/bootstrap/tools.toml`, with `via = "mise"` |
 | A leaf of `[env]`: a string, a table with only `value`, or an item of `[[env]]`                                                                             | A selected tool ships the same variable for `<env>`                                                             | Remove it, and set the value in `[overrides.mise_env.<env>.env]`, or `.env.<name>` with `value` |
 | A leaf of `[settings]`, also `disable_tools`                                                                                                                | A selected tool ships the same path for `<env>`                                                                 | Remove it, and set the value in `[overrides.mise_env.<env>.settings]`                           |
 | `activate_aggressive`, `all_compile`, `env_shell_expand`, `gpg_verify`, `lockfile`, `minimum_release_age` of `[settings]` (the keys of `.config/mise.toml`) | In each environment, because the `mise` tool is a required member of `base` and ships them in `[mise.settings]` | As for each other setting                                                                       |
@@ -597,29 +732,20 @@ them, so they are personal.
 
 How the script compares:
 
-- A tool name is compared without `[options]` at the end and without `core:`,
-  with `pypi:` as `pipx:`, `nodejs` as `node` and `golang` as `go`. Two names
-  are the same tool when they share a backend of `mise registry --json`, and a
-  name that is a backend stands for itself: `aqua:jqlang/jq` is `jq`,
-  `github-cli` is `gh`, `firebase` is `npm:firebase-tools`, and `npm:pnpm` is
-  `pnpm`. When `mise registry --json` fails, the script compares the names
-  alone.
 - A setting below `pypi` is compared as the one below `pipx`, because mise
   reads both names. Another second name that mise can have for a setting is not
   compared: this is a limit.
 - An `[env]` variable is compared by its name, as a string, as a table or in
   `[[env]]`, because mise sets the variable for each form.
-- An entry of `[mise.tools]` covers the environments of its `envs` (the default
-  is `main_env`), and an entry of `[mise_env.<env>.tools]` covers `<env>`. With
-  `requires_found`, the entry counts only when one of the names exists, by the
-  search rule of [repo.md](repo.md#requires_found). The `[env]` and
-  `[settings]` tables of `[mise]` cover each environment that an entry of
-  `[mise.tools]` of that `tools.toml` covers, without its `requires_found`, or
-  the `default_envs` when the tool has no such entry. Those of
-  `[mise_env.<env>]` cover `<env>`. Only an environment of `environments` of
-  `repo.toml` counts; without that key, only `main_env`.
+- The `[env]` and `[settings]` tables of `[mise]` cover each environment that
+  an `[install]` entry with `via = "mise"` of that `tools.toml` covers (its
+  `envs`, else `main_env`), or the `default_envs` when the tool has no such
+  entry. Those of `[mise_env.<env>]` cover `<env>`. Only an environment of
+  `environments` of `repo.toml` counts; without that key, only `main_env`.
 - The script reads the catalog from its clone first, and stops with code 0 when
-  no key matches. Only for a match does it run `bootstrap describe --json` and
+  the files have no `[tools]` key and no `[env]` or `[settings]` key matches.
+  Only for an `[env]` or `[settings]` match does it run `bootstrap describe
+  --json` and
   `bootstrap config show tools --format json` (`BOOTSTRAP_BIN`, else
   `mise x -- bootstrap`, with `BOOTSTRAP_CLONE` set to the clone of the script)
   for the selected tools, their dependencies and the required members, and for
@@ -629,19 +755,11 @@ How the script compares:
 These keys stay permitted, with no message, because the repository cannot set
 the same value in `.config/bootstrap/`:
 
-- A key of a tool or an environment that the catalog does not cover, for
-  example a pin of a tool that no tool of the catalog has, or an `[env]` or
-  `[settings]` key of a tool that is not selected.
-- A `[tools]` entry that no override can express: a list of versions, or a
-  table or a name with `[options]` that has an option that the shipped entry
-  does not have, for example `postinstall`. Such a pin also sets its own
-  version with no check: this limit is accepted.
+- An `[env]` or `[settings]` key of a tool or an environment that the catalog
+  does not cover, for example a key of a tool that is not selected.
 - An `[env]` table with a key other than `value` that the shipped value does not
   have, for example `tools = true` over a string. A table with only `value` is
   the same as a string, so it is refused.
-- A pin of a tool that is the alternative of a selected tool, for example
-  `aube` with `pnpm` selected: the catalog folder of the one has
-  `scripts/migrate-<the other>`, and the two cannot be selected together.
 - The keys below `env._`, for example `_.path`, and the setting
   `minimum_release_age_excludes`, because mise adds the items of all files
   together, so the key replaces nothing.
@@ -651,40 +769,30 @@ One value stays blocked on purpose: a Python below 3.11, by the check script of
 `python`.
 
 The lines: the script prints one line on stdout for each refused key, sorted by
-file and key, and exits 2. The sync shows each line as
-`check script of mise: <line>`. No line shows a value of the file, because a
-value can be a secret, and the script drops the stderr of each reader of the
-files. For a selected tool:
+file and key, and exits 2. Each line ends with ` - bootstrap migrate moves it`.
+The sync shows each line as `check script of mise: <line>`. No line shows a
+value of the file, because a value can be a secret, and the script drops the
+stderr of each reader of the files. For a `[tools]` entry:
 
 ```text
-[tools] node in .config/mise/conf.d/zz-repo/mise.dev.toml: the bootstrap tool node ships it - remove it, and set the value in [overrides.mise_env.dev.tools.node] version of .config/bootstrap/tools.toml (M76 of docs/sync/migrate.md)
+[tools] node in .config/mise/conf.d/zz-repo/mise.dev.toml: move it to [install_env.dev.node] of .config/bootstrap/tools.toml, with via = "mise" - bootstrap migrate moves it
 ```
 
-The table of a tool has the shipped name, quoted when TOML needs it, for example
-`tools."npm:cf"`, not the name of the file. An `[env]` value that bootstrap
-ships as a table, for example `CLOUDSDK_PYTHON`, gets `env.<name>` with the key
-`value`. When two selected tools ship the key, the line names each, with `, `
-between them. When the `env` list of each of these tools leaves out the
-environment of the file, the override alone has no effect, so the line also
-names `env` of the first tool:
+For an `[env]` or `[settings]` key that a selected tool ships, the line names
+the override. An `[env]` value that bootstrap ships as a table, for example
+`CLOUDSDK_PYTHON`, gets `env.<name>` with the key `value`. When two selected
+tools ship the key, the line names each, with `, ` between them. When the `env`
+list of each of these tools leaves out the environment of the file, the
+override alone has no effect, so the line also names `env` of the first tool:
 
 ```text
-[tools] crane in .config/mise/conf.d/zz-repo/mise.ci.toml: the bootstrap tool crane ships it - remove it, set the value in [overrides.mise_env.ci.tools.crane] version, and add "ci" to env of [tools.crane] (env = [ "dev", "ci" ]) of .config/bootstrap/tools.toml (M76 of docs/sync/migrate.md)
+[env] GOTOOLCHAIN in .config/mise/conf.d/zz-repo/mise.ci.toml: the bootstrap tool go ships it - remove it, set the value in [overrides.mise_env.ci.env], and add "ci" to env of [tools.go] (env = [ "dev", "ci" ]) of .config/bootstrap/tools.toml - bootstrap migrate moves it
 ```
 
-For a tool that is not selected, and when its `default_envs` leaves out the
-environment of the file, also with `env`:
+For `REPO_NAME` and `MEMBERS`:
 
 ```text
-[tools] crane in .config/mise/conf.d/zz-repo/mise.dev.toml: bootstrap has it in the tool crane - remove it, then run bootstrap add tool crane (M76 of docs/sync/migrate.md)
-[tools] ktlint in .config/mise/conf.d/zz-repo/mise.ci.toml: bootstrap has it in the tool kotlin - remove it, then run bootstrap add tool kotlin, and add "ci" to env of [tools.kotlin] (env = [ "dev", "ci" ]) of .config/bootstrap/tools.toml (M76 of docs/sync/migrate.md)
-```
-
-The removal comes first, because `bootstrap add tool` also runs the check. For
-`REPO_NAME` and `MEMBERS`:
-
-```text
-[env] REPO_NAME in .config/mise/conf.d/zz-repo/mise.ci.toml: bootstrap sets it from repo_name of .config/bootstrap/repo.toml - remove it, and change repo_name (M76 of docs/sync/migrate.md)
+[env] REPO_NAME in .config/mise/conf.d/zz-repo/mise.ci.toml: bootstrap sets it from repo_name of .config/bootstrap/repo.toml - remove it, and change repo_name - bootstrap migrate moves it
 ```
 
 The script reads each file with yq, after it removes a leading byte order mark.
@@ -703,64 +811,70 @@ bidirectional character shows as a JSON string with escapes, so a name never
 starts a new line or changes the terminal. When jq fails on a file, the line is
 `cannot read .config/mise/conf.d/zz-repo/: jq failed`.
 
-A new mise tool of the catalog, also in a new tool folder, can stop the next
-sync of a repository that pins it in `zz-repo`. Thus it gets an item in
-[`docs/sync/migrate.md`](../sync/migrate.md).
+A `[tools]` entry of `zz-repo` stops each sync, so a new mise tool of the
+catalog needs no migration step for a repository that pins it there: the
+format step 4 already moved each pin to the own `[install_env.<env>]`. When a
+selected tool later ships the same key and via, in `[install]` or in
+`[install_env.<env>]`, and the tool entry covers the environment of the pin,
+the own entry stops the sync with code 2 and the fix names the override of the
+scope of the tool entry (see
+[The own install entries](#the-own-install-entries)).
 
 ## The mise tools
 
-This table has the mise tools of `repo/tools/` now.
+This table has the `[install]` and `[install_env]` entries of `repo/tools/` now.
+Each has `via = "mise"`.
 
-| Tool          | mise tool                        | Version               | `envs`  | Computed `depends`                       | Other `[mise.*]` sections                                                                                  |
-| ------------- | -------------------------------- | --------------------- | ------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `android`     | `android-sdk`                    | `23`                  | dev, ci | `java`, `ktlint`, `github:detekt/detekt` |                                                                                                            |
-| `dprint`      | `dprint`                         | `latest`              | dev, ci |                                          |                                                                                                            |
-| `git`         | `worktrunk`                      | `latest`              | dev     |                                          |                                                                                                            |
-| `gitleaks`    | `gitleaks`                       | `latest`              | dev, ci |                                          |                                                                                                            |
-| `grype`       | `grype`                          | `latest`              | dev, ci |                                          |                                                                                                            |
-| `linter`      | `npm:@virajp.dev/linter`         | `latest`              | dev, ci | `node`                                   |                                                                                                            |
-| `linter`      | `shellcheck`                     | `latest`              | dev, ci |                                          |                                                                                                            |
-| `mise`        | `jq`                             | `latest`              | dev, ci |                                          | `settings` (the six of `.config/mise.toml`), `tasks` (`init`), `shell_alias`; `mise_env` (`os`)            |
-| `mise`        | `yq`                             | `latest`              | dev, ci |                                          |                                                                                                            |
-| `osv-scanner` | `osv-scanner`                    | `latest`              | dev, ci |                                          |                                                                                                            |
-| `pre-commit`  | `pre-commit`                     | `latest`              | dev     | `python`, `uv`                           | `env` (`PRE_COMMIT_HOME`), `shell_alias`                                                                   |
-| `mise`        | `github:virajp/bootstrap`        | `latest`              | dev     |                                          | In `[mise_env.dev.tools]`                                                                                  |
-| `apko`        | `apko`                           | `latest`              | dev, ci |                                          |                                                                                                            |
-| `aube`        | `aube`                           | `latest`              | dev, ci | `node`                                   | `shell_alias` (`npx`)                                                                                      |
-| `cloudflare`  | `npm:cf`                         | `latest`              | dev, ci | `node`                                   |                                                                                                            |
-| `cosign`      | `cosign`                         | `latest`              | dev, ci |                                          |                                                                                                            |
-| `crane`       | `crane`                          | `latest`              | dev, ci |                                          |                                                                                                            |
-| `doppler`     | `doppler`                        | `latest`              | dev     |                                          |                                                                                                            |
-| `firebase`    | `npm:firebase-tools`             | `latest`              | dev, ci | `node`                                   |                                                                                                            |
-| `flutter`     | `flutter`                        | `3`                   | dev, ci | `android-sdk`                            |                                                                                                            |
-| `fnox`        | `fnox`                           | `latest`              | dev     |                                          | `env` (`FNOX_CONFIG_DIR`)                                                                                  |
-| `gcloud`      | `gcloud`                         | `latest`              | dev, ci | `python`, `uv`                           | `env` (`CLOUDSDK_PYTHON`)                                                                                  |
-| `github`      | `gh`                             | `latest`              | dev, ci |                                          |                                                                                                            |
-| `github`      | `actionlint`                     | `latest`              | dev, ci |                                          |                                                                                                            |
-| `gitlab`      | `glab`                           | `latest`              | dev, ci |                                          |                                                                                                            |
-| `go`          | `go`                             | `latest`              | dev, ci |                                          | `env` (`GOTOOLCHAIN`)                                                                                      |
-| `go`          | `golangci-lint`                  | `latest`              | dev, ci | `go`                                     | `requires_found` (`go.mod`)                                                                                |
-| `go`          | `go:golang.org/x/tools/gopls`    | `latest`              | dev     |                                          | In `[mise_env.dev.tools]`. The server `gopls`                                                              |
-| `java`        | `java`                           | `lts`                 | dev, ci |                                          | `settings`                                                                                                 |
-| `java`        | `http:jdtls`                     | `1.63.0-202610191322` | dev     |                                          | In `[mise_env.dev.tools]`. The server `jdtls`, one milestone, bumped by hand                               |
-| `kotlin`      | `ktlint`                         | `latest`              | dev, ci |                                          |                                                                                                            |
-| `kotlin`      | `github:detekt/detekt`           | `latest`              | dev, ci |                                          |                                                                                                            |
-| `kotlin`      | `http:kotlin-lsp`                | `latest`              | dev     |                                          | In `[mise_env.dev.tools]`. Platform URLs for macOS. The server `kotlin-lsp`                                |
-| `melange`     | `melange`                        | `latest`              | dev, ci |                                          |                                                                                                            |
-| `node`        | `node`                           | `lts`                 | dev, ci |                                          | `settings`, `env` (`_.path`)                                                                               |
-| `node`        | `npm:typescript`                 | `latest`              | dev, ci |                                          | `requires_found` (`package.json`, `tsconfig.json`). For `code:check:80-tsc` and the server                 |
-| `node`        | `npm:typescript-language-server` | `latest`              | dev     |                                          | In `[mise_env.dev.tools]`. `requires_found` (`package.json`, `tsconfig.json`). The server `typescript-lsp` |
-| `pnpm`        | `pnpm`                           | `latest`              | dev, ci | `node`                                   | `shell_alias` (`npx`)                                                                                      |
-| `pulumi`      | `pulumi`                         | `latest`              | dev     |                                          |                                                                                                            |
-| `python`      | `python`                         | `latest`              | dev, ci |                                          | `settings`, `env` (`UV_*`)                                                                                 |
-| `python`      | `uv`                             | `latest`              | dev, ci | `python`                                 |                                                                                                            |
-| `python`      | `ruff`                           | `latest`              | dev, ci |                                          | `requires_found` (`pyproject.toml`)                                                                        |
-| `python`      | `pipx:pyrefly`                   | `latest`              | dev, ci | `python`, `uv`                           | `requires_found` (`pyproject.toml`). The server `pyrefly`                                                  |
-| `rust`        | `core:rust`                      | `latest`              | dev, ci |                                          | `profile = "default"`                                                                                      |
-| `rust`        | `zola`                           | `latest`              | dev, ci |                                          |                                                                                                            |
-| `rust`        | `cargo:cargo-edit`               | `latest`              | dev, ci | `core:rust`, `zola`                      | `requires_found` (`Cargo.toml`)                                                                            |
-| `rust`        | `aqua:rust-lang/rust-analyzer`   | `latest`              | dev     |                                          | In `[mise_env.dev.tools]`. The server `rust-analyzer`                                                      |
-| `swift`       | `swiftlint`                      | `latest`              | dev, ci |                                          | `mise_env` (`os` in `ci`)                                                                                  |
+| Tool          | mise tool                        | Version               | `envs`  | Computed `depends`                       | Other `[mise.*]` sections                                                                               |
+| ------------- | -------------------------------- | --------------------- | ------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `android`     | `android-sdk`                    | `23`                  | dev, ci | `java`, `ktlint`, `github:detekt/detekt` |                                                                                                         |
+| `dprint`      | `dprint`                         | `latest`              | dev, ci |                                          |                                                                                                         |
+| `git`         | `worktrunk`                      | `latest`              | dev     |                                          |                                                                                                         |
+| `gitleaks`    | `gitleaks`                       | `latest`              | dev, ci |                                          |                                                                                                         |
+| `grype`       | `grype`                          | `latest`              | dev, ci |                                          |                                                                                                         |
+| `linter`      | `npm:@virajp.dev/linter`         | `latest`              | dev, ci | `node`                                   |                                                                                                         |
+| `linter`      | `shellcheck`                     | `latest`              | dev, ci |                                          |                                                                                                         |
+| `mise`        | `jq`                             | `latest`              | dev, ci |                                          | `settings` (the six of `.config/mise.toml`), `tasks` (`init`), `shell_alias`; `mise_env` (`os`)         |
+| `mise`        | `yq`                             | `latest`              | dev, ci |                                          |                                                                                                         |
+| `osv-scanner` | `osv-scanner`                    | `latest`              | dev, ci |                                          |                                                                                                         |
+| `pre-commit`  | `pre-commit`                     | `latest`              | dev     | `python`, `uv`                           | `env` (`PRE_COMMIT_HOME`), `shell_alias`                                                                |
+| `mise`        | `github:virajp/bootstrap`        | `latest`              | dev     |                                          | In `[install_env.dev]`                                                                                  |
+| `apko`        | `apko`                           | `latest`              | dev, ci |                                          |                                                                                                         |
+| `aube`        | `aube`                           | `latest`              | dev, ci | `node`                                   | `shell_alias` (`npx`)                                                                                   |
+| `cloudflare`  | `npm:cf`                         | `latest`              | dev, ci | `node`                                   |                                                                                                         |
+| `cosign`      | `cosign`                         | `latest`              | dev, ci |                                          |                                                                                                         |
+| `crane`       | `crane`                          | `latest`              | dev, ci |                                          |                                                                                                         |
+| `doppler`     | `doppler`                        | `latest`              | dev     |                                          |                                                                                                         |
+| `firebase`    | `npm:firebase-tools`             | `latest`              | dev, ci | `node`                                   |                                                                                                         |
+| `flutter`     | `flutter`                        | `3`                   | dev, ci | `android-sdk`                            |                                                                                                         |
+| `fnox`        | `fnox`                           | `latest`              | dev     |                                          | `env` (`FNOX_CONFIG_DIR`)                                                                               |
+| `gcloud`      | `gcloud`                         | `latest`              | dev, ci | `python`, `uv`                           | `env` (`CLOUDSDK_PYTHON`)                                                                               |
+| `github`      | `gh`                             | `latest`              | dev, ci |                                          |                                                                                                         |
+| `github`      | `actionlint`                     | `latest`              | dev, ci |                                          |                                                                                                         |
+| `gitlab`      | `glab`                           | `latest`              | dev, ci |                                          |                                                                                                         |
+| `go`          | `go`                             | `latest`              | dev, ci |                                          | `env` (`GOTOOLCHAIN`)                                                                                   |
+| `go`          | `golangci-lint`                  | `latest`              | dev, ci | `go`                                     | `requires_found` (`go.mod`)                                                                             |
+| `go`          | `go:golang.org/x/tools/gopls`    | `latest`              | dev     |                                          | In `[install_env.dev]`. The server `gopls`                                                              |
+| `java`        | `java`                           | `lts`                 | dev, ci |                                          | `settings`                                                                                              |
+| `java`        | `http:jdtls`                     | `1.63.0-202610191322` | dev     |                                          | In `[install_env.dev]`. The server `jdtls`, one milestone, bumped by hand                               |
+| `kotlin`      | `ktlint`                         | `latest`              | dev, ci |                                          |                                                                                                         |
+| `kotlin`      | `github:detekt/detekt`           | `latest`              | dev, ci |                                          |                                                                                                         |
+| `kotlin`      | `http:kotlin-lsp`                | `latest`              | dev     |                                          | In `[install_env.dev]`. Platform URLs for macOS. The server `kotlin-lsp`                                |
+| `melange`     | `melange`                        | `latest`              | dev, ci |                                          |                                                                                                         |
+| `node`        | `node`                           | `lts`                 | dev, ci |                                          | `settings`, `env` (`_.path`)                                                                            |
+| `node`        | `npm:typescript`                 | `latest`              | dev, ci |                                          | `requires_found` (`package.json`, `tsconfig.json`). For `code:check:80-tsc` and the server              |
+| `node`        | `npm:typescript-language-server` | `latest`              | dev     |                                          | In `[install_env.dev]`. `requires_found` (`package.json`, `tsconfig.json`). The server `typescript-lsp` |
+| `pnpm`        | `pnpm`                           | `latest`              | dev, ci | `node`                                   | `shell_alias` (`npx`)                                                                                   |
+| `pulumi`      | `pulumi`                         | `latest`              | dev     |                                          |                                                                                                         |
+| `python`      | `python`                         | `latest`              | dev, ci |                                          | `settings`, `env` (`UV_*`)                                                                              |
+| `python`      | `uv`                             | `latest`              | dev, ci | `python`                                 |                                                                                                         |
+| `python`      | `ruff`                           | `latest`              | dev, ci |                                          | `requires_found` (`pyproject.toml`)                                                                     |
+| `python`      | `pipx:pyrefly`                   | `latest`              | dev, ci | `python`, `uv`                           | `requires_found` (`pyproject.toml`). The server `pyrefly`                                               |
+| `rust`        | `core:rust`                      | `latest`              | dev, ci |                                          | `profile = "default"`                                                                                   |
+| `rust`        | `zola`                           | `latest`              | dev, ci |                                          |                                                                                                         |
+| `rust`        | `cargo:cargo-edit`               | `latest`              | dev, ci | `core:rust`, `zola`                      | `requires_found` (`Cargo.toml`)                                                                         |
+| `rust`        | `aqua:rust-lang/rust-analyzer`   | `latest`              | dev     |                                          | In `[install_env.dev]`. The server `rust-analyzer`                                                      |
+| `swift`       | `swiftlint`                      | `latest`              | dev, ci |                                          | `mise_env` (`os` in `ci`)                                                                               |
 
 These tools have no mise tools: `_security_base`, `claude`, `docker` and
 `vscode`.

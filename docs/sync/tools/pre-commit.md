@@ -136,7 +136,13 @@ None.
 
 - Remove `pre-commit` and `PRE_COMMIT_HOME` from the mise files of the
   repository.
-- The general item M12 of `migrate.md` is about the files of this tool.
-- M34 of `migrate.md`: `bootstrap migrate` moves the hooks of the old file of
+- `bootstrap migrate` runs the tool step
+  `repo/tools/pre-commit/migrations/2.py`, which brings an older form of this
+  tool
+  to version 2. It asks about each own hook that calls a mise tool without `mise
+  x --`, and about the old `gitleaks` hook. When `bootstrap migrate` exits 6,
+  paste its prompt into an AI app. See
+  [The migration scripts](../../design/cli.md#the-migration-scripts).
+- The format step 2 of `bootstrap migrate` moves the hooks of the old file of
   the repository hooks into `.config/pre-commit-config.yaml`, and deletes the
   old file.

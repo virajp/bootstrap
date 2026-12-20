@@ -51,11 +51,11 @@ readers").
 
 ## mise tools
 
-| mise tool                     | Version  | Environments | Note                                                                        |
-| ----------------------------- | -------- | ------------ | --------------------------------------------------------------------------- |
-| `go`                          | `latest` | dev, ci      |                                                                             |
-| `golangci-lint`               | `latest` | dev, ci      | Only when the sync finds a `go.mod` (`requires_found`).                     |
-| `go:golang.org/x/tools/gopls` | `latest` | dev          | The language server. In `[mise_env.dev.tools]`. The `go` backend builds it. |
+| mise tool                     | Version  | Environments | Note                                                                     |
+| ----------------------------- | -------- | ------------ | ------------------------------------------------------------------------ |
+| `go`                          | `latest` | dev, ci      |                                                                          |
+| `golangci-lint`               | `latest` | dev, ci      | Only when the sync finds a `go.mod` (`requires_found`).                  |
+| `go:golang.org/x/tools/gopls` | `latest` | dev          | The language server. In `[install_env.dev]`. The `go` backend builds it. |
 
 mise sets `GOBIN` to the folder of the active Go version, unless the
 environment already sets `GOBIN`. Thus `go install` puts its binaries there.
@@ -69,7 +69,7 @@ download as before. When the `go` line of `go.mod` or `go.work` needs a
 newer Go than the mise version, the `go` command stops with an error.
 
 The tool declares the language server `gopls` (`.go`), from the
-`go:golang.org/x/tools/gopls` pin. The pin is in `[mise_env.dev.tools]`, so it
+`go:golang.org/x/tools/gopls` pin. The pin is in `[install_env.dev]`, so it
 stays in dev and does not stop `go` in ci. The language server is in
 [`docs/design/tools.md`](../../design/tools.md) ("The `[lsp]` table").
 `bootstrap lsp` lists it, and `code:lsp:check` of the `mise` tool tests that it
@@ -170,7 +170,8 @@ The keys of `[tools.go]` in `.config/bootstrap/tools.toml`:
 
 No questions. The key `audit` is gone: a values file with it stops the sync with
 the unknown-key error. Remove it with `bootstrap config unset tools.go.audit`
-(see M73 of `migrate.md`). The keys of the values file are in
+(the format step 4 of `bootstrap migrate` removes it). The keys of the values
+file are in
 [`docs/design/bootstrap-config.md`](../../design/bootstrap-config.md).
 
 ## Files the repository supplies
@@ -198,5 +199,11 @@ the unknown-key error. Remove it with `bootstrap config unset tools.go.audit`
   values file with `audit` stops the sync: run
   `bootstrap config unset tools.go.audit`. `code:sec:30-osv-scanner` audits
   the modules.
-- See M39 of `migrate.md` for a repository with `code:format:20-gofmt`.
-- See M75 of `migrate.md` for the new gate `code:check:40-go`.
+- `bootstrap migrate` runs the tool step
+  `repo/tools/go/migrations/2.py`, which brings an older form of this tool
+  to version 2. It deletes `code:format:20-gofmt` with the bootstrap header, and
+  asks about an own copy. When `bootstrap migrate` exits 6, paste its prompt
+  into an AI app. See
+  [The migration scripts](../../design/cli.md#the-migration-scripts).
+- `code:check:40-go` is a new gate. The tool step of `mise` asks about an
+  own `code:check` task.

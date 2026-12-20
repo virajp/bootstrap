@@ -17,7 +17,7 @@ keys of the values folder `.config/bootstrap/`, [packs.md](packs.md),
 
 The `mise` tool of `repo/tools/` ships the entry of the sync, so each
 repository has it. The tool also has the mise tool `github:virajp/bootstrap`
-in `[mise_env.dev.tools]`.
+in `[install_env.dev]`.
 
 | Task                     | Job                                                                             |
 | ------------------------ | ------------------------------------------------------------------------------- |
@@ -570,7 +570,7 @@ the repository can set in `.config/bootstrap/`, and names the override or the
 ## `requires_found`
 
 The `[files]` and `[tasks]` key `requires_found` and the same key of a
-`[mise.tools]` or a `[mise_env.<env>.tools]` entry hold a list of file names.
+`[install]` or an `[install_env.<env>]` entry hold a list of file names.
 The list is met when the sync finds any one of the names at the root or down to
 4 folders below it, in a file that git tracks or does not ignore. The sync does
 not look in git submodules, because a submodule has its own sync. A name has no
@@ -672,7 +672,8 @@ The sync never deletes a file, except these:
 
 The stale rule skips a seed and a shared file of a tool of this run. At a folder
 path, the sync refuses to remove such a path and fails that file.
-`docs/sync/migrate.md` tells consumers what to delete.
+The migration steps delete the old copies of a consumer: see
+[cli.md](cli.md#the-migration-scripts).
 
 ## The Claude plugins
 

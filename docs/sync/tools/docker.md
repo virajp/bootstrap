@@ -88,7 +88,8 @@ Only `env`. No questions. See
 
 ## Migration
 
-- Delete an old `setup:deps:check` task. `setup:external:check` replaces it
-  (M3 of `migrate.md`).
-- Delete each `#PLACEHOLDER` stub in `setup/external/` (M2).
-- In a submodule, delete `setup/external/*` (M4).
+- `bootstrap migrate` deletes an old `setup:deps:check` task and each
+  `#PLACEHOLDER` stub in `setup/external/` (the tool step of `mise`), and in a
+  submodule it asks about `setup/external/*` (the format step 4).
+  `setup:external:check` replaces the old task. When `bootstrap migrate`
+  exits 6, paste its prompt into an AI app.

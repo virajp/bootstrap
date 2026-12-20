@@ -79,10 +79,17 @@ None.
 
 ## Migration
 
+`bootstrap migrate` runs the tool step
+`repo/tools/linter/migrations/2.py`, which brings an older form of this tool
+to version 2. It changes the old package name `@askviraj/linter` to
+`@virajp.dev/linter`, and deletes an own pin of the old package. When `bootstrap
+migrate` exits 6, paste its prompt into an AI app. See
+[The migration scripts](../../design/cli.md#the-migration-scripts).
+
 - Remove `npm:@virajp.dev/linter`, the old `npm:@askviraj/linter` and
   `shellcheck` from the mise files of the repository.
 - Replace the old package name `@askviraj/linter` with `@virajp.dev/linter`
-  in `eslint.config.mjs` and `.config/linter.yaml` (M21 of `migrate.md`).
+  in `eslint.config.mjs` and `.config/linter.yaml`.
 - ShellCheck is now its own gate, `code:lint:06-shellcheck`. Move the
   `ignores` of `.config/linter.yaml` into `code_files.excludes` of
-  `[tools.mise]` (M45 of `migrate.md`).
+  `[tools.mise]`. The format step 4 asks about the `ignores`.
