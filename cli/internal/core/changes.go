@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"syscall"
 
 	"github.com/virajp/bootstrap/cli/internal/fail"
 	"github.com/virajp/bootstrap/cli/internal/migrate"
@@ -46,7 +47,9 @@ type saved struct {
 func save(p string) (saved, error) {
 	s := saved{path: p}
 	fi, err := os.Lstat(p)
-	if os.IsNotExist(err) {
+	// ENOTDIR: a parent is a file, which a change before this one removes,
+	// for example a task file that moves into its new folder.
+	if os.IsNotExist(err) || errors.Is(err, syscall.ENOTDIR) {
 		return s, nil
 	}
 	if err != nil {

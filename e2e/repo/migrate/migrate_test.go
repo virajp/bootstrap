@@ -526,12 +526,14 @@ func declareTaskKeys(c *rc.Case, top, entry, key string) {
 	harness.WriteFile(c.T, p, text)
 }
 
-// The test parts of the tools (R2e D4, D5, D16, D17, D19, D25, D26): init
-// removes a known old copy of a part, the compose test/golden task of the
-// stackgen pack, at claude-plugins commit 0562cb44: its bytes give the
-// replaces hash of the android part test/golden/40-android. Without
+// The test parts of the tools (R2e D4, D5, D16, D17, D19, D25, D26): the
+// format step 4 (D42) removes a known old copy of a part, the compose
+// test/golden task of the stackgen pack, at claude-plugins commit 0562cb44:
+// its bytes give the replaces hash of the android part
+// test/golden/40-android. Each case of a copy has values at format 3, so
+// check stops with the step 4 pending (D29), and migrate runs it. Without
 // CLAUDE_PLUGINS_CLONE, each case of a copy is skipped with one line (D21).
-const msgOldCopy = "is an old copy of the task test/golden/40-android.py of the tool android - run bootstrap migrate"
+const msgFormat3 = "has format = 3, and this bootstrap needs format = 4 - run bootstrap migrate, then bootstrap sync"
 
 // oldGolden reads the old copy from CLAUDE_PLUGINS_CLONE. It gives nil when
 // the variable is empty.
@@ -574,8 +576,8 @@ func oldCopy(c *rc.Case, old []byte, rel string) {
 }
 
 // addLocalCopy: init, add tool android, then the old copy at
-// test/golden/50-local. With <edited>, a line goes at the end of the copy,
-// so it is the repo's own.
+// test/golden/50-local, and format = 3. With <edited>, a line goes at the
+// end of the copy, so it is the repo's own.
 func addLocalCopy(old []byte, edited bool) func(c *rc.Case) int {
 	return func(c *rc.Case) int {
 		for _, args := range [][]string{{"migrate", "--yes"}, {"add", "tool", "android", "--yes"}} {
@@ -589,6 +591,7 @@ func addLocalCopy(old []byte, edited bool) func(c *rc.Case) int {
 		if edited {
 			appendLines(c, c.Path(tasksDir+"/test/golden/50-local"), "# an edit of the repo")
 		}
+		c.Format3()
 		c.CommitConsumer()
 		return c.Engine("check")
 	}
@@ -598,16 +601,17 @@ func TestToolTestParts(t *testing.T) {
 	old := oldGolden(t)
 	androidValues := devValues + `
 [tools.android]`
-	oldAtGroup := func(c *rc.Case) { oldCopy(c, old, "test/golden") }
-	// D25, D26: the values select android before the first init; the old
+	oldAtGroup := func(c *rc.Case) { c.Format3(); oldCopy(c, old, "test/golden") }
+	// D25, D26, D29, D42: the values select android, at format 3; the old
 	// copy is at the old path test/golden. check gives code 2 and the fix of
-	// init; init removes it, and R1c does not move it. The consumer has no
-	// Gradle settings file, so the sync writes no android part (D37).
+	// migrate; the step 4 removes the copy, and its M42 move does not move
+	// it. The consumer has no Gradle settings file, so the sync writes no
+	// android part (D37).
 	copyCase(t, old, rc.Spec{Name: "the tool test parts: an old copy at test/golden", Code: 2, Cmd: "check", Args: noArgs,
-		Values: androidValues, Change: oldAtGroup, Message: " - run bootstrap migrate", Check: func(c *rc.Case) {
+		Values: androidValues, Change: oldAtGroup, Message: msgFormat3, Check: func(c *rc.Case) {
 			got := caseEngine(c, nil, "init", "--yes")
 			c.CheckThat("an old copy at test/golden: init exits 0", got == 0)
-			c.CheckThat("an old copy at test/golden: init names the removal", c.LogHas("remove old copies of the android test parts"))
+			c.CheckThat("an old copy at test/golden: no item of the step 4", c.LogLacks("M42-"))
 			c.CheckThat("an old copy at test/golden: the dispatcher of test:golden", isDispatcher(c, "test:golden"))
 			c.CheckThat("an old copy at test/golden: not moved to 50-local", rc.NoFile(c.Path(tasksDir+"/test/golden/50-local")))
 			c.CheckThat("an old copy at test/golden: no part 40-android without a Gradle settings file",
@@ -615,30 +619,31 @@ func TestToolTestParts(t *testing.T) {
 			got = caseEngine(c, nil, "check")
 			c.CheckThat("an old copy at test/golden: check after init exits 0", got == 0)
 		}})
-	// D25: init, add tool android, then the old copy at
-	// test/golden/50-local.
+	// D25, D29, D42: init, add tool android, then the old copy at
+	// test/golden/50-local, at format 3.
 	copyCase(t, old, rc.Spec{Name: "the tool test parts: an old copy at test/golden/50-local", Code: 2, Values: devValues,
-		Call: addLocalCopy(old, false), Message: msgOldCopy, Check: func(c *rc.Case) {
+		Call: addLocalCopy(old, false), Message: msgFormat3, Check: func(c *rc.Case) {
 			got := caseEngine(c, nil, "init", "--yes")
 			c.CheckThat("an old copy at test/golden/50-local: init exits 0", got == 0)
-			c.CheckThat("an old copy at test/golden/50-local: init names the removal", c.LogHas("remove old copies of the android test parts"))
+			c.CheckThat("an old copy at test/golden/50-local: no item of the step 4", c.LogLacks("M42-"))
 			c.CheckThat("an old copy at test/golden/50-local: removed", rc.NoFile(c.Path(tasksDir+"/test/golden/50-local")))
 			got = caseEngine(c, nil, "check")
 			c.CheckThat("an old copy at test/golden/50-local: check after init exits 0", got == 0)
 		}})
-	// D16: an edited copy is the repo's own: no warning, and init keeps it.
-	copyCase(t, old, rc.Spec{Name: "the tool test parts: an edited copy at test/golden/50-local stays", Values: devValues,
-		Call: addLocalCopy(old, true), Check: func(c *rc.Case) {
-			c.CheckThat("an edited copy: check names no old copy", c.LogLacks("is an old copy"))
+	// D16: an edited copy is the repo's own: the step 4 keeps it, with no
+	// item.
+	copyCase(t, old, rc.Spec{Name: "the tool test parts: an edited copy at test/golden/50-local stays", Code: 2, Values: devValues,
+		Call: addLocalCopy(old, true), Message: msgFormat3, Check: func(c *rc.Case) {
 			got := caseEngine(c, nil, "init", "--yes")
 			c.CheckThat("an edited copy: init exits 0", got == 0)
-			c.CheckThat("an edited copy: init removes nothing", c.LogLacks("remove old copies"))
+			c.CheckThat("an edited copy: no item of the step 4", c.LogLacks("M42-"))
 			c.CheckThat("an edited copy: it stays", lineIn(c.Path(tasksDir+"/test/golden/50-local"), "# an edit of the repo"))
 		}})
-	// D17: without the android tool, R1c moves the old copy to 50-local.
+	// D17, D42: without the android tool, the M42 move of the step 4 moves
+	// the old copy to 50-local.
 	copyCase(t, old, rc.Spec{Name: "the tool test parts: no android tool, the old copy moves to 50-local", Values: devValues,
-		Change: oldAtGroup, Call: initYes, Message: "move own test tasks into 50-local parts", Check: func(c *rc.Case) {
-			c.CheckThat("no android tool: init removes nothing", c.LogLacks("remove old copies"))
+		Change: oldAtGroup, Call: initYes, Message: "Synced: ", Check: func(c *rc.Case) {
+			c.CheckThat("no android tool: no item of the step 4", c.LogLacks("M42-"))
 			b, err := os.ReadFile(c.Path(tasksDir + "/test/golden/50-local"))
 			c.CheckThat("no android tool: the copy is test/golden/50-local", err == nil && bytes.Equal(b, old))
 		}})

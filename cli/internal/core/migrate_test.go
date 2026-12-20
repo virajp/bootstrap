@@ -120,6 +120,28 @@ func TestWriteChangesUndo(t *testing.T) {
 	}
 }
 
+// A file that moves into a folder at its own path: the change list removes
+// the file, then writes the part below it (the M42 move of test/golden to
+// test/golden/50-local), and the undo puts the file back.
+func TestWriteChangesFileToFolder(t *testing.T) {
+	dir := t.TempDir()
+	old, part := filepath.Join(dir, "golden"), filepath.Join(dir, "golden", "50-local")
+	writeTest(t, old, "own\n")
+	undo, err := WriteChanges([]Change{{Path: old, Remove: true}, {Path: part, Content: []byte("own\n")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(part); string(b) != "own\n" {
+		t.Fatalf("write: %q", b)
+	}
+	if err := undo(); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(old); string(b) != "own\n" {
+		t.Errorf("undo: %q", b)
+	}
+}
+
 func TestPlanMigrateRunsSteps(t *testing.T) {
 	if _, err := exec.LookPath("python3"); err != nil {
 		t.Skip("python3 is not available")

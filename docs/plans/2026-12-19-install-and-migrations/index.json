@@ -1214,10 +1214,10 @@
       "ended": ""
     },
     "reconcile": {
-      "state": "pending",
-      "detail": "",
-      "started": "",
-      "ended": ""
+      "state": "skipped",
+      "started": "2026-12-20T11:01:39.000Z",
+      "ended": "2026-12-20T11:01:39.000Z",
+      "detail": "skipped: no covers and no code unit (edit units only); nothing to reconcile or persist"
     }
   },
   "gaps": [
