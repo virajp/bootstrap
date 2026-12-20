@@ -122,7 +122,7 @@ func TestReadMacosInstall(t *testing.T) {
 		_, err := ReadMacos(p, "macos.toml")
 		return installMsgs(err)
 	}
-	if got := read("format = 2\n[install.fd]\nvia = \"mise\"\n[overrides.install]\nx = \"1\"\n[migrations]\nkeep = [ \"a:2\" ]\n"); got != nil {
+	if got := read("format = 3\n[install.fd]\nvia = \"mise\"\n[overrides.install]\nx = \"1\"\n[migrations]\nkeep = [ \"a:2\" ]\n"); got != nil {
 		t.Errorf("valid: %q", got)
 	}
 	for text, want := range map[string]string{
@@ -133,7 +133,7 @@ func TestReadMacosInstall(t *testing.T) {
 		"[install.fd]\nversion = \"1\"\n":                 `2 [install."fd"] in macos.toml needs via, a string`,
 		"[migrations]\nkeep = \"a\"\n":                    `2 [migrations] keep in macos.toml must be a list of strings`,
 	} {
-		if got := read("format = 2\n" + text); len(got) != 1 || got[0] != want {
+		if got := read("format = 3\n" + text); len(got) != 1 || got[0] != want {
 			t.Errorf("%q: %q, want %q", text, got, want)
 		}
 	}

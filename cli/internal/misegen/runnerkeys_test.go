@@ -147,7 +147,7 @@ func TestOwnConfigUndeclared(t *testing.T) {
 	vals := filepath.Join(t.TempDir(), "macos.toml")
 	g := &Generator{Side: source.Macos, ToolsDir: idx.Source.ToolsDir(), Shown: "macos/tools", Values: vals, ValuesShown: "macos.toml", Index: idx}
 	defer func() { _ = g.Close() }()
-	writeFile(t, vals, "format = 2\n")
+	writeFile(t, vals, "format = 3\n")
 	if written, err := g.OwnConfig(t.TempDir(), nil); err != nil || written != nil {
 		t.Errorf("no [mise]: %v %v", written, source.Messages(err))
 	}
@@ -166,7 +166,7 @@ func TestOwnConfigUndeclared(t *testing.T) {
 func TestOwnInstall(t *testing.T) {
 	idx := openClone(t, source.Repo, map[string]string{"a/tools.toml": declaredTool + "\n[runner]\nown_install_folder = \"zz-install\"\n"})
 	vals := filepath.Join(t.TempDir(), "tools.toml")
-	writeFile(t, vals, "format = 3\n[install.fd]\nvia = \"mise\"\nversion = \"1\"\n[install.sh]\nvia = \"mise\"\nversion = \"2\"\nenvs = [ \"ship\" ]\n"+
+	writeFile(t, vals, "format = 4\n[install.fd]\nvia = \"mise\"\nversion = \"1\"\n[install.sh]\nvia = \"mise\"\nversion = \"2\"\nenvs = [ \"ship\" ]\n"+
 		"[install.app]\nvia = \"p\"\n[install_env.base.\"npm:x\"]\nvia = \"mise\"\nversion = \"3\"\n")
 	g := &Generator{Side: source.Repo, ToolsDir: idx.Source.ToolsDir(), Shown: "repo/tools", Values: vals, ValuesShown: "tools.toml", Index: idx,
 		Envs: &Envs{Selected: []string{"base", "ship"}}}

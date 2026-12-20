@@ -13,7 +13,6 @@ import (
 
 	"github.com/virajp/bootstrap/cli/internal/fail"
 	"github.com/virajp/bootstrap/cli/internal/macos"
-	"github.com/virajp/bootstrap/cli/internal/oldform"
 	"github.com/virajp/bootstrap/cli/internal/report"
 	"github.com/virajp/bootstrap/cli/internal/source"
 	"github.com/virajp/bootstrap/cli/internal/target"
@@ -97,7 +96,7 @@ func fixture(t *testing.T, side source.Side, tools map[string]string, packs, val
 			t.Fatalf("git init: %s", out)
 		}
 		if values != "" {
-			write(filepath.Join(sd.Values, "repo.toml"), "format = 3\nrepo_name = \"x\"\ncore_branches = [ \"main\" ]\n")
+			write(filepath.Join(sd.Values, "repo.toml"), "format = 4\nrepo_name = \"x\"\ncore_branches = [ \"main\" ]\n")
 		}
 	}
 	if values != "" {
@@ -198,7 +197,7 @@ func problems(err error) []string {
 }
 
 func TestPlanAddTool(t *testing.T) {
-	sd := macFixture(t, "format = 2\n[tools.a]\n")
+	sd := macFixture(t, "format = 3\n[tools.a]\n")
 	f := &fakeSync{file: "/x/y"}
 	f.install(t, sd)
 	p, err := Plan(sd, List{Items: []Item{{Kind: AddTool, Names: []string{"b"}}}}, Options{})
@@ -221,11 +220,11 @@ func TestPlanAddTool(t *testing.T) {
 	if f.runs != 1 || !f.dry[0] || !strings.Contains(f.saw[0], "[tools.b]") {
 		t.Errorf("runs %d dry %v saw %q", f.runs, f.dry, f.saw)
 	}
-	if b, _ := os.ReadFile(sd.Values); string(b) != "format = 2\n[tools.a]\n" {
+	if b, _ := os.ReadFile(sd.Values); string(b) != "format = 3\n[tools.a]\n" {
 		t.Errorf("values file changed: %q", b)
 	}
 	// Again: b is already selected.
-	sd2 := macFixture(t, "format = 2\n[tools.b]\n[tools.e]\n")
+	sd2 := macFixture(t, "format = 3\n[tools.b]\n[tools.e]\n")
 	f.install(t, sd2)
 	p, err = Plan(sd2, List{Items: []Item{{Kind: AddTool, Names: []string{"b"}}}}, Options{})
 	if err != nil || len(p.Changes) != 0 || !reflect.DeepEqual(p.Reasons, []string{"b is already selected"}) {
@@ -234,7 +233,7 @@ func TestPlanAddTool(t *testing.T) {
 }
 
 func TestPlanProblems(t *testing.T) {
-	sd := macFixture(t, "format = 2\n[tools.b]\n[tools.e]\n")
+	sd := macFixture(t, "format = 3\n[tools.b]\n[tools.e]\n")
 	(&fakeSync{}).install(t, sd)
 	cases := []struct {
 		item Item
@@ -260,7 +259,7 @@ func TestPlanProblems(t *testing.T) {
 }
 
 func TestPlanRemoveTool(t *testing.T) {
-	sd := macFixture(t, "format = 2\n[tools.a]\n[tools.b]\n[tools.e]\n")
+	sd := macFixture(t, "format = 3\n[tools.a]\n[tools.b]\n[tools.e]\n")
 	(&fakeSync{}).install(t, sd)
 	p, err := Plan(sd, List{Items: []Item{{Kind: RemoveTool, Names: []string{"b"}}}}, Options{})
 	if err != nil {
@@ -278,7 +277,7 @@ func TestPlanRemoveTool(t *testing.T) {
 }
 
 func TestPlanAddPack(t *testing.T) {
-	sd := macFixture(t, "format = 2\n[tools.a]\n[tools.c]\n")
+	sd := macFixture(t, "format = 3\n[tools.a]\n[tools.c]\n")
 	(&fakeSync{}).install(t, sd)
 	// The nested pack extra adds d; h is not selectable; c is selected.
 	p, err := Plan(sd, List{Items: []Item{{Kind: AddPack, Names: []string{"dev"}}}}, Options{})
@@ -302,14 +301,14 @@ func TestPlanAddPack(t *testing.T) {
 		t.Errorf("b needs nothing excluded: %v", problems(err))
 	}
 	sd2 := fixture(t, source.Macos, map[string]string{"a": "", "b": "depends = [ \"c\" ]\n", "c": ""},
-		"[pack.base]\na = { required = true }\n[pack.dev]\nb = {}\nc = {}\n", "format = 2\n")
+		"[pack.base]\na = { required = true }\n[pack.dev]\nb = {}\nc = {}\n", "format = 3\n")
 	(&fakeSync{}).install(t, sd2)
 	_, err = Plan(sd2, List{Items: []Item{{Kind: AddPack, Names: []string{"dev"}, Exclude: []string{"c"}}}}, Options{})
 	if got := problems(err); fail.CodeOf(err) != fail.Usage || !reflect.DeepEqual(got, []string{"c is needed by b - exclude b too, or keep c"}) {
 		t.Errorf("problems %q", got)
 	}
 	// A pack with no member that is not selected.
-	sd3 := macFixture(t, "format = 2\n[tools.d]\n")
+	sd3 := macFixture(t, "format = 3\n[tools.d]\n")
 	(&fakeSync{}).install(t, sd3)
 	p, err = Plan(sd3, List{Items: []Item{{Kind: AddPack, Names: []string{"extra"}}}}, Options{})
 	if err != nil || len(p.Changes) != 0 || !reflect.DeepEqual(p.Reasons, []string{"extra is already selected"}) {
@@ -318,7 +317,7 @@ func TestPlanAddPack(t *testing.T) {
 }
 
 func TestPlanQuestions(t *testing.T) {
-	sd := macFixture(t, "format = 2\n[tools.a]\n")
+	sd := macFixture(t, "format = 3\n[tools.a]\n")
 	f := &fakeSync{}
 	f.install(t, sd)
 	l := List{Items: []Item{{Kind: AddTool, Names: []string{"q"}}}}
@@ -355,7 +354,7 @@ func TestPlanQuestions(t *testing.T) {
 // Apply writes no table and the values file is written one time (D21 d). A
 // command that writes nothing leaves it to the sync (D14 d).
 func TestPlanRequiredTables(t *testing.T) {
-	sd := macFixture(t, "format = 2\n")
+	sd := macFixture(t, "format = 3\n")
 	f := &fakeSync{file: "/x/y"}
 	f.install(t, sd)
 	p, err := Plan(sd, List{Items: []Item{{Kind: AddTool, Names: []string{"c"}}}}, Options{})
@@ -374,14 +373,14 @@ func TestPlanRequiredTables(t *testing.T) {
 	}
 	// An answer that gave the table keeps its keys.
 	sd2 := fixture(t, source.Macos, map[string]string{"a": "[questions.k]\nquestion = \"K?\"\n", "c": ""},
-		"[pack.base]\na = { required = true }\n[pack.dev]\nc = {}\n", "format = 2\n")
+		"[pack.base]\na = { required = true }\n[pack.dev]\nc = {}\n", "format = 3\n")
 	(&fakeSync{}).install(t, sd2)
 	p, err = Plan(sd2, List{Items: []Item{{Kind: AddTool, Names: []string{"c"}}}, Answers: []Answer{{Name: "a.k", Value: "v"}}}, Options{})
 	if err != nil || !strings.Contains(string(p.Next), "k = \"v\"") {
 		t.Errorf("err %v next:\n%s", problems(err), p.Next)
 	}
 	// Nothing to add: no write, the table stays for the sync.
-	sd3 := macFixture(t, "format = 2\n[tools.c]\n")
+	sd3 := macFixture(t, "format = 3\n[tools.c]\n")
 	(&fakeSync{}).install(t, sd3)
 	p, err = Plan(sd3, List{Items: []Item{{Kind: AddTool, Names: []string{"c"}}}}, Options{})
 	if err != nil || len(p.Changes) != 0 || strings.Contains(string(p.Next), "[tools.a]") {
@@ -390,7 +389,7 @@ func TestPlanRequiredTables(t *testing.T) {
 }
 
 func TestPlanSyncFails(t *testing.T) {
-	sd := macFixture(t, "format = 2\n")
+	sd := macFixture(t, "format = 3\n")
 	old := frontEnd
 	t.Cleanup(func() { frontEnd = old })
 	frontEnd = func(bool) FrontEnd {
@@ -408,7 +407,7 @@ func TestPlanSyncFails(t *testing.T) {
 }
 
 func TestApply(t *testing.T) {
-	const cur = "format = 2\n"
+	const cur = "format = 3\n"
 	sd := macFixture(t, cur)
 	f := &fakeSync{}
 	f.install(t, sd)
@@ -487,7 +486,7 @@ func TestApply(t *testing.T) {
 	// no sync: the user runs bootstrap mac sync next. A synced Mac has a
 	// values file (else migrate stops: macos.LostValues).
 	f = &fakeSync{code: fail.Network}
-	sd = macFixture(t, "format = 2\n")
+	sd = macFixture(t, "format = 3\n")
 	f.install(t, sd)
 	if err := os.WriteFile(macos.ManifestFile(os.Getenv), nil, 0o644); err != nil {
 		t.Fatal(err)
@@ -514,7 +513,7 @@ func TestDetect(t *testing.T) {
 		"b": repoKeys,
 		"c": repoKeys,
 		"d": repoKeys,
-	}, "[pack.base]\na = { required = true }\n", "format = 3\n")
+	}, "[pack.base]\na = { required = true }\n", "format = 4\n")
 	scripts := map[string]string{
 		"a": `{"result":"match","evidence":["f"],"message":"m"}`,
 		"b": `{"result":"match","evidence":["f"],"message":"m"}`,
@@ -559,7 +558,7 @@ question = "B?"
 group = "g"
 [questions.d]
 question = "D?"
-`}, "[pack.base]\n", "format = 2\n[tools.t]\nd = \"v\"\n")
+`}, "[pack.base]\n", "format = 3\n[tools.t]\nd = \"v\"\n")
 	sel, err := SelectionOf(x, x.Values, x.Values)
 	if err != nil {
 		t.Fatal(err)
@@ -582,7 +581,7 @@ question = "D?"
 	}
 }
 
-// TestPlanInit: init on a new values file writes format = 2 and a table for
+// TestPlanInit: init on a new values file writes format = 3 and a table for
 // each member of base (add pack base; D6, D16 c). init on a file with format
 // = 2 adds no member of base that is not required again.
 func TestPlanInit(t *testing.T) {
@@ -600,7 +599,7 @@ func TestPlanInit(t *testing.T) {
 		t.Errorf("notes = %v, want %v", p.Notes, want)
 	}
 	next := string(p.Next)
-	if !strings.HasPrefix(next, MacHeader+"\n") || !strings.Contains(next, "format = 2") {
+	if !strings.HasPrefix(next, MacHeader+"\n") || !strings.Contains(next, "format = 3") {
 		t.Errorf("next:\n%s", next)
 	}
 	for _, tbl := range []string{"[tools.a]", "[tools.b]", "[tools.e]"} {
@@ -615,8 +614,8 @@ func TestPlanInit(t *testing.T) {
 		t.Errorf("askOnly = %v", p.AskOnly)
 	}
 
-	// The repo side: a new tools.toml with format = 3 and the tables, and a
-	// new repo.toml with format = 3, the required keys and the unborn branch
+	// The repo side: a new tools.toml with format = 4 and the tables, and a
+	// new repo.toml with format = 4, the required keys and the unborn branch
 	// main as its core branch (D48).
 	rd := fixture(t, source.Repo, map[string]string{"a": "default_envs = [ \"dev\" ]\ndepends = []\nroot_only = false\n"},
 		"[pack.base]\na = { required = true }\n", "")
@@ -624,21 +623,21 @@ func TestPlanInit(t *testing.T) {
 	if p, err = Plan(rd, List{Init: true}, Options{}); err != nil {
 		t.Fatal(problems(err))
 	}
-	if next := string(p.Next); !strings.HasPrefix(next, ToolsHeader+"\n") || !strings.Contains(next, "format = 3") || !strings.Contains(next, "[tools.a]") {
+	if next := string(p.Next); !strings.HasPrefix(next, ToolsHeader+"\n") || !strings.Contains(next, "format = 4") || !strings.Contains(next, "[tools.a]") {
 		t.Errorf("repo next:\n%s", next)
 	}
 	repoNew := string(p.RepoNew)
-	for _, want := range []string{"format = 3", `repo_name = "`, `core_branches = [ "main" ]`, `environments = [ "dev" ]`} {
+	for _, want := range []string{"format = 4", `repo_name = "`, `core_branches = [ "main" ]`, `environments = [ "dev" ]`} {
 		if !strings.Contains(repoNew, want) {
 			t.Errorf("repo.toml lacks %s:\n%s", want, repoNew)
 		}
 	}
-	if paths := oldform.Paths(p.Changes); !reflect.DeepEqual(paths, []string{values.RepoFile(rd.Values), values.ToolsFile(rd.Values)}) {
+	if paths := Paths(p.Changes); !reflect.DeepEqual(paths, []string{values.RepoFile(rd.Values), values.ToolsFile(rd.Values)}) {
 		t.Errorf("repo changes = %v", paths)
 	}
 
-	// A file with format = 2 without the member b: init does not add it.
-	sd2 := fixture(t, source.Macos, tools, packs, "format = 2\n\n[tools.a]\n")
+	// A file with format = 3 without the member b: init does not add it.
+	sd2 := fixture(t, source.Macos, tools, packs, "format = 3\n\n[tools.a]\n")
 	(&fakeSync{}).install(t, sd2)
 	if p, err = Plan(sd2, List{Init: true}, Options{}); err != nil {
 		t.Fatal(problems(err))
@@ -669,7 +668,7 @@ func TestPlanInitNoBase(t *testing.T) {
 	if p, err = Plan(rd, List{Init: true}, Options{}); err != nil {
 		t.Fatal(problems(err))
 	}
-	if next := string(p.Next); !strings.Contains(next, "format = 3") || strings.Contains(next, "[tools.") {
+	if next := string(p.Next); !strings.Contains(next, "format = 4") || strings.Contains(next, "[tools.") {
 		t.Errorf("repo next:\n%s", next)
 	}
 }

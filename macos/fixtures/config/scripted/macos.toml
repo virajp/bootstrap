@@ -1,6 +1,6 @@
 # The selection of the scripted fixture config.
 
-format = 2
+format = 3
 
 [tools.scripted]
 word = "user"

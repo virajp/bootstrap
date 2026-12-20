@@ -39,12 +39,9 @@ var frameTools = map[string]bool{"mise": true, "git": true, "bash": true}
 // englishWords are tool names that are also English words in a message.
 var englishWords = map[string]bool{"go": true, "tree": true}
 
-// exempt holds the files that both tests skip: the migration of the old form
-// of a values file names the old tools, keys and values.
-var exempt = map[string]bool{
-	"internal/oldform/oldform.go": true,
-	"internal/oldform/folder.go":  true,
-}
+// exempt holds the files that both tests skip: none since the migration
+// scripts of the catalog replaced the old forms of the engine.
+var exempt = map[string]bool{}
 
 // allowed holds the tool names that a file can use, by file.
 var allowed = map[string][]string{

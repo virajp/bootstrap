@@ -9,7 +9,6 @@ import (
 	"github.com/virajp/bootstrap/cli/internal/fail"
 	"github.com/virajp/bootstrap/cli/internal/format"
 	"github.com/virajp/bootstrap/cli/internal/misegen"
-	"github.com/virajp/bootstrap/cli/internal/oldform"
 	"github.com/virajp/bootstrap/cli/internal/schema"
 	"github.com/virajp/bootstrap/cli/internal/selection"
 	"github.com/virajp/bootstrap/cli/internal/source"
@@ -300,7 +299,7 @@ func (s *state) overrides(g *misegen.Generator, local bool) fail.Code {
 			switch k {
 			case "mise", "mise_env", "tools", "install", "install_env":
 			case "gitignore":
-				s.log("[overrides.gitignore] in " + s.showTools + " is the old form - " + oldform.Hint)
+				s.log("[overrides.gitignore] in " + s.showTools + " is the old form - run bootstrap migrate")
 				rc = fail.Usage
 			case "graphifyignore":
 				s.log("overrides." + k + " in " + s.showTools + " is no longer used: bootstrap does not ship .graphifyignore - run bootstrap migrate")

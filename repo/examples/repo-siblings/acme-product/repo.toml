@@ -2,7 +2,7 @@
 # ../acme-api and ../acme-app. They are separate checkouts next to it, not
 # submodules. See the folders of the siblings for their own values files.
 
-format = 3
+format = 4
 
 # The bootstrap commit of the last sync. The sync writes it.
 bootstrap_commit = ""

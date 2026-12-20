@@ -45,9 +45,9 @@ func writeRepo(t *testing.T) (string, string, func(args ...string) (fail.Code, s
 	}
 	writeFile(t, filepath.Join(clone, "repo", "tools", "r2", "scripts", "migrate-r1"), "#!/bin/bash\nexit 0\n", 0o755)
 	dir := filepath.Join(root, ".config", "bootstrap")
-	writeFile(t, filepath.Join(dir, "repo.toml"), "format = 3\nrepo_name = \"x\"\ncore_branches = [ \"main\" ]\n", 0o644)
+	writeFile(t, filepath.Join(dir, "repo.toml"), "format = 4\nrepo_name = \"x\"\ncore_branches = [ \"main\" ]\n", 0o644)
 	values := filepath.Join(dir, "tools.toml")
-	const text = "format = 3\n\n[tools.a]\n\n[tools.p]\n\n[tools.r1]\n"
+	const text = "format = 4\n\n[tools.a]\n\n[tools.p]\n\n[tools.r1]\n"
 	writeFile(t, values, text, 0o644)
 	for _, dir := range []string{clone, root} {
 		for _, args := range [][]string{{"init", "-q"}, {"add", "-A"}, {"-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--no-gpg-sign", "-m", "c"}} {

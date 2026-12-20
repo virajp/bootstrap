@@ -32,8 +32,8 @@ APPDIR = '<% $p := index .install.c "x@beta" %><% if has $p "appdir" %><% $p.app
 // table override of its rendered key.
 func TestRenderContributionInstall(t *testing.T) {
 	for values, want := range map[string]string{
-		"format = 2\n": `APPDIR = "~/Applications"`,
-		"format = 2\n\n[overrides.install.\"x@beta\"]\nappdir = \"/Applications\"\n": `APPDIR = "/Applications"`,
+		"format = 3\n": `APPDIR = "~/Applications"`,
+		"format = 3\n\n[overrides.install.\"x@beta\"]\nappdir = \"/Applications\"\n": `APPDIR = "/Applications"`,
 	} {
 		idx := openClone(t, source.Macos, map[string]string{"m/tools.toml": ctxTool})
 		vals := filepath.Join(t.TempDir(), "macos.toml")
@@ -63,7 +63,7 @@ func TestRenderContributionInstallError(t *testing.T) {
 	bad := strings.Replace(ctxTool, `"x<% with .config.channel %>@<% . %><% end %>"`, `"x<% .config.nope %>"`, 1)
 	idx := openClone(t, source.Macos, map[string]string{"m/tools.toml": bad})
 	vals := filepath.Join(t.TempDir(), "macos.toml")
-	writeFile(t, vals, "format = 2\n")
+	writeFile(t, vals, "format = 3\n")
 	all := source.FromMap(map[string]any{"m": map[string]any{"channel": "beta"}}).(*source.Obj)
 	g := &Generator{Side: source.Macos, ToolsDir: idx.Source.ToolsDir(), Shown: "macos/tools", Values: vals, ValuesShown: "macos.toml", Index: idx, Tools: []string{"m"}, All: all}
 	defer func() { _ = g.Close() }()

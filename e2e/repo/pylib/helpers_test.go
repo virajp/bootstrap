@@ -236,7 +236,7 @@ func TestBootstrapGet(t *testing.T) {
 
 // toolsTOML is the tools.toml of the tool_value cases: a value, an override
 // that wins over a value, and a tool with no table.
-const toolsTOML = `format = 3
+const toolsTOML = `format = 4
 
 [tools.github]
 min_age = 14

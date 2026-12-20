@@ -499,7 +499,7 @@ func (c *mcase) commitConfig() {
 // valuesFile is values_file: a macos.toml of the new form, with the tables
 // of the required members core and mise, then <ls>.
 func (c *mcase) valuesFile(ls ...string) {
-	c.write(c.values, harness.Lines(append([]string{"format = 2", "", "[tools.core]", "", "[tools.mise]", ""}, ls...)...))
+	c.write(c.values, harness.Lines(append([]string{"format = 3", "", "[tools.core]", "", "[tools.mise]", ""}, ls...)...))
 }
 
 // caseTree is case_tree: a copy of the tree for this case only, after

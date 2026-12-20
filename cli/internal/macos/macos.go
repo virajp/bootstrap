@@ -21,8 +21,8 @@ import (
 
 	"github.com/virajp/bootstrap/cli/internal/fail"
 	"github.com/virajp/bootstrap/cli/internal/manifest"
+	"github.com/virajp/bootstrap/cli/internal/migrate"
 	"github.com/virajp/bootstrap/cli/internal/misegen"
-	"github.com/virajp/bootstrap/cli/internal/oldform"
 	"github.com/virajp/bootstrap/cli/internal/questions"
 	"github.com/virajp/bootstrap/cli/internal/report"
 	"github.com/virajp/bootstrap/cli/internal/selection"
@@ -74,6 +74,17 @@ const FirstSetupFlag = "--first-setup"
 // command passes: the merge applies the pick rule of the { from } choices,
 // but a missing or a wrong pick does not stop the sync.
 const NoPickFlag = "--no-pick-check"
+
+// Format is the value of the key format of macos.toml: the highest format
+// step of macos/migrations of the clone (TestFormats). bootstrap config
+// checks it with no clone, so it is a constant.
+const Format = 3
+
+// versionRows gives the version row of each selected tool, at its version
+// of the catalog (D31, D44): a sync runs only when no tool step is pending.
+func (s *state) versionRows() []manifest.Row {
+	return manifest.VersionRows(migrate.Versions(s.idx, s.res.Tools))
+}
 
 // ManifestFile is the path of the manifest of the Mac: macos-generated.tsv
 // of the cache.
@@ -323,6 +334,16 @@ func (s *state) run(args []string) fail.Code {
 		return s.logAll(err)
 	}
 	s.res = res
+	// A tool step that did not run stops the sync (D29). A Mac whose
+	// manifest is gone has new tools only (D44).
+	recs, err := migrate.ReadRecords(manifestFile)
+	if err != nil {
+		return s.logAll(err)
+	}
+	if msg := migrate.ToolsStop(migrate.Pending(migrate.Versions(idx, res.Tools), recs)); msg != "" {
+		s.log("%s - %s", msg, migrate.Hint(migrate.Macos))
+		return fail.Usage
+	}
 	if code := s.toolValues(); code != fail.OK {
 		return code
 	}
@@ -424,7 +445,7 @@ func (s *state) run(args []string) fail.Code {
 		s.r.Summary(0)
 		return fail.OK
 	}
-	if manifest.Write(s.e, manifestFile, append(append(s.rows, s.keptItems()...), s.keptBackup()...)) != fail.OK {
+	if manifest.Write(s.e, manifestFile, append(append(append(s.rows, s.keptItems()...), s.keptBackup()...), s.versionRows()...)) != fail.OK {
 		s.r.Summary(1)
 		return fail.Other
 	}
@@ -493,7 +514,7 @@ func (s *state) firstSetup(dryRun, bootstrap bool, manifestFile string) fail.Cod
 		s.r.Summary(0)
 		return fail.OK
 	}
-	if manifest.Write(s.e, manifestFile, s.rows) != fail.OK {
+	if manifest.Write(s.e, manifestFile, append(s.rows, s.versionRows()...)) != fail.OK {
 		s.r.Summary(1)
 		return fail.Other
 	}
@@ -534,10 +555,12 @@ func (s *state) abs(p string) string {
 func (s *state) readValues() fail.Code {
 	file := s.config + "/" + valuesName
 	if isFile(file) {
-		if raw, err := source.ReadTOML(file); err == nil {
-			if err := oldform.Mac(raw, s.e.Show(file)); err != nil {
-				return s.logAll(err)
-			}
+		// A format step that did not run stops the sync (D29). A file that
+		// does not parse: its reader reports it.
+		format, err := migrate.FormatOf("", file)
+		if msg := migrate.FormatStop(s.e.Show(file), format, Format); err == nil && msg != "" {
+			s.log("%s - %s", msg, migrate.Hint(migrate.Macos))
+			return fail.Usage
 		}
 	}
 	v, err := values.ReadMacos(file, s.e.Show(file))
@@ -607,7 +630,7 @@ func (s *state) toolValues() fail.Code {
 			if g.Group {
 				what = "group"
 			}
-			s.log("the %s %s has no answer in %s - %s", what, g.Name(), valuesName, oldform.MacHint)
+			s.log("the %s %s has no answer in %s - %s", what, g.Name(), valuesName, "run bootstrap mac migrate")
 		}
 		return fail.Usage
 	}
@@ -830,7 +853,7 @@ func (s *state) recordCommit(commit string) fail.Code {
 
 // newValues is the start of a macos.toml that a sync creates: the header and
 // the key format of the new form.
-var newValues = valuesHeader + "\n\n" + oldform.FormatKey + " = " + strconv.Itoa(oldform.Format)
+var newValues = valuesHeader + "\n\n" + "format = " + strconv.Itoa(Format)
 
 // requiredTables writes an empty [tools.<name>] table into macos.toml for
 // each required member of the pack base that has no table, so a user can add

@@ -7,7 +7,6 @@ excludes = [
   "**/package-lock.json",
   "repo/packs.toml",
   "macos/packs.toml",
-  "cli/internal/oldform/packs-v2/",
   "repo/migrations/packs-v2/",
   "macos/migrations/packs-v2/",
   "e2e/migrations/testdata/",

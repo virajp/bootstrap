@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"github.com/virajp/bootstrap/cli/internal/fail"
-	"github.com/virajp/bootstrap/cli/internal/oldform"
 	"github.com/virajp/bootstrap/cli/internal/schema"
 	"github.com/virajp/bootstrap/cli/internal/selection"
 	"github.com/virajp/bootstrap/cli/internal/source"
@@ -17,12 +16,6 @@ import (
 func (s *state) resolve() fail.Code {
 	sel, err := s.readSel()
 	if err != nil {
-		return s.logAll(err)
-	}
-	if err := oldform.Repo(s.root, s.vals.Raw, s.show); err != nil {
-		return s.logAll(err)
-	}
-	if err := s.ownTasks(); err != nil {
 		return s.logAll(err)
 	}
 	if err := schema.CheckTools(s.idx, s.vals.Raw, s.showTools); err != nil {
@@ -39,9 +32,8 @@ func (s *state) resolve() fail.Code {
 		return s.logAll(err)
 	}
 	s.res = res
-	// A known old copy of a part of a selected tool stops the run: init
-	// removes it (D5).
-	if err := oldform.CopyProblems(s.root, oldform.Parts(s.idx, res.Tools), s.path); err != nil {
+	// A tool step that did not run stops the run: migrate runs it (D29).
+	if err := s.toolStop(s.idx, res.Tools); err != nil {
 		return s.logAll(err)
 	}
 	s.fileModes = map[string]string{}

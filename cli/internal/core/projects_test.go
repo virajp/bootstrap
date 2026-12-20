@@ -119,8 +119,8 @@ func projectFixture(t *testing.T, tools map[string]projectTool, selected []strin
 		t.Fatalf("git init: %s", out)
 	}
 	sd := Side{Root: root, Clone: clone, Pwd: root, Values: filepath.Join(root, ".config", "bootstrap")}
-	write(filepath.Join(sd.Values, "repo.toml"), "format = 3\nrepo_name = \"My_Repo\"\ncore_branches = [ \"main\" ]\n"+repoExtra, 0o644)
-	tt := "format = 3\n"
+	write(filepath.Join(sd.Values, "repo.toml"), "format = 4\nrepo_name = \"My_Repo\"\ncore_branches = [ \"main\" ]\n"+repoExtra, 0o644)
+	tt := "format = 4\n"
 	for _, s := range selected {
 		tt += "[tools." + s + "]\n"
 	}

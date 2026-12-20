@@ -288,7 +288,7 @@ func TestConfigJSON(t *testing.T) {
 		t.Errorf("envelope = %+v, data %s", e, e.Data)
 	}
 	code, out, _ = run("config", "show", "tools", "--json")
-	if e := readEnvelope(t, out); code != fail.OK || e.Command != "config show" || string(e.Data) != `{"format":3,"tools":{"a":{"flag":false}}}` {
+	if e := readEnvelope(t, out); code != fail.OK || e.Command != "config show" || string(e.Data) != `{"format":4,"tools":{"a":{"flag":false}}}` {
 		t.Errorf("code %d, envelope %+v, data %s", code, e, e.Data)
 	}
 	// An error of the command: data null, the error with its code.
@@ -389,7 +389,7 @@ func TestCheckJSON(t *testing.T) {
 		t.Errorf("code %d, envelope %+v, data %s, stderr %q", code, e, e.Data, errText)
 	}
 	// An unknown key: the values stage fails with one finding of the file.
-	writeFile(t, filepath.Join(dir, "repo.toml"), "format = 3\nrepo_name = \"x\"\ncore_branches = [ \"main\" ]\nunknown_key = 1\n", 0o644)
+	writeFile(t, filepath.Join(dir, "repo.toml"), "format = 4\nrepo_name = \"x\"\ncore_branches = [ \"main\" ]\nunknown_key = 1\n", 0o644)
 	code, out, errText = run("check", "--json")
 	e = readEnvelope(t, out)
 	data.Checks = nil

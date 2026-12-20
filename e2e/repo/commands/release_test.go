@@ -59,7 +59,7 @@ func releaseRepo(c *rc.Case) {
 
 // setLevel writes the level of web to releases.toml, commits and pushes it.
 func setLevel(c *rc.Case, level string) {
-	writeConsumer(c, ".config/bootstrap/releases.toml", "format = 3", `web = "`+level+`"`)
+	writeConsumer(c, ".config/bootstrap/releases.toml", "format = 4", `web = "`+level+`"`)
 	c.CommitConsumer()
 	git(c, c.Consumer, "push", "--quiet", "--no-verify", "origin", "main")
 }

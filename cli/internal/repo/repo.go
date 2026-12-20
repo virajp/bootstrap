@@ -26,8 +26,8 @@ import (
 
 	"github.com/virajp/bootstrap/cli/internal/fail"
 	"github.com/virajp/bootstrap/cli/internal/manifest"
+	"github.com/virajp/bootstrap/cli/internal/migrate"
 	"github.com/virajp/bootstrap/cli/internal/misegen"
-	"github.com/virajp/bootstrap/cli/internal/oldform"
 	"github.com/virajp/bootstrap/cli/internal/report"
 	"github.com/virajp/bootstrap/cli/internal/selection"
 	"github.com/virajp/bootstrap/cli/internal/source"
@@ -182,7 +182,7 @@ func newState(stdout, stderr io.Writer) *state {
 	})
 	s.pwd = pwd(s.getenv)
 	s.root = s.getenv("MISE_PROJECT_ROOT")
-	s.e = &target.Env{Report: s.r, Stderr: stderr, Pwd: s.pwd, Moving: oldform.Moving}
+	s.e = &target.Env{Report: s.r, Stderr: stderr, Pwd: s.pwd, Moving: Moving}
 	return s
 }
 
@@ -262,6 +262,19 @@ func (s *state) run(args []string) fail.Code {
 		}
 	}
 	if missing {
+		return fail.Usage
+	}
+	// A format step that did not run stops a sync and a check (D29).
+	stop := false
+	for _, f := range []string{values.RepoFile(valuesDir), values.ToolsFile(valuesDir)} {
+		// A file that does not parse: its reader reports it.
+		format, err := migrate.FormatOf("", f)
+		if msg := migrate.FormatStop(s.path(f), format, values.Format); err == nil && msg != "" {
+			s.log(msg + " - " + migrate.Hint(migrate.Repo))
+			stop = true
+		}
+	}
+	if stop {
 		return fail.Usage
 	}
 	if lookPath("mise", s.getenv("PATH")) == "" {
@@ -540,7 +553,7 @@ func (s *state) sync(dryRun bool) fail.Code {
 		}
 		if rc == fail.OK {
 			step = manifestPath
-			rc = manifest.Write(s.e, file, append(s.rows, s.keptItems()...))
+			rc = manifest.Write(s.e, file, append(append(s.rows, s.keptItems()...), s.versionRows()...))
 		}
 		if rc != fail.OK {
 			failed = append(failed, step)
@@ -577,13 +590,24 @@ func (s *state) sync(dryRun bool) fail.Code {
 	return worst
 }
 
-// ownTasks gives a problem for each own task of the repo at the place of a
-// dispatcher (D4, D7), and for each old command of the worktree setup in
-// the tree and in the members (D20).
-func (s *state) ownTasks() error {
-	return errors.Join(
-		oldform.TaskProblems(s.root, values.ManifestFile(s.values), s.path),
-		oldform.RenameProblems(s.root, s.vals.Raw, s.path(values.RepoFile(s.values)), s.path))
+// toolStop gives the stop of D29 for the selected tools <tools> of the
+// catalog <idx>: a tool step that did not run. A tool is new with no row in
+// the manifest of the values folder (D44).
+func (s *state) toolStop(idx *source.Index, tools []string) error {
+	recs, err := migrate.ReadRecords(values.ManifestFile(s.values))
+	if err != nil {
+		return err
+	}
+	if msg := migrate.ToolsStop(migrate.Pending(migrate.Versions(idx, tools), recs)); msg != "" {
+		return fail.New(fail.Usage, "%s - %s", msg, migrate.Hint(migrate.Repo))
+	}
+	return nil
+}
+
+// versionRows gives the version row of each selected tool, at its version
+// of the catalog (D31, D44): a sync runs only when no tool step is pending.
+func (s *state) versionRows() []manifest.Row {
+	return manifest.VersionRows(migrate.Versions(s.idx, s.res.Tools))
 }
 
 // keptItems gives the item rows of the last run for each shared file that
@@ -761,10 +785,18 @@ func (s *state) check() fail.Code {
 		// catalog when BOOTSTRAP_CLONE is a clone (D10). With no clone, or
 		// a catalog that does not open, there is no NN- check: the line of
 		// the scripts stage says so, or that stage reports the error.
-		for _, p := range oldform.UnnamedParts(s.root, idx) {
-			s.r.Warn(oldform.UnnamedWarning(idx, s.path(s.root+"/"+p)))
+		for _, p := range UnnamedParts(s.root, idx) {
+			s.r.Warn(UnnamedWarning(idx, s.path(s.root+"/"+p)))
 		}
-		return s.logAll(errors.Join(oldform.Repo(s.root, s.vals.Raw, s.show), s.ownTasks()))
+		if idx == nil {
+			return fail.OK
+		}
+		res, err := selection.ResolveRepo(idx, s.vals, s.asSubmodule())
+		if err != nil {
+			// The values stage and the later stages report it.
+			return fail.OK
+		}
+		return s.logAll(s.toolStop(idx, res.Tools))
 	})) && selOK
 	add(s.checkStage("env-rules", envsOK && selOK, func() fail.Code { return s.envRules(sel) }))
 	// The line of core_tools prints as an error but never changes the

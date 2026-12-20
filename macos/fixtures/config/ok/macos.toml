@@ -1,7 +1,7 @@
 # The selection of the ok fixture config.
 # A second header comment line.
 
-format = 2
+format = 3
 
 [tools.core]
 items = [ "x" ]

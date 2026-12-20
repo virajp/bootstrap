@@ -335,3 +335,52 @@ func InstallOf(in Input, res *Result, tools []string) (map[string]any, error) {
 	}
 	return Install(InstallInput{Index: in.Index, Tools: tools, Configs: configs, Values: in.InstallValues, ShownValues: in.ShownValues, Getenv: in.Getenv})
 }
+
+// InstallKeys gives the keys of the [install] entries (install) and of the
+// [install_env.<env>] entries (installEnv, by env) of each tool of <tools>
+// of <idx>, rendered as Install renders them with the merged values <res>,
+// and without the values file: the keys of BOOTSTRAP_SELECTION (D31, D50).
+// A key that cannot render is a problem (code 2).
+func InstallKeys(idx *source.Index, res *Result, getenv func(string) string) (install map[string][]string, installEnv map[string]map[string][]string, err error) {
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	install, installEnv = map[string][]string{}, map[string]map[string][]string{}
+	all := map[string]any{}
+	for _, n := range res.Tools {
+		if c, err := toTemplate(res.Values[n]); err == nil {
+			all[n] = c
+		}
+	}
+	var probs []*fail.Error
+	for _, tool := range res.Tools {
+		m := idx.Manifests[tool]
+		if m == nil {
+			continue
+		}
+		cfg := all[tool]
+		if cfg == nil {
+			cfg = map[string]any{}
+		}
+		ctx := map[string]any{"config": cfg, "all": all, "env": renderEnv(getenv)}
+		install[tool], installEnv[tool] = []string{}, map[string][]string{}
+		for _, e := range append(append([]source.InstallEntry(nil), m.Install...), m.InstallEnv...) {
+			k := e.Key
+			if isTemplate(k) {
+				if k, err = render(k, ctx, getenv); err != nil {
+					probs = append(probs, fail.New(fail.Usage, "%s/%s/tools.toml: %s: cannot render the key: %s", idx.Source.ToolsShown(), tool, entryName(e.Env, e.Key), err))
+					continue
+				}
+			}
+			if e.Env == "" {
+				install[tool] = append(install[tool], k)
+			} else {
+				installEnv[tool][e.Env] = append(installEnv[tool][e.Env], k)
+			}
+		}
+	}
+	if len(probs) > 0 {
+		return nil, nil, source.Problems(probs)
+	}
+	return install, installEnv, nil
+}

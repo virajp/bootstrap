@@ -33,7 +33,7 @@ func realTemp(t *testing.T) string {
 // TestTomlEdits: set, delete and table keep each comment, take a quoted part
 // with dots and slashes, and write a new file.
 func TestTomlEdits(t *testing.T) {
-	src := "# the values\nformat = 3 # beside\n\n# the taps\n[install.\"virajp/tap/x\"]\nvia = \"formula\" # the via\n\n[tools.go]\nv.w = 1\n"
+	src := "# the values\nformat = 4 # beside\n\n# the taps\n[install.\"virajp/tap/x\"]\nvia = \"formula\" # the via\n\n[tools.go]\nv.w = 1\n"
 	cases := []struct {
 		name string
 		args []string
@@ -42,12 +42,12 @@ func TestTomlEdits(t *testing.T) {
 		{"set a string", []string{"set", "f.toml", `install."virajp/tap/x".via`, `"cask"`},
 			strings.Replace(src, `via = "formula"`, `via = "cask"`, 1)},
 		{"set an array", []string{"set", "f.toml", "format", `[1, "a"]`},
-			strings.Replace(src, "format = 3", `format = [ 1, "a" ]`, 1)},
+			strings.Replace(src, "format = 4", `format = [ 1, "a" ]`, 1)},
 		{"set a dotted key", []string{"set", "f.toml", "tools.go.v.w", `2`},
 			strings.Replace(src, "v.w = 1", "v.w = 2", 1)},
 		{"set an object", []string{"set", "f.toml", "x", `{"a":true}`}, src + "\n[x]\na = true\n"},
 		{"delete a key and its empty table", []string{"delete", "f.toml", `install."virajp/tap/x".via`},
-			"# the values\nformat = 3 # beside\n\n# the taps\n[tools.go]\nv.w = 1\n"},
+			"# the values\nformat = 4 # beside\n\n# the taps\n[tools.go]\nv.w = 1\n"},
 		{"make a table", []string{"table", "f.toml", `install.'a.b'`},
 			strings.Replace(src, "via = \"formula\" # the via\n", "via = \"formula\" # the via\n\n[install.\"a.b\"]\n", 1)},
 	}

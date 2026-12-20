@@ -1,6 +1,6 @@
 # The selection of the backup-target fixture config.
 
-format = 2
+format = 3
 
 [tools.backupfile]
 

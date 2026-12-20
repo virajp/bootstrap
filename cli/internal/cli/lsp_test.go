@@ -86,8 +86,8 @@ func lspRepoEnvs(t *testing.T, envs string, tools map[string]string, selected st
 		writeFile(t, filepath.Join(clone, "repo", "tools", name, "tools.toml"), keys+rest, 0o644)
 	}
 	dir := filepath.Join(root, ".config", "bootstrap")
-	writeFile(t, filepath.Join(dir, "repo.toml"), "format = 3\nrepo_name = \"x\"\ncore_branches = [ \"main\" ]\nenvironments = [ \"dev\", \"ci\" ]\n", 0o644)
-	writeFile(t, filepath.Join(dir, "tools.toml"), "format = 3\n\n"+selected, 0o644)
+	writeFile(t, filepath.Join(dir, "repo.toml"), "format = 4\nrepo_name = \"x\"\ncore_branches = [ \"main\" ]\nenvironments = [ \"dev\", \"ci\" ]\n", 0o644)
+	writeFile(t, filepath.Join(dir, "tools.toml"), "format = 4\n\n"+selected, 0o644)
 	if out, err := exec.Command("git", "-C", root, "init", "-q", "-b", "main").CombinedOutput(); err != nil {
 		t.Fatalf("git init: %s", out)
 	}

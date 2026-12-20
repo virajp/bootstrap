@@ -7,7 +7,7 @@ import (
 
 	"github.com/virajp/bootstrap/cli/internal/fail"
 	"github.com/virajp/bootstrap/cli/internal/macos"
-	"github.com/virajp/bootstrap/cli/internal/oldform"
+	"github.com/virajp/bootstrap/cli/internal/migrate"
 	"github.com/virajp/bootstrap/cli/internal/scripts"
 	"github.com/virajp/bootstrap/cli/internal/selection"
 	"github.com/virajp/bootstrap/cli/internal/source"
@@ -106,9 +106,18 @@ func Open(sd Side) (*State, error) {
 	return stateOf(sd, sd.Values, cur, raw)
 }
 
-// ReadRaw reads the values <file> of <sd> (the values folder of a repo) and
-// gives a problem for each old form.
+// ReadRaw reads the values <file> of <sd> (the values folder of a repo).
+// A values file at an older format is the stop of D29.
 func ReadRaw(sd Side, file string) (*source.Obj, error) {
+	f, side := file, migrate.Macos
+	if !sd.Mac {
+		f, side = values.RepoFile(file), migrate.Repo
+	}
+	if n, err := migrate.FormatOf("", f); err == nil {
+		if msg := migrate.FormatStop(sd.Show(f), n, newestFormat(sd.Mac)); msg != "" {
+			return nil, problem(fail.Usage, msg, migrate.Hint(side))
+		}
+	}
 	if !sd.Mac {
 		// No catalog index is open here (D9, D13): main is "", so the usage
 		// text has no example of env (D8).
@@ -116,17 +125,11 @@ func ReadRaw(sd Side, file string) (*source.Obj, error) {
 		if err != nil {
 			return nil, err
 		}
-		if err := oldform.Repo(sd.Root, v.Raw, sd.Show(file)); err != nil {
-			return nil, err
-		}
 		return v.Raw, nil
 	}
 	raw, err := source.ReadTOML(file)
 	if err != nil {
 		return nil, problem(fail.Usage, "cannot read "+sd.Show(file), "")
-	}
-	if err := oldform.Mac(raw, sd.Show(file)); err != nil {
-		return nil, err
 	}
 	return raw, nil
 }

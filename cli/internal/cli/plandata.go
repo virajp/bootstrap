@@ -46,7 +46,7 @@ type planData struct {
 	Notes   []string      `json:"notes"`
 }
 
-// changeData is an oldform.Change: a write before the sync. Content is the
+// changeData is a core.Change: a write before the sync. Content is the
 // text of the file.
 type changeData struct {
 	Path    string `json:"path"`
@@ -94,7 +94,7 @@ func planDataOf(p *core.PlanResult) planData {
 		Changes: []changeData{}, Files: []fileData{}, Skipped: []skipData{},
 		Pending: []pendingData{}, Notes: []string{},
 	}
-	for _, c := range p.Changes {
+	for _, c := range append(append([]core.Change(nil), p.Removal...), p.Changes...) {
 		d.Changes = append(d.Changes, changeData{Path: c.Path, Content: string(c.Content), Remove: c.Remove, Note: c.Note})
 	}
 	for _, f := range p.Files {

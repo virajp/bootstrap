@@ -222,8 +222,8 @@ func TestMiseDepends(t *testing.T) {
 	}})
 	rc.Run(t, rc.Spec{Name: "a hand-written mise depends", Code: 2, Values: devValues + `
 [tools.node]`, Change: func(c *rc.Case) {
-		appendLines(c, c.ClonePath("repo/tools/node/tools.toml"), "", "[mise.tools.extra]", `version = "1"`, `depends = [ "node" ]`)
-	}, Message: "depends of mise tool extra in [mise.tools] - the sync computes it"})
+		appendLines(c, c.ClonePath("repo/tools/node/tools.toml"), "", "[install.extra]", `via = "mise"`, `version = "1"`, `depends = [ "node" ]`)
+	}, Message: "the sync computes it from depends and parent of the tool; remove it"})
 }
 
 // scriptTool: the tool fixture with a scripts/ folder.

@@ -71,7 +71,7 @@ func usage(format string, args ...any) *fail.Error { return fail.New(fail.Usage,
 
 // ReadFolder reads the files repo.toml and tools.toml of the values folder
 // <dir>, shown as <shown>, and examines them with the schema (repo.toml) and
-// the shape rules (tools.toml). Each file must exist and have format = 3.
+// the shape rules (tools.toml). Each file must exist and have format = Format.
 // The error holds a message (code 2) for each problem.
 func ReadFolder(dir, shown string) (repo, tools *source.Obj, err error) {
 	var probs []*fail.Error
@@ -130,6 +130,29 @@ func ReadRepo(dir, shown, main string) (*Repo, error) {
 	if err != nil {
 		return nil, err
 	}
+	return repoOf(dir, shown, main, example, repo, tools)
+}
+
+// ReadRepoSelection reads the selection of the values folder <dir> at any
+// format from 3: the [tools.*] and [packs.*] tables of tools.toml, its
+// [overrides.tools.*] tables and the keys of repo.toml, without the schema
+// and the shape rules of the newest format (D31). It reads no install
+// table.
+func ReadRepoSelection(dir, shown string) (*Repo, error) {
+	var raws [2]*source.Obj
+	for i, name := range []string{RepoName, ToolsName} {
+		raw, err := source.ReadTOML(dir + "/" + name)
+		if err != nil {
+			return nil, usage("cannot read %s/%s", shown, name)
+		}
+		raws[i] = raw
+	}
+	return repoOf(dir, shown, "", "", raws[0], raws[1])
+}
+
+// repoOf gives the values of the files <repo> and <tools> of the values
+// folder <dir>, and the first problem of their [tools] and [packs] tables.
+func repoOf(dir, shown, main, example string, repo, tools *source.Obj) (*Repo, error) {
 	shown += "/" + ToolsName
 	v := &Repo{Path: dir, Raw: Combine(repo, tools), User: source.NewObj()}
 	raw := tools
@@ -324,7 +347,7 @@ func ReadMacos(path, shown string) (*Macos, error) {
 				v.Backup = s
 			}
 		case "format":
-			// The package oldform examines its value.
+			// FormatOf and FormatStop of the package migrate examine its value.
 		case "tools":
 			t, ok := x.(*source.Obj)
 			if !ok {
@@ -412,6 +435,39 @@ func ReadMacos(path, shown string) (*Macos, error) {
 	}
 	if t, ok := raw.Get("tools").(*source.Obj); ok {
 		v.User = t
+	}
+	return v, nil
+}
+
+// ReadMacosSelection reads the selection of the Mac values file <path> at
+// any format from 2: its [tools.*] and [packs.*] tables and the key backup,
+// without the rules of the newest format (D31). It reads no install table.
+// A missing file has an empty selection.
+func ReadMacosSelection(path, shown string) (*Macos, error) {
+	v := &Macos{Path: path, User: source.NewObj()}
+	if _, err := os.Stat(path); err != nil {
+		return v, nil
+	}
+	raw, err := source.ReadTOML(path)
+	if err != nil {
+		return v, usage("cannot read %s", shown)
+	}
+	v.Exists = true
+	v.Backup, _ = raw.Get("backup").(string)
+	for _, kind := range []string{"packs", "tools"} {
+		t, ok := raw.Get(kind).(*source.Obj)
+		if !ok {
+			continue
+		}
+		for _, n := range t.Keys() {
+			if !source.NameOK(n) {
+				return v, fail.New(fail.Missing, "%s is not a bootstrap %s (named in %s)", n, strings.TrimSuffix(kind, "s"), shown)
+			}
+			v.Sel = append(v.Sel, Item{Kind: kind, Name: n, Envs: "-"})
+		}
+		if kind == "tools" {
+			v.User = t
+		}
 	}
 	return v, nil
 }

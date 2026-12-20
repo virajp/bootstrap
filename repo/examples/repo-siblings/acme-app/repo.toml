@@ -1,7 +1,7 @@
 # Example: the sibling ../acme-app of the base repository acme-product. It is
 # a node polyrepo with the branch main only.
 
-format = 3
+format = 4
 
 # The bootstrap commit of the last sync. The sync writes it.
 bootstrap_commit = ""

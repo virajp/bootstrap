@@ -41,12 +41,12 @@ func declaredClone(t *testing.T, rest string) string {
 func TestCheckDeclaredEnvs(t *testing.T) {
 	clone := declaredClone(t, "")
 	for _, c := range []struct{ envs, tools, stage, want string }{
-		{"environments = [\"base\", \"ship\"]\n", "format = 3\n", "", ""},
-		{"environments = [\"dev\"]\n", "format = 3\n", "envs", "bootstrap/repo.toml is not one of base, ship"},
-		{"environments = [\"ship\"]\n", "format = 3\n", "envs", "bootstrap/repo.toml must include base"},
-		{"environments = [\"base\", \"ship\"]\n", "format = 3\n[tools.own]\nenv = [\"ship\"]\n", "env-rules", "bootstrap/tools.toml has no base - each tool must be in base, for example env = [\"base\", \"ship\"]"},
-		{"environments = [\"base\"]\n", "format = 3\n[tools.own]\nenv = [\"dev\"]\n", "env-rules", "bootstrap/tools.toml: 'dev' is not one of base, ship"},
-		{"", "format = 3\n", "envs", "lists no environments - using base only; add environments = [\"base\", ...]"},
+		{"environments = [\"base\", \"ship\"]\n", "format = 4\n", "", ""},
+		{"environments = [\"dev\"]\n", "format = 4\n", "envs", "bootstrap/repo.toml is not one of base, ship"},
+		{"environments = [\"ship\"]\n", "format = 4\n", "envs", "bootstrap/repo.toml must include base"},
+		{"environments = [\"base\", \"ship\"]\n", "format = 4\n[tools.own]\nenv = [\"ship\"]\n", "env-rules", "bootstrap/tools.toml has no base - each tool must be in base, for example env = [\"base\", \"ship\"]"},
+		{"environments = [\"base\"]\n", "format = 4\n[tools.own]\nenv = [\"dev\"]\n", "env-rules", "bootstrap/tools.toml: 'dev' is not one of base, ship"},
+		{"", "format = 4\n", "envs", "lists no environments - using base only; add environments = [\"base\", ...]"},
 	} {
 		t.Run(c.want, func(t *testing.T) {
 			checkRepo(t, repoHead+c.envs, c.tools)
@@ -78,7 +78,7 @@ func TestCheckDeclaredEnvs(t *testing.T) {
 func TestCheckDeclaredEnvsProblem(t *testing.T) {
 	clone := declaredClone(t, "\n[runner]\nown_folder = \"zz-repo\"\n")
 	writeFile(t, filepath.Join(clone, "repo", "tools", "zzz-late", "tools.toml"), "summary = \"A tool\"\ncategory = \"core\"\ndefault_envs = [\"base\"]\ndepends = []\nroot_only = false\n")
-	checkRepo(t, repoHead+"environments = [\"ship\"]\n", "format = 3\n")
+	checkRepo(t, repoHead+"environments = [\"ship\"]\n", "format = 4\n")
 	t.Setenv("BOOTSTRAP_CLONE", clone)
 	var out, errs bytes.Buffer
 	stages, _, _ := Check(&out, &errs)
@@ -98,7 +98,7 @@ func TestCheckDeclaredEnvsProblem(t *testing.T) {
 func TestCheckDeclaredEnvsBadMain(t *testing.T) {
 	clone := declaredClone(t, "")
 	writeFile(t, filepath.Join(clone, "repo", "tools", "own", "tools.toml"), strings.Replace(declaredKeys, "main_env = \"base\"", "main_env = \"Base\"", 1))
-	checkRepo(t, repoHead+"environments = [\"dev\"]\n", "format = 3\n")
+	checkRepo(t, repoHead+"environments = [\"dev\"]\n", "format = 4\n")
 	t.Setenv("BOOTSTRAP_CLONE", clone)
 	var out, errs bytes.Buffer
 	stages, _, _ := Check(&out, &errs)
@@ -115,7 +115,7 @@ func TestCheckDeclaredEnvsTwoTools(t *testing.T) {
 	clone := declaredClone(t, "")
 	writeFile(t, filepath.Join(clone, "repo", "tools", "own", "tools.toml"), strings.Replace(strings.Replace(declaredKeys, "env_names = [\"base\", \"ship\"]", "env_names = [\"x\", \"y\"]", 1), "main_env = \"base\"", "main_env = \"Z\"", 1))
 	writeFile(t, filepath.Join(clone, "repo", "tools", "p-tool", "tools.toml"), "summary = \"A tool\"\ncategory = \"core\"\ndefault_envs = [\"p\"]\ndepends = []\nroot_only = false\nenv_names = [\"p\", \"q\"]\nmain_env = \"p\"\n")
-	checkRepo(t, repoHead+"environments = [\"dev\"]\n", "format = 3\n")
+	checkRepo(t, repoHead+"environments = [\"dev\"]\n", "format = 4\n")
 	t.Setenv("BOOTSTRAP_CLONE", clone)
 	var out, errs bytes.Buffer
 	stages, _, _ := Check(&out, &errs)
@@ -139,7 +139,7 @@ func TestSyncDeclared(t *testing.T) {
 		t.Fatal(err)
 	}
 	clone := declaredClone(t, "\n[runner]\nexec = [\""+rx+"\", \"run\"]\n\n[formatter]\ncommand = \"fmtx\"\nconfigs = []\n\n[mise.settings]\nk = 1\n\n[mise.vars]\nv = \"1\"\n")
-	root := checkRepo(t, repoHead+"environments = [\"base\", \"ship\"]\n", "format = 3\n\n[tools.own]\n")
+	root := checkRepo(t, repoHead+"environments = [\"base\", \"ship\"]\n", "format = 4\n\n[tools.own]\n")
 	if out, err := exec.Command("git", "-C", root, "init", "-q", "-b", "main").CombinedOutput(); err != nil {
 		t.Fatalf("git init: %s", out)
 	}
@@ -171,9 +171,9 @@ func TestSyncDeclared(t *testing.T) {
 // of environments (D9).
 func TestCheckNoIndexEnvs(t *testing.T) {
 	for _, c := range []struct{ envs, tools, stage, want string }{
-		{"environments = [\"prod\", \"qa\"]\n", "format = 3\n[tools.own]\nenv = [\"qa\"]\n", "", ""},
-		{"", "format = 3\n", "", ""},
-		{"environments = [\"prod\"]\n", "format = 3\n[tools.own]\nenv = [\"qa\"]\n", "env-rules", "bootstrap/tools.toml is not in environments: prod"},
+		{"environments = [\"prod\", \"qa\"]\n", "format = 4\n[tools.own]\nenv = [\"qa\"]\n", "", ""},
+		{"", "format = 4\n", "", ""},
+		{"environments = [\"prod\"]\n", "format = 4\n[tools.own]\nenv = [\"qa\"]\n", "env-rules", "bootstrap/tools.toml is not in environments: prod"},
 	} {
 		t.Run(c.envs+c.tools, func(t *testing.T) {
 			checkRepo(t, repoHead+c.envs, c.tools)
@@ -208,7 +208,7 @@ func TestCheckUndeclaredEnvs(t *testing.T) {
 		{"environments = [\"dev\"]\n", "bootstrap/repo.toml is not one of "},
 		{"", ""},
 	} {
-		checkRepo(t, repoHead+c.envs, "format = 3\n")
+		checkRepo(t, repoHead+c.envs, "format = 4\n")
 		t.Setenv("BOOTSTRAP_CLONE", clone)
 		var out, errs bytes.Buffer
 		stages, _, _ := Check(&out, &errs)
@@ -234,7 +234,7 @@ func TestCheckNoIndexMiseEnvOverride(t *testing.T) {
 		{"install_env staging", "[overrides.install_env.staging.node]\nversion = \"1\"\n", "is not in environments: prod"},
 		{"old path", "[overrides.mise_env.prod.tools.node]\nversion = \"1\"\n", "is the old path - write [overrides.install_env.prod.\"<key>\"]"},
 	} {
-		checkRepo(t, repoHead+"environments = [\"prod\"]\n", "format = 3\n"+c.values)
+		checkRepo(t, repoHead+"environments = [\"prod\"]\n", "format = 4\n"+c.values)
 		var out, errs bytes.Buffer
 		stages, _, _ := Check(&out, &errs)
 		st := stageOf(t, stages, "overrides")

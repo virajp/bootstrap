@@ -115,7 +115,7 @@ func pkgFixture(t *testing.T, values, fbOut, abOut, ls string) *State {
 // rank wins, a tool with no entry is config only, and a mise entry has the
 // frame kind.
 func TestKindOf(t *testing.T) {
-	st := pkgFixture(t, "format = 2\n", "", "", "{}")
+	st := pkgFixture(t, "format = 3\n", "", "", "{}")
 	for tool, want := range map[string]AppKind{
 		"fb":   {Label: "terminal app", Note: "leaves later.", Rank: 1, Order: 1},
 		"both": {Label: "desktop app", Note: "stays.", Rank: 2, Order: 2},
@@ -134,7 +134,7 @@ func TestKindOf(t *testing.T) {
 // side; installed wins over present, a present entry is never an offer, and
 // an entry matches by key and via (D47).
 func TestInstalledPackages(t *testing.T) {
-	st := pkgFixture(t, "format = 2\n[tools.cfg]\n",
+	st := pkgFixture(t, "format = 3\n[tools.cfg]\n",
 		`echo '{"installed": [{"key": "fb", "via": "p"}, {"key": "loose", "via": "p"}, {"key": "app@beta", "via": "c"}, {"key": "x", "via": "c"}], "present": [{"key": "x", "via": "p"}, {"key": "dep", "via": "p"}, {"key": "9", "via": "a"}], "notes": ["fb note"]}'`,
 		`echo '{"installed": [{"key": "9", "via": "a"}, {"key": "loose", "via": "p"}], "notes": ["ab note"]}'`,
 		`{"mtool": [], "loosetool": []}`)
@@ -181,7 +181,7 @@ func TestInstalledPackagesBad(t *testing.T) {
 		"exit 1":   {"echo broke >&2; exit 1", "macos/tools/fb/scripts/inventory failed with exit code 1"},
 		"bad JSON": {"echo nope", "macos/tools/fb/scripts/inventory did not print a JSON object"},
 	} {
-		st := pkgFixture(t, "format = 2\n", c.out, `echo '{}'`, "{}")
+		st := pkgFixture(t, "format = 3\n", c.out, `echo '{}'`, "{}")
 		_, err := installedPackages(st)
 		if err == nil || fail.CodeOf(err) != fail.Usage || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: err %v", name, err)

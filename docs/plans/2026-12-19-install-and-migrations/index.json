@@ -316,7 +316,8 @@
         ".config/bootstrap/config-files.toml",
         "cli/internal/manifest/**",
         ".config/bootstrap/repo-generated.tsv",
-        "macos/fixtures/**"
+        "macos/fixtures/**",
+        "cli/internal/tui/**"
       ],
       "depends_on": [
         "U1",
@@ -326,11 +327,11 @@
         "U7"
       ],
       "waits": "It deletes oldform only after the parity tests of U5 and U6 pass, and it runs the scripts of U5, U6 and U7.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-19T19:16:07.411Z",
+      "ended": "2026-12-20T06:02:35.029Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 4
     },
     {
       "id": "U9",
@@ -434,8 +435,8 @@
     },
     {
       "id": "W4",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-19T19:16:07.000Z",
       "ended": ""
     },
     {
@@ -1098,6 +1099,42 @@
       "units": [
         "U7"
       ]
+    },
+    {
+      "id": "D59",
+      "decision": "Q10: Which format step runs on a file that is already at format N?",
+      "ruling": "For N > 1, the engine also runs step N on a file at format N, then each step above it. A clean file finishes step N unchanged (D54), so a format-2 file with leftovers ([packs.*] and the other old-form parts) migrates through repo/migrations/2.py.",
+      "rejected": "Keep the order from format + 1 and refuse a format-2 file with leftovers with code 2",
+      "units": [
+        "U8"
+      ]
+    },
+    {
+      "id": "D60",
+      "decision": "Q11: How does the engine report an error of the value check in the scratch copy?",
+      "ruling": "The engine maps each path below the scratch root to the real root before it prints the message, so the user sees the real values path.",
+      "rejected": "Leave the scratch path in the message",
+      "units": [
+        "U8"
+      ]
+    },
+    {
+      "id": "D61",
+      "decision": "Q12: Do the dead Moves, Drops and Edits fields of core.Change and their tui branches stay?",
+      "ruling": "Remove them in U8: the U8 owns widen to cli/internal/tui/**; U8 drops the fields, the Move, Drop and Edit types and the tui branches that read them, so core.Change holds only live fields.",
+      "rejected": "Keep the dead fields and the dead tui branches with a comment",
+      "units": [
+        "U8"
+      ]
+    },
+    {
+      "id": "D62",
+      "decision": "Q13: What must the TUI do with the removal changes and an exit-6 stop of a remove.py when a user deselects a tool?",
+      "ruling": "Out of scope of this plan. The user: \"I want to fix the TUI in separate plan\". The TUI stays as it is here; no catalog tool ships a remove.py yet. The final report names it as a follow-up for a separate plan.",
+      "rejected": "U8 lists p.Removal in the TUI review and ends the TUI on a stopped plan with the D9 prompt and code 6",
+      "units": [
+        "U8"
+      ]
     }
   ],
   "stages": {
@@ -1153,6 +1190,13 @@
       "unit": "U10",
       "stage": "",
       "text": "W3 wave review found docs passages falsified by U7 and not reported: docs/design/tools.md:45,89 (the table of top-level tools.toml keys has no version row, and :89 says any other top-level key stops the sync; D30 adds version = N to 16 tools.toml files). Also docs/plans/2026-12-19-install-and-migrations/index.md:235 names the M55 home as claude (Mac); D58 moved it to claude-cli, and D58 is the record of that change, so the plan prose stays as the planner wrote it · handed to the docs unit U10 as DOCS FALSIFIED lines; its owns already cover docs/design/**, so no widening",
+      "state": "closed"
+    },
+    {
+      "id": "G5",
+      "unit": "U10",
+      "stage": "",
+      "text": "W4 wave review found docs passages falsified by U8 and not reported: docs/design/cli.md:249-256 (the move of migrate before the sync and its restore after a failed migration; Apply now writes the Removal and Changes lists through the undo of WriteChanges); docs/design/cli.md:1209 (the JSON plan.changes row describes the move, the removal of known old copies and the rename change, which the engine no longer sets, and not the remove.py changes of D17); docs/setup/tools.md:27 (macos.toml format = 2, now 3); docs/setup/migrate-dotfiles.md:170 (the example with format = 2, now 3) · handed to the docs unit U10 as DOCS FALSIFIED lines; its owns already cover docs/design/** and docs/setup/**, so no widening",
       "state": "closed"
     }
   ],

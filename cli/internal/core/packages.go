@@ -13,6 +13,7 @@ import (
 	"maps"
 	"os"
 	"os/exec"
+	"slices"
 	"sort"
 	"strings"
 
@@ -193,6 +194,9 @@ type macScan struct {
 	unknown []Package           // The installed entries of no tool and of no own [install] entry of macos.toml.
 	owner   map[Package]string  // The tool of each entry.
 	choice  map[string]Choice   // The installed choice of each tool of found that is not its default.
+	// installed holds the installed entries of each tool, in the order of
+	// the inventory.
+	installed map[string][]Package
 }
 
 // Choice is a value of a tool that detect writes: the [choices] value whose
@@ -335,7 +339,7 @@ func installedChoice(keys []choiceKey, have map[Package]bool) (Choice, bool) {
 // of <s>, by key and via (D47). Only the installed entries give the offers
 // of the entries of no tool.
 func scanMac(s *State, inv inventory) macScan {
-	r := macScan{found: map[string]Detected{}, owner: map[Package]string{}, choice: map[string]Choice{}}
+	r := macScan{found: map[string]Detected{}, owner: map[Package]string{}, choice: map[string]Choice{}, installed: map[string][]Package{}}
 	keys := map[string][]Package{}
 	rendered := map[string][]choiceKey{}
 	for t, m := range s.Sel.Idx.Manifests {
@@ -376,6 +380,9 @@ func scanMac(s *State, inv inventory) macScan {
 	}
 	seen := map[Package]bool{}
 	for _, p := range inv.installed {
+		if t, ok := r.owner[p]; ok && !own[p] && !slices.Contains(r.installed[t], p) {
+			r.installed[t] = append(r.installed[t], p)
+		}
 		if _, ok := r.owner[p]; ok || own[p] || seen[p] {
 			continue
 		}

@@ -141,12 +141,12 @@ func (r *runner) inTree(p string) (string, bool) {
 }
 
 // Run runs the steps of a migration: the format steps from the format of
-// the values file + 1 to the newest, then, from the values in their newest
-// form, the steps of each selected tool in name order, each from its
-// recorded version + 1 to its version (D7, D16, D31, D44). A failure of a
-// step leaves the real files as they were (code 2). A step that exits 6
-// stops the run: the result holds its items and the changes of the steps
-// before it.
+// the values file + 1 (the format itself when it is above 1, D59) to the
+// newest, then, from the values in their newest form, the steps of each
+// selected tool in name order, each from its recorded version + 1 to its
+// version (D7, D16, D31, D44). A failure of a step leaves the real files as
+// they were (code 2). A step that exits 6 stops the run: the result holds
+// its items and the changes of the steps before it.
 func Run(o Options) (*Result, error) {
 	r, err := start(o)
 	if err != nil {
@@ -223,8 +223,18 @@ func (r *runner) migrate() (*Result, error) {
 	if format == 0 {
 		return res, nil
 	}
-	for n := format + 1; n <= newest; n++ {
+	// D59: a file at format N > 1 runs the step N again, then each step
+	// above it. A clean file finishes the step N unchanged (D54), and a file
+	// with leftovers of an older form gets them migrated.
+	first := format + 1
+	if format > 1 && format <= newest {
+		first = format
+	}
+	for n := first; n <= newest; n++ {
 		s, ok := steps[n]
+		if !ok && n == format {
+			continue // A clone with no step of the format of the file: nothing to run again.
+		}
 		if !ok {
 			return nil, fail.New(fail.Usage, "the clone has no format step %s/migrations/%d.py", r.o.Side, n)
 		}

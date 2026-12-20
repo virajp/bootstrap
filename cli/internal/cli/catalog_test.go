@@ -105,7 +105,7 @@ func describeRepo(t *testing.T) func(args ...string) (fail.Code, string, string)
 	}
 	writeFile(t, p, "ports = "+strings.ReplaceAll(catalogPorts, ",", ", ")+"\n"+string(b), 0o644)
 	root := filepath.Dir(filepath.Dir(dir))
-	writeFile(t, filepath.Join(dir, "repo.toml"), "format = 3\nrepo_name = \"x\"\ncore_branches = [ \"main\" ]\n\n"+
+	writeFile(t, filepath.Join(dir, "repo.toml"), "format = 4\nrepo_name = \"x\"\ncore_branches = [ \"main\" ]\n\n"+
 		"[members.web]\ntype = \"folder\"\nfolder = \"web\"\n\n[members.api]\ntype = \"sibling\"\nfolder = \"../api\"\nurl = \"u\"\n", 0o644)
 	writeFile(t, filepath.Join(root, "web", "f"), "", 0o644)
 	writeFile(t, filepath.Join(root, ".config", "mise", "tasks", "git", "merge", "main"), "#!/bin/bash\n", 0o755)

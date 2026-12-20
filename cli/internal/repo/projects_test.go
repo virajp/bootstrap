@@ -17,7 +17,7 @@ import (
 // TestCheckProjectFolders: a listed project whose folder is not there is a
 // finding with code 2 (D10).
 func TestCheckProjectFolders(t *testing.T) {
-	root := checkRepo(t, repoHead+"environments = [\"dev\"]\n[projects.web]\nfolder = \"web\"\n[projects.api]\nfolder = \"api\"\n", "format = 3\n")
+	root := checkRepo(t, repoHead+"environments = [\"dev\"]\n[projects.web]\nfolder = \"web\"\n[projects.api]\nfolder = \"api\"\n", "format = 4\n")
 	if err := os.MkdirAll(filepath.Join(root, "api"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +35,7 @@ func TestCheckProjectFolders(t *testing.T) {
 // TestCheckProjectNames: a projects list with a name that repo.toml does
 // not have stops the values stage with code 2 (D7).
 func TestCheckProjectNames(t *testing.T) {
-	checkRepo(t, repoHead+"environments = [\"dev\"]\n", "format = 3\n[tools.a]\nprojects = [\"web\"]\n")
+	checkRepo(t, repoHead+"environments = [\"dev\"]\n", "format = 4\n[tools.a]\nprojects = [\"web\"]\n")
 	stages, _, code, errText := runCheck(t)
 	st := stageOf(t, stages, "values")
 	if code != fail.Usage || st.Status != StageFail || !strings.Contains(errText, "names web, which is not a [projects.<name>] table of repo.toml") {
@@ -151,7 +151,7 @@ func TestProjectLinks(t *testing.T) {
 		"x/lang.txt":          "",
 		"old/y.txt":           "",
 	}, "[projects.web]\nfolder = \"web\"\n[projects.api]\nfolder = \"api\"\n[projects.old]\nfolder = \"old\"\n[projects.gone]\nfolder = \"gone\"\n[projects.top]\nfolder = \".\"\n",
-		"format = 3\n[tools.lang]\nprojects = [\"api\", \"old\", \"gone\"]\n[tools.lone]\n[tools.nd]\nprojects = [\"top\"]\n[tools.pm]\nprojects = [\"web\", \"top\"]\n[tools.pm2]\nprojects = [\"web\"]\n[tools.other]\nprojects = [\"web\"]\n[tools.ro]\nprojects = [\"web\"]\n")
+		"format = 4\n[tools.lang]\nprojects = [\"api\", \"old\", \"gone\"]\n[tools.lone]\n[tools.nd]\nprojects = [\"top\"]\n[tools.pm]\nprojects = [\"web\", \"top\"]\n[tools.pm2]\nprojects = [\"web\"]\n[tools.other]\nprojects = [\"web\"]\n[tools.ro]\nprojects = [\"web\"]\n")
 	if code := s.projectLinks(); code != fail.OK {
 		t.Fatalf("code %d, stderr %q", code, errs.String())
 	}
@@ -182,7 +182,7 @@ func TestProjectLinks(t *testing.T) {
 // TestProjectLinksRoot: the uncovered warning names the root as the root.
 func TestProjectLinksRoot(t *testing.T) {
 	s, errs := linksRepo(t, map[string][4]string{"lang": {"languages", "false", "lang.txt", ""}},
-		map[string]string{"lang.txt": "", "api/lang.txt": ""}, "[projects.api]\nfolder = \"api\"\n", "format = 3\n[tools.lang]\nprojects = [\"api\"]\n")
+		map[string]string{"lang.txt": "", "api/lang.txt": ""}, "[projects.api]\nfolder = \"api\"\n", "format = 4\n[tools.lang]\nprojects = [\"api\"]\n")
 	if code := s.projectLinks(); code != fail.OK {
 		t.Fatalf("code %d, stderr %q", code, errs.String())
 	}
@@ -195,7 +195,7 @@ func TestProjectLinksRoot(t *testing.T) {
 // contract is an error with code 2 (D4 5, D5 5).
 func TestProjectLinksRefused(t *testing.T) {
 	s, errs := linksRepo(t, map[string][4]string{"lang": {"languages", "false", `!{"result":"none","evidence":[],"projects":["api"]}`, ""}},
-		map[string]string{"api/lang.txt": ""}, "[projects.api]\nfolder = \"api\"\n", "format = 3\n[tools.lang]\nprojects = [\"api\"]\n")
+		map[string]string{"api/lang.txt": ""}, "[projects.api]\nfolder = \"api\"\n", "format = 4\n[tools.lang]\nprojects = [\"api\"]\n")
 	if code := s.projectLinks(); code != fail.Usage {
 		t.Errorf("code %d", code)
 	}
@@ -210,7 +210,7 @@ func TestProjectLinksReaderFails(t *testing.T) {
 	s, errs := linksRepo(t, map[string][4]string{
 		"pm": {"package-managers", "false", "pnpm-workspace.yaml", "echo 'pnpm-workspace.yaml cannot be read' >&2\nexit 2\n"},
 	}, map[string]string{"pnpm-workspace.yaml": "", "web/package.json": "{}"},
-		"[projects.web]\nfolder = \"web\"\n", "format = 3\n[tools.pm]\nprojects = [\"web\"]\n")
+		"[projects.web]\nfolder = \"web\"\n", "format = 4\n[tools.pm]\nprojects = [\"web\"]\n")
 	if code := s.projectLinks(); code != fail.Usage {
 		t.Errorf("code %d", code)
 	}

@@ -118,11 +118,11 @@ const repoValues = "environments = [ \"dev\" ]\n"
 // tools.toml.
 func repoFolder(t *testing.T, text string) string {
 	t.Helper()
-	repo := "format = 3\nrepo_name = \"r\"\ncore_branches = [ \"main\" ]\n"
+	repo := "format = 4\nrepo_name = \"r\"\ncore_branches = [ \"main\" ]\n"
 	if rest, ok := strings.CutPrefix(text, repoValues); ok {
 		repo, text = repo+repoValues, rest
 	}
-	return writeTree(t, tree{"repo.toml": repo, "tools.toml": "format = 3\n" + text})
+	return writeTree(t, tree{"repo.toml": repo, "tools.toml": "format = 4\n" + text})
 }
 
 // A small Mac clone.

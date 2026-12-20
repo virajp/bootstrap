@@ -19,7 +19,7 @@ import (
 )
 
 // Format is the value of the key format of each TOML file of the folder.
-const Format = 3
+const Format = 4
 
 // Type is the type of a value of a key.
 type Type string

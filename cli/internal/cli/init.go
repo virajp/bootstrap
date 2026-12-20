@@ -29,7 +29,20 @@ func (a *app) init(mac bool, o opts) fail.Code {
 	if code != fail.OK {
 		return code
 	}
-	code = a.finish(sd, o, core.List{Init: true, Backup: o.backup})
+	// mac migrate asks its consent before any step: its steps run in place
+	// (D27).
+	if mac && !o.dryRun && !o.yes && !a.interactive() {
+		msg, err := core.StepsPending(sd)
+		if err != nil {
+			return a.logErr(err)
+		}
+		if msg != "" || !core.Exists(sd.Values) {
+			a.fail("changes need --yes", "run the command in a terminal, or add --yes")
+			return fail.Usage
+		}
+	}
+	// The package scan of mac migrate (D27): a dry run runs none.
+	code = a.finish(sd, o, core.List{Init: true, Backup: o.backup, Scan: mac && !o.dryRun})
 	if mac && code == fail.OK && !o.dryRun {
 		a.infof("Next: run bootstrap mac sync")
 	}
@@ -124,6 +137,23 @@ func (a *app) finish(sd core.Side, o opts, l core.List) fail.Code {
 	if err != nil {
 		return a.logErr(err)
 	}
+	if p.Stopped() {
+		return a.stopped(sd, o, l, p, opt)
+	}
+	// The offers of the package scan of mac migrate, then the plan with
+	// their items (D27).
+	if p.Detection != nil {
+		items := a.scanItems(p.Detection, o)
+		l.Items, l.Scan = items, false
+		p, err = plan()
+		warn(p)
+		if err != nil {
+			return a.logErr(err)
+		}
+		if p.Stopped() {
+			return a.stopped(sd, o, l, p, opt)
+		}
+	}
 	// The clean-target rule. The migrate that the Mac sync starts edits only
 	// keys of macos.toml, as the sync does, so it does not examine that file.
 	var skip map[string]bool
@@ -205,20 +235,7 @@ func (a *app) finish(sd core.Side, o opts, l core.List) fail.Code {
 		a.nothingToChange()
 		return fail.OK
 	}
-	var entries []entry
-	if p.Before != nil {
-		entries = append(entries, entry{step: true, path: p.Before.Shown(), note: p.Before.Note})
-	}
-	for _, c := range p.Changes {
-		kind := report.Changed
-		switch {
-		case c.Remove, len(c.Drops) > 0:
-			kind = report.Removed
-		case !core.Exists(c.Path):
-			kind = report.New
-		}
-		entries = append(entries, entry{kind: kind, path: a.show(c.Path), note: c.Note})
-	}
+	entries := a.changeEntries(p)
 	for _, f := range p.Files {
 		entries = append(entries, entry{kind: f.Kind, path: a.show(f.Path)})
 	}
@@ -255,6 +272,102 @@ func (a *app) finish(sd core.Side, o opts, l core.List) fail.Code {
 	}
 	a.keptSeeds(p.Seeds)
 	return code
+}
+
+// changeEntries gives the lines of the change list of the writes of <p>
+// before the sync: the removal scripts, the script before the writes, and
+// each change.
+func (a *app) changeEntries(p *core.PlanResult) []entry {
+	var entries []entry
+	add := func(changes []core.Change) {
+		for _, c := range changes {
+			kind := report.Changed
+			switch {
+			case c.Remove:
+				kind = report.Removed
+			case !core.Exists(c.Path):
+				kind = report.New
+			}
+			entries = append(entries, entry{kind: kind, path: a.show(c.Path), note: c.Note})
+		}
+	}
+	add(p.Removal)
+	if p.Before != nil {
+		entries = append(entries, entry{step: true, path: p.Before.Shown(), note: p.Before.Note})
+	}
+	add(p.Changes)
+	return entries
+}
+
+// stopped ends a command whose plan a step stopped for a decision (D9): it
+// shows the changes of the steps before it; a dry run writes nothing, else
+// after the consent it writes them, with their records, and runs no sync.
+// Then it prints the prompt, and gives code 6.
+func (a *app) stopped(sd core.Side, o opts, l core.List, p *core.PlanResult, opt core.Options) fail.Code {
+	command, side, root := cmdName(sd.Mac, "migrate"), migrate.Repo, sd.Root
+	if sd.Mac {
+		side, root = migrate.Macos, sd.Home()
+	}
+	if !l.Init && len(l.Items) > 0 {
+		switch l.Items[0].Kind {
+		case core.RemoveTool:
+			command = cmdName(sd.Mac, "remove tool")
+		case core.Replace:
+			command = cmdName(sd.Mac, "replace tool")
+		}
+	}
+	entries := a.changeEntries(p)
+	if len(entries) > 0 {
+		a.printChanges(entries)
+	}
+	data := writeData{Plan: planDataOf(p), Outcomes: outcomesOf(nil)}
+	if !o.dryRun && len(entries) > 0 {
+		if code := a.stopDirty(core.DirtyTargets(p.Paths(), nil)); code != fail.OK {
+			return code
+		}
+		if done, code := a.consent(o.yes || o.auto, len(entries)); done {
+			return code
+		}
+		opt.Step = a.step
+		code, _, _, err := core.Apply(p, opt)
+		if err != nil {
+			a.logErr(err)
+			return code
+		}
+	}
+	return a.decision(sd.Clone, side, command, root, p.Items, data)
+}
+
+// scanItems gives the items of the package scan <d> of mac migrate (D27):
+// each offered tool that the user accepts (each one with --yes), and as own
+// [install] entries the installed entries of each declined tool and each
+// installed entry of no tool.
+func (a *app) scanItems(d *core.Detection, o opts) []core.Item {
+	for _, n := range d.Notes {
+		a.infof("%s", n)
+	}
+	var tools []string
+	var pkgs []core.Package
+	for _, t := range d.Offers {
+		if o.yes || !a.interactive() {
+			tools = append(tools, t)
+			continue
+		}
+		var keys []string
+		for _, p := range d.Installed[t] {
+			keys = append(keys, p.Key)
+		}
+		_, _ = fmt.Fprintf(a.stdout, "? %s is installed (%s): select it? [Y/n] ", t, strings.Join(keys, ", "))
+		line, _ := a.readLine()
+		switch strings.ToLower(strings.TrimSpace(line)) {
+		case "", "y", "yes":
+			tools = append(tools, t)
+		default:
+			pkgs = append(pkgs, d.Installed[t]...)
+		}
+	}
+	pkgs = append(pkgs, d.Unknown...)
+	return d.Items(tools, pkgs)
 }
 
 // skipText gives the line of a member of a pack that the command leaves out.

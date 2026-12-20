@@ -26,7 +26,8 @@ direct_commit = false
 add = [ "docs/prompts/" ]
 remove = [ "*.log" ]`
 
-const msgOldForm = ".config/bootstrap.toml is the old form of the values of the repository - run bootstrap migrate"
+// msgNoFormat is the D29 stop of an old values file with no key format.
+const msgNoFormat = ".config/bootstrap.toml has no key format: it is older than format 4 - run bootstrap migrate, then bootstrap sync"
 
 func fileHas(path, s string) bool { return rc.FileHas(path, s) }
 
@@ -90,8 +91,8 @@ func TestAdd(t *testing.T) {
 		c.CommitConsumer()
 		return c.Engine("add", "tool", "--yes", "go")
 	}, Message: "is not there - run bootstrap migrate first"})
-	rc.Run(t, rc.Spec{Name: "add on the old form: run bootstrap migrate", Code: 2, NoFormat: true, Values: oldValues,
-		Call: func(c *rc.Case) int { return c.Engine("add", "tool", "--yes", "go") }, Message: msgOldForm})
+	rc.Run(t, rc.Spec{Name: "add on the old form: the stop of a step that did not run", Code: 2, NoFormat: true, Values: oldValues,
+		Call: func(c *rc.Case) int { return c.Engine("add", "tool", "--yes", "go") }, Message: msgNoFormat})
 }
 
 func removeTool(tool string) func(c *rc.Case) int { return engineCall("remove", "tool", "--yes", tool) }
@@ -131,6 +132,25 @@ func TestRemove(t *testing.T) {
 	rc.Run(t, rc.Spec{Name: "remove: a member of the pack base that is not required", Values: devValues + "\n[tools.vscode]",
 		Call: removeTool("vscode"), Message: "Synced: ", Check: func(c *rc.Case) {
 			c.CheckThat("remove: the table of vscode is gone", notGrep(c.ToolsValues, "vscode"))
+		}})
+	// D17: the removal script of a tool runs before the sync of remove tool.
+	rc.Run(t, rc.Spec{Name: "remove: the removal script of the tool runs", Values: devValues + "\n[tools.go]",
+		Change: func(c *rc.Case) {
+			script := c.ClonePath("repo/tools/go/migrations/remove.py")
+			harness.WriteFile(c.T, script, strings.Join([]string{
+				"#!/usr/bin/env python3",
+				"import os, sys",
+				"sys.path.insert(0, os.path.join(os.environ['BOOTSTRAP_CLONE'], 'repo', 'migrations'))",
+				"import _migrate",
+				"_migrate.write_text('removed-go.txt', 'go was removed\\n')",
+				"_migrate.finish()",
+			}, "\n")+"\n")
+			if err := os.Chmod(script, 0o755); err != nil {
+				c.T.Fatal(err)
+			}
+		}, Call: removeTool("go"), Message: "Synced: ", Check: func(c *rc.Case) {
+			c.CheckThat("remove: the removal script wrote its file", fileHas(c.Path("removed-go.txt"), "go was removed"))
+			c.CheckThat("remove: the values file without go", notGrep(c.ToolsValues, "go]"))
 		}})
 	rc.Run(t, rc.Spec{Name: "remove: a tool that is not selected", Code: 2, Values: devValues, Call: removeTool("go"),
 		Message: "go is not selected"})

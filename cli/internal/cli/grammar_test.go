@@ -133,9 +133,9 @@ func detectRepo(t *testing.T) (string, string, func(args ...string) (fail.Code, 
 		writeFile(t, filepath.Join(clone, "repo", "tools", tool, "scripts", "detect"), "#!/bin/bash\necho '"+out+"'\n", 0o755)
 	}
 	dir := filepath.Join(root, ".config", "bootstrap")
-	writeFile(t, filepath.Join(dir, "repo.toml"), "format = 3\nrepo_name = \"x\"\ncore_branches = [ \"main\" ]\n", 0o644)
+	writeFile(t, filepath.Join(dir, "repo.toml"), "format = 4\nrepo_name = \"x\"\ncore_branches = [ \"main\" ]\n", 0o644)
 	values := filepath.Join(dir, "tools.toml")
-	const text = "format = 3\n\n[tools.a]\n"
+	const text = "format = 4\n\n[tools.a]\n"
 	writeFile(t, values, text, 0o644)
 	// The sync copies a clone with a commit, and writes only to a clean tree.
 	for _, dir := range []string{clone, root} {
@@ -260,7 +260,7 @@ func TestMacDetectAdd(t *testing.T) {
 	writeFile(t, filepath.Join(bin, "mise"), "#!/bin/sh\nif [ \"$1\" = ls ]; then echo '{\"loosetool\": []}'; exit 0; fi\n"+
 		"exec '"+mise+"' \"$@\"\n", 0o755)
 	values := filepath.Join(cfg, "macos.toml")
-	const text = "format = 2\n"
+	const text = "format = 3\n"
 	writeFile(t, values, text, 0o644)
 	for _, args := range [][]string{{"init", "-q"}, {"add", "-A"}, {"-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--no-gpg-sign", "-m", "c"}} {
 		if out, err := exec.Command("git", append([]string{"-C", cfg}, args...)...).CombinedOutput(); err != nil {

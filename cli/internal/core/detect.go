@@ -42,6 +42,10 @@ type Detection struct {
 	Found     map[string]Detected // The result of each tool of Tools.
 	Proposals []Proposal          // The tools that match and are not selected, in the order of Tools.
 	Offers    []string            // The offered tools of Proposals.
+	// Installed holds the installed entries of each Mac tool that are not
+	// own [install] entries of macos.toml: mac migrate writes them to the
+	// own [install] for a tool that the user declines (D27).
+	Installed map[string][]Package
 	// Unknown are the installed entries of no Mac tool and of no own
 	// [install] entry of macos.toml: each one is an offer for that table.
 	Unknown []Package
@@ -103,7 +107,7 @@ func DetectState(st *State) (*Detection, error) {
 		}
 		scan := scanMac(st, inv)
 		d.Tools, d.Found, d.Unknown, d.reporter = scan.tools, scan.found, scan.unknown, inv.reporter
-		d.Choices = scan.choice
+		d.Choices, d.Installed = scan.choice, scan.installed
 	} else {
 		if err := d.detectScripts(); err != nil || d.NoScripts {
 			return d, err

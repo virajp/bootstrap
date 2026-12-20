@@ -295,7 +295,8 @@ func TestOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"3", "alpha/2", "alpha/4", "beta/3", "zeta/2"}
+	// D59: a file at format 2 runs the step 2 again, then the step 3.
+	want := []string{"2", "3", "alpha/2", "alpha/4", "beta/3", "zeta/2"}
 	if got := f.ran(t); !reflect.DeepEqual(got, want) {
 		t.Errorf("ran %v, want %v", got, want)
 	}
@@ -320,7 +321,7 @@ func TestStopToolStep(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := f.ran(t); !reflect.DeepEqual(got, []string{"alpha/2", "alpha/3"}) {
+	if got := f.ran(t); !reflect.DeepEqual(got, []string{"2", "alpha/2", "alpha/3"}) { // D59: the step 2 again
 		t.Errorf("ran %v", got)
 	}
 	if want := map[string]int{"alpha": 2, "beta": 1}; !reflect.DeepEqual(res.Versions, want) {

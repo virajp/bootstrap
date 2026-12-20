@@ -442,7 +442,7 @@ func TestConfigSet(t *testing.T) {
 
 func TestConfigReleases(t *testing.T) {
 	// set keeps the higher level, unset clears it, and the first set creates
-	// releases.toml with format = 3.
+	// releases.toml with format = 4.
 	rc.Run(t, rc.Spec{Name: "config set releases.x PATCH, MINOR, PATCH keeps MINOR", Values: devValues,
 		Call: func(c *rc.Case) int {
 			return engineSeq(c, []string{"config", "set", "releases.api", "PATCH"}, []string{"config", "set", "releases.api", "MINOR"},
@@ -450,7 +450,7 @@ func TestConfigReleases(t *testing.T) {
 		}, Message: `{"key":"releases.api","value":"MINOR","source":"file"}`,
 		Check: func(c *rc.Case) {
 			f := filepath.Join(c.Values, "releases.toml")
-			c.CheckThat("releases: the file has format = 3", c.TomlQ(".format == 3", f))
+			c.CheckThat("releases: the file has format = 4", c.TomlQ(".format == 4", f))
 			c.CheckThat("releases: MINOR stays", c.TomlQ(`.api == "MINOR"`, f))
 			c.CheckThat("releases: the info line", c.LogHas("releases.api stays MINOR: it is higher than PATCH"))
 		}})
@@ -480,7 +480,7 @@ func TestConfigShow(t *testing.T) {
 	rc.Run(t, rc.Spec{Name: "config show repo --format json", Values: devValues, Call: configCmd("show repo --format json"),
 		Check: func(c *rc.Case) {
 			m, ok := logJSON(c)
-			c.CheckThat("config show repo --format json", ok && m["repo_name"] == "test" && m["format"] == float64(3))
+			c.CheckThat("config show repo --format json", ok && m["repo_name"] == "test" && m["format"] == float64(4))
 		}})
 	rc.Run(t, rc.Spec{Name: "config show tools --format toml", Values: devValues + "\n[tools.node]", Call: configCmd("show tools --format toml"),
 		Message: "[tools.node]"})

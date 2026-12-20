@@ -9,16 +9,16 @@ import (
 	"github.com/virajp/bootstrap/cli/internal/fail"
 )
 
-// versionTag starts the version row of a tool in the manifest of a side
+// VersionTag starts the version row of a tool in the manifest of a side
 // (repo-generated.tsv, macos-generated.tsv): "#version<TAB><tool><TAB><N>".
 // The manifest reader of an older engine skips a line that starts with "#",
 // so it ignores the row (D31).
-const versionTag = "#version"
+const VersionTag = "#version"
 
 // VersionRow gives the version row of the tool <tool> at <n>, with no line
 // break.
 func VersionRow(tool string, n int) string {
-	return versionTag + "\t" + tool + "\t" + strconv.Itoa(n)
+	return VersionTag + "\t" + tool + "\t" + strconv.Itoa(n)
 }
 
 // VersionRows gives the version rows of <versions>, sorted by tool.
@@ -39,7 +39,7 @@ func VersionRows(versions map[string]int) []string {
 // is not a version row.
 func ParseVersionRow(line string) (tool string, n int, ok bool) {
 	parts := strings.Split(line, "\t")
-	if len(parts) != 3 || parts[0] != versionTag || parts[1] == "" {
+	if len(parts) != 3 || parts[0] != VersionTag || parts[1] == "" {
 		return "", 0, false
 	}
 	n, err := strconv.Atoi(parts[2])
@@ -56,10 +56,15 @@ type Records struct {
 	Files    map[string]bool
 }
 
-// ReadRecords reads the manifest <path>. A missing file has no record. A
-// line that starts with versionTag and is not a version row is code 2.
+// ReadRecords reads the manifest <path>. A missing file has no record, and
+// neither has a manifest that is not a regular file (a link, a FIFO): it is
+// never read, and the sync refuses it. A line that starts with VersionTag
+// and is not a version row is code 2.
 func ReadRecords(path string) (Records, error) {
 	r := Records{Versions: map[string]int{}, Files: map[string]bool{}}
+	if fi, err := os.Lstat(path); os.IsNotExist(err) || err == nil && !fi.Mode().IsRegular() {
+		return r, nil
+	}
 	b, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
 		return r, nil
@@ -69,10 +74,10 @@ func ReadRecords(path string) (Records, error) {
 	}
 	for _, line := range strings.Split(string(b), "\n") {
 		switch {
-		case strings.HasPrefix(line, versionTag+"\t"):
+		case strings.HasPrefix(line, VersionTag+"\t"):
 			tool, n, ok := ParseVersionRow(line)
 			if !ok {
-				return r, fail.New(fail.Usage, "%s: %q is not a version row %s<TAB><tool><TAB><N>", path, line, versionTag)
+				return r, fail.New(fail.Usage, "%s: %q is not a version row %s<TAB><tool><TAB><N>", path, line, VersionTag)
 			}
 			r.Versions[tool] = n
 		case line == "" || strings.HasPrefix(line, "#"):

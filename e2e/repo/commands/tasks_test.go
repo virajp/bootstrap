@@ -481,7 +481,7 @@ url = "https://example.com/web"`
 	// The sync of a member writes [home] and bootstrap_commit, and keeps each
 	// other line of its repo.toml in the layout of dprint, so the commit of
 	// the sync passes the format hook.
-	dprintRepo := harness.Lines("# The values of api.", "", "format = 3", "",
+	dprintRepo := harness.Lines("# The values of api.", "", "format = 4", "",
 		"# The commit of the last sync.", `bootstrap_commit = ""`, `core_branches = [ "main" ]`, `environments = [ "dev" ]`,
 		`repo_name = "api"`, "", "[commits]", `scopes = [ "api" ]`)
 	withoutCommit := func(text string) string {
@@ -672,7 +672,7 @@ func TestGitTasksSynced(t *testing.T) {
 					"# The next sync writes it again, and each change in this file is lost.")
 				rows = append(rows, "git\t"+rel)
 			}
-			writeConsumer(c, ".config/bootstrap/repo-generated.tsv", rows...)
+			writeConsumer(c, ".config/bootstrap/repo-generated.tsv", c.Versioned(rows)...)
 		},
 		Check: func(c *rc.Case) {
 			manifest := harness.ReadFile(c.Path(".config/bootstrap/repo-generated.tsv"))
@@ -851,34 +851,35 @@ func TestWorktreeTasks(t *testing.T) {
 // setup:worktree stops check with code 2; init renames it to
 // git:worktree:setup.
 func TestWorktreeSetupRename(t *testing.T) {
+	// The values at format 3: the format step 4 renames the old command
+	// (M43), and the sync and check stop until migrate runs it (D29).
+	format3 := func(c *rc.Case) {
+		for _, f := range []string{c.RepoValues, c.ToolsValues} {
+			harness.WriteFile(c.T, f, strings.Replace(harness.ReadFile(f), "format = 4\n", "format = 3\n", 1))
+		}
+	}
 	wtOldCmd := func(c *rc.Case) {
+		format3(c)
 		writeConsumer(c, ".config/wt.toml", "[[pre-start]]", `setup = "mise run setup:worktree"`)
 	}
-	rc.Check(t, rc.Spec{Name: "--check, .config/wt.toml runs setup:worktree", Code: 2, Values: devValues, Change: wtOldCmd,
-		Message: ".config/wt.toml runs mise run setup:worktree, the old name of git:worktree:setup - run bootstrap migrate"})
-	rc.Run(t, rc.Spec{Name: "init renames setup:worktree in .config/wt.toml", Values: devValues, Change: wtOldCmd,
-		Call: initYes, Message: "rename setup:worktree",
+	rc.Check(t, rc.Spec{Name: "--check, values at format 3 with the old command in .config/wt.toml", Code: 2, Values: devValues, Change: wtOldCmd,
+		Message: "has format = 3, and this bootstrap needs format = 4 - run bootstrap migrate, then bootstrap sync"})
+	rc.Run(t, rc.Spec{Name: "migrate renames setup:worktree in .config/wt.toml", Values: devValues, Change: wtOldCmd,
+		Call: initYes, Message: "run repo/migrations/4.py",
 		Check: func(c *rc.Case) {
 			wt := harness.ReadFile(c.Path(".config/wt.toml"))
 			c.CheckThat("init: wt.toml runs git:worktree:setup", strings.Contains(wt, `setup = "mise run git:worktree:setup"`))
 			c.CheckThat("init: wt.toml has no setup:worktree", !strings.Contains(wt, "setup:worktree"))
+			c.CheckThat("init: repo.toml has format = 4", c.TomlQ(".format == 4", c.RepoValues))
 		}})
 	const memberOldCmd = devValues + `
 [members.web]
 folder = "projects/web"
 type = "folder"
 worktree_install = "mise run setup:worktree"`
-	memberFolder := func(c *rc.Case) { mkdir(c, c.Path("projects/web")) }
-	// The message shows the absolute path of repo.toml, so the case names its
-	// two ends.
-	rc.Check(t, rc.Spec{Name: "--check, a member's worktree_install runs setup:worktree", Code: 2, Values: memberOldCmd,
-		Change:  memberFolder,
-		Message: "/.config/bootstrap/repo.toml runs mise run setup:worktree, the old name of git:worktree:setup - run bootstrap migrate",
-		Check: func(c *rc.Case) {
-			c.CheckThat("check: the message names members.web.worktree_install", c.LogHas("members.web.worktree_install in "))
-		}})
-	rc.Run(t, rc.Spec{Name: "init renames setup:worktree in a member's worktree_install", Values: memberOldCmd,
-		Change: memberFolder, Call: initYes, Message: "rename setup:worktree",
+	memberFolder := func(c *rc.Case) { format3(c); mkdir(c, c.Path("projects/web")) }
+	rc.Run(t, rc.Spec{Name: "migrate renames setup:worktree in a member's worktree_install", Values: memberOldCmd,
+		Change: memberFolder, Call: initYes, Message: "run repo/migrations/4.py",
 		Check: func(c *rc.Case) {
 			repo := harness.ReadFile(c.RepoValues)
 			c.CheckThat("init: worktree_install runs git:worktree:setup",

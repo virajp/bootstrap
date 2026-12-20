@@ -8,7 +8,7 @@ import (
 // lines, comments and arrays with spaces.
 const member = `# The values of this repository.
 
-format = 3
+format = 4
 
 # The bootstrap commit of the last sync. The sync writes it.
 bootstrap_commit = "abc"
@@ -175,17 +175,17 @@ func TestDelete(t *testing.T) {
 }
 
 func TestEnsureTable(t *testing.T) {
-	tools := "format = 3\n\n[tools.go]\n\n[tools.mise]\nx = 1\n\n[overrides.tools.mise]\ny = 2\n"
+	tools := "format = 4\n\n[tools.go]\n\n[tools.mise]\nx = 1\n\n[overrides.tools.mise]\ny = 2\n"
 	cases := []struct {
 		name, src string
 		path      []string
 		out       string
 	}{
 		{"after the last tools table", tools, []string{"tools", "rust"},
-			"format = 3\n\n[tools.go]\n\n[tools.mise]\nx = 1\n\n[tools.rust]\n\n[overrides.tools.mise]\ny = 2\n"},
+			"format = 4\n\n[tools.go]\n\n[tools.mise]\nx = 1\n\n[tools.rust]\n\n[overrides.tools.mise]\ny = 2\n"},
 		{"a table that is there", tools, []string{"tools", "go"}, tools},
 		{"a table with only a sub-table is there", "[tools.go.env]\na = 1\n", []string{"tools", "go"}, "[tools.go.env]\na = 1\n"},
-		{"no tools table: at the end", "format = 3\n", []string{"tools", "go"}, "format = 3\n\n[tools.go]\n"},
+		{"no tools table: at the end", "format = 4\n", []string{"tools", "go"}, "format = 4\n\n[tools.go]\n"},
 		{"the last table of the file", "[tools.go]\n", []string{"tools", "rust"}, "[tools.go]\n\n[tools.rust]\n"},
 		{"a table of dotted keys is there", "tools.go.v = 1\n", []string{"tools", "go"}, "tools.go.v = 1\n"},
 		{"a table in an inline table, the comments stay", "# above\nh = { a = 1 } # beside\n", []string{"h", "s"},

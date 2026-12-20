@@ -12,7 +12,6 @@ import (
 	"github.com/virajp/bootstrap/cli/internal/core"
 	"github.com/virajp/bootstrap/cli/internal/fail"
 	"github.com/virajp/bootstrap/cli/internal/format"
-	"github.com/virajp/bootstrap/cli/internal/oldform"
 	"github.com/virajp/bootstrap/cli/internal/projects"
 	"github.com/virajp/bootstrap/cli/internal/repo"
 	"github.com/virajp/bootstrap/cli/internal/report"
@@ -847,7 +846,7 @@ func (a *app) writeValues(sd core.Side, k *valuesKey, idx *source.Index, next []
 	if err != nil {
 		return a.logErr(err)
 	}
-	if err := oldform.Apply([]oldform.Change{{Path: k.filePath(sd), Content: next}}); err != nil {
+	if _, err := core.WriteChanges([]core.Change{{Path: k.filePath(sd), Content: next}}); err != nil {
 		return a.logErr(err)
 	}
 	return fail.OK

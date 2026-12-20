@@ -17,7 +17,6 @@ excludes = [
   "repo/packs.toml",
   "macos/packs.toml",
   # The frozen copies of the packs files of the migration stay byte for byte.
-  "cli/internal/oldform/packs-v2/",
   "repo/migrations/packs-v2/",
   "macos/migrations/packs-v2/",
   # The fixtures of the migration scripts stay byte for byte.

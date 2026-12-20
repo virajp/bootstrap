@@ -56,7 +56,8 @@ func TestMain(m *testing.M) { harness.Main(m, setup, "macos", "repo") }
 func setup() error {
 	example = filepath.Join(harness.Root, "macos", "examples", "macos.toml")
 	tree = filepath.Join(harness.Tmp, "tree")
-	for _, d := range []string{"cli", "macos"} {
+	// repo/migrations holds the library of the Mac format steps.
+	for _, d := range []string{"cli", "macos", "repo/migrations"} {
 		if err := harness.CopyTree(filepath.Join(harness.Root, d), filepath.Join(tree, d)); err != nil {
 			return err
 		}
@@ -445,7 +446,7 @@ func testInit(t *testing.T) {
 		switch strings.TrimSuffix(l, "\n") {
 		case "[tools.mise]", "[tools.mise.defaults.features]":
 			l = strings.Replace(l, "[tools.mise", "[tools.macos-setup", 1)
-		case "format = 2":
+		case "format = 3":
 			continue
 		}
 		out = append(out, l)
@@ -469,8 +470,8 @@ func testInit(t *testing.T) {
 	c.check(misePart.MatchString(text) && !strings.Contains(text, "macos-setup]") &&
 		!strings.Contains(text, "macos-setup."),
 		"[tools.macos-setup] becomes [tools.mise]", "macos.toml still has the old form")
-	c.check(hasLine(text, "format = 2"),
-		"the migration writes format = 2", "macos.toml has no format = 2 after mac migrate")
+	c.check(hasLine(text, "format = 3"),
+		"the migration writes format = 3", "macos.toml has no format = 3 after mac migrate")
 	c.commitConfig()
 	c.runReal()
 	c.checkSyncExit()
