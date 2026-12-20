@@ -439,6 +439,41 @@ func caseMacRemove(c *mcase) {
 	c.check("the file of opt is gone", !exists(c.home+"/.config/opt/opt.txt"))
 }
 
+// caseMacMigrateToolStep: a sync finished, then the catalog gives a tool step
+// for opt. mac migrate runs the step, and the dry run of its plan reads the
+// planned manifest with the new version row, not the manifest of the cache,
+// so it does not stop on the step that it ran. Also with the package scan.
+func caseMacMigrateToolStep(c *mcase) {
+	c.useConfig("ok")
+	c.caseTree(scriptsTree)
+	c.runReal()
+	c.exit(0)
+	c.commitConfig()
+	c.check("the manifest has opt at version 1", hasLine(c.manifest, "#version\topt\t1"))
+	toml := filepath.Join(c.work, "tools/opt/tools.toml")
+	c.write(toml, "version = 2\n"+catT(toml))
+	step := filepath.Join(c.work, "tools/opt/migrations/2.py")
+	c.write(step, harness.Lines(
+		"#!/usr/bin/env python3",
+		"import os, sys",
+		"sys.path.insert(0, os.path.join(os.environ['BOOTSTRAP_CLONE'], 'repo', 'migrations'))",
+		"import _migrate",
+		"_migrate.finish()",
+	))
+	c.chmod(step, 0o755)
+	c.fakePackages(false)
+	c.mac("migrate", "--dry-run", "--no-bootstrap")
+	c.exit(0)
+	c.lacks("did not run")
+	c.mac("migrate", "--yes", "--no-bootstrap")
+	c.exit(0)
+	c.lacks("did not run")
+	c.check("the manifest has opt at version 2", hasLine(c.manifest, "#version\topt\t2"))
+	c.commitConfig()
+	c.runDry()
+	c.exit(0)
+}
+
 // caseMacRemoveKeep: a removal script that needs a decision stops mac
 // remove tool with code 6 and writes nothing (D73); the keep answer in
 // macos.toml, not committed, then lets it finish (D75).

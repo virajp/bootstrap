@@ -458,6 +458,9 @@ func Plan(sd Side, l List, o Options) (_ *PlanResult, planErr error) {
 	repo.Moving = p.moving()
 	repo.ValuesAs = sd.Values
 	repo.Unchecked = !sd.Mac && p.writesOutside()
+	if sd.Mac {
+		macos.PlannedManifest = p.plannedManifest(tmp)
+	}
 	args := SyncArgs(sd.Mac, true, o.NoBootstrap)
 	if p.FirstSetup {
 		args = append(args, macos.FirstSetupFlag)
@@ -471,6 +474,7 @@ func Plan(sd Side, l List, o Options) (_ *PlanResult, planErr error) {
 		_, _, pc = run(args, out, errw)
 	}
 	repo.Moving, repo.ValuesAs, repo.Unchecked = nil, "", false
+	macos.PlannedManifest = ""
 	if had {
 		_ = os.Setenv(envKey, old)
 	} else {
@@ -823,6 +827,25 @@ func (p *PlanResult) copyManifest(dir string) {
 	if b, err := os.ReadFile(from); err == nil {
 		_ = os.WriteFile(to, b, 0o644)
 	}
+}
+
+// plannedManifest writes the manifest of the Mac that the plan changes (the
+// version rows of its tool steps) into the temp folder <tmp>, and gives its
+// path for the dry run of the sync. With no change of the manifest it gives
+// "": the dry run reads the manifest of the cache.
+func (p *PlanResult) plannedManifest(tmp string) string {
+	from := manifestOf(p.Side)
+	for _, ch := range p.Changes {
+		if ch.Path != from || ch.Remove {
+			continue
+		}
+		to := tmp + "/" + filepath.Base(from)
+		if os.WriteFile(to, ch.Content, 0o644) != nil {
+			return ""
+		}
+		return to
+	}
+	return ""
 }
 
 // tmpState gives the state of the temporary values <tmpValues> of layout,

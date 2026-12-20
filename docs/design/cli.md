@@ -1730,6 +1730,10 @@ consented, in a round that exits 0. `migrate` writes them with the sync that
 follows; `mac migrate` writes them at its end. A round that stops with exit 6
 writes no row. Each sync keeps
 the version rows of the selected tools, and a removed tool loses its row.
+The dry run of the sync in a plan reads the planned manifest, with the new
+rows of the steps that the plan ran: on the repo side from the temp values
+folder, and on the Mac a temp copy in place of the manifest of the cache.
+Thus the dry run does not stop on a step that the plan ran.
 
 ### The protocol
 
