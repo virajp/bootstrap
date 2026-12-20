@@ -86,6 +86,11 @@ func (s *state) versionRows() []manifest.Row {
 	return manifest.VersionRows(migrate.Versions(s.idx, s.res.Tools))
 }
 
+// PlannedManifest is the manifest that the dry run of a plan reads in place
+// of the manifest of the cache: the manifest after the changes of the plan,
+// with the version rows of its tool steps. Empty for each other run.
+var PlannedManifest string
+
 // ManifestFile is the path of the manifest of the Mac: macos-generated.tsv
 // of the cache.
 func ManifestFile(getenv func(string) string) string {
@@ -309,6 +314,9 @@ func (s *state) run(args []string) fail.Code {
 	}
 	s.homeReal = real
 	manifestFile := ManifestFile(s.getenv)
+	if PlannedManifest != "" {
+		manifestFile = PlannedManifest
+	}
 	work, err := os.MkdirTemp(target.DryRunDir(s.getenv), "bootstrap-mac.")
 	if err != nil {
 		s.log("cannot create a temp folder")

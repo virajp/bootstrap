@@ -200,6 +200,7 @@ func TestMac(t *testing.T) {
 		{"selection: mac add", caseMacAdd},
 		{"selection: mac remove", caseMacRemove},
 		{"selection: mac remove, the decision loop of a removal script", caseMacRemoveKeep},
+		{"migrate: a tool step of the Mac, the dry run reads the planned manifest", caseMacMigrateToolStep},
 		{"selection: mac remove refuses a required tool, a needed tool and a tool that is not selected", caseMacRemoveRefused},
 		{"selection: mac replace refuses tools without the same parent", caseMacReplaceRefused},
 		{"selection: the old grammar without a kind word", caseMacOldGrammar},
