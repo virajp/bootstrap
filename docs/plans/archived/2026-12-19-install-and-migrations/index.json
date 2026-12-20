@@ -15,8 +15,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "RUNNING",
-    "detail": "RUNNING since 2026-12-19T15:42 in .worktrees/install-and-migrations"
+    "state": "COMPLETE",
+    "detail": "COMPLETE 2026-12-20 — 3a64d36..6b01ec7 (U1 629d1c3, U2 a5dc678, U3 738d387, U4 edaf308, U5 5209a72, U6 2e5d488, U7 f0ffc63, U8 7e3dbd9, U10 7325d31)"
   },
   "consent": {
     "merge": true,
