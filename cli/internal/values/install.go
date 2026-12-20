@@ -42,11 +42,55 @@ type installItem struct {
 	props               *source.Obj
 }
 
+// envSet is the environments of an install entry (D68): every env when all
+// is true, else the envs of the list.
+type envSet struct {
+	all  bool
+	envs map[string]bool
+}
+
+// entryEnvs gives the environments of an entry: the one env of an
+// [install_env.<env>] entry; for an [install] entry, the names of its envs
+// list (an empty list names no env), else every env.
+func entryEnvs(it installItem) envSet {
+	if it.env != "" {
+		return envSet{envs: map[string]bool{it.env: true}}
+	}
+	l, has := it.props.Get(source.EnvsKey).([]any)
+	if !has {
+		return envSet{all: true}
+	}
+	set := envSet{envs: map[string]bool{}}
+	for _, e := range l {
+		if name, ok := e.(string); ok {
+			set.envs[name] = true
+		}
+	}
+	return set
+}
+
+// overlaps tells if the two sets have an env in common.
+func (a envSet) overlaps(b envSet) bool {
+	if a.all {
+		return b.all || len(b.envs) > 0
+	}
+	if b.all {
+		return len(a.envs) > 0
+	}
+	for e := range a.envs {
+		if b.envs[e] {
+			return true
+		}
+	}
+	return false
+}
+
 // Install gives the .install of a render, and an error (code 2) for each
 // problem: a key, a via or a value that cannot render, a via that no
 // selected tool declares, two selected tools with one key and one via
 // (D33), and on the repo side an own entry with the key and the via of an
-// entry of a selected tool (D45). On the Mac side an own entry wins over the
+// entry of a selected tool in either scope whose environments overlap its
+// own (D45, D67, D68). On the Mac side an own entry wins over the
 // entry of a tool with the same key and via (D4, D47).
 func Install(in InstallInput) (map[string]any, error) {
 	getenv := in.Getenv
@@ -128,6 +172,15 @@ func Install(in InstallInput) (map[string]any, error) {
 	}
 	var items []installItem
 	owner := map[string]string{}
+	// shipped maps the key and the via of each entry of a selected tool to
+	// the scopes that ship it, across [install] and [install_env.<env>]
+	// (D67): the env ("" for [install]), the tool and the environments of
+	// the entry (D68), in the order found.
+	type scope struct {
+		env, tool string
+		envs      envSet
+	}
+	shipped := map[string][]scope{}
 	tools := sortedUnique(in.Tools)
 	for _, tool := range tools {
 		m := in.Index.Manifests[tool]
@@ -148,6 +201,8 @@ func Install(in InstallInput) (map[string]any, error) {
 				continue
 			}
 			owner[id] = tool
+			kv := it.key + "\x00" + it.via
+			shipped[kv] = append(shipped[kv], scope{it.env, tool, entryEnvs(it)})
 			if !declared(it.via) {
 				bad("%s%s has via = %s, but no selected tool declares [installers.%s] - select the tool that declares it", at, entryName(it.env, it.key), source.JSON(it.via), it.via)
 				continue
@@ -210,14 +265,47 @@ func Install(in InstallInput) (map[string]any, error) {
 			continue
 		}
 		id := source.InstallID(it.env, it.key, it.via)
-		tool, shipped := owner[id]
+		if side == source.Repo {
+			// D45, D67, D68: an own repo entry with the key and the via of
+			// an entry of a selected tool, in either scope, stops when the
+			// environments of the two entries overlap. The same scope wins,
+			// else [install], else the first env.
+			mine := entryEnvs(it)
+			var scopes []scope
+			for _, sc := range shipped[it.key+"\x00"+it.via] {
+				if mine.overlaps(sc.envs) {
+					scopes = append(scopes, sc)
+				}
+			}
+			if len(scopes) > 0 {
+				pick := scopes[0]
+				for _, sc := range scopes {
+					if sc.env == it.env {
+						pick = sc
+						break
+					}
+					if sc.env == "" && pick.env != "" {
+						pick = sc
+					}
+				}
+				fix := fmt.Sprintf("[overrides.install.%s]", source.JSON(it.key))
+				if pick.env != "" {
+					fix = fmt.Sprintf("[overrides.install_env.%s.%s]", pick.env, source.JSON(it.key))
+				}
+				where := ""
+				if pick.env != it.env {
+					where = " in " + entryName(pick.env, it.key)
+				}
+				bad("%s%s: the selected tool %s/%s ships it%s - use %s", ownAt, entryName(it.env, it.key), shown, pick.tool, where, fix)
+				continue
+			}
+		}
+		_, shipped := owner[id]
 		switch {
 		case shipped && side == source.Repo:
-			fix := fmt.Sprintf("[overrides.install.%s]", source.JSON(it.key))
-			if it.env != "" {
-				fix = fmt.Sprintf("[overrides.install_env.%s.%s]", it.env, source.JSON(it.key))
-			}
-			bad("%s%s: the selected tool %s/%s ships it - use %s", ownAt, entryName(it.env, it.key), shown, tool, fix)
+			// D68: an [install] entry of a tool and an own [install] entry
+			// with disjoint envs both install, each in its envs; .install
+			// keeps the entry of the tool.
 			continue
 		case shipped:
 			for i := range items {

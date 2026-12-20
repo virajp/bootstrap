@@ -76,6 +76,94 @@ func TestInstallRepoOwnShipped(t *testing.T) {
 	}
 }
 
+// TestInstallRepoOwnAcrossScopes: key and via identify an entry across
+// [install] and [install_env.<env>] (D67): an own entry in one scope with the
+// key and the via of a tool entry in the other scope stops with code 2 and
+// names the override of the tool entry, when the environments of the two
+// entries overlap (D68); a disjoint own entry and another key do not stop.
+func TestInstallRepoOwnAcrossScopes(t *testing.T) {
+	idx := installClone(t, source.Repo, map[string]string{
+		"a": "[install.fd]\nvia = \"mise\"\nversion = \"1\"\n",
+		"b": "[install_env.dev.rg]\nvia = \"mise\"\nversion = \"1\"\n",
+	})
+	cases := []struct {
+		name string
+		vals map[string]any
+		want string
+	}{
+		{
+			"own env vs tool install",
+			map[string]any{"install_env": map[string]any{"dev": map[string]any{"fd": map[string]any{"via": "mise", "version": "2"}}}},
+			`2 tools.toml: [install_env.dev."fd"]: the selected tool repo/tools/a ships it in [install."fd"] - use [overrides.install."fd"]`,
+		},
+		{
+			"own install vs tool env",
+			map[string]any{"install": map[string]any{"rg": map[string]any{"via": "mise", "version": "2"}}},
+			`2 tools.toml: [install."rg"]: the selected tool repo/tools/b ships it in [install_env.dev."rg"] - use [overrides.install_env.dev."rg"]`,
+		},
+		{
+			"own install of every env vs tool env",
+			map[string]any{"install": map[string]any{"rg": map[string]any{"via": "mise", "envs": []any{"dev", "ci"}}}},
+			`2 tools.toml: [install."rg"]: the selected tool repo/tools/b ships it in [install_env.dev."rg"] - use [overrides.install_env.dev."rg"]`,
+		},
+	}
+	for _, c := range cases {
+		_, err := Install(InstallInput{Index: idx, Tools: []string{"a", "b"}, Values: obj(c.vals), ShownValues: "tools.toml"})
+		if got := installMsgs(err); len(got) != 1 || got[0] != c.want {
+			t.Errorf("%s: messages %q, want %q", c.name, got, c.want)
+		}
+	}
+	// D68: an own entry whose environments do not overlap the environments
+	// of the tool entry does not stop, and it stays.
+	disjoint := []struct {
+		name string
+		vals map[string]any
+		in   bool // the own entry is in .install
+	}{
+		{"own env of another env", map[string]any{"install_env": map[string]any{"ci": map[string]any{"rg": map[string]any{"via": "mise"}}}}, false},
+		{"own install with envs of another env", map[string]any{"install": map[string]any{"rg": map[string]any{"via": "mise", "envs": []any{"ci"}}}}, true},
+		{"own install with no env", map[string]any{"install": map[string]any{"rg": map[string]any{"via": "mise", "envs": []any{}}}}, true},
+	}
+	for _, c := range disjoint {
+		got, err := Install(InstallInput{Index: idx, Tools: []string{"a", "b"}, Values: obj(c.vals), ShownValues: "tools.toml"})
+		if err != nil {
+			t.Errorf("%s: %q", c.name, installMsgs(err))
+			continue
+		}
+		if s := fmt.Sprint(got); strings.Contains(s, "rg:") != c.in {
+			t.Errorf("%s: install %s, rg in it: %v", c.name, s, c.in)
+		}
+	}
+	// A tool [install] entry with envs: an own entry of another env stays,
+	// and .install keeps the entry of the tool; an own entry of one of its
+	// envs stops.
+	narrow := installClone(t, source.Repo, map[string]string{
+		"c": "[install.jq]\nvia = \"mise\"\nversion = \"1\"\nenvs = [\"dev\"]\n",
+	})
+	vals := obj(map[string]any{"install": map[string]any{"jq": map[string]any{"via": "mise", "version": "2", "envs": []any{"ci"}}}})
+	if got, err := Install(InstallInput{Index: narrow, Tools: []string{"c"}, Values: vals, ShownValues: "tools.toml"}); err != nil {
+		t.Errorf("tool envs, own of another env: %q", installMsgs(err))
+	} else if s := fmt.Sprint(got); !strings.Contains(s, "version:1") {
+		t.Errorf("tool envs, own of another env: install %s", s)
+	}
+	vals = obj(map[string]any{"install_env": map[string]any{"dev": map[string]any{"jq": map[string]any{"via": "mise"}}}})
+	_, err := Install(InstallInput{Index: narrow, Tools: []string{"c"}, Values: vals, ShownValues: "tools.toml"})
+	want := `2 tools.toml: [install_env.dev."jq"]: the selected tool repo/tools/c ships it in [install."jq"] - use [overrides.install."jq"]`
+	if got := installMsgs(err); len(got) != 1 || got[0] != want {
+		t.Errorf("tool envs, own of its env: messages %q, want %q", got, want)
+	}
+	// Another key does not stop. On the repo side each via is "mise" (a repo
+	// tool and an own entry install only through it), so the same key with
+	// another via cannot occur here.
+	vals = obj(map[string]any{"install_env": map[string]any{"dev": map[string]any{"bat": map[string]any{"via": "mise", "version": "2"}}}})
+	got, err := Install(InstallInput{Index: idx, Tools: []string{"a", "b"}, Values: vals, ShownValues: "tools.toml"})
+	if err != nil {
+		t.Errorf("another key: %q", installMsgs(err))
+	} else if s := fmt.Sprint(got); !strings.Contains(s, "fd:") {
+		t.Errorf("another key: install %s", s)
+	}
+}
+
 // TestInstallVias: an entry with a via that no selected tool declares, and an
 // own Mac entry of such a via, stop with code 2.
 func TestInstallVias(t *testing.T) {
