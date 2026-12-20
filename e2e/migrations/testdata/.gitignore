@@ -1,0 +1,4 @@
+# The fixtures hold folders that the .gitignore of the root ignores, for
+# example the build/ folder of a case and the .cache/ folder of a home.
+!build/
+!.cache/
