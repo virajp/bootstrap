@@ -1229,6 +1229,40 @@
         "U6",
         "U10"
       ]
+    },
+    {
+      "id": "D73",
+      "decision": "Q23 (keep K3 F5): a migrate round that exits 6 writes the changes of the steps before the stop and leaves them uncommitted, so the next migrate --yes refuses them on the clean-target rule.",
+      "ruling": "A round that stops with exit 6 writes nothing: the steps run in the scratch copy, and the stop discards it. The AI writes the keep answers (D69 exempts them) and runs migrate again; only the round that exits 0 writes. U8 changes migrate; the docs and the e2e cases follow.",
+      "rejected": "Record migrate own output by hash and skip the clean rule for it; or the prompt tells the AI to commit after each round",
+      "units": [
+        "U8",
+        "U10"
+      ]
+    },
+    {
+      "id": "D74",
+      "decision": "Q24 (keep K3): the K3 copies are untrusted by mise paranoid, and auto mode blocked mise trust of them.",
+      "ruling": "K3 sets MISE_TRUSTED_CONFIG_PATHS to the scratch copy folder in the env of its commands only. Nothing is written to the mise trust store, and no real path is trusted.",
+      "rejected": "The user runs K3 by hand",
+      "units": []
+    },
+    {
+      "id": "D75",
+      "decision": "Q25: must the D69 keep-only exemption also cover remove tool and replace tool, which stop with exit 6 when a removal script needs a decision?",
+      "ruling": "Yes. remove tool and replace tool use the same keep-only exemption as migrate, so the exit-6 loop of a removal script works without a commit. U8 changes init.go with a test; the docs say so.",
+      "rejected": "Migrate only; the AI commits the keep answer before it runs remove again",
+      "units": [
+        "U8",
+        "U10"
+      ]
+    },
+    {
+      "id": "D76",
+      "decision": "Must the clean-target rule become a warning across the engine?",
+      "ruling": "No. Keep the stop: it counts only the target files of a run, and git is the only undo of an uncommitted edit that a run overwrites. D69, D73 and D75 remove the stops that the engine itself caused.",
+      "rejected": "A warning in place of the stop; an --allow-dirty flag (no case needs it now)",
+      "units": []
     }
   ],
   "stages": {
