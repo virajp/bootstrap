@@ -839,44 +839,71 @@ func TestMacRestoreSwap(t *testing.T) {
 	}
 }
 
-// TestMacSignal: a SIGINT during the in-place run stops the step, and each
-// saved path goes back.
+// TestMacSignal: a SIGINT, SIGTERM or SIGHUP during the in-place run stops
+// the step, and each saved path goes back. A step that ignores the signal is
+// killed after stopGrace, or at once on a second signal.
 func TestMacSignal(t *testing.T) {
-	f := newMac(t, false, map[string]string{
-		"macos/migrations/2.py": macStep("2", `echo two > .zshrc; rm -r .config/app; touch "$CACHE/started"; exec sleep 30`),
-	})
-	f.o.Environ = append(f.o.Environ, "CACHE="+f.cache)
-	before := hashTree(t, f.root)
-	done := make(chan error, 1)
-	go func() {
-		_, err := Run(f.o)
-		done <- err
-	}()
-	for i := 0; ; i++ {
-		if _, err := os.Stat(filepath.Join(f.cache, "started")); err == nil {
-			break
-		}
-		if i == 1000 {
-			t.Fatal("the step did not start")
-		}
-		time.Sleep(10 * time.Millisecond)
+	const ignore = `trap '' INT TERM HUP; `
+	cases := []struct {
+		name  string
+		trap  string
+		sig   syscall.Signal
+		twice bool
+		grace time.Duration
+	}{
+		{"interrupt", "", syscall.SIGINT, false, stopGrace},
+		{"hangup", "", syscall.SIGHUP, false, stopGrace},
+		{"ignored then killed after the grace", ignore, syscall.SIGTERM, false, 200 * time.Millisecond},
+		{"ignored then killed on a second signal", ignore, syscall.SIGINT, true, time.Minute},
 	}
-	if err := syscall.Kill(os.Getpid(), syscall.SIGINT); err != nil {
-		t.Fatal(err)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			old := stopGrace
+			stopGrace = c.grace
+			t.Cleanup(func() { stopGrace = old })
+			f := newMac(t, false, map[string]string{
+				"macos/migrations/2.py": macStep("2", c.trap+`echo two > .zshrc; rm -r .config/app; touch "$CACHE/started"; exec sleep 30`),
+			})
+			f.o.Environ = append(f.o.Environ, "CACHE="+f.cache)
+			before := hashTree(t, f.root)
+			done := make(chan error, 1)
+			go func() {
+				_, err := Run(f.o)
+				done <- err
+			}()
+			for i := 0; ; i++ {
+				if _, err := os.Stat(filepath.Join(f.cache, "started")); err == nil {
+					break
+				}
+				if i == 1000 {
+					t.Fatal("the step did not start")
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
+			if err := syscall.Kill(os.Getpid(), c.sig); err != nil {
+				t.Fatal(err)
+			}
+			if c.twice {
+				time.Sleep(200 * time.Millisecond)
+				if err := syscall.Kill(os.Getpid(), c.sig); err != nil {
+					t.Fatal(err)
+				}
+			}
+			select {
+			case err := <-done:
+				if want := "the run stopped on the signal " + c.sig.String(); err == nil || !strings.Contains(err.Error(), want) {
+					t.Errorf("error %v, want %q", err, want)
+				}
+			case <-time.After(20 * time.Second):
+				t.Fatal("the run did not stop on the signal")
+			}
+			if after := hashTree(t, f.root); !reflect.DeepEqual(before, after) {
+				t.Errorf("HOME is not back:\nbefore %v\nafter  %v", before, after)
+			}
+			if err := os.Remove(filepath.Join(f.cache, "started")); err != nil {
+				t.Fatal(err)
+			}
+			emptyCache(t, f.cache)
+		})
 	}
-	select {
-	case err := <-done:
-		if err == nil || !strings.Contains(err.Error(), "the run stopped on the signal interrupt") {
-			t.Errorf("error %v, want the stop on the signal", err)
-		}
-	case <-time.After(20 * time.Second):
-		t.Fatal("the run did not stop on the signal")
-	}
-	if after := hashTree(t, f.root); !reflect.DeepEqual(before, after) {
-		t.Errorf("HOME is not back:\nbefore %v\nafter  %v", before, after)
-	}
-	if err := os.Remove(filepath.Join(f.cache, "started")); err != nil {
-		t.Fatal(err)
-	}
-	emptyCache(t, f.cache)
 }

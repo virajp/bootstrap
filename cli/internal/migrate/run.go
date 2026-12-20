@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/virajp/bootstrap/cli/internal/fail"
 )
@@ -90,8 +91,8 @@ type runner struct {
 	gitDir   string // Repo side: the real git folder.
 	copied   map[string]bool
 	sv       *saver // Mac side.
-	// sig gets SIGINT and SIGTERM during the in-place run of the Mac side,
-	// so the put back still runs; got is the first signal.
+	// sig gets SIGINT, SIGTERM and SIGHUP during the in-place run of the
+	// Mac side, so the put back still runs; got is the first signal.
 	sig   chan os.Signal
 	got   os.Signal
 	paths map[string]bool
@@ -118,7 +119,7 @@ func start(o Options) (*runner, error) {
 		r.cwd, r.values, r.manifest = o.Root, o.Values, o.Manifest
 		r.sv = &saver{dir: filepath.Join(tmp, "save")}
 		r.sig = make(chan os.Signal, 1)
-		signal.Notify(r.sig, os.Interrupt, syscall.SIGTERM)
+		signal.Notify(r.sig, stopSignals()...)
 		if err := r.sv.add(o.Values, true); err != nil {
 			signal.Stop(r.sig)
 			_ = os.RemoveAll(tmp)
@@ -224,6 +225,21 @@ func (r *runner) end(res *Result, err error) (*Result, error) {
 	res.side, res.tmp, res.sv = Macos, r.tmp, r.sv
 	return res, nil
 }
+
+// stopSignals gives the signals that stop the in-place run: SIGINT, SIGTERM
+// and SIGHUP, but not SIGHUP when it is ignored (nohup), because Notify
+// would undo that.
+func stopSignals() []os.Signal {
+	sigs := []os.Signal{os.Interrupt, syscall.SIGTERM}
+	if !signal.Ignored(syscall.SIGHUP) {
+		sigs = append(sigs, syscall.SIGHUP)
+	}
+	return sigs
+}
+
+// stopGrace is the time a step has to end after the run sends it the
+// signal; then the run kills it.
+var stopGrace = 5 * time.Second
 
 // interrupted gives the error of a signal that came during the run, or nil.
 func (r *runner) interrupted() error {
@@ -609,8 +625,9 @@ func (r *runner) exec(s Step, selection string) ([]Item, error) {
 	return nil, errors.Join(errs...)
 }
 
-// wait runs <cmd>. On the Mac side, a SIGINT or SIGTERM during the run goes
-// on to the step, and the run then stops, so the put back runs.
+// wait runs <cmd>. On the Mac side, a stop signal during the run goes on to
+// the step, and the run then stops, so the put back runs. A step that has not
+// ended after stopGrace, or after a second signal, is killed.
 func (r *runner) wait(cmd *exec.Cmd) error {
 	if r.sig == nil {
 		return cmd.Run()
@@ -618,6 +635,7 @@ func (r *runner) wait(cmd *exec.Cmd) error {
 	if err := r.interrupted(); err != nil {
 		return err
 	}
+	cmd.WaitDelay = stopGrace
 	if err := cmd.Start(); err != nil {
 		return err
 	}
@@ -628,8 +646,17 @@ func (r *runner) wait(cmd *exec.Cmd) error {
 		return err
 	case r.got = <-r.sig:
 		_ = cmd.Process.Signal(r.got)
-		return <-done
 	}
+	timer := time.NewTimer(stopGrace)
+	defer timer.Stop()
+	select {
+	case err := <-done:
+		return err
+	case <-timer.C:
+	case <-r.sig:
+	}
+	_ = cmd.Process.Kill()
+	return <-done
 }
 
 // parseItem reads one item line: a JSON object with the strings id, file
