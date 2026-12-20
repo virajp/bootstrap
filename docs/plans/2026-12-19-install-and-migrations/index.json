@@ -168,7 +168,7 @@
       "status": "green",
       "started": "2026-12-19T10:58:09.415Z",
       "ended": "2026-12-19T11:49:47.504Z",
-      "commit": "9f531d0",
+      "commit": "738d387",
       "rounds": 2
     },
     {
@@ -330,7 +330,7 @@
       "status": "green",
       "started": "2026-12-19T19:16:07.411Z",
       "ended": "2026-12-20T06:02:35.029Z",
-      "commit": "7b7b3a7",
+      "commit": "fd58b3e",
       "rounds": 4
     },
     {
@@ -392,7 +392,7 @@
       "status": "green",
       "started": "2026-12-20T07:23:01.842Z",
       "ended": "2026-12-20T08:34:33.789Z",
-      "commit": "",
+      "commit": "4972044",
       "rounds": 3
     },
     {
@@ -447,9 +447,9 @@
     },
     {
       "id": "W6",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-20T07:23:01.000Z",
-      "ended": ""
+      "ended": "2026-12-20T10:59:39.000Z"
     },
     {
       "id": "W7",
