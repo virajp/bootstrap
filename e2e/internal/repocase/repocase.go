@@ -398,9 +398,10 @@ func (c *Case) Format3() {
 
 // WriteValues writes the values folder <dir> of a case. The common keys
 // (format, repo_name, repo_url, and core_branches when <body> has none) and
-// the top-level keys and tables of <body> go to repo.toml; the [tools.*] and
-// [overrides.*] tables, and a top-level tools or overrides key, go to
-// tools.toml, after its format. A line inside a multi-line string stays with
+// the top-level keys and tables of <body> go to repo.toml; the [tools.*],
+// [install.*], [install_env.*] and [overrides.*] tables, and a top-level
+// tools, install, install_env or overrides key, go to tools.toml, after its
+// format. A line inside a multi-line string stays with
 // its key.
 func WriteValues(t testing.TB, dir, body string) {
 	t.Helper()
@@ -418,7 +419,7 @@ func WriteValues(t testing.TB, dir, body string) {
 	tools.WriteString("format = 4\n")
 	out, ml := &repo, false
 	for _, l := range strings.Split(body, "\n") {
-		if !ml && out == &repo && isKey(l, "tools", "overrides") {
+		if !ml && out == &repo && isKey(l, "tools", "install", "install_env", "overrides") {
 			tools.WriteString(l + "\n")
 			continue
 		}
@@ -462,9 +463,9 @@ func isTableHeader(l string) bool {
 	return ch == '_' || ch == '"' || (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z')
 }
 
-// isToolsTable: /^\[(tools|overrides)([].]|$)/.
+// isToolsTable: /^\[(tools|install|install_env|overrides)([].]|$)/.
 func isToolsTable(l string) bool {
-	for _, n := range []string{"[tools", "[overrides"} {
+	for _, n := range []string{"[tools", "[install_env", "[install", "[overrides"} {
 		if rest, ok := strings.CutPrefix(l, n); ok {
 			return rest == "" || rest[0] == ']' || rest[0] == '.'
 		}

@@ -562,8 +562,33 @@ func (r *runner) env(selection string) []string {
 	}
 	if r.o.Side == Repo {
 		out = append(out, "GIT_DIR="+r.gitDir, "GIT_WORK_TREE="+r.cwd)
+		out = trustTree(out, r.cwd)
 	}
 	return out
+}
+
+// trustVar is the mise setting of the paths that mise trusts by path, also
+// in paranoid mode.
+const trustVar = "MISE_TRUSTED_CONFIG_PATHS"
+
+// trustTree adds the scratch tree <tree> to the trusted paths of mise in
+// <env>, after the paths that <env> already trusts: the tree is a copy of the
+// repository that the engine made, and the exec prefix runs mise in it. The
+// global trust does not change, and no other path is trusted.
+func trustTree(env []string, tree string) []string {
+	var paths []string
+	out := env[:0:0]
+	for _, kv := range env {
+		if old, ok := strings.CutPrefix(kv, trustVar+"="); ok {
+			if old != "" {
+				paths = append(paths, old)
+			}
+			continue
+		}
+		out = append(out, kv)
+	}
+	paths = append(paths, tree)
+	return append(out, trustVar+"="+strings.Join(paths, string(filepath.ListSeparator)))
 }
 
 // exec runs the script of <s> through its shebang, after the exec prefix,

@@ -156,9 +156,13 @@ func (a *app) finish(sd core.Side, o opts, l core.List) fail.Code {
 	}
 	// The clean-target rule. The migrate that the Mac sync starts edits only
 	// keys of macos.toml, as the sync does, so it does not examine that file.
+	// migrate also skips a values file whose one change that is not
+	// committed is in [migrations] keep: it takes the answer (D69).
 	var skip map[string]bool
 	if o.auto && sd.Mac {
 		skip = core.ValuesSkip(sd.Values)
+	} else if l.Init {
+		skip = keepSkip(sd)
 	}
 	dirty := func(p *core.PlanResult, more ...string) []string {
 		return core.DirtyTargets(append(p.Paths(), more...), skip)
@@ -322,7 +326,11 @@ func (a *app) stopped(sd core.Side, o opts, l core.List, p *core.PlanResult, opt
 	}
 	data := writeData{Plan: planDataOf(p), Outcomes: outcomesOf(nil)}
 	if !o.dryRun && len(entries) > 0 {
-		if code := a.stopDirty(core.DirtyTargets(p.Paths(), nil)); code != fail.OK {
+		var skip map[string]bool
+		if l.Init {
+			skip = keepSkip(sd)
+		}
+		if code := a.stopDirty(core.DirtyTargets(p.Paths(), skip)); code != fail.OK {
 			return code
 		}
 		if done, code := a.consent(o.yes || o.auto, len(entries)); done {
@@ -336,6 +344,16 @@ func (a *app) stopped(sd core.Side, o opts, l core.List, p *core.PlanResult, opt
 		}
 	}
 	return a.decision(sd.Clone, side, command, root, p.Items, data)
+}
+
+// keepSkip gives the values file of <sd> with [migrations] keep (repo.toml,
+// or macos.toml on the Mac) when its one change that is not committed is in
+// that list (D69).
+func keepSkip(sd core.Side) map[string]bool {
+	if sd.Mac {
+		return core.KeepOnlySkip(sd.Values)
+	}
+	return core.KeepOnlySkip(values.RepoFile(sd.Values))
 }
 
 // scanItems gives the items of the package scan <d> of mac migrate (D27):

@@ -14,6 +14,12 @@ import (
 // run then does not stop on such a file at the place of a folder.
 var Moving map[string]bool
 
+// ValuesAs is the real values folder while `bootstrap migrate` (and each
+// command that plans the sync before it writes the values) plans the sync
+// with a temporary copy of the values: a message and a written file name
+// the real folder, not the copy, so the plan has the bytes of the sync.
+var ValuesAs string
+
 // UnnamedWarning gives the warning of the file <shown> of a group folder
 // whose name does not match the part rule of the catalog <idx> (D15).
 func UnnamedWarning(idx *source.Index, shown string) string {

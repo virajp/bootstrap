@@ -798,3 +798,42 @@ func TestAddFail(t *testing.T) {
 			c.CheckThat("a failed sync: the info line names the values file", c.LogHas("Put back "+c.ToolsValues+" as it was"))
 		}})
 }
+
+// TestMigrateOwnInstall: a values file with an own [install_env.dev] entry
+// and an [overrides.install] entry of a selected tool. After migrate --yes,
+// a second migrate plans the files of these entries as the sync does, so it
+// has nothing to change.
+func TestMigrateOwnInstall(t *testing.T) {
+	rc.Run(t, rc.Spec{Name: "own and override install entries: a second migrate has nothing to change", Values: `environments = [ "dev" ]
+[tools.java]
+[install_env.dev.crane]
+version = "0.20"
+via = "mise"
+[overrides.install.java]
+version = "21"`, Call: engineSeq(run("migrate", "--yes"), run("migrate")), Message: "Nothing to change"})
+}
+
+// TestMigrateKeepAnswer: the answer of a decision item in [migrations] keep
+// of repo.toml, not committed, does not stop migrate (D69); another change
+// that is not committed in repo.toml still stops it.
+func TestMigrateKeepAnswer(t *testing.T) {
+	keep := func(other bool) func(c *rc.Case) int {
+		return func(c *rc.Case) int {
+			if other {
+				harness.WriteFile(c.T, c.RepoValues, strings.Replace(harness.ReadFile(c.RepoValues), `repo_name = "test"`, `repo_name = "other"`, 1))
+			}
+			appendLines(c, c.RepoValues, "", "[migrations]", `keep = [ "repo-4-probe" ]`)
+			return c.Engine("migrate", "--yes")
+		}
+	}
+	rc.Run(t, rc.Spec{Name: "migrate takes a keep answer that is not committed", Values: devValues,
+		Change: func(c *rc.Case) { c.Format3() }, Call: keep(false), Message: "Synced: ", Check: func(c *rc.Case) {
+			c.CheckThat("a keep answer: repo.toml has format = 4", c.TomlQ(".format == 4", c.RepoValues))
+			c.CheckThat("a keep answer: the answer stays", c.TomlQ(`.migrations.keep[0] == "repo-4-probe"`, c.RepoValues))
+		}})
+	rc.Run(t, rc.Spec{Name: "migrate stops on a keep answer and another change that is not committed", Code: 2, Values: devValues,
+		Change: func(c *rc.Case) { c.Format3() }, Call: keep(true), Message: "nothing written", Check: func(c *rc.Case) {
+			c.CheckThat("a keep answer and another change: repo.toml is named", c.LogHas("repo.toml has changes that are not committed"))
+			c.CheckThat("a keep answer and another change: repo.toml stays at format = 3", c.TomlQ(".format == 3", c.RepoValues))
+		}})
+}

@@ -975,3 +975,43 @@ touch "$CACHE/started"; exec sleep 30`),
 	}
 	emptyCache(t, f.cache)
 }
+
+// TestParanoidTrust: in paranoid mode, mise runs a step through the exec
+// prefix in the scratch copy of a repository with a mise config, because the
+// step env trusts that scratch tree, after the paths that the env trusts.
+func TestParanoidTrust(t *testing.T) {
+	mise, err := exec.LookPath("mise")
+	if err != nil {
+		t.Skip("no mise on PATH")
+	}
+	f := newRepo(t, "3", map[string]string{
+		"repo/migrations/4.py": formatStep("4") + `printf '%s\n' "$MISE_TRUSTED_CONFIG_PATHS" > "$LOG.trust"`,
+	})
+	write(t, filepath.Join(f.root, ".config/mise.toml"), "[env]\nSTEP_PROBE = \"1\"\n", 0o644)
+	run(t, f.root, "git", "add", "-A")
+	run(t, f.root, "git", "commit", "-q", "-m", "mise")
+	home := t.TempDir()
+	var env []string
+	for _, kv := range f.o.Environ {
+		if !strings.HasPrefix(kv, "MISE_") {
+			env = append(env, kv)
+		}
+	}
+	f.o.Environ = append(env, "MISE_PARANOID=1", "MISE_TRUSTED_CONFIG_PATHS=/nowhere",
+		"MISE_CONFIG_DIR="+filepath.Join(home, "config"), "MISE_DATA_DIR="+filepath.Join(home, "data"),
+		"MISE_STATE_DIR="+filepath.Join(home, "state"), "MISE_CACHE_DIR="+filepath.Join(home, "cache"),
+		"MISE_GLOBAL_CONFIG_FILE="+filepath.Join(home, "config", "config.toml"))
+	f.o.Exec = []string{mise, "x", "--"}
+	if _, err := Run(f.o); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(f.log + ".trust")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := strings.TrimSpace(string(b))
+	if !strings.HasPrefix(got, "/nowhere:") || !strings.Contains(got, string(filepath.Separator)+"migrate.") ||
+		!strings.HasSuffix(got, string(filepath.Separator)+"tree") {
+		t.Errorf("the trusted paths of the step: %s", got)
+	}
+}

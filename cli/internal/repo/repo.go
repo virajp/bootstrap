@@ -17,6 +17,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"sort"
@@ -82,6 +83,7 @@ type state struct {
 	show      string // The values folder in a message.
 	showRepo  string // Its repo.toml in a message.
 	showTools string // Its tools.toml in a message.
+	noteRoot  string // The root of the values file in the note of an override.
 	valDS     any    // The values as gomplate reads them.
 	valErr    error
 
@@ -285,9 +287,21 @@ func (s *state) run(args []string) fail.Code {
 		valuesDir = s.pwd + "/" + valuesDir
 	}
 	s.values = valuesDir
-	s.show = s.path(valuesDir)
-	s.showRepo = s.path(values.RepoFile(valuesDir))
-	s.showTools = s.path(values.ToolsFile(valuesDir))
+	shown := valuesDir
+	s.noteRoot = s.root
+	if ValuesAs != "" {
+		shown = ValuesAs
+		// The note of an override names the values file relative to the
+		// root: the copy has the path of the real folder below its own root.
+		if rel, err := filepath.Rel(s.root, ValuesAs); err == nil && filepath.IsLocal(rel) {
+			if r, ok := strings.CutSuffix(valuesDir, "/"+filepath.ToSlash(rel)); ok {
+				s.noteRoot = r
+			}
+		}
+	}
+	s.show = s.path(shown)
+	s.showRepo = s.path(values.RepoFile(shown))
+	s.showTools = s.path(values.ToolsFile(shown))
 	if check {
 		return s.check()
 	}
@@ -371,7 +385,7 @@ func (s *state) sync(dryRun bool) fail.Code {
 		Shown:       toolsShown,
 		Values:      values.ToolsFile(s.values),
 		ValuesShown: s.showTools,
-		ProjectRoot: s.root,
+		ProjectRoot: s.noteRoot,
 		Envs:        envs,
 		Getenv:      s.getenv,
 		Index:       s.idx,
@@ -816,7 +830,7 @@ func (s *state) check() fail.Code {
 		Shown:       toolsShown,
 		Values:      values.ToolsFile(s.values),
 		ValuesShown: s.showTools,
-		ProjectRoot: s.root,
+		ProjectRoot: s.noteRoot,
 		Getenv:      s.getenv,
 		Index:       s.envIdx,
 	}

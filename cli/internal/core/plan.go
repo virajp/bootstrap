@@ -456,6 +456,7 @@ func Plan(sd Side, l List, o Options) (_ *PlanResult, planErr error) {
 	old, had := os.LookupEnv(envKey)
 	_ = os.Setenv(envKey, envVal)
 	repo.Moving = p.moving()
+	repo.ValuesAs = sd.Values
 	args := SyncArgs(sd.Mac, true, o.NoBootstrap)
 	if p.FirstSetup {
 		args = append(args, macos.FirstSetupFlag)
@@ -468,7 +469,7 @@ func Plan(sd Side, l List, o Options) (_ *PlanResult, planErr error) {
 		out, errw := o.writers()
 		_, _, pc = run(args, out, errw)
 	}
-	repo.Moving = nil
+	repo.Moving, repo.ValuesAs = nil, ""
 	if had {
 		_ = os.Setenv(envKey, old)
 	} else {
@@ -771,7 +772,13 @@ func (p *PlanResult) layout(tmp string) (string, string, error) {
 		copyOverrides(sd.Values, v)
 		return v, v, nil
 	}
+	// The copy has the path of the values folder below the root, so the
+	// files that name the values (the header of an own entry, the note of
+	// an override) are as the sync writes them (repo.ValuesAs).
 	dir := tmp + "/bootstrap"
+	if rel, err := filepath.Rel(sd.Root, sd.Values); err == nil && filepath.IsLocal(rel) {
+		dir = filepath.Join(tmp, rel)
+	}
 	if err := os.MkdirAll(dir, 0o777); err != nil {
 		return "", "", problem(fail.Other, "cannot create a temp folder", "")
 	}
