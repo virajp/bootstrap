@@ -20,6 +20,14 @@ var Moving map[string]bool
 // the real folder, not the copy, so the plan has the bytes of the sync.
 var ValuesAs string
 
+// Unchecked is true while `bootstrap migrate` (and each command that plans
+// the sync before it writes) plans the sync of a change list with a file
+// outside the values folder: a check script reads the files on disk, not the
+// files of the plan, so the dry run runs no check script. The sync of the
+// apply runs them after the writes, and a failure there puts each written
+// file back.
+var Unchecked bool
+
 // UnnamedWarning gives the warning of the file <shown> of a group folder
 // whose name does not match the part rule of the catalog <idx> (D15).
 func UnnamedWarning(idx *source.Index, shown string) string {

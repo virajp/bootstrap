@@ -129,8 +129,12 @@ func (s *state) toolVals(tool string) *source.Obj {
 }
 
 // checks runs the check script of each selected tool. It gives 2, after the
-// messages, when a script finds a problem.
+// messages, when a script finds a problem. The plan of a change list with
+// a file outside the values folder runs none (Unchecked).
 func (s *state) checks() fail.Code {
+	if Unchecked {
+		return fail.OK
+	}
 	r := s.runner()
 	results := r.Run(s.jobs(scripts.Check, s.res.Tools, s.toolVals))
 	code := fail.OK

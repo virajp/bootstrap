@@ -457,6 +457,7 @@ func Plan(sd Side, l List, o Options) (_ *PlanResult, planErr error) {
 	_ = os.Setenv(envKey, envVal)
 	repo.Moving = p.moving()
 	repo.ValuesAs = sd.Values
+	repo.Unchecked = !sd.Mac && p.writesOutside()
 	args := SyncArgs(sd.Mac, true, o.NoBootstrap)
 	if p.FirstSetup {
 		args = append(args, macos.FirstSetupFlag)
@@ -469,7 +470,7 @@ func Plan(sd Side, l List, o Options) (_ *PlanResult, planErr error) {
 		out, errw := o.writers()
 		_, _, pc = run(args, out, errw)
 	}
-	repo.Moving, repo.ValuesAs = nil, ""
+	repo.Moving, repo.ValuesAs, repo.Unchecked = nil, "", false
 	if had {
 		_ = os.Setenv(envKey, old)
 	} else {
@@ -946,6 +947,20 @@ func (p *PlanResult) moving() map[string]bool {
 		}
 	}
 	return out
+}
+
+// writesOutside tells if the plan changes a file outside the values folder,
+// for the dry run of the sync (repo.Unchecked): a check script reads such a
+// file on disk, where it is still the old one, so it runs in the sync of
+// Apply, after the writes.
+func (p *PlanResult) writesOutside() bool {
+	dir := strings.TrimSuffix(p.Values, "/") + "/"
+	for _, ch := range append(append([]Change(nil), p.Removal...), p.Changes...) {
+		if !strings.HasPrefix(ch.Path, dir) {
+			return true
+		}
+	}
+	return false
 }
 
 // rawTOML gives the keys of the TOML text <text>, shown as <shown>.

@@ -315,3 +315,28 @@ func TestRealPaths(t *testing.T) {
 		t.Error("a nil error is not nil")
 	}
 }
+
+// TestWritesOutside: a change list with a file outside the values folder
+// (also a removal) runs the check scripts in the sync of Apply, not in the
+// dry run of the plan (repo.Unchecked).
+func TestWritesOutside(t *testing.T) {
+	inside := Change{Path: "/r/.config/bootstrap/tools.toml"}
+	outside := Change{Path: "/r/.config/mise/conf.d/zz-repo/mise.dev.toml"}
+	prefix := Change{Path: "/r/.config/bootstrap-other/x.toml"}
+	for _, c := range []struct {
+		name             string
+		changes, removal []Change
+		want             bool
+	}{
+		{"no change", nil, nil, false},
+		{"the values folder only", []Change{inside}, nil, false},
+		{"a file outside", []Change{inside, outside}, nil, true},
+		{"a folder with the values folder as prefix", []Change{prefix}, nil, true},
+		{"a removal outside", nil, []Change{outside}, true},
+	} {
+		p := &PlanResult{Side: Side{Values: "/r/.config/bootstrap"}, Changes: c.changes, Removal: c.removal}
+		if got := p.writesOutside(); got != c.want {
+			t.Errorf("%s: writesOutside = %v, want %v", c.name, got, c.want)
+		}
+	}
+}

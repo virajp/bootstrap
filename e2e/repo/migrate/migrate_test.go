@@ -874,3 +874,59 @@ func TestMigrateKeepAnswer(t *testing.T) {
 			c.CheckThat("a keep answer and another change: repo.toml stays at format = 3", c.TomlQ(".format == 3", c.RepoValues))
 		}})
 }
+
+// TestMigrateZzRepo: a format 3 repository with a zz-repo [tools] key and a
+// zz-repo [settings] key that a selected tool ships. The step 4 moves both
+// keys into tools.toml, and the check script of mise judges the files of the
+// plan, not the old files on disk: migrate --yes exits 0, a second migrate
+// has nothing to change, and check exits 0. With a decision item first, the
+// stop (code 6) leaves the tree clean, and after the keep answer migrate
+// --yes exits 0. A check script that still fails after the writes stops
+// the sync of migrate, and the repository stays as it was.
+func TestMigrateZzRepo(t *testing.T) {
+	zz := func(c *rc.Case) {
+		c.Format3()
+		writeLines(c, c.Path(".config/mise/conf.d/zz-repo/mise.dev.toml"), "[tools]", `"npm:git-conventional-commits" = "2"`,
+			"", "[settings]", "gpg_verify = false")
+	}
+	moved := func(c *rc.Case, name string) {
+		c.CheckThat(name+": repo.toml has format = 4", c.TomlQ(".format == 4", c.RepoValues))
+		c.CheckThat(name+": the [tools] key is an own entry", c.TomlQ(`.install_env.dev["npm:git-conventional-commits"] | (.version == "2" and .via == "mise")`, ""))
+		c.CheckThat(name+": the setting is an override", c.TomlQ(`.overrides.mise_env.dev.settings.gpg_verify == false`, ""))
+		zzFile := c.Path(".config/mise/conf.d/zz-repo/mise.dev.toml")
+		c.CheckThat(name+": zz-repo has no [tools] key", rc.NoFile(zzFile) || notGrep(zzFile, "git-conventional-commits"))
+		c.CheckThat(name+": zz-repo has no gpg_verify", rc.NoFile(zzFile) || notGrep(zzFile, "gpg_verify"))
+		c.CommitConsumer()
+		c.CheckThat(name+": a second migrate exits 0", caseEngine(c, nil, "migrate") == 0)
+		c.CheckThat(name+": a second migrate has nothing to change", c.LogHas("Nothing to change"))
+		c.CheckThat(name+": check exits 0", caseEngine(c, nil, "check") == 0)
+	}
+	rc.Run(t, rc.Spec{Name: "zz-repo keys: migrate --yes moves them and exits 0", Values: devValues,
+		Change: zz, Call: initYes, Message: "Synced: ", Check: func(c *rc.Case) { moved(c, "zz-repo keys") }})
+	rc.Run(t, rc.Spec{Name: "zz-repo keys after a decision: stop, keep answer, migrate --yes", Values: devValues,
+		Change: func(c *rc.Case) {
+			zz(c)
+			writeLines(c, filepath.Join(c.Values, "repo-generated.tsv"), manifestFirst, "dprint\tdprint.jsonc")
+			writeLines(c, c.Path("dprint.jsonc"), `{ "exec": { "commands": [ { "command": "own", "exts": [ "own" ], "cacheKeyFiles": [ "gone" ] } ] } }`)
+		}, Call: func(c *rc.Case) int {
+			if code := c.Engine("migrate", "--yes"); code != 6 {
+				c.T.Errorf("the first migrate --yes: code %d, want 6", code)
+				return code
+			}
+			c.CheckThat("zz-repo after a decision: the item", c.LogHas("### M40-exec"))
+			c.CheckThat("zz-repo after a decision: the stop leaves the tree clean", git(c, "status", "--porcelain") == "")
+			set := &harness.Cmd{Dir: c.Consumer, Env: c.Env, Args: []string{harness.Bin, "toml", "set",
+				".config/bootstrap/repo.toml", "migrations.keep", `["M40-exec"]`}}
+			if code, out := set.Run(); code != 0 {
+				c.T.Errorf("bootstrap toml set: code %d: %s", code, out)
+				return code
+			}
+			return c.Engine("migrate", "--yes")
+		}, Message: "Synced: ", Check: func(c *rc.Case) { moved(c, "zz-repo after a decision") }})
+	rc.Run(t, rc.Spec{Name: "zz-repo keys and a check script that fails: the repository stays", Code: 2, Values: fixtureValues,
+		Change: func(c *rc.Case) { zz(c); checkFails(c) }, Call: initYes, Message: "fixture: the first problem", Check: func(c *rc.Case) {
+			c.CheckThat("a failed check: repo.toml stays at format = 3", c.TomlQ(".format == 3", c.RepoValues))
+			c.CheckThat("a failed check: zz-repo keeps its key", reIn(c.Path(".config/mise/conf.d/zz-repo/mise.dev.toml"), "git-conventional-commits"))
+			c.CheckThat("a failed check: the tree is clean", git(c, "status", "--porcelain") == "")
+		}})
+}
