@@ -14,7 +14,8 @@ import (
 // The Brewfile of the homebrew tool, rendered from the example with an own
 // trusted cask: the cask_args line, the tap line of a key with two slashes,
 // one brew, cask and mas line for each entry, the appdir and the trust of an
-// entry, and no via word and no old key prefix.
+// entry, and no via word and no old key prefix. Each key is a single-quoted
+// Ruby string, so Ruby interpolates no #{...} of a key.
 func TestBrewfile(t *testing.T) {
 	t.Parallel()
 	c := newCase(t, "brewfile")
@@ -28,18 +29,40 @@ func TestBrewfile(t *testing.T) {
 		c.check(hasLine(text, line), "the Brewfile has "+line, "the Brewfile has no line "+line+"\n"+text)
 	}
 	has(`cask_args appdir: "~/Applications", adopt: true`)
-	has(`tap "virajp/tap", trusted: true`)
-	has(`brew "virajp/tap/claude-status"`)
-	has(`brew "git"`)
-	has(`cask "1password", args: { appdir: "/Applications" }`)
-	has(`cask "my-app", trusted: true`)
-	has(`cask "visual-studio-code"`)
-	has(`mas "Xcode", id: 497799835`)
-	c.check(countLines(text, `tap "virajp/tap"`) == 1, "one tap line for virajp/tap", "not one tap line for virajp/tap\n"+text)
+	has(`tap 'virajp/tap', trusted: true`)
+	has(`brew 'virajp/tap/claude-status'`)
+	has(`brew 'git'`)
+	has(`cask '1password', args: { appdir: '/Applications' }`)
+	has(`cask 'my-app', trusted: true`)
+	has(`cask 'visual-studio-code'`)
+	has(`mas 'Xcode', id: 497799835`)
+	c.check(countLines(text, `tap 'virajp/tap'`) == 1, "one tap line for virajp/tap", "not one tap line for virajp/tap\n"+text)
 	c.check(strings.Contains(text, "\nvscode \""), "the Brewfile has the vscode lines", "the Brewfile has no vscode line\n"+text)
 	for _, bad := range []string{"via", "brew:", "brew-cask:", "mas:"} {
 		c.check(!strings.Contains(text, bad), "the Brewfile has no "+bad, "the Brewfile has "+bad+"\n"+text)
 	}
+}
+
+// The Brewfile with crafted own keys: a key or an appdir with #{...}, a
+// quote and a backslash is a single-quoted Ruby string with the quote and
+// the backslash escaped, so Ruby interpolates nothing.
+func TestBrewfileCraftedKeys(t *testing.T) {
+	t.Parallel()
+	c := newCase(t, "brewfile-quoted")
+	harness.WriteFile(t, filepath.Join(c.config, "macos.toml"), harness.ReadFile(example)+
+		"\n[install.\"x#{system('id')}\"]\nvia = \"formula\"\n"+
+		"\n[install.\"a'b\\\\c\"]\nvia = \"cask\"\nappdir = \"/A'pp#{1}\"\n")
+	c.commitConfig()
+	c.runReal()
+	c.checkSyncExit()
+	text := harness.ReadFile(filepath.Join(c.home, ".config", "brewfile"))
+	for _, line := range []string{
+		`brew 'x#{system(\'id\')}'`,
+		`cask 'a\'b\\c', args: { appdir: '/A\'pp#{1}' }`,
+	} {
+		c.check(hasLine(text, line), "the Brewfile has "+line, "the Brewfile has no line "+line+"\n"+text)
+	}
+	c.check(!strings.Contains(text, `"x#{`), "no key in a double-quoted string", "a key in a double-quoted string\n"+text)
 }
 
 // runBrewScript runs the script <name> of homebrew with BOOTSTRAP_BREW at

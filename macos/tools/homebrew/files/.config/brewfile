@@ -4,6 +4,7 @@
 # macos.toml: each formula, cask and mas entry. upgrade:brew installs them, and
 # uninstalls each formula, cask and tap that this file does not list. A key
 # with two slashes names its tap.
+<%- define "rq" %>'<% . | strings.ReplaceAll "\\" "\\\\" | strings.ReplaceAll "'" "\\'" %>'<% end %>
 cask_args appdir: "~/Applications", adopt: true
 <%- $formula := index .install "formula" %>
 <%- $cask := index .install "cask" %>
@@ -24,16 +25,19 @@ cask_args appdir: "~/Applications", adopt: true
 <%- end %>
 <%- end %>
 <%- range $tap, $url := $taps %>
-tap <% $tap | data.ToJSON %><% if $url %>, <% $url | data.ToJSON %><% end %>, trusted: true
+tap <% template "rq" $tap %><% if $url %>, <% template "rq" $url %><% end %>, trusted: true
 <%- end %>
 <%- range $key, $p := $formula %>
-brew <% $key | data.ToJSON %><% if index $p "trusted" %>, trusted: true<% end %>
+brew <% template "rq" $key %><% if index $p "trusted" %>, trusted: true<% end %>
 <%- end %>
 <%- range $key, $p := $cask %>
-cask <% $key | data.ToJSON %><% with index $p "appdir" %>, args: { appdir: <% . | data.ToJSON %> }<% end %><% if index $p "trusted" %>, trusted: true<% end %>
+cask <% template "rq" $key %><% with index $p "appdir" %>, args: { appdir: <% template "rq" . %> }<% end %><% if index $p "trusted" %>, trusted: true<% end %>
 <%- end %>
 <%- range $key, $p := $mas %>
-mas <% index $p "name" | default $key | data.ToJSON %>, id: <% $key %>
+<%- if or (eq $key "") (ne (regexp.Replace "[0-9]" "" $key) "") %>
+<%- test.Fail (printf "the mas key %q of [install] is not an App Store id of digits only" $key) %>
+<%- end %>
+mas <% template "rq" (index $p "name" | default $key) %>, id: <% $key %>
 <%- end %>
 <%- if coll.Has $cask "visual-studio-code" %>
 # VS Code extensions: extensions of the visual-studio-code tool, with the
