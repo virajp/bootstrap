@@ -168,7 +168,7 @@
       "status": "green",
       "started": "2026-12-19T10:58:09.415Z",
       "ended": "2026-12-19T11:49:47.504Z",
-      "commit": "2781f9d",
+      "commit": "9f531d0",
       "rounds": 2
     },
     {
@@ -1134,6 +1134,15 @@
       "rejected": "U8 lists p.Removal in the TUI review and ends the TUI on a stopped plan with the D9 prompt and code 6",
       "units": [
         "U8"
+      ]
+    },
+    {
+      "id": "D63",
+      "decision": "U9 security finding on the Brewfile: how are the values written?",
+      "ruling": "The Brewfile template writes each tap key, tap_url, brew key, cask key, cask appdir and mas name as a single-quoted Ruby string (\\ and ' escaped), so Ruby does no #{...} interpolation; a mas key that is not all digits stops the render. This replaces the double-quoted form that D24 shows. The check stays in the template, because the engine knows no tool.",
+      "rejected": "An engine check of the mas key in the [install] validation (the engine would name a tool)",
+      "units": [
+        "U3"
       ]
     }
   ],

@@ -27,8 +27,9 @@ steps:
 
 The rules of a path (path()): no absolute path, no `..` part, no link below
 the root (the values folder itself can be a link), and a real path inside
-the root or the values folder. On the repo side, a path below `.git` is
-refused, and an ignored path is usable only below a `# PATHS` line of the
+the root or the values folder, and no `.git` part (any case) on both sides,
+so a step never writes a git hook or config, also of a member or a nested
+repository. On the repo side, an ignored path is usable only below a `# PATHS` line of the
 script. On the Mac side, a path is usable only below the values folder or a
 `# PATHS` line of the script. A refused path raises Refused.
 
@@ -167,6 +168,11 @@ def _is_values(p):
   return bool(v) and os.path.realpath(p) in (os.path.realpath(v), v)
 
 
+def _has_git_part(parts):
+  """Tells if a part of <parts> is .git, in any case, as a file system that ignores case reads it."""
+  return any(p.lower() == ".git" for p in parts)
+
+
 def path(rel):
   """Gives the absolute path of <rel>, a path relative to root(), after each check of a path.
 
@@ -175,7 +181,7 @@ def path(rel):
 
   It raises Refused for each other absolute path, a `..` part, a link below
   the root (except the values folder), a real path outside the root and the
-  values folder, a path below .git (repo side), an ignored path outside the
+  values folder, a path with a .git part (any case, both sides), an ignored path outside the
   `# PATHS` of the script (repo side), and a path outside the values folder
   and the `# PATHS` of the script (Mac side).
   """
@@ -191,7 +197,7 @@ def path(rel):
     raise Refused(f"{rel} is the root itself")
   base = root()
   side = _side()
-  if side == "repo" and norm.split("/")[0] == ".git":
+  if _has_git_part(norm.split("/")):
     raise Refused(f"{rel} is below .git")
   cur = base
   values_at = None
@@ -238,6 +244,8 @@ def _values_path(full):
     raise Refused(
       f"{full} is an absolute path outside the values folder: give a path relative to the root, or use values()"
     )
+  if _has_git_part(rel.split(os.sep)):
+    raise Refused(f"{full} is below .git")
   cur = folder
   for part in rel.split(os.sep):
     cur = os.path.join(cur, part)
