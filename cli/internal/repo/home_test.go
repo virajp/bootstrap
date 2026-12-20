@@ -43,14 +43,14 @@ func testState(t *testing.T, root string, env map[string]string, buf *bytes.Buff
 	return s
 }
 
-const repoHead = "format = 3\nrepo_name = \"r\"\ncore_branches = [\"main\"]\n"
+const repoHead = "format = 4\nrepo_name = \"r\"\ncore_branches = [\"main\"]\n"
 
 func TestMembersSibling(t *testing.T) {
 	for _, present := range []bool{true, false} {
 		top := t.TempDir()
 		root := filepath.Join(top, "home")
 		writeFile(t, values.RepoFile(values.FolderOf(root)), repoHead+"[members.api]\nfolder = \"api\"\ntype = \"folder\"\n[members.web]\nfolder = \"../web\"\ntype = \"sibling\"\nurl = \"https://example.com/web\"\n")
-		writeFile(t, values.ToolsFile(values.FolderOf(root)), "format = 3\n")
+		writeFile(t, values.ToolsFile(values.FolderOf(root)), "format = 4\n")
 		if err := os.MkdirAll(filepath.Join(root, "api"), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -90,7 +90,7 @@ func TestHomeLink(t *testing.T) {
 		home, root := filepath.Join(top, "home"), filepath.Join(top, "web")
 		writeFile(t, values.RepoFile(values.FolderOf(home)), repoHead+c.home)
 		writeFile(t, values.RepoFile(values.FolderOf(root)), "# Head.\n\n"+repoHead+"# The members.\n[members.x]\nfolder = \"x\"\ntype = \"folder\"\n")
-		writeFile(t, values.ToolsFile(values.FolderOf(root)), "format = 3\n")
+		writeFile(t, values.ToolsFile(values.FolderOf(root)), "format = 4\n")
 		var buf bytes.Buffer
 		s := testState(t, root, map[string]string{"BOOTSTRAP_HOME": home, "BOOTSTRAP_MEMBER": c.member}, &buf)
 		s.home = s.homeLink()

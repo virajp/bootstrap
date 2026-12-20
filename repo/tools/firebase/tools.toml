@@ -7,6 +7,7 @@ root_only = false
 summary = "The Firebase CLI"
 
 # The mise config, generated into .config/mise/conf.d/firebase/mise.<env>.toml.
-[mise.tools."npm:firebase-tools"]
+[install."npm:firebase-tools"]
 envs = [ "dev", "ci" ]
 version = "latest"
+via = "mise"

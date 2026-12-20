@@ -4,20 +4,27 @@
 // `[ "a", "b" ]`, and a new key goes to its sorted place in its group, as the
 // sortKeys of dprint puts it.
 //
-// The editor knows the forms that bootstrap writes: `[table]` headers and
-// `key = value` lines, also a value on more than one line. For each other
-// form, an array of tables (`[[x]]`), a dotted key (`a.b = 1`) or an inline
-// table on the path of the change, it gives ok false, and the caller uses
+// The editor knows `[table]` headers, `key = value` lines (also a value on
+// more than one line), dotted keys (`a.b = 1`) and quoted keys with dots or
+// slashes (`"a/b.c" = 1`). An inline table on the path of the change is
+// written again as one inline table, with its keys sorted; the comment after
+// it stays. For each other form, an array of tables (`[[x]]`), a dotted key
+// that a change would turn into a `[table]`, a value inside an array, or a
+// date or a time in the inline table, it gives ok false, and the caller uses
 // another method.
 package tomledit
 
 import (
 	"encoding/json"
 	"fmt"
+	"io"
+	"math"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/BurntSushi/toml"
 )
 
 type kind int
@@ -35,6 +42,9 @@ type stmt struct {
 	first, last int
 	path        []string // the table of a header, or the table of a key
 	key         string   // the key of a keyval, unquoted
+	hdr         []string // the table of the header above a keyval
+	keyText     string   // the key of a keyval as the file writes it
+	dotted      bool     // a keyval with a dotted key: path is hdr and its parts
 }
 
 type doc struct {
@@ -70,7 +80,7 @@ func parse(src []byte) (*doc, bool) {
 			table = p
 			d.stmts = append(d.stmts, stmt{kind: header, first: i, last: i, path: p})
 		default:
-			key, rest, ok := parseKey(t)
+			parts, keyText, rest, ok := parseKeyPath(t)
 			if !ok {
 				return nil, false
 			}
@@ -78,25 +88,39 @@ func parse(src []byte) (*doc, bool) {
 			if !ok {
 				return nil, false
 			}
-			d.stmts = append(d.stmts, stmt{kind: keyval, first: i, last: last, path: table, key: key})
+			path := append(append([]string{}, table...), parts[:len(parts)-1]...)
+			d.stmts = append(d.stmts, stmt{
+				kind: keyval, first: i, last: last, path: path, key: parts[len(parts)-1],
+				hdr: table, keyText: keyText, dotted: len(parts) > 1,
+			})
 			i = last
 		}
 	}
 	return d, true
 }
 
-// parseKey reads `key =` at the start of <t>. It gives the key and the text
-// after `=`. A dotted key is not ok.
-func parseKey(t string) (string, string, bool) {
-	key, rest, ok := readKey(t)
-	if !ok {
-		return "", "", false
+// parseKeyPath reads `key =` or `a.b."c" =` at the start of <t>. It gives
+// the parts of the key, the key as <t> writes it, and the text after `=`.
+func parseKeyPath(t string) ([]string, string, string, bool) {
+	var parts []string
+	rest := t
+	for {
+		key, r, ok := readKey(rest)
+		if !ok {
+			return nil, "", "", false
+		}
+		parts = append(parts, key)
+		r = strings.TrimLeft(r, " \t")
+		switch {
+		case strings.HasPrefix(r, "."):
+			rest = strings.TrimLeft(r[1:], " \t")
+		case strings.HasPrefix(r, "="):
+			keyText := strings.TrimRight(t[:len(t)-len(r)], " \t")
+			return parts, keyText, r[1:], true
+		default:
+			return nil, "", "", false
+		}
 	}
-	rest = strings.TrimLeft(rest, " \t")
-	if !strings.HasPrefix(rest, "=") {
-		return "", "", false
-	}
-	return key, rest[1:], true
 }
 
 // readKey reads one bare or quoted key at the start of <t>.
@@ -219,21 +243,6 @@ func hasPrefix(p, pre []string) bool {
 
 func equal(a, b []string) bool { return len(a) == len(b) && hasPrefix(a, b) }
 
-// inlineOnPath tells if a key on <path>, or a key above it, has its value
-// in the file: an inline table or a value that the editor cannot go into.
-func (d *doc) inlineOnPath(path []string) bool {
-	for _, s := range d.stmts {
-		if s.kind != keyval {
-			continue
-		}
-		full := append(append([]string{}, s.path...), s.key)
-		if len(full) < len(path) && hasPrefix(path, full) {
-			return true
-		}
-	}
-	return false
-}
-
 // section gives the index of the header of <table>, or -1. The top level,
 // an empty <table>, has no header and gives -1 too.
 func (d *doc) section(table []string) int {
@@ -271,18 +280,40 @@ func splice(lines []string, from, to int, with []string) []string {
 }
 
 // Set sets the key at <path> to <value>, a value of encoding/json (with
-// json.Number for a number). A map value becomes a table. ok is false for a
-// form that the editor does not edit; out is then nil.
+// json.Number for a number). A map value becomes a table, or an inline table
+// when the file has a key at the path. ok is false for a form that the
+// editor does not edit; out is then nil.
 func Set(src []byte, path []string, value any) ([]byte, bool) {
 	d, ok := parse(src)
-	if !ok || len(path) == 0 || d.inlineOnPath(path) {
+	if !ok || len(path) == 0 {
 		return nil, false
 	}
-	if m, isMap := value.(map[string]any); isMap {
-		for _, s := range d.stmts {
-			if s.kind == keyval && equal(append(append([]string{}, s.path...), s.key), path) {
-				return nil, false // an inline table at the path: not this editor
+	if i := d.inlineAt(path); i >= 0 {
+		return d.editInline(src, i, path, func(m map[string]any, sub []string) (bool, bool) {
+			for _, k := range sub[:len(sub)-1] {
+				next, has := m[k]
+				if !has {
+					next = map[string]any{}
+					m[k] = next
+				}
+				if m, ok = next.(map[string]any); !ok {
+					return false, false
+				}
 			}
+			m[sub[len(sub)-1]] = value
+			return true, true
+		})
+	}
+	if m, isMap := value.(map[string]any); isMap {
+		if k := d.keyAt(path); k >= 0 {
+			text, ok := render(m)
+			if !ok {
+				return nil, false
+			}
+			return d.out(d.replaceValue(k, text)), true
+		}
+		if d.dottedBelow(path) {
+			return nil, false // a dotted key outside the table: not this editor
 		}
 		block, ok := renderTable(path, m)
 		if !ok {
@@ -295,17 +326,202 @@ func Set(src []byte, path []string, value any) ([]byte, bool) {
 		return nil, false
 	}
 	table, key := path[:len(path)-1], path[len(path)-1]
-	line := quoteKey(key) + " = " + text
 	for _, s := range d.stmts {
 		if s.kind == header && equal(s.path, path) {
 			return nil, false // a table becomes a value: not this editor
 		}
-		if s.kind == keyval && equal(s.path, table) && s.key == key {
-			indent := d.lines[s.first][:len(d.lines[s.first])-len(strings.TrimLeft(d.lines[s.first], " \t"))]
-			return d.out(splice(d.lines, s.first, s.last+1, []string{indent + line})), true
+	}
+	if k := d.keyAt(path); k >= 0 {
+		return d.out(d.replaceValue(k, text)), true
+	}
+	if d.section(table) < 0 {
+		if j := d.dottedTable(table); j >= 0 {
+			// A table of dotted keys gets one more dotted key, after its last.
+			s := d.stmts[j]
+			line := indentOf(d.lines[s.first]) + headerPath(path[len(s.hdr):]) + " = " + text
+			return d.out(splice(d.lines, s.last+1, s.last+1, []string{line})), true
 		}
 	}
-	return d.out(d.insertKey(table, key, line)), true
+	return d.out(d.insertKey(table, key, quoteKey(key)+" = "+text)), true
+}
+
+// keyAt gives the index of the keyval at <path>, or -1.
+func (d *doc) keyAt(path []string) int {
+	for i, s := range d.stmts {
+		if s.kind == keyval && equal(full(s), path) {
+			return i
+		}
+	}
+	return -1
+}
+
+// inlineAt gives the index of the keyval whose value holds <path>: a key
+// above <path>, or -1.
+func (d *doc) inlineAt(path []string) int {
+	for i, s := range d.stmts {
+		if f := full(s); s.kind == keyval && len(f) < len(path) && hasPrefix(path, f) {
+			return i
+		}
+	}
+	return -1
+}
+
+// dottedTable gives the index of the last dotted key that makes <table> a
+// table below its header, or -1.
+func (d *doc) dottedTable(table []string) int {
+	at := -1
+	for i, s := range d.stmts {
+		if s.kind == keyval && s.dotted && len(table) > len(s.hdr) && hasPrefix(table, s.hdr) && hasPrefix(s.path, table) {
+			at = i
+		}
+	}
+	return at
+}
+
+// dottedBelow tells if a dotted key outside the tables of <path> makes
+// <path>, or a table below it, a table.
+func (d *doc) dottedBelow(path []string) bool {
+	for _, s := range d.stmts {
+		if s.kind == keyval && s.dotted && hasPrefix(s.path, path) && !hasPrefix(s.hdr, path) {
+			return true
+		}
+	}
+	return false
+}
+
+func full(s stmt) []string { return append(append([]string{}, s.path...), s.key) }
+
+func indentOf(line string) string { return line[:len(line)-len(strings.TrimLeft(line, " \t"))] }
+
+// replaceValue gives the lines with the value of the keyval at <k> set to
+// <text>. The key keeps its form, and a comment after the value stays.
+func (d *doc) replaceValue(k int, text string) []string {
+	s := d.stmts[k]
+	line := indentOf(d.lines[s.first]) + s.keyText + " = " + text
+	if c := d.comment(k); c != "" {
+		line += " " + c
+	}
+	return splice(d.lines, s.first, s.last+1, []string{line})
+}
+
+// valueText gives the text of the value of the keyval at <k>, with its
+// lines.
+func (d *doc) valueText(k int) string {
+	s := d.stmts[k]
+	_, _, rest, _ := parseKeyPath(strings.TrimSpace(d.lines[s.first]))
+	return strings.Join(append([]string{rest}, d.lines[s.first+1:s.last+1]...), "\n")
+}
+
+// comment gives the comment after the value of the keyval at <k>, on its
+// last line, or "".
+func (d *doc) comment(k int) string {
+	inStr, found := "", ""
+	for _, text := range strings.Split(d.valueText(k), "\n") {
+		found = ""
+		for j := 0; j < len(text); j++ {
+			c := text[j]
+			if inStr != "" {
+				switch {
+				case inStr == `"` && c == '\\', inStr == `"""` && c == '\\':
+					j++
+				case strings.HasPrefix(text[j:], inStr):
+					j += len(inStr) - 1
+					inStr = ""
+				}
+				continue
+			}
+			switch {
+			case c == '#':
+				found = strings.TrimRight(text[j:], " \t")
+				j = len(text)
+			case strings.HasPrefix(text[j:], `"""`), strings.HasPrefix(text[j:], `'''`):
+				inStr = text[j : j+3]
+				j += 2
+			case c == '"' || c == '\'':
+				inStr = string(c)
+			}
+		}
+	}
+	return found
+}
+
+// editInline changes the inline table of the keyval at <k>, which holds
+// <path>: <op> gets the table and the parts of <path> below the key, and
+// gives whether it changed the table and ok. The table is written again as
+// one inline table.
+func (d *doc) editInline(src []byte, k int, path []string, op func(map[string]any, []string) (bool, bool)) ([]byte, bool) {
+	var top map[string]any
+	if _, err := toml.Decode("v = "+d.valueText(k), &top); err != nil {
+		return nil, false
+	}
+	v, ok := fromTOML(top["v"])
+	if !ok {
+		return nil, false
+	}
+	m, ok := v.(map[string]any)
+	if !ok {
+		return nil, false // a value inside an array: not this editor
+	}
+	changed, ok := op(m, path[len(full(d.stmts[k])):])
+	if !ok {
+		return nil, false
+	}
+	if !changed {
+		return src, true
+	}
+	text, ok := render(m)
+	if !ok {
+		return nil, false
+	}
+	return d.out(d.replaceValue(k, text)), true
+}
+
+// fromTOML gives a value of BurntSushi/toml as a value of render: a float
+// becomes a json.Number that keeps its point. A date or a time is not ok.
+func fromTOML(v any) (any, bool) {
+	switch x := v.(type) {
+	case string, bool, int64:
+		return x, true
+	case float64:
+		if math.IsInf(x, 0) || math.IsNaN(x) {
+			return nil, false
+		}
+		if x == math.Trunc(x) && math.Abs(x) < 1e15 {
+			return json.Number(strconv.FormatFloat(x, 'f', 1, 64)), true
+		}
+		return json.Number(strconv.FormatFloat(x, 'g', -1, 64)), true
+	case map[string]any:
+		out := map[string]any{}
+		for k, e := range x {
+			c, ok := fromTOML(e)
+			if !ok {
+				return nil, false
+			}
+			out[k] = c
+		}
+		return out, true
+	case []map[string]any:
+		out := make([]any, len(x))
+		for i, e := range x {
+			c, ok := fromTOML(e)
+			if !ok {
+				return nil, false
+			}
+			out[i] = c
+		}
+		return out, true
+	case []any:
+		out := make([]any, len(x))
+		for i, e := range x {
+			c, ok := fromTOML(e)
+			if !ok {
+				return nil, false
+			}
+			out[i] = c
+		}
+		return out, true
+	}
+	return nil, false
 }
 
 // insertKey puts the new line of <key> into <table>: at its sorted place in
@@ -415,8 +631,37 @@ func trimEnd(lines []string) []string {
 // not there gives <src>.
 func Delete(src []byte, path []string, prune bool) ([]byte, bool) {
 	d, ok := parse(src)
-	if !ok || len(path) == 0 || d.inlineOnPath(path) {
+	if !ok || len(path) == 0 {
 		return nil, false
+	}
+	if i := d.inlineAt(path); i >= 0 {
+		at := full(d.stmts[i])
+		emptied := false
+		out, ok := d.editInline(src, i, path, func(m map[string]any, sub []string) (bool, bool) {
+			chain := []map[string]any{m}
+			for _, k := range sub[:len(sub)-1] {
+				next, ok := m[k].(map[string]any)
+				if !ok {
+					return false, true // not there
+				}
+				m = next
+				chain = append(chain, m)
+			}
+			if _, has := m[sub[len(sub)-1]]; !has {
+				return false, true
+			}
+			delete(m, sub[len(sub)-1])
+			for n := len(chain) - 1; prune && n > 0 && len(chain[n]) == 0; n-- {
+				delete(chain[n-1], sub[n-1])
+			}
+			emptied = len(chain[0]) == 0
+			return true, true
+		})
+		if ok && prune && emptied {
+			// The inline table is empty: it goes, as an empty table goes.
+			return Delete(out, at, prune)
+		}
+		return out, ok
 	}
 	lines, found := d.remove(path)
 	if !found {
@@ -425,7 +670,13 @@ func Delete(src []byte, path []string, prune bool) ([]byte, bool) {
 	for n := len(path) - 1; prune && n > 0; n-- {
 		next, _ := parse(d.out(lines))
 		h := next.section(path[:n])
-		if h < 0 || !next.empty(h) {
+		if h < 0 {
+			if next.dottedTable(path[:n]) >= 0 {
+				break
+			}
+			continue
+		}
+		if !next.empty(h) {
 			break
 		}
 		lines, _ = next.remove(path[:n])
@@ -461,7 +712,7 @@ func (d *doc) remove(path []string) ([]string, bool) {
 			found = true
 			i = d.regionEnd(i) - 1
 			continue
-		case s.kind == keyval && equal(s.path, table) && s.key == key:
+		case s.kind == keyval && (equal(s.path, table) && s.key == key || hasPrefix(s.path, path)):
 			found = true
 			// A key alone between two blank lines takes one of them with it.
 			if len(keep) > 0 && strings.TrimSpace(keep[len(keep)-1]) == "" && i+1 < len(d.stmts) && d.stmts[i+1].kind == blank {
@@ -476,16 +727,33 @@ func (d *doc) remove(path []string) ([]string, bool) {
 
 // EnsureTable adds an empty table <path> when the file has no table on it:
 // after the last table that starts with the first segment of <path>, or at
-// the end of the file. ok is false for a form that the editor does not edit.
+// the end of the file. A table of dotted keys or an inline table is a table
+// too. ok is false for a form that the editor does not edit.
 func EnsureTable(src []byte, path []string) ([]byte, bool) {
 	d, ok := parse(src)
-	if !ok || len(path) == 0 || d.inlineOnPath(path) {
+	if !ok || len(path) == 0 {
 		return nil, false
+	}
+	if i := d.inlineAt(path); i >= 0 {
+		return d.editInline(src, i, path, func(m map[string]any, sub []string) (bool, bool) {
+			changed := false
+			for _, k := range sub {
+				next, has := m[k]
+				if !has {
+					next, changed = map[string]any{}, true
+					m[k] = next
+				}
+				if m, ok = next.(map[string]any); !ok {
+					return false, true // a value at the path: not a table, no change
+				}
+			}
+			return changed, true
+		})
 	}
 	after := -1
 	for i, s := range d.stmts {
-		if s.kind == keyval && equal(append(append([]string{}, s.path...), s.key), path) {
-			return src, true // a value at the path: not a table, no change
+		if s.kind == keyval && (equal(full(s), path) || s.dotted && hasPrefix(s.path, path)) {
+			return src, true // a value at the path, or a table of dotted keys: no change
 		}
 		if s.kind != header {
 			continue
@@ -642,12 +910,16 @@ func headerPath(path []string) string {
 }
 
 // Decode reads the JSON text <text> as a value for Set, with json.Number
-// for a number.
+// for a number. A text with more than one JSON value, or with other text
+// after the value, does not decode.
 func Decode(text string) (any, bool) {
 	dec := json.NewDecoder(strings.NewReader(text))
 	dec.UseNumber()
 	var v any
 	if err := dec.Decode(&v); err != nil {
+		return nil, false
+	}
+	if _, err := dec.Token(); err != io.EOF {
 		return nil, false
 	}
 	return v, true

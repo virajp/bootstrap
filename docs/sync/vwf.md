@@ -50,7 +50,10 @@ The exit code is `code`, and `ok` is `true` only when `code` is `0`. Each item
 of `errors` and `warnings` is `{"code", "message", "path"}`. A write command
 with `--json` never prompts: without `--yes` or `--dry-run` it stops with code
 2, and with `--yes` a question without an answer stops it with code 2 and lists
-the question in `data.plan.pending`. `config get --format json` still prints
+the question in `data.plan.pending`. `bootstrap migrate --json` exits 6 when
+a migration step needs a decision: `data.prompt` holds the prompt, and
+`data.items` the items, each `{"step", "id", "file", "key", "question",
+"instruction"}`. `config get --format json` still prints
 the bare `{"key", "value", "source"}`, with `contributed_by` when it has one,
 for a script. The full contract is
 "The JSON contract" of `docs/design/cli.md` in the clone.
@@ -279,6 +282,14 @@ the caller. Do not commit or discard the changes yourself.
 
 Each command that writes needs `--yes`, because the agent has no terminal.
 The instruction is the consent, so give `--yes` after the dry run.
+
+A sync, its dry run and `bootstrap check` stop with code 2 and write nothing
+when the values file has an older format or a tool step did not run. The hint
+is `run bootstrap migrate, then bootstrap sync`: run `bootstrap migrate`. When
+`bootstrap migrate` exits 6, a migration step needs a decision. Ask the user
+each item of `data.items`, write each answer with `bootstrap toml`, do each
+instruction, as `data.prompt` says, then run `bootstrap migrate` again. See
+"A repository that already has its values" of `index.md`.
 
 A command that writes can bring a shipped task with the name of an own task of
 the repository, for example `code:check`. Before an `init` or an `add`, do the

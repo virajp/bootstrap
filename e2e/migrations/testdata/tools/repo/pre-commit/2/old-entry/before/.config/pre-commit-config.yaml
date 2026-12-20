@@ -1,0 +1,7 @@
+repos:
+  - repo: local
+    hooks:
+      - id: proto
+        name: Lint the proto files
+        entry: buf lint
+        language: system

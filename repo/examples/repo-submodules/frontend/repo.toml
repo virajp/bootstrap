@@ -1,7 +1,7 @@
 # Example: the submodule frontend. It is a flutter polyrepo with the branches
 # main and develop.
 
-format = 3
+format = 4
 
 # The bootstrap commit of the last sync. The sync writes it.
 bootstrap_commit = ""

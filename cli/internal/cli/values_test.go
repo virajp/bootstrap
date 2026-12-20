@@ -33,8 +33,8 @@ func valuesRepoClone(t *testing.T) (string, string, func(args ...string) (fail.C
 	writeFile(t, filepath.Join(clone, "repo", "tools", "a", "tools.toml"), keys+envKeys+"\n[defaults]\nflag = true\ncount = 1\nlist = [ \"x\" ]\n\n[questions.name]\nquestion = \"N?\"\n"+runnerTOML, 0o644)
 	writeFile(t, filepath.Join(clone, "repo", "tools", "b", "tools.toml"), keys+"\n[defaults]\nflag = true\n", 0o644)
 	dir := filepath.Join(root, ".config", "bootstrap")
-	writeFile(t, filepath.Join(dir, "repo.toml"), "# Head.\nformat = 3\nrepo_name = \"x\"\ncore_branches = [ \"main\" ]\n\n[branches.main]\n# The landing.\nlanding = \"pr\"\n", 0o644)
-	writeFile(t, filepath.Join(dir, "tools.toml"), "format = 3\n\n[tools.a]\nflag = false\n", 0o644)
+	writeFile(t, filepath.Join(dir, "repo.toml"), "# Head.\nformat = 4\nrepo_name = \"x\"\ncore_branches = [ \"main\" ]\n\n[branches.main]\n# The landing.\nlanding = \"pr\"\n", 0o644)
+	writeFile(t, filepath.Join(dir, "tools.toml"), "format = 4\n\n[tools.a]\nflag = false\n", 0o644)
 	if out, err := exec.Command("git", "-C", root, "init", "-q", "-b", "main").CombinedOutput(); err != nil {
 		t.Fatalf("git init: %s", out)
 	}
@@ -109,8 +109,8 @@ func contribRepo(t *testing.T, list string) (string, string) {
 	writeFile(t, filepath.Join(clone, "repo", "tools", "a", "tools.toml"), keys+envKeys+"\n[defaults]\nlist = [ \"x\" ]\nflag = true\n"+runnerTOML, 0o644)
 	writeFile(t, filepath.Join(clone, "repo", "tools", "c", "tools.toml"), keys+"\n[contributes.a]\nlist = [ \"y\" ]\n\n[contributes.a.extra]\nk = \"v\"\n", 0o644)
 	dir := filepath.Join(root, ".config", "bootstrap")
-	writeFile(t, filepath.Join(dir, "repo.toml"), "format = 3\nrepo_name = \"x\"\ncore_branches = [ \"main\" ]\n", 0o644)
-	tools := "format = 3\n\n[tools.c]\n"
+	writeFile(t, filepath.Join(dir, "repo.toml"), "format = 4\nrepo_name = \"x\"\ncore_branches = [ \"main\" ]\n", 0o644)
+	tools := "format = 4\n\n[tools.c]\n"
 	if list != "" {
 		tools += "\n[tools.a]\nlist = " + list + "\n"
 	}
@@ -183,7 +183,7 @@ func TestConfigGetEngine(t *testing.T) {
 		t.Errorf("env after set: code %d, out %s (%s)", code, out, errText)
 	}
 	tools := filepath.Join(root, ".config", "bootstrap", "tools.toml")
-	writeFile(t, tools, "format = 3\n\n[tools.c]\n\n[overrides.tools.a]\nlist = [ \"o\" ]\nflag = false\n", 0o644)
+	writeFile(t, tools, "format = 4\n\n[tools.c]\n\n[overrides.tools.a]\nlist = [ \"o\" ]\nflag = false\n", 0o644)
 	cases := []struct{ key, out string }{
 		{"tools.a.list", `{"key":"tools.a.list","value":["o"],"source":"file"}`},
 		{"tools.a.flag", `{"key":"tools.a.flag","value":false,"source":"file"}`},
@@ -219,7 +219,7 @@ func TestConfigGetDerived(t *testing.T) {
 		}
 	}
 	// The file wins over a derive script; its env is in the table.
-	writeFile(t, filepath.Join(root, ".config", "bootstrap", "tools.toml"), "format = 3\n\n[tools.c]\n\n[tools.a]\nflag = true\nenv = [ \"dev\", \"ci\" ]\n", 0o644)
+	writeFile(t, filepath.Join(root, ".config", "bootstrap", "tools.toml"), "format = 4\n\n[tools.c]\n\n[tools.a]\nflag = true\nenv = [ \"dev\", \"ci\" ]\n", 0o644)
 	cases = []struct{ key, out string }{
 		{"tools.a.flag", `{"key":"tools.a.flag","value":true,"source":"file"}`},
 		{"tools.a", `{"key":"tools.a","value":{"flag":true,"list":["x","y"],"extra":{"k":"v"},"made":"` + made + `","env":["dev","ci"]},"source":"file","contributed_by":["c"]}`},
@@ -371,7 +371,7 @@ func TestConfigReleases(t *testing.T) {
 	for _, s := range steps {
 		code, _, errText := run("config", "set", "releases.web", s.level)
 		b, _ := os.ReadFile(file)
-		if code != fail.OK || !strings.Contains(errText, s.info) || strings.Contains(errText, "sync") || !strings.Contains(string(b), s.want) || !strings.HasPrefix(string(b), "format = 3") {
+		if code != fail.OK || !strings.Contains(errText, s.info) || strings.Contains(errText, "sync") || !strings.Contains(string(b), s.want) || !strings.HasPrefix(string(b), "format = 4") {
 			t.Errorf("set %s: %d %s\n%s", s.level, code, errText, b)
 		}
 	}
@@ -421,7 +421,7 @@ func TestConfigLayout(t *testing.T) {
 	}
 	// D28: the old file alone.
 	writeFile(t, root+"/.config/bootstrap.toml", "format = 2\n", 0o644)
-	if code, _, errText := run("config", "get", "repo.repo_name"); code != fail.Usage || !strings.Contains(errText, "old form") {
+	if code, _, errText := run("config", "get", "repo.repo_name"); code != fail.Usage || !strings.Contains(errText, "has format = 2, and this bootstrap needs format = 4") {
 		t.Errorf("old form: %d %s", code, errText)
 	}
 	// D19: BOOTSTRAP_VALUES skips the stop of the old form.

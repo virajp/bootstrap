@@ -4,8 +4,9 @@ category = "ai"
 description = "OpenCode, the AI coding agent, and its alias"
 summary = "OpenCode, the AI coding agent"
 
-[mise.bootstrap.packages]
-"brew:opencode" = "latest" # OpenCode
+# OpenCode
+[install."opencode"]
+via = "formula"
 
 [mise.shell_alias]
 oc = "opencode --auto"

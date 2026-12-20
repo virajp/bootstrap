@@ -4,8 +4,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"sort"
 	"strings"
+
+	"github.com/BurntSushi/toml"
 
 	"github.com/virajp/bootstrap/cli/internal/fail"
 	"github.com/virajp/bootstrap/cli/internal/values"
@@ -137,6 +141,89 @@ func ValuesSkip(vals string) map[string]bool {
 		}
 	}
 	return skip
+}
+
+// KeepOnlySkip gives each values file of <files>, and its real path, whose
+// only change that is not committed (staged or not) is in the list keep of
+// [migrations] (D69), and whose lines outside that table are the lines of
+// HEAD: the answer of a decision item that the prompt of
+// migrate has the AI write. migrate takes it into its result, so its
+// clean-target rule skips such a file. A file that HEAD does not have, that
+// does not parse, or that has another change is not skipped.
+func KeepOnlySkip(files ...string) map[string]bool {
+	skip := map[string]bool{}
+	for _, f := range files {
+		if keepOnly(f) {
+			skip[f] = true
+			if r, err := filepath.EvalSymlinks(f); err == nil {
+				skip[r] = true
+			}
+		}
+	}
+	return skip
+}
+
+// keepOnly tells if the values file <f> differs from its HEAD version only
+// in [migrations] keep.
+func keepOnly(f string) bool {
+	dir, rest := realDir(f)
+	top, ok := Toplevel(dir)
+	if !ok {
+		return false
+	}
+	if r, err := filepath.EvalSymlinks(top); err == nil {
+		top = r
+	}
+	rel, err := filepath.Rel(top, filepath.Join(dir, rest))
+	if err != nil || !filepath.IsLocal(rel) {
+		return false
+	}
+	head, ok := Git("-C", top, "show", "HEAD:"+filepath.ToSlash(rel))
+	if !ok {
+		return false
+	}
+	work, err := os.ReadFile(f)
+	if err != nil {
+		return false
+	}
+	a, okA := withoutKeep([]byte(head))
+	b, okB := withoutKeep(work)
+	return okA && okB && reflect.DeepEqual(a, b) &&
+		slices.Equal(outsideMigrations(head), outsideMigrations(string(work)))
+}
+
+// outsideMigrations gives the lines of the TOML <text> that are not blank
+// and not in the table [migrations], so a change of a comment outside it
+// counts as a change.
+func outsideMigrations(text string) []string {
+	var out []string
+	in := false
+	for _, l := range strings.Split(text, "\n") {
+		t := strings.TrimSpace(l)
+		if strings.HasPrefix(t, "[") {
+			in = t == "[migrations]" || strings.HasPrefix(t, "[migrations]#") || strings.HasPrefix(t, "[migrations] ")
+		}
+		if t != "" && !in {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// withoutKeep parses the TOML <text> without the key keep of [migrations],
+// and without that table when nothing else is in it.
+func withoutKeep(text []byte) (map[string]any, bool) {
+	m := map[string]any{}
+	if err := toml.Unmarshal(text, &m); err != nil {
+		return nil, false
+	}
+	if mt, ok := m["migrations"].(map[string]any); ok {
+		delete(mt, "keep")
+		if len(mt) == 0 {
+			delete(m, "migrations")
+		}
+	}
+	return m, true
 }
 
 // CoreBranches gives the core branches of a new repo.toml of the repository

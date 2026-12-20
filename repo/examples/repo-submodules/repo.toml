@@ -2,7 +2,7 @@
 # It is a polyrepo with the branch develop only. See the folders of the
 # submodules for their own values files.
 
-format = 3
+format = 4
 
 # The bootstrap commit of the last sync. The sync writes it.
 bootstrap_commit = ""

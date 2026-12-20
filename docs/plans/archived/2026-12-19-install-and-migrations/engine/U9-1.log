@@ -1,0 +1,26 @@
+# Security review: install-and-migrations (3a64d36..eca7262)
+
+No high-confidence vulnerabilities found (no finding reached confidence 8 or higher).
+
+## Scope examined
+
+The main reason is the threat model. Every input that reaches a file write, a delete or a command is one of three trusted things: the catalog clone, the consumer's or Mac user's own values, or CLI flags and environment variables. No path was found where an outside attacker controls that data.
+
+1. **Migration runtime** (`cli/internal/migrate/run.go`, `scratch.go`, `save.go`):
+   - Repo side: the steps run in a scratch copy inside a 0700 `MkdirTemp` folder. `copyEntry` keeps a link as a link, and `files`/`entriesOf` use `WalkDir`, which does not follow links. A scratch path becomes a real path only through `filepath.Join(Root, rel)`, and the real tree has the same links, so a write cannot reach through a link to outside the root.
+   - Mac side: the steps run in place. The paths that the saver keeps and restores come only from the values folder and from `# PATHS` lines; `pathsOf` rejects absolute paths and any `..` part.
+   - Running scripts: `exec` runs only catalog scripts, with no shell between it and the script. The step environment is rebuilt from a fixed allow/drop list.
+   - Step output: parsed as strict JSON (`DisallowUnknownFields`) and never executed.
+   - The real git folder: a step gets `GIT_DIR` pointing at the real git folder, so it could change it; only trusted catalog scripts get that.
+
+2. **Migration library** (`repo/migrations/_migrate.py`): `path()` refuses absolute paths outside the values folder, `..` parts, any link on the way (except the values folder itself), real paths outside the root and the values folder, paths below `.git`, and ignored paths not named in `# PATHS`. `delete()` refuses a folder that holds a link. `delete_known()` hashes then unlinks; the gap is in the user's own scratch copy or values folder, with no other party able to exploit it.
+
+3. **Prompt template** (`cli/internal/migrate/prompt.go`): the template source is the catalog's `prompt.md.tmpl`; step item values are passed only as data in the template context, never as template source, so no template injection.
+
+4. **`bootstrap toml`** (`cli/internal/cli/toml.go`): `tomlFile` limits the target to the current folder or `BOOTSTRAP_VALUES`, refuses a link at any part of the path, and writes atomically.
+
+5. **Installers and the Brewfile** (`cli/internal/misegen/install.go`, `source/install.go`, `values/install.go`, `macos/tools/homebrew/files/.config/brewfile`): the Go code builds no shell command strings; `exec.Command` takes argument lists. Hardening note only (not a finding, inputs are trusted): the Brewfile template quotes keys with `data.ToJSON`, which does not stop Ruby `#{...}` interpolation in double quotes, and `mas ... id: <% $key %>` is unquoted. Both values come from the catalog or the user's own `[install]` in `macos.toml`. Optional hardening: require a `mas` key to be all digits, and refuse keys that contain `#{`.
+
+6. **Hash-checked delete and copy-back (TOCTOU)**: the only window is between hashing and unlinking in a scratch copy or values folder that the local user owns; no concrete exploit.
+
+Confidence that no exploitable issue exists in these areas: 8/10.

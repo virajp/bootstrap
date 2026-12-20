@@ -32,14 +32,7 @@ trusted_config_paths = [ "~/.config/mise" ]
 # credential_command = "fnox get GITHUB_API_TOKEN"
 use_git_credentials = true
 
-[bootstrap.brew]
-adopt = true
-
 [tasks."global:init"]
 description = "Initialize mise tasks"
 hide = true
 run = "find $HOME/.config/mise/tasks/ -name '*' -type f -exec chmod 755 {} \\;"
-
-[env]
-# Mise
-MISE_BREW_CASK_OPT_APPDIR = "$HOME/Applications"

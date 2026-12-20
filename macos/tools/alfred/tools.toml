@@ -4,5 +4,6 @@ category = "productivity"
 description = "Application launcher and productivity software"
 summary = "Alfred, the application launcher"
 
-[mise.bootstrap.packages]
-"brew-cask:alfred" = "latest" # Application launcher and productivity software
+# Application launcher and productivity software
+[install."alfred"]
+via = "cask"

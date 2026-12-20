@@ -1,13 +1,21 @@
-# The fonts tool: the Nerd Fonts casks. The [mise.*] tables become
-# ~/.config/mise/conf.d/fonts/mise.toml.
+# The fonts tool: the Nerd Fonts casks. Homebrew installs the casks of
+# [install].
 category = "system"
 description = "The Nerd Fonts casks (Fira Code, Hack, Iosevka, Iosevka Term, Meslo LG)"
 summary = "The Nerd Fonts for the terminal"
 
-[mise.bootstrap.packages]
 # Font family designed for developers, with a high number of glyphs (e.g. icons from popular 'Nerd Fonts' and 'Font Awesome' sets)
-"brew-cask:font-fira-code-nerd-font" = "latest"
-"brew-cask:font-hack-nerd-font" = "latest"
-"brew-cask:font-iosevka-nerd-font" = "latest"
-"brew-cask:font-iosevka-term-nerd-font" = "latest"
-"brew-cask:font-meslo-lg-nerd-font" = "latest"
+[install."font-fira-code-nerd-font"]
+via = "cask"
+
+[install."font-hack-nerd-font"]
+via = "cask"
+
+[install."font-iosevka-nerd-font"]
+via = "cask"
+
+[install."font-iosevka-term-nerd-font"]
+via = "cask"
+
+[install."font-meslo-lg-nerd-font"]
+via = "cask"

@@ -3,10 +3,11 @@
 This document describes the Mac side of the sync: `bootstrap mac <command>` and
 the front-end `internal/macos` of the engine. The front-end renders the selected
 tools of `macos/tools/` into `$HOME`. It installs nothing: `updateall` runs
-`mise bootstrap`. Only the first setup of a Mac, which `mac migrate` runs, runs
-`mise bootstrap` once. This document holds the rules that only the Mac has: the
-place of `macos.toml`, the entry tasks, `macos.toml`, the first setup and
-exit 4, the place of mise and the symlink resolve.
+`upgrade:brew` and `mise bootstrap`. Only the first setup of a Mac, which
+`mac migrate` runs, runs the `before` scripts and `mise bootstrap` once. This
+document holds the rules that only the Mac has: the place of `macos.toml`, the
+entry tasks, `macos.toml`, the Brewfile, the first setup and exit 4, the place
+of mise and the symlink resolve.
 
 See also: [cli.md](cli.md) for the command line, the shared
 rules and the other exit codes, [packs.md](packs.md), [tools.md](tools.md) and
@@ -28,7 +29,8 @@ it is not there.
 A Mac where a sync finished (it has a manifest) and with no `macos.toml` at
 this place stops each `mac sync` and `mac migrate` with code 2:
 `a sync finished on this Mac, but <path> does not exist - move your macos.toml
-there (docs/sync/migrate.md, M56)`. Without this stop, the run selects only
+to <folder>, then run bootstrap mac migrate`. Without this stop, the run selects
+only
 the members of `base`, and the stale rule removes the files of each other
 tool. The backup of `macos.toml` in git comes from the key `backup`:
 the sync links `~/.config/bootstrap/` into the backup clone. See
@@ -40,8 +42,9 @@ change, as on the repo side. Thus the dry run of a plan reads the planned
 
 Old forms: the flag `--repo-path`, the variable `MACOS_SETUP_REPO_PATH`, the
 setting `mac.repo_path` and the answer `config_path` of `[tools.mise]` are
-gone. `mac migrate` moves the answer `config_path` to the key `backup`. See
-`docs/sync/migrate.md` (M56).
+gone. The format step 2 of `mac migrate` moves the answer `config_path` to the
+key `backup`, and the format step 3 gives an item for each other old form. See
+[The format steps](#the-format-steps).
 
 ## The entry tasks
 
@@ -65,14 +68,14 @@ The alias `updateall` runs `mise run updateall` from any folder.
 ```shell
 mise run updateall:configs                # render the configs
 mise run updateall:configs --dry-run      # show the changes, write nothing
-mise run updateall:configs --no-bootstrap # skip the mise bootstrap of a first setup
+mise run updateall:configs --no-bootstrap # skip the before scripts and the mise bootstrap of a first setup
 mise run updateall:configs --verbose      # list each file
 ```
 
 | Flag             | Effect                                                                                                                 |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `--dry-run`      | Shows the changes. Writes nothing.                                                                                     |
-| `--no-bootstrap` | Skips the `mise bootstrap` of a first setup, when the sync runs a pending `mac migrate`.                               |
+| `--no-bootstrap` | Skips the `before` scripts and the `mise bootstrap` of a first setup.                                                  |
 | `--verbose`      | Lists each file, also an unchanged one. Sets `BOOTSTRAP_VERBOSE=1`, and the task does not pass the flag to the engine. |
 | `-h`, `--help`   | Shows the usage.                                                                                                       |
 
@@ -167,37 +170,127 @@ is the sample. Its
 overrides file is `macos.overrides.toml` next to it. See
 [cli.md](cli.md#the-values-of-a-tool).
 
-| Key                       | Meaning                                                                                                                                                                                                                   |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `backup`                  | A string, not empty. The backup clone. `~` at the start is `$HOME`. See [The backup clone](#the-backup-clone).                                                                                                            |
-| `format`                  | The integer `2`, the form of the file. A file without it is an old form: run `bootstrap mac migrate`.                                                                                                                     |
-| `bootstrap_commit`        | A string. The commit of the last clean run that changed a file. The sync writes it. See [cli.md](cli.md#bootstrap_commit).                                                                                                |
-| `[tools.<name>]`          | A table. It selects the tool, and each key is a value of the tool. See [cli.md](cli.md#the-values-of-a-tool).                                                                                                             |
-| `[overrides.mise.<path>]` | It changes the generated mise config. See [mise.md](mise.md#the-overrides).                                                                                                                                               |
-| `[mise.*]`                | The own mise config of the user. It goes to `conf.d/<own folder>/mise.toml`: `own_folder` of `[runner]`. Without `own_folder`, a `[mise.*]` table stops the sync. See [mise.md](mise.md#the-own-config-of-a-values-file). |
+| Key                           | Meaning                                                                                                                                                                                                                   |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `backup`                      | A string, not empty. The backup clone. `~` at the start is `$HOME`. See [The backup clone](#the-backup-clone).                                                                                                            |
+| `format`                      | The integer `3`, the form of the file. A lower value, or no key `format`, is an old form: run `bootstrap mac migrate`.                                                                                                    |
+| `bootstrap_commit`            | A string. The commit of the last clean run that changed a file. The sync writes it. See [cli.md](cli.md#bootstrap_commit).                                                                                                |
+| `[tools.<name>]`              | A table. It selects the tool, and each key is a value of the tool. See [cli.md](cli.md#the-values-of-a-tool).                                                                                                             |
+| `[install."<key>"]`           | An own install entry of the user, with `via` = `mise`, `formula`, `cask` or `mas`. It wins over the entry of a selected tool with the same key and the same `via`. See [The Brewfile](#the-brewfile).                     |
+| `[overrides.install."<key>"]` | It changes the properties of an entry of a selected tool. Its `via` is fixed. See [bootstrap-config.md](bootstrap-config.md#overridesinstallkey-and-overridesinstall_envenvkey).                                          |
+| `[overrides.mise.<path>]`     | It changes the generated mise config, not an install entry. See [mise.md](mise.md#the-overrides).                                                                                                                         |
+| `[migrations].keep`           | A list of item ids of the migration steps that the user answered: a step asks them no more. See [bootstrap-config.md](bootstrap-config.md#migrationskeep).                                                                |
+| `[mise.*]`                    | The own mise config of the user. It goes to `conf.d/<own folder>/mise.toml`: `own_folder` of `[runner]`. Without `own_folder`, a `[mise.*]` table stops the sync. See [mise.md](mise.md#the-own-config-of-a-values-file). |
 
 These stop the sync:
 
 - Any other top-level key.
 - `tools = [...]`, the old format.
 - `env` in a `[tools.<name>]` table: the Mac side has no environments.
-- A `format` other than `2`.
-- `[overrides.mise_env]`, and any other key of `[overrides]`.
+- A `format` above `3`.
+- `[install_env]`, `[overrides.install_env]` and `[overrides.mise_env]`: the
+  Mac side has no environments.
+- Any other key of `[overrides]`.
+- An own `[install."<key>"]` with no `via`, or with a `via` that no selected
+  tool declares in `[installers.<via>]`.
+- The old tables `[mise.tools]` and `packages` and `brew` of `[mise.bootstrap]`,
+  and the old override paths `[overrides.mise.tools]` and `packages` of
+  `[overrides.mise.bootstrap]`. The message names the `[install]` form.
 - A `[tools.<name>]` that is not a table, a `[mise]` that is not a table, a
   `bootstrap_commit` that is not a string, and a `backup` that is not a string
   or is empty.
-- An old form: run `bootstrap mac migrate`. The old forms are a file without
-  `format = 2`, a `[packs.<name>]` table or a `packs` key, and the table of
-  the old Mac entry tool, whose values go to `[tools.mise]`, and the answer
-  `config_path` of `[tools.mise]`, which goes to `backup`.
-  `docs/sync/migrate.md` names the old tool. `mac migrate` migrates them as on
-  the repo side: see
-  [bootstrap-config.md](bootstrap-config.md#old-forms).
+- An old form (a `format` below `3`, or no key `format`), and a tool step that
+  did not run. The sync stops with code 2 and writes nothing, also with
+  `--dry-run`, and the hint is "run bootstrap mac migrate, then bootstrap mac
+  sync". See [The format steps](#the-format-steps).
 
 Without `macos.toml`, the selection is only the required members of the pack
 `base` and their `depends`. A clean real run creates a missing file with a
-header comment, `format = 2`, a table for each required member of `base`, and
+header comment, `format = 3`, a table for each required member of `base`, and
 the `bootstrap_commit` line.
+
+### The format steps
+
+`bootstrap mac migrate` runs the format steps of `macos/migrations/` of the
+clone, then the tool steps of the selected tools, as on the repo side (see
+[cli.md](cli.md#the-migration-scripts)). The Mac side has its own format
+numbers. The steps run in place in `$HOME`: before the run, the engine saves
+the values folder and each path that a step names in its `# PATHS` header, and
+puts all of them back after a failure, a stop with code 6 or a signal. A real
+run with no terminal and no `--yes` stops with code 2 before any step. Run
+`bootstrap mac migrate`. When it exits 6, paste the prompt that it prints into
+an AI app.
+
+| Step                    | Input                             | Output                                                                                                                                                                            |
+| ----------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `macos/migrations/2.py` | `macos.toml` with no key `format` | `format = 2`: a table for each tool of the old packs (`macos/migrations/packs-v2/macos.toml`), the table of the old entry tool into `[tools.mise]`, and `config_path` to `backup` |
+| `macos/migrations/3.py` | `macos.toml` with `format = 2`    | `format = 3`: the old install tables of `macos.toml` in the own `[install]`, and the old Mac files and keys                                                                       |
+
+The engine runs each step from the format of the file to the newest. For a
+file at format 2 or 3, it runs that step again first: a clean file finishes it
+with no change. Each step is idempotent, and writes its format number last.
+
+Step 3 moves `[mise.tools]` and the `packages` table of `[mise.bootstrap]` to
+the own `[install]` table, with the `via` of each key (`mise`, `formula`,
+`cask` or `mas`), the old override paths to `[overrides.install]`, and each own
+tap of the `brew.taps` table of `[mise.bootstrap]` to the `tap_url` property of
+its entries. It also does the Mac part of the old items, for example the old
+cache folders, the old place of `macos.toml` and the old git keys of the
+forges: the deterministic part as code, each decision as an item.
+
+After the steps, when the run moved `macos.toml` to format 3 or makes a new
+`macos.toml`, `mac migrate` runs the package scan of `mac detect` (the
+`inventory` script of each tool). Each installed entry of a catalog tool offers
+that tool: on a terminal the user accepts or declines each offer, and with
+`--yes` each offered tool is selected. Each other installed entry, and each
+entry of a declined tool, goes into the own `[install]` of `macos.toml`. Thus
+the first cleanup of `upgrade:brew` removes nothing that the Mac has now. A dry
+run runs no scan. A failed scan writes nothing, and the run exits 2.
+
+## The Brewfile
+
+Each tool lists its packages in `[install."<key>"]`, with `via` = `mise`,
+`formula`, `cask` or `mas`. The `homebrew` tool declares `formula` and `cask`
+in `[installers.<via>]`, and the `mas` tool declares `mas`. mise installs the
+`via = "mise"` entries; Homebrew installs the other entries. An own entry of
+`macos.toml` wins over the entry of a selected tool with the same key and the
+same `via`; an entry with the same key and another `via` is another entry, and
+both stay.
+
+The `homebrew` tool renders one Brewfile, `~/.config/brewfile`, from
+`.install.formula`, `.install.cask` and `.install.mas`:
+
+- `cask_args appdir: "~/Applications", adopt: true`.
+- One `tap` line for each tap that a key with two slashes names, for example
+  `virajp/tap` of `virajp/tap/claude-status`, sorted and once, with
+  `trusted: true`. A `tap_url` property of an entry gives a URL that is not the
+  default.
+- One `brew` line for each formula, and one `cask` line for each cask, with
+  `args: { appdir: ... }` when the entry has `appdir`, and `trusted: true`
+  when the entry has `trusted = true`.
+- One `mas` line for each App Store entry: its `name` (else the key) and its
+  id. A `mas` key that is not all digits stops the render.
+- The `vscode` lines of the extensions, only when `.install.cask` has
+  `visual-studio-code`.
+
+Each group is sorted by key. The template writes each key, `tap_url`, `appdir`
+and `name` as a single-quoted Ruby string, so Ruby does no interpolation. A
+`version` property has no effect on a Homebrew entry.
+
+`upgrade:brew` runs `brew update`, then `brew bundle install --upgrade` and
+`brew bundle cleanup --force --formula --cask --tap` with the Brewfile. The
+cleanup uninstalls each formula, cask and tap that the Brewfile does not list.
+It keeps each App Store app and each VS Code extension that the Brewfile does
+not list. The cleanup also resets the trust store of Homebrew to the trust that
+the Brewfile declares: a user trusts an app of their own with `trusted = true`
+on its own `[install]` entry of `macos.toml`. With `--no-cleanup`, the task
+installs and upgrades, prints one warning, and runs no cleanup. `updateall`
+gives `--no-cleanup` when `updateall:configs` exits 1.
+
+The `homebrew` tool also ships a `check` script, which stops each sync with
+code 2 when `/opt/homebrew/bin/brew` is not an executable file, and names the
+official installer of Homebrew, and a `before` script for the first setup (see
+[The first setup and exit 4](#the-first-setup-and-exit-4)).
 
 ## The selection
 
@@ -265,7 +358,8 @@ Two Mac sources do not follow this rule, each from its old copy:
    [cli.md](cli.md#the-values-of-a-tool)). The front-end keeps the picks for
    step 8.
 4. It runs the check scripts.
-5. It examines `[overrides.mise*]`, and generates the mise config of each tool
+5. It examines `[install]`, `[overrides.install]` and `[overrides.mise]`, makes
+   the `.install` of the templates, and generates the mise config of each tool
    and of `macos.toml` into a work folder.
 6. It makes the file plan: each file of a selected tool, relative to `$HOME`
    (or to the backup clone with `root = "backup"`), with the `.config/mise/`
@@ -320,28 +414,41 @@ no manifest it runs the first setup in place of the sync:
 2. A failure of a file ends the run with no manifest. `Apply` puts back
    `macos.toml`.
 3. It writes the manifest with the rows of the init stage.
-4. It runs `mise bootstrap --yes` from `$HOME`, unless `--no-bootstrap` is set.
+4. It runs the `before` script of each init-stage tool, one at a time, in the
+   order of the `after` scripts, with the input of an `after` script and the
+   output on the terminal. The `before` script of `homebrew` runs
+   `brew bundle install` with the Brewfile. A script that fails ends the run
+   with code 1. In the init render, `.install` holds the entries of the
+   init-stage tools and their `depends`, and the own entries of `macos.toml`.
+5. It runs `mise bootstrap --yes` from `$HOME`, unless `--no-bootstrap` is set.
    The command is `bootstrap` of `[runner]` of the Mac `mise` tool. Without
-   `bootstrap`, the first setup has no such step, as with `--no-bootstrap`. In
+   `bootstrap`, the first setup has no `before` step and no such step, as with
+   `--no-bootstrap`. In
    its first argument, a `~/` or relative path
    starts at `$HOME`, an absolute path is used as it is, and any other name
    is found on `PATH`. A failure of this step ends the run with code 1.
-5. It runs the `after` script of each init-stage tool, prints the reasons of a
+6. It runs the `after` script of each init-stage tool, prints the reasons of a
    script that asks for a restart, and prints
    `the first setup is done: open a new terminal, then run: bootstrap mac sync`.
    It stops with **exit 4**, because the login shell and `PATH` changed.
 
-With `--no-bootstrap`, the first setup ends after step 3 with exit 0. The first
+With `--no-bootstrap`, the first setup ends after step 3 with exit 0, and runs
+no `before` script. A dry run and a `mac sync` never run a `before` script. The
+first
 setup sets no `bootstrap_commit`. On a Mac with a manifest, `mac migrate`
 writes only `macos.toml`. After each `mac migrate` that ends with exit 0, it
 prints `Next: run bootstrap mac sync`.
 
 `bootstrap mac sync` writes each selected tool in one pass, and never runs
 `mise bootstrap`. On a Mac with no manifest, it first prints the warning
-`no sync finished on this Mac yet: run bootstrap mac migrate first`, then it
-writes the files. When `mac sync` finds a pending migrate, it runs that migrate
-first: on a Mac with no manifest, that is the first setup, and the sync stops
-there with its exit 4.
+`no sync finished on this Mac yet: run bootstrap mac migrate first, so that
+mise bootstrap installs the tools of the init stage`, then it writes the files.
+`mac sync` runs no migration step: with an old form of `macos.toml` or a tool
+step that did not run, it stops with code 2 and the hint "run bootstrap mac
+migrate, then bootstrap mac sync". In a terminal only, a question of a selected
+tool without an answer makes `mac sync` run `mac migrate` first, with no
+consent, to ask it (see
+[cli.md](cli.md#migrate-before-sync)).
 
 **Exit 4** is not a failure of a file: the rest needs a new terminal. A sync
 also stops with exit 4 when an `after` script or a `default-<feature>` script

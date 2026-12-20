@@ -1,0 +1,8 @@
+# Mac.
+[tools.macos-setup]
+config_path = "~/m"
+
+[tools.mise]
+x = 1
+
+[packs.ai]

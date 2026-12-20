@@ -1,0 +1,29 @@
+environments = [ "dev" ]
+format = 2
+
+[tools.claude.plugins.user]
+# A plugin.
+vwf = true
+
+[tools.claude.plugins.project]
+stackgen = true
+
+[tools.dprint]
+
+[tools.git]
+
+[tools.linter]
+
+[tools.mise]
+
+[tools.gitleaks]
+
+[tools.grype]
+
+[tools.osv-scanner]
+
+[tools.pre-commit]
+
+[tools.node]
+
+[tools.python]

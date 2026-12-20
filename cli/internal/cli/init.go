@@ -9,6 +9,7 @@ import (
 	"github.com/virajp/bootstrap/cli/internal/core"
 	"github.com/virajp/bootstrap/cli/internal/fail"
 	"github.com/virajp/bootstrap/cli/internal/field"
+	"github.com/virajp/bootstrap/cli/internal/migrate"
 	"github.com/virajp/bootstrap/cli/internal/questions"
 	"github.com/virajp/bootstrap/cli/internal/report"
 	"github.com/virajp/bootstrap/cli/internal/tui"
@@ -28,7 +29,20 @@ func (a *app) init(mac bool, o opts) fail.Code {
 	if code != fail.OK {
 		return code
 	}
-	code = a.finish(sd, o, core.List{Init: true, Backup: o.backup})
+	// mac migrate asks its consent before any step: its steps run in place
+	// (D27).
+	if mac && !o.dryRun && !o.yes && !a.interactive() {
+		msg, err := core.StepsPending(sd)
+		if err != nil {
+			return a.logErr(err)
+		}
+		if msg != "" || !core.Exists(sd.Values) {
+			a.fail("changes need --yes", "run the command in a terminal, or add --yes")
+			return fail.Usage
+		}
+	}
+	// The package scan of mac migrate (D27): a dry run runs none.
+	code = a.finish(sd, o, core.List{Init: true, Backup: o.backup, Scan: mac && !o.dryRun})
 	if mac && code == fail.OK && !o.dryRun {
 		a.infof("Next: run bootstrap mac sync")
 	}
@@ -123,11 +137,33 @@ func (a *app) finish(sd core.Side, o opts, l core.List) fail.Code {
 	if err != nil {
 		return a.logErr(err)
 	}
+	if p.Stopped() {
+		return a.stopped(sd, l, p)
+	}
+	// The offers of the package scan of mac migrate, then the plan with
+	// their items (D27).
+	if p.Detection != nil {
+		items := a.scanItems(p.Detection, o)
+		l.Items, l.Scan = items, false
+		p, err = plan()
+		warn(p)
+		if err != nil {
+			return a.logErr(err)
+		}
+		if p.Stopped() {
+			return a.stopped(sd, l, p)
+		}
+	}
 	// The clean-target rule. The migrate that the Mac sync starts edits only
 	// keys of macos.toml, as the sync does, so it does not examine that file.
+	// migrate also skips a values file whose one change that is not
+	// committed is in [migrations] keep: it takes the answer (D69), and so
+	// do remove tool and replace tool, whose removal scripts ask too (D75).
 	var skip map[string]bool
 	if o.auto && sd.Mac {
 		skip = core.ValuesSkip(sd.Values)
+	} else if l.Init || removes(l) {
+		skip = keepSkip(sd)
 	}
 	dirty := func(p *core.PlanResult, more ...string) []string {
 		return core.DirtyTargets(append(p.Paths(), more...), skip)
@@ -204,20 +240,7 @@ func (a *app) finish(sd core.Side, o opts, l core.List) fail.Code {
 		a.nothingToChange()
 		return fail.OK
 	}
-	var entries []entry
-	if p.Before != nil {
-		entries = append(entries, entry{step: true, path: p.Before.Shown(), note: p.Before.Note})
-	}
-	for _, c := range p.Changes {
-		kind := report.Changed
-		switch {
-		case c.Remove, len(c.Drops) > 0:
-			kind = report.Removed
-		case !core.Exists(c.Path):
-			kind = report.New
-		}
-		entries = append(entries, entry{kind: kind, path: a.show(c.Path), note: c.Note})
-	}
+	entries := a.changeEntries(p)
 	for _, f := range p.Files {
 		entries = append(entries, entry{kind: f.Kind, path: a.show(f.Path)})
 	}
@@ -256,6 +279,97 @@ func (a *app) finish(sd core.Side, o opts, l core.List) fail.Code {
 	return code
 }
 
+// changeEntries gives the lines of the change list of the writes of <p>
+// before the sync: the removal scripts, the script before the writes, and
+// each change.
+func (a *app) changeEntries(p *core.PlanResult) []entry {
+	var entries []entry
+	add := func(changes []core.Change) {
+		for _, c := range changes {
+			kind := report.Changed
+			switch {
+			case c.Remove:
+				kind = report.Removed
+			case !core.Exists(c.Path):
+				kind = report.New
+			}
+			entries = append(entries, entry{kind: kind, path: a.show(c.Path), note: c.Note})
+		}
+	}
+	add(p.Removal)
+	if p.Before != nil {
+		entries = append(entries, entry{step: true, path: p.Before.Shown(), note: p.Before.Note})
+	}
+	add(p.Changes)
+	return entries
+}
+
+// stopped ends a command whose plan a step stopped for a decision (D9): it
+// writes nothing, also no change of the steps before the stop, and runs no
+// sync (D73). It prints the prompt, and gives code 6. The keep answers of
+// the prompt are the one change between two runs (D69).
+func (a *app) stopped(sd core.Side, l core.List, p *core.PlanResult) fail.Code {
+	command, side, root := cmdName(sd.Mac, "migrate"), migrate.Repo, sd.Root
+	if sd.Mac {
+		side, root = migrate.Macos, sd.Home()
+	}
+	if removes(l) {
+		command = cmdName(sd.Mac, "remove tool")
+		if l.Items[0].Kind == core.Replace {
+			command = cmdName(sd.Mac, "replace tool")
+		}
+	}
+	return a.decision(sd.Clone, side, command, root, p.Items, writeData{Plan: planDataOf(p), Outcomes: outcomesOf(nil)})
+}
+
+// removes tells if <l> is the change list of remove tool or replace tool,
+// whose removal scripts can stop for a decision.
+func removes(l core.List) bool {
+	return !l.Init && len(l.Items) > 0 && (l.Items[0].Kind == core.RemoveTool || l.Items[0].Kind == core.Replace)
+}
+
+// keepSkip gives the values file of <sd> with [migrations] keep (repo.toml,
+// or macos.toml on the Mac) when its one change that is not committed is in
+// that list (D69).
+func keepSkip(sd core.Side) map[string]bool {
+	if sd.Mac {
+		return core.KeepOnlySkip(sd.Values)
+	}
+	return core.KeepOnlySkip(values.RepoFile(sd.Values))
+}
+
+// scanItems gives the items of the package scan <d> of mac migrate (D27):
+// each offered tool that the user accepts (each one with --yes), and as own
+// [install] entries the installed entries of each declined tool and each
+// installed entry of no tool.
+func (a *app) scanItems(d *core.Detection, o opts) []core.Item {
+	for _, n := range d.Notes {
+		a.infof("%s", n)
+	}
+	var tools []string
+	var pkgs []core.Package
+	for _, t := range d.Offers {
+		if o.yes || !a.interactive() {
+			tools = append(tools, t)
+			continue
+		}
+		var keys []string
+		for _, p := range d.Installed[t] {
+			keys = append(keys, p.Key)
+		}
+		_, _ = fmt.Fprintf(a.stdout, "? %s is installed (%s): select it? [Y/n] ", t, strings.Join(keys, ", "))
+		line, _ := a.readLine()
+		switch strings.ToLower(strings.TrimSpace(line)) {
+		case "", "y", "yes":
+			tools = append(tools, t)
+		default:
+			pkgs = append(pkgs, d.Installed[t]...)
+		}
+	}
+	pkgs = append(pkgs, d.Unknown...)
+	return d.Items(tools, pkgs)
+}
+
 // skipText gives the line of a member of a pack that the command leaves out.
 func skipText(s core.Skip) string {
 	switch s.Why {
@@ -290,6 +404,42 @@ type entry struct {
 	step bool // A script that runs before the writes.
 	path string
 	note string
+}
+
+// migrateEntries gives the lines of the change list of a migration run:
+// each file that it creates, changes or deletes.
+func (a *app) migrateEntries(changes []migrate.Change) []entry {
+	out := make([]entry, 0, len(changes))
+	for _, c := range changes {
+		kind := report.Changed
+		switch {
+		case c.Remove:
+			kind = report.Removed
+		case !core.Exists(c.Path):
+			kind = report.New
+		}
+		out = append(out, entry{kind: kind, path: a.show(c.Path)})
+	}
+	return out
+}
+
+// decision ends a migration run that a step stopped for a decision (D9):
+// it renders the prompt of the side with the items, prints it in one block
+// (with --json, the prompt and the items go into the data of the envelope),
+// and gives code 6. <data> is the data of the write command so far.
+func (a *app) decision(clone, side, command, root string, items []migrate.Item, data writeData) fail.Code {
+	prompt, err := migrate.Prompt(clone, side, command, root, items)
+	if err != nil {
+		return a.logErr(err)
+	}
+	if a.json {
+		a.data = decisionDataOf(data, prompt, items)
+	}
+	a.printer().Warn(fmt.Sprintf("%s needs a decision: paste this prompt into your AI app", command))
+	_, _ = fmt.Fprintln(a.stdout)
+	_, _ = fmt.Fprint(a.stdout, strings.TrimRight(prompt, "\n")+"\n")
+	_, _ = fmt.Fprintln(a.stdout)
+	return fail.Decision
 }
 
 // printChanges prints the change list: a blank line, the header, one line for

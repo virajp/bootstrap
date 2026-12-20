@@ -1,0 +1,5 @@
+# The work branch tracks origin/develop, its base.
+ref refs/remotes/origin/develop develop
+config remote.origin.url ../origin.git
+config branch.work.remote origin
+config branch.work.merge refs/heads/develop

@@ -1,0 +1,1 @@
+{"id":"M08-exec","file":"scripts/deploy.sh","question":"This file runs fnox exec without -P: fnox then uses the default profile, and the command gets no secret. Which profile of .config/fnox.toml does it need?","instruction":"Change each call to mise x -- fnox -P <profile> exec -- <command>, and remove each --config .config/fnox.toml."}

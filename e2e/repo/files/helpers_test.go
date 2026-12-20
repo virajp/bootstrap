@@ -114,7 +114,7 @@ func markerAt(c *rc.Case, dir string) { harness.WriteFile(c.T, c.Path(dir+"/mark
 // manifestFile writes the manifest of the consumer, with the first line and
 // these rows.
 func manifestFile(c *rc.Case, rows ...string) {
-	harness.WriteFile(c.T, c.Path(manifestRel), harness.Lines(append([]string{manifestFirst}, rows...)...))
+	harness.WriteFile(c.T, c.Path(manifestRel), harness.Lines(append([]string{manifestFirst}, c.Versioned(rows)...)...))
 }
 
 // headerFile: a file of the consumer with the bootstrap header.

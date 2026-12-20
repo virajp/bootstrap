@@ -1,0 +1,6 @@
+environments = [ "dev" ]
+commit_scopes = [ "api" ]
+
+[packs.nope]
+
+[packs.security]

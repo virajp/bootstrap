@@ -1,0 +1,17 @@
+# Security review: install-and-migrations (3a64d36..2344bfc)
+
+No vulnerabilities found that meet the reporting threshold (confidence >= 8, High or Medium severity).
+
+## Scope checked
+
+- `repo/migrations/_migrate.py`: the `path()` and `_values_path()` guards. They refuse an absolute path, a `..` part, a `.git` part in any case, and a link below the root (except the values folder). They also check that the realpath stays in the root or the values folder, and that an ignored path is named in `# PATHS`. `delete()` refuses a folder that holds a link. `delete_known()` is hash-gated. `retire()` accepts only fixed paths. `git()` allows only an allowlist of read subcommands, with `--output` and `-o` refused. The TOML writes go through `bootstrap toml` as an argv vector, with no shell.
+- `cli/internal/migrate/scratch.go`, `run.go`: the scratch copy keeps links as links, and the walk does not follow linked folders. `Apply` writes only to `root/<relative path>`, by temp file and rename. `inTree` refuses a values folder outside the root. The step env drops the inherited `GIT_*` and `BOOTSTRAP_*` variables. `pathsOf` refuses an absolute path and `..`. The tool step paths are resolved through the catalog index.
+- `cli/internal/migrate/save.go`: the Mac rename swap and restore act on the user's own HOME, and the paths come from trusted catalog scripts.
+- `cli/internal/cli/toml.go`, `cli/internal/tomledit/tomledit.go`: the target is confined to the working folder or `BOOTSTRAP_VALUES`, with no link below it. The value is strict JSON with no trailing text. `quote()` escapes `"`, `\` and control characters. The yq fallback gets values re-encoded with `json.Marshal`. The output is parsed again before the atomic write.
+- `macos/tools/homebrew/files/.config/brewfile`: the `rq` helper escapes `\` first, then `'`, which is correct for Ruby single-quoted strings. A mas id must be digits only. The `vscode` line in a double-quoted Ruby string predates this branch, and it uses only the user's own `macos.toml`.
+- `cli/internal/values/install.go`: templates use the engine's restricted function set, with no exec.
+- Mac before, check and inventory scripts, `upgrade-brew.py`, and the repo check scripts (`mise`, `fnox`, `python`): they use fixed argv vectors, and no value is put into a shell command.
+
+## Below the threshold (informational, not a vulnerability)
+
+Take a consumer whose `.config/bootstrap` is an absolute symlink to a folder outside the repo. During `bootstrap migrate`, also with `--dry-run`, a format step writes `repo.toml` and `tools.toml` into the real target of that link. `diffRepo` does not report these writes. The file names are fixed, and no code-execution path was found. This is a correctness concern (a dry run that writes, and changes the review leaves out), not a security issue (confidence about 3/10).

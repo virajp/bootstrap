@@ -1,0 +1,1 @@
+{"id":"M62-npm-hook","file":".claude/settings.json","question":"The PreToolUse entry of .claude/settings.json runs .claude/hooks/npm-normalize.sh, which the Mac claude tool now ships at user level. Remove the entry?"}

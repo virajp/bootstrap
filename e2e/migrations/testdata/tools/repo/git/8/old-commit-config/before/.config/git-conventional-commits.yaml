@@ -1,0 +1,9 @@
+convention:
+  commitTypes:
+    - feat
+    - fix
+    - spec
+    - security
+  commitScopes:
+    - api
+    - 'web'

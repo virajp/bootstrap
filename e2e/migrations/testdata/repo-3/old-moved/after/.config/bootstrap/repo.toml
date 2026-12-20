@@ -1,0 +1,19 @@
+format = 3
+
+core_branches = [ "main", "develop" ]
+environments = [ "dev" ]
+[branches.main]
+landing = "pr"
+[branches.develop]
+landing = "direct-commit"
+merge_never = [ "main" ]
+[members.web]
+folder = "projects/web"
+type = "folder"
+
+[commits]
+scopes = [ "from-overrides" ]
+style = "conventional"
+
+[worktree]
+files = [ ".env" ]

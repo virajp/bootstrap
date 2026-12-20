@@ -87,7 +87,8 @@ values file, `macos.toml`.
   `[formatter]` keys, the scripts, and the rule for the header of a source
   file.
 - [mise.md](./mise.md): the mise generator, the environments,
-  `[overrides.mise*]`, `zz-repo` and `zz-macos`, and the tasks.
+  the `[install]` table, `[overrides.mise*]` and `[overrides.install*]`,
+  `zz-install`, `zz-repo` and `zz-macos`, and the tasks.
 - [bootstrap-config.md](./bootstrap-config.md): the files and keys of
   `.config/bootstrap/`, their schema, and the old forms.
 - [fnox.md](./fnox.md): the design of the `fnox` tool and of the tasks that use

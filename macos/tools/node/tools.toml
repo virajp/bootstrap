@@ -15,8 +15,9 @@ extensions = [ "christian-kohler.npm-intellisense", "meganrogge.template-string-
 node.compile = false
 npm.package_manager = "aube"
 
-[mise.tools.node]
+[install.node]
 version = "lts"
+via = "mise"
 
 [mise.env]
 NODE_ENV = "development"

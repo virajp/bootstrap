@@ -8,5 +8,6 @@ summary = "Python, through mise"
 # Python settings
 python.compile = false
 
-[mise.tools.python]
+[install.python]
 version = "latest"
+via = "mise"

@@ -89,6 +89,8 @@ Ask the owner about each change, one at a time. Put each change in one row:
 | A tool to select                   | `[tools.<name>]`, also for each member of a pack that it wants     |
 | A value of a tool                  | A key of `[tools.<name>]`                                          |
 | A change to the generated mise     | `[overrides.mise.*]`. It can change a key, and it cannot add a key |
+| A change to a package of a tool    | `[overrides.install."<key>"]`, for example `appdir`. Not `via`     |
+| A package that no tool has         | `[install."<key>"]` with its `via`                                 |
 | An own addition to the mise config | `[mise.*]`. The sync generates it into `conf.d/zz-macos/mise.toml` |
 | A file that no tool ships          | [Step 3](#step-3-classify-the-files-that-no-tool-ships)            |
 
@@ -167,7 +169,7 @@ link the folder: `ln -s <clone>/dotfiles/.config/bootstrap ~/.config/bootstrap`.
 The engine reads `macos.toml` only at `~/.config/bootstrap/`, and the link puts
 it in the backup clone. Write `backup = "<clone>"` as a top-level key, before
 the first table. Use `macos/examples/macos.toml` as the model, with its
-`format = 2` and the tables of the members of `base`. Use
+`format = 3` and the tables of the members of `base`. Use
 the answers of steps 2 and 3. The migration writes this file by
 hand, because step 6 needs it before the first `bootstrap mac migrate`. Move the
 values of `[vars]` of
@@ -431,6 +433,26 @@ In each case, then run `bootstrap mac sync`. For the other exit codes, see
 
 **Pass:** The last run exits 0, `bootstrap_commit` of `macos.toml` is not empty,
 and `mise dot status` shows each personal file of step 3.
+
+You wrote `macos.toml` by hand at `format = 3`, so `bootstrap mac migrate` ran
+no package scan. Before the first `mise run updateall`, add each installed
+Homebrew and App Store entry that no tool lists to the own `[install]` of
+`macos.toml`. Else the cleanup of the first `upgrade:brew` uninstalls each
+formula and cask that no tool and no own entry lists. First do a dry run, and
+read the change list with the owner:
+
+```text
+bootstrap mac detect --add --dry-run
+```
+
+After the yes of the owner, the real run:
+
+```text
+bootstrap mac detect --add --yes
+```
+
+**Pass:** The real run exits 0, and the own `[install]` of `macos.toml` has
+each installed entry of no tool that the dry run listed.
 
 Then, in `<clone>`, commit `macos.toml` and the files that the sync wrote
 through the links. Ask the owner, then push them to the private repo:

@@ -1,0 +1,1 @@
+{"id":"repo-2-unknown-tool","file":".config/bootstrap.toml","key":"tools.devtools","question":"bootstrap no longer has the tool devtools. Remove [tools.devtools] and its values, or replace it with another tool?","instruction":"Remove [tools.devtools] from .config/bootstrap.toml, or rename it to the tool that the user names."}

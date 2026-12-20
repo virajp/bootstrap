@@ -1,0 +1,2 @@
+{"id":"M02-deps","file":".config/mise/tasks/setup/deps/upgrade","question":"The tool tasks setup:deps:NN-<tool> replace the old dependency tasks, and setup runs each task of setup/deps/. This old task has no bootstrap header. Delete it, or keep a step that no tool ships as setup/deps/NN-<name>.py with a --upgrade flag?"}
+{"id":"M02-placeholder","file":".config/mise/tasks/setup/deps/build","question":"This #PLACEHOLDER stub has no bootstrap header. Delete it?"}

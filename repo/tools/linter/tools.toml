@@ -6,6 +6,9 @@ description = "The house linter and ShellCheck, with the code:lint and setup:lin
 root_only = false
 summary = "The house linter and ShellCheck"
 
+# The version of this tool: migrations/2.py brings an older form to it.
+version = 2
+
 # The gate hooks are tool-neutral: each names a task and nothing else. Which
 # linters run is decided inside the task, so a hook and CI cannot drift apart.
 [[contributes.pre-commit.repos]]
@@ -34,18 +37,20 @@ extensions = [ "dbaeumer.vscode-eslint", "foxundermoon.shell-format" ]
 # The mise config, generated into .config/mise/conf.d/linter/mise.<env>.toml.
 
 # Linter
-[mise.tools."npm:@virajp.dev/linter"]
+[install."npm:@virajp.dev/linter"]
 # The own package of bootstrap: a new release installs at once. Without
 # allow_low_downloads, aube refuses a package with few weekly downloads.
 allow_low_downloads = true
 envs = [ "dev", "ci" ]
 minimum_release_age = "0h"
 version = "latest"
+via = "mise"
 
 # Shell linter
-[mise.tools.shellcheck]
+[install.shellcheck]
 envs = [ "dev", "ci" ]
 version = "latest"
+via = "mise"
 
 # The task files of the tool, below tasks/. The key is the path below
 # .config/mise/tasks/.

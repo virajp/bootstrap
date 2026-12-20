@@ -3,8 +3,7 @@
 # repository before it writes a file, and never copies it. The task scripts of
 # bootstrap need Python 3.11 or later (requires-python = ">=3.11"), and they
 # run on the Python of the repository, so it examines the Python pin of the
-# repository: [overrides.mise.tools.python] and each
-# [overrides.mise_env.<env>.tools.python] of .config/bootstrap/tools.toml. No
+# repository: [overrides.install.python] of .config/bootstrap/tools.toml. No
 # override, latest, 3 and a version number of 3.11 or later pass; prefix:<n>
 # and a table { version = "<n>" } compare as <n>. Each other value is
 # refused, because it cannot be compared. Each problem is a line on stdout,
@@ -46,16 +45,10 @@ fi
 # One line for each Python override: the place, s (a string to compare) or x
 # (a value that cannot be compared), the value as the message shows it, and
 # the string to compare.
-# shellcheck disable=SC2016 # $e is a jq variable.
 filter='
   def pins:
-    ((try .overrides.mise.tools.python catch null)
-      | select(. != null) | {place: "[overrides.mise.tools.python]", v: .}),
-    ((try .overrides.mise_env catch null) // {}
-      | if type == "object" then to_entries[] else empty end
-      | .key as $e
-      | (try .value.tools.python catch null)
-      | select(. != null) | {place: "[overrides.mise_env.\($e).tools.python]", v: .});
+    (try .overrides.install.python catch null)
+      | select(. != null) | {place: "[overrides.install.python]", v: .};
   pins
   | if (.v | type) == "string" then [.place, "s", (.v | tojson), .v]
     elif (.v | type) == "object" and (.v | keys) == ["version"] then
@@ -65,7 +58,7 @@ filter='
   | @tsv'
 pins=$(jq_ -r "${filter}" <<< "${out}")
 
-rule="pin a version number of 3.11 or later (M68 of docs/sync/migrate.md)"
+rule="pin a version number of 3.11 or later (run bootstrap migrate)"
 rc=0
 while IFS=$'\t' read -r place kind shown value; do
   [[ -n ${place} ]] || continue
@@ -79,7 +72,7 @@ while IFS=$'\t' read -r place kind shown value; do
       if ((major > 3 || (major == 3 && minor >= 11))); then
         continue
       fi
-      printf '%s\n' "${place} ${shown} is below 3.11, the lowest Python of the bootstrap tasks: pin 3.11 or later (M68 of docs/sync/migrate.md)"
+      printf '%s\n' "${place} ${shown} is below 3.11, the lowest Python of the bootstrap tasks: pin 3.11 or later (run bootstrap migrate)"
       rc=2
       continue
     fi

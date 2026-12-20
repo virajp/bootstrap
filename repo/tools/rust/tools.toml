@@ -7,6 +7,10 @@ depends = []
 description = "Rust and the zola site generator. In a repository with a Cargo.toml, also cargo-edit, setup:deps:55-rust, code:check:70-cargo, code:lint:75-clippy and code:lint:92-cargo."
 root_only = false
 summary = "Rust and the zola site generator"
+
+# The version of this tool: migrations/2.py brings an older form to it.
+version = 2
+
 # The [tasks] key of the workspace reader of the tool. The engine (from plan 3)
 # and the tasks read it.
 workspace_reader = "_scripts/workspace_rust.py"
@@ -39,27 +43,31 @@ exts = [ "rs" ]
 # The mise config, generated into .config/mise/conf.d/rust/mise.<env>.toml.
 
 # `default` profile, not `minimal`: `minimal` has no clippy and no rustfmt.
-[mise.tools."core:rust"]
+[install."core:rust"]
 envs = [ "dev", "ci" ]
 profile = "default"
 version = "latest"
+via = "mise"
 
-[mise.tools.zola]
+[install.zola]
 envs = [ "dev", "ci" ]
 version = "latest"
+via = "mise"
 
 # cargo upgrade, for the outdated report of setup:deps:55-rust, only when
 # requires_found finds a Cargo.toml. Not in the mise registry, and no prebuilt
 # binary: the cargo backend compiles it with the Rust of mise.
-[mise.tools."cargo:cargo-edit"]
+[install."cargo:cargo-edit"]
 envs = [ "dev", "ci" ]
 requires_found = [ "Cargo.toml" ]
 version = "latest"
+via = "mise"
 
-# The language server is for an editor, so it is in dev only. As a
-# [mise_env.dev] entry, it does not stop the rust tool in ci.
-[mise_env.dev.tools."aqua:rust-lang/rust-analyzer"]
+# The language server is for an editor, so it is in dev only. As an
+# [install_env.dev] entry, it does not stop the rust tool in ci.
+[install_env.dev."aqua:rust-lang/rust-analyzer"]
 version = "latest"
+via = "mise"
 
 # The language server of the tool, for bootstrap lsp and code:lsp:check.
 [lsp.rust-analyzer]

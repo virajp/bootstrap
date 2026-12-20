@@ -7,6 +7,7 @@ root_only = false
 summary = "Operates on container images and registries"
 
 # The mise config, generated into .config/mise/conf.d/crane/mise.<env>.toml.
-[mise.tools.crane]
+[install.crane]
 envs = [ "dev", "ci" ]
 version = "latest"
+via = "mise"

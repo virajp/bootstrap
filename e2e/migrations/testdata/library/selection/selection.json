@@ -1,0 +1,1 @@
+{"tools":[{"name":"go","install":["go","gopls"],"install_env":{"dev":["golangci-lint"]}},{"name":"jq","install":[],"install_env":{}}]}

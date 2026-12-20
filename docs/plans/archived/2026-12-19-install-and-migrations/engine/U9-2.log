@@ -1,0 +1,15 @@
+# Security review: install-and-migrations (3a64d36..f15b1ca)
+
+No HIGH or MEDIUM vulnerabilities with confidence of 8 or more were found in the branch delta.
+
+## Surfaces examined
+
+- **Migration library (`repo/migrations/_migrate.py`)**: `path()` refuses absolute paths outside the values folder, `..` parts, links below the root (only the values folder itself may be a link), real paths outside the root or values folder, and `.git` parts in any case. Ignored paths (repo side) and paths outside the values folder (Mac side) need a `# PATHS` declaration. `delete()` walks without following links and refuses on a link; `delete_known()` deletes only on a sha256 match. `git()` allows read-only forms only (`config --get/--get-all`, `branch --list`, `status --porcelain`; `--output`/`-o` refused). `toml_*` passes an argv list (no shell) with the value through `json.dumps`.
+- **Scratch runtime (`cli/internal/migrate/scratch.go`, `run.go`)**: `copyRepo` uses `Lstat` and copies links as links; `diffRepo` yields only scratch-relative paths joined to `Root`, and `WalkDir` does not follow links; `Apply` writes through a temp file and rename. Step scripts come only from the clone. Tool names come from the selection or plan removals. `# PATHS` entries are refused when absolute or with a `..` part. The step environment drops inherited `GIT_*` and `BOOTSTRAP_*` variables.
+- **`bootstrap toml set` (`cli/internal/cli/toml.go`, `cli/internal/tomledit`)**: `Decode` refuses trailing text after the JSON value; numbers are validated `json.Number`; `quote()` escapes `"`, `\` and control characters; `quoteKey` quotes non-bare keys. No TOML injection found; inputs are CLI arguments (trusted).
+- **Brewfile (`macos/tools/homebrew/files/.config/brewfile`)**: tap, formula, cask, appdir and mas name values are single-quoted Ruby strings with `\` escaped before `'`; single-quoted Ruby strings do not interpolate, so the escaping is complete. mas ids must be digits. The pre-existing `vscode` line uses a double-quoted JSON string, but it predates this branch and its inputs are the catalog and the owner's `macos.toml`.
+- **Trust boundary**: repo-side `[install]` entries become mise `[tools]` entries in the consumer's own config, which a malicious consumer already controls. The Mac side (save and rename-swap restore in HOME) uses only the owner's data and catalog paths.
+
+## Considered and dropped (below threshold)
+
+- A values folder `.config/bootstrap` that is a symlink to a folder outside the repository: the library deliberately allows the values folder to be a link, so a format step could write `repo.toml`/`tools.toml` through it outside the scratch copy. Exploitation needs a user running `bootstrap migrate` on an untrusted repo, a link target that fits the victim's paths, and a target where values-shaped TOML files cause harm; the existing sync likely writes through such a link already. Confidence about 3/10. Cheap hardening: refuse, on the repo side, a values folder whose real path is outside the repository root.

@@ -16,9 +16,10 @@ import (
 	"github.com/virajp/bootstrap/cli/internal/format"
 	"github.com/virajp/bootstrap/cli/internal/macos"
 	"github.com/virajp/bootstrap/cli/internal/manifest"
-	"github.com/virajp/bootstrap/cli/internal/oldform"
+	"github.com/virajp/bootstrap/cli/internal/migrate"
 	"github.com/virajp/bootstrap/cli/internal/projects"
 	"github.com/virajp/bootstrap/cli/internal/questions"
+	"github.com/virajp/bootstrap/cli/internal/repo"
 	"github.com/virajp/bootstrap/cli/internal/scripts"
 	"github.com/virajp/bootstrap/cli/internal/selection"
 	"github.com/virajp/bootstrap/cli/internal/source"
@@ -48,7 +49,7 @@ const (
 	RemoveTool
 	// Replace runs the migrate script of New for Old and swaps the tools.
 	Replace
-	// AddPackage writes Package to the own [mise] tables of macos.toml (Mac
+	// AddPackage writes Package to the own [install] of macos.toml (Mac
 	// only).
 	AddPackage
 	// SetValue writes Value to the key Key of the table of the tool of Names
@@ -104,6 +105,12 @@ type List struct {
 	// Picks are the answers of the { from } choices of the new selection,
 	// which Plan writes to the values file with the other changes.
 	Picks []PickAnswer
+	// Scan: mac migrate runs the package scan of mac detect after the
+	// format steps, when its run moves macos.toml to the format of the
+	// [install] table or makes a new macos.toml (D27). Plan then gives the
+	// result in PlanResult.Detection, and plans no more: the caller asks the
+	// offers, and plans again with their items and no Scan.
+	Scan bool
 }
 
 // Skip is a member of a pack that add pack leaves out, and why: "hosts"
@@ -129,16 +136,21 @@ type PlanResult struct {
 	Next    []byte // The edited file after the command, with the answers.
 	// RepoNew is the new repo.toml of init, or nil when it exists.
 	RepoNew []byte
-	// Migrated: init moves the old values file .config/bootstrap.toml into
-	// the values folder. Apply writes the folder in one rename, and its
-	// restore puts back Old and removes the folder.
+	// Migrated: migrate ran the steps of a migration (D7).
 	Migrated bool
-	// Old holds each old file of the migration, with its content.
-	Old   []oldform.Change
-	Notes []string
+	Notes    []string
 	// Changes are the writes before the sync: the values file first, then
 	// the changes of a migration.
-	Changes []oldform.Change
+	Changes []Change
+	// Removal holds the changes of the removal scripts of the dropped
+	// tools (D17): Apply writes them first.
+	Removal []Change
+	// Items are the open points of a step that stopped for a decision
+	// (D9): the plan then holds the changes of the steps before it, and has
+	// no sync.
+	Items []migrate.Item
+	// Detection is the package scan of mac migrate (List.Scan), or nil.
+	Detection *Detection
 	// Sel is the selection of the new values file, before the answers.
 	Sel *Selected
 	// AskOnly holds the tools whose questions the command asks; nil for
@@ -169,19 +181,24 @@ type PlanResult struct {
 	Warnings []string // The lines that the caller shows first.
 	Skipped  []Skip   // The members of a pack that add pack leaves out.
 
-	// movesAt is the index in Changes of the move of the own test tasks
-	// (init): the removal of the known old copies goes there.
-	movesAt int
+	// scanDue: the run of the steps moved macos.toml to scanFormat, or
+	// makes a new macos.toml (D27).
+	scanDue bool
+	// undo puts back what Apply wrote before the sync.
+	undo func() error
 }
+
+// Stopped tells if a step stopped the plan for a decision (D9).
+func (p *PlanResult) Stopped() bool { return len(p.Items) > 0 }
 
 // Empty tells if the plan changes nothing.
 func (p *PlanResult) Empty() bool {
-	return len(p.Changes) == 0 && len(p.Files) == 0 && p.Before == nil
+	return len(p.Changes) == 0 && len(p.Removal) == 0 && len(p.Files) == 0 && p.Before == nil
 }
 
 // Paths gives each path that the plan writes.
 func (p *PlanResult) Paths() []string {
-	return append(oldform.Paths(p.Changes), PlanPaths(p.Files)...)
+	return append(append(Paths(p.Removal), Paths(p.Changes)...), PlanPaths(p.Files)...)
 }
 
 // Dirty is the check of the clean-target rule for the plan: each path that
@@ -242,18 +259,12 @@ func tmpDir() string {
 // the questions with no answer, and runs the dry run of the sync with the new
 // values file. It writes nothing. It gives each problem as an error; the
 // result also comes with an error, for its Warnings.
-func Plan(sd Side, l List, o Options) (*PlanResult, error) {
+func Plan(sd Side, l List, o Options) (_ *PlanResult, planErr error) {
 	p := &PlanResult{Side: sd, MacMigrate: sd.Mac && l.Init}
 	p.FirstSetup = p.MacMigrate && macos.NeedsFirstSetup(os.Getenv)
 	var st *State
 	if l.Init {
-		if err := p.initValues(); err != nil {
-			return p, err
-		}
-		if err := p.taskMoves(); err != nil {
-			return p, err
-		}
-		if err := p.renameWorktree(); err != nil {
+		if err := p.initValues(); err != nil || p.Stopped() {
 			return p, err
 		}
 	} else {
@@ -279,6 +290,8 @@ func Plan(sd Side, l List, o Options) (*PlanResult, error) {
 	if err != nil {
 		return p, err
 	}
+	// D60: a message names the real values, not their temporary copy.
+	defer func() { planErr = realPaths(planErr, tmpValues, sd.Values) }()
 	write := func() error {
 		if err := os.WriteFile(tmpEdit, p.Next, 0o644); err != nil {
 			return problem(fail.Other, "cannot write a temp file", "")
@@ -288,8 +301,22 @@ func Plan(sd Side, l List, o Options) (*PlanResult, error) {
 	if err := write(); err != nil {
 		return p, err
 	}
+	// The package scan of mac migrate (D27), on the migrated values.
+	if l.Init && l.Scan && p.scanDue {
+		st, err := p.tmpState(tmpValues)
+		if err != nil {
+			return p, err
+		}
+		d, err := DetectState(st)
+		if err != nil {
+			return p, err
+		}
+		p.Detection = d
+		return p, nil
+	}
 
 	items := l.Items
+	var dropped []string
 	newFile := l.Init && !p.Existed && !p.Migrated
 	if len(items) > 0 || newFile {
 		if st == nil {
@@ -308,6 +335,7 @@ func Plan(sd Side, l List, o Options) (*PlanResult, error) {
 				return p, err
 			}
 		}
+		dropped = sortedKeys(pl.removed)
 		if len(pl.exprs) > 0 {
 			// A [tools] table without a tool goes.
 			next, err := EditTOML(p.Next, append(pl.exprs, "del(.tools | select(length == 0))"))
@@ -352,8 +380,13 @@ func Plan(sd Side, l List, o Options) (*PlanResult, error) {
 		return p, err
 	}
 	p.Sel = sel
-	if l.Init {
-		if err := p.dropCopies(sel, true); err != nil {
+	// The removal scripts of the dropped tools, and the overrides of the
+	// keys that no selected tool ships after the removal (D17).
+	if len(dropped) > 0 {
+		if err := p.runRemoval(dropped); err != nil || p.Stopped() {
+			return p, err
+		}
+		if err := p.dropOverrides(sel, write); err != nil {
 			return p, err
 		}
 	}
@@ -407,7 +440,11 @@ func Plan(sd Side, l List, o Options) (*PlanResult, error) {
 		}
 	}
 	if !p.Existed || !bytes.Equal(p.Next, p.Cur) {
-		p.Changes = append([]oldform.Change{{Path: sd.EditFile(), Content: p.Next, Note: strings.Join(p.Notes, "; ")}}, p.Changes...)
+		p.Changes = append([]Change{{Path: sd.EditFile(), Content: p.Next, Note: strings.Join(p.Notes, "; ")}}, p.Changes...)
+	} else if len(p.Notes) > 0 && len(p.Changes) > 0 {
+		// The steps of a migration that leave the values file as it is: the
+		// first change carries their notes, so the change list names them.
+		p.Changes[0].Note = strings.Join(append(append([]string{}, p.Notes...), p.Changes[0].Note), "; ")
 	}
 
 	// The plan of the sync, with the new values file.
@@ -418,8 +455,9 @@ func Plan(sd Side, l List, o Options) (*PlanResult, error) {
 	}
 	old, had := os.LookupEnv(envKey)
 	_ = os.Setenv(envKey, envVal)
-	oldform.Migrating = l.Init
-	oldform.Moving = p.moving()
+	repo.Moving = p.moving()
+	repo.ValuesAs = sd.Values
+	repo.Unchecked = !sd.Mac && p.writesOutside()
 	args := SyncArgs(sd.Mac, true, o.NoBootstrap)
 	if p.FirstSetup {
 		args = append(args, macos.FirstSetupFlag)
@@ -432,8 +470,7 @@ func Plan(sd Side, l List, o Options) (*PlanResult, error) {
 		out, errw := o.writers()
 		_, _, pc = run(args, out, errw)
 	}
-	oldform.Migrating = false
-	oldform.Moving = nil
+	repo.Moving, repo.ValuesAs, repo.Unchecked = nil, "", false
 	if had {
 		_ = os.Setenv(envKey, old)
 	} else {
@@ -451,7 +488,7 @@ func Plan(sd Side, l List, o Options) (*PlanResult, error) {
 	// A file of the changes (the manifest that a migration moves) shows
 	// once.
 	seen := map[string]bool{}
-	for _, ch := range p.Changes {
+	for _, ch := range append(append([]Change(nil), p.Removal...), p.Changes...) {
 		seen[ch.Path] = true
 	}
 	if p.MacMigrate && !p.FirstSetup {
@@ -683,10 +720,9 @@ func (p *PlanResult) addProjects(ps []projects.Project) error {
 	if err != nil {
 		return err
 	}
-	p.Changes = append(p.Changes, oldform.Change{
+	p.Changes = append(p.Changes, Change{
 		Path:    repoFile,
 		Content: next,
-		Edits:   []oldform.Edit{{Path: repoFile, Old: cur, Content: next}},
 		Note:    "add the projects " + strings.Join(names, ", "),
 	})
 	return nil
@@ -737,26 +773,25 @@ func (p *PlanResult) layout(tmp string) (string, string, error) {
 		copyOverrides(sd.Values, v)
 		return v, v, nil
 	}
+	// The copy has the path of the values folder below the root, so the
+	// files that name the values (the header of an own entry, the note of
+	// an override) are as the sync writes them (repo.ValuesAs).
 	dir := tmp + "/bootstrap"
+	if rel, err := filepath.Rel(sd.Root, sd.Values); err == nil && filepath.IsLocal(rel) {
+		dir = filepath.Join(tmp, rel)
+	}
 	if err := os.MkdirAll(dir, 0o777); err != nil {
 		return "", "", problem(fail.Other, "cannot create a temp folder", "")
 	}
-	repoText := p.RepoNew
-	if repoText == nil {
-		b, err := os.ReadFile(values.RepoFile(sd.Values))
-		if err != nil {
-			return "", "", problem(fail.Usage, "cannot read "+sd.Show(values.RepoFile(sd.Values)), "run bootstrap migrate")
-		}
-		repoText = b
-	}
-	// The rename of init (D20) changes repo.toml after the other changes.
-	if b := p.renamedRepo(); b != nil {
-		repoText = b
+	// repo.toml and releases.toml after the changes of the plan.
+	repoText, ok := p.content(values.RepoFile(sd.Values))
+	if !ok {
+		return "", "", problem(fail.Usage, "cannot read "+sd.Show(values.RepoFile(sd.Values)), "run bootstrap migrate")
 	}
 	if err := os.WriteFile(values.RepoFile(dir), repoText, 0o644); err != nil {
 		return "", "", problem(fail.Other, "cannot write a temp file", "")
 	}
-	if b, err := os.ReadFile(values.ReleasesFile(sd.Values)); err == nil {
+	if b, ok := p.content(values.ReleasesFile(sd.Values)); ok {
 		_ = os.WriteFile(values.ReleasesFile(dir), b, 0o644)
 	}
 	p.copyManifest(dir)
@@ -803,62 +838,49 @@ func (p *PlanResult) tmpState(tmpValues string) (*State, error) {
 	return stateOf(p.Side, tmpValues, p.Next, raw)
 }
 
-// initValues gives the values of init: on the Mac, a new file with the key
-// format, or the file migrated from its old form; on the repo side, each
-// file of the values folder that is not there, with the key format.
+// initValues gives the values of migrate (init): on the Mac, a new file at
+// the newest format; on the repo side, with no values, a new values folder
+// at the newest format (initFolder). Else it runs the pending steps of the
+// migration (runSteps), and then, on the repo side, creates each file of the
+// values folder that is still not there.
 func (p *PlanResult) initValues() error {
 	sd := p.Side
 	cur, err := os.ReadFile(sd.EditFile())
 	p.Cur, p.Existed = cur, err == nil
 	p.Next = cur
-	if !sd.Mac {
-		if !Exists(sd.Values) && Exists(OldValuesOf(sd.Root)) {
-			return p.migrateFolder()
-		}
-		return p.initFolder()
-	}
-	if !p.Existed {
+	if sd.Mac && !p.Existed {
 		if msg := macos.LostValues(os.Getenv, filepath.Dir(sd.Values)); msg != "" {
 			return problem(fail.Usage, msg, "")
 		}
-		format := fmt.Sprintf("%s = %d\n", oldform.FormatKey, oldform.Format)
-		p.Next = []byte(MacHeader + "\n\n" + format)
+		p.Next = []byte(fmt.Sprintf("%s\n\nformat = %d\n", MacHeader, macos.Format))
 		p.Notes = append(p.Notes, "create the values file")
+		p.scanDue = true
 		return nil
 	}
-	var migs []oldform.Change
-	ch, err := oldform.MigrateMac(sd.Values)
-	if err != nil {
+	if !sd.Mac && !Exists(sd.Values) && !Exists(OldValuesOf(sd.Root)) {
+		return p.initFolder()
+	}
+	if err := p.runSteps(); err != nil || p.Stopped() || sd.Mac {
 		return err
 	}
-	if ch != nil {
-		migs = append(migs, *ch)
-	}
-	for _, ch := range migs {
-		if ch.Path == sd.Values {
-			p.Next = ch.Content
-			p.Notes = append(p.Notes, ch.Note)
-		} else {
-			p.Changes = append(p.Changes, ch)
-		}
-	}
-	return nil
+	return p.initFolder()
 }
 
-// initFolder gives the files of the values folder that init creates:
-// tools.toml (p.Next) and repo.toml (p.RepoNew), each with format = 3. A new
-// repo.toml has the name of the folder as repo_name, the main environment of
-// the catalog as its environment (initEnv), and the core branches of
-// CoreBranches with the candidates of the catalog (initCandidates).
+// initFolder gives the files of the values folder that migrate creates when
+// they are not there after the steps: tools.toml (p.Next) and repo.toml,
+// each at the newest format. A new repo.toml has the name of the folder as
+// repo_name, the main environment of the catalog as its environment
+// (initEnv), and the core branches of CoreBranches with the candidates of
+// the catalog (initCandidates).
 func (p *PlanResult) initFolder() error {
 	sd := p.Side
-	format := fmt.Sprintf("%s = %d\n", oldform.FormatKey, values.Format)
-	if !p.Existed {
+	format := fmt.Sprintf("format = %d\n", values.Format)
+	if p.Next == nil {
 		p.Next = []byte(ToolsHeader + "\n\n" + format)
 		p.Notes = append(p.Notes, "create "+values.ToolsName)
 	}
 	repoFile := values.RepoFile(sd.Values)
-	if Exists(repoFile) {
+	if _, ok := p.content(repoFile); ok {
 		return nil
 	}
 	branches, err := CoreBranches(sd.Root, initCandidates(sd.Clone))
@@ -877,7 +899,7 @@ func (p *PlanResult) initFolder() error {
 		envLine = "environments = [ " + q(main) + " ]\n"
 	}
 	p.RepoNew = []byte(RepoHeader + "\n\n" + format + "\ncore_branches = [ " + strings.Join(list, ", ") + " ]\n" + envLine + "repo_name = " + q(filepath.Base(sd.Root)) + "\n")
-	p.Changes = append(p.Changes, oldform.Change{Path: repoFile, Content: p.RepoNew, Note: "create " + values.RepoName})
+	p.Changes = append(p.Changes, Change{Path: repoFile, Content: p.RepoNew, Note: "create " + values.RepoName})
 	return nil
 }
 
@@ -912,269 +934,33 @@ func initCandidates(clone string) []string {
 	return x.CoreBranchCandidates()
 }
 
-// OldValuesOf gives the old values file of the repository <root>.
-func OldValuesOf(root string) string { return strings.TrimSuffix(root, "/") + "/" + oldform.OldValues }
-
-// migrateFolder gives the migration of the old values file of the repo to
-// the values folder (D4, D5, D10, D70): first the migration of each older
-// form of the file to format = 2, then the split into repo.toml and
-// tools.toml with format = 3, the move of the old manifest, and the removal
-// of the old values file and its overrides file.
-func (p *PlanResult) migrateFolder() error {
-	sd := p.Side
-	root := strings.TrimSuffix(sd.Root, "/")
-	oldValues := OldValuesOf(root)
-	in, err := os.ReadFile(oldValues)
-	if err != nil {
-		return problem(fail.Usage, "cannot read "+sd.Show(oldValues), "")
-	}
-	p.Old = append(p.Old, oldform.Change{Path: oldValues, Content: in})
-	migs, err := oldform.MigrateRepo(root, oldValues)
-	if err != nil {
-		return err
-	}
-	var others []oldform.Change
-	for _, ch := range migs {
-		if ch.Path == oldValues {
-			in = ch.Content
-			p.Notes = append(p.Notes, ch.Note)
-		} else {
-			others = append(others, ch)
-		}
-	}
-	overrides := root + "/" + oldform.OldOverrides
-	subs := Gitmodules(root)
-	split, err := oldform.SplitRepo(in, sd.Show(oldValues), overrides, func(b string) bool { return BranchExists(root, b) }, func(f string) bool { return subs[f] })
-	if err != nil {
-		return err
-	}
-	p.Notes = append(p.Notes, "split "+oldform.OldValues+" into "+values.RepoName+" and "+values.ToolsName)
-	p.Notes = append(p.Notes, split.Notes...)
-	p.Migrated, p.Existed, p.Cur = true, false, nil
-	p.Next = toolsHead(split.Tools)
-	p.RepoNew = split.Repo
-	p.Changes = append(p.Changes, oldform.Change{Path: values.RepoFile(sd.Values), Content: p.RepoNew, Note: "split from " + oldform.OldValues})
-	gone := []oldform.Change{{Path: oldValues, Remove: true, Note: "moved to " + values.Folder + "/"}}
-	if b, err := os.ReadFile(overrides); err == nil {
-		p.Old = append(p.Old, oldform.Change{Path: overrides, Content: b})
-		gone = append(gone, oldform.Change{Path: overrides, Remove: true, Note: "moved to [overrides.tools.*] of " + values.ToolsName})
-	}
-	oldManifest := root + "/" + oldform.OldManifest
-	if b, err := os.ReadFile(oldManifest); err == nil {
-		p.Old = append(p.Old, oldform.Change{Path: oldManifest, Content: b})
-		p.Changes = append(p.Changes, oldform.Change{Path: values.ManifestFile(sd.Values), Content: b, Note: "moved from " + oldform.OldManifest})
-		gone = append(gone, oldform.Change{Path: oldManifest, Remove: true, Note: "moved to " + values.Folder + "/" + values.ManifestName})
-	}
-	p.Changes = append(append(p.Changes, gone...), others...)
-	return nil
-}
-
-// taskMoves adds the change of init that moves the own test tasks of the
-// repo into 50-local parts (D4, D7, D12, D25): one change for all the files.
-// A target that exists stops init with code 2, before it moves a file (D8,
-// D20).
-func (p *PlanResult) taskMoves() error {
-	if p.Mac {
-		return nil
-	}
-	p.movesAt = len(p.Changes)
-	moves, err := oldform.PlanMoves(p.Root, oldform.Listed(manifestText(p.Side)), p.Show)
-	if err != nil || len(moves) == 0 {
-		return err
-	}
-	p.Changes = append(p.Changes, oldform.Change{
-		Path:  strings.TrimSuffix(p.Root, "/") + "/" + oldform.TasksDir,
-		Moves: moves,
-		Note:  oldform.MoveNote + ": " + oldform.MoveDetail(moves, p.Show),
-	})
-	return nil
-}
-
-// knownCopies adds the changes of init that remove the known old copies of
-// the parts of the selected tools of <sel> (D4, D5): one change for each
-// tool, at the place of the move of the own test tasks, before it. The move
-// then does not move such a file. A copy of a tool that is not selected
-// stays. It adds no removal of a header copy of a dispatcher, so
-// MigrateNeeded, which calls it, does not count one.
-func (p *PlanResult) knownCopies(sel *Selected) error { return p.dropCopies(sel, false) }
-
-// dropCopies adds the changes of knownCopies and, with <withHeads>, one more
-// change after them that removes the old header copies of the dispatchers
-// of the selected tools (oldform.HeaderCopies, D22). Only the plan of init
-// sets <withHeads>: sync and tui do not run migrate for such a copy alone.
-func (p *PlanResult) dropCopies(sel *Selected, withHeads bool) error {
-	if p.Mac {
-		return nil
-	}
-	copies := oldform.KnownCopies(p.Root, oldform.Parts(sel.Idx, sel.Tools))
-	var heads []oldform.Copy
-	if withHeads {
-		heads = oldform.HeaderCopies(p.Root, oldform.Listed(manifestText(p.Side)), sel.Idx, sel.Tools)
-	}
-	if len(copies) == 0 && len(heads) == 0 {
-		return nil
-	}
-	dropped := map[string]bool{}
-	var adds []oldform.Change
-	var tools []string
-	byTool := map[string][]oldform.Copy{}
-	for _, c := range copies {
-		if byTool[c.Tool] == nil {
-			tools = append(tools, c.Tool)
-		}
-		byTool[c.Tool] = append(byTool[c.Tool], c)
-		dropped[c.Path] = true
-	}
-	for _, tool := range tools {
-		drops, err := oldform.DropsOf(byTool[tool])
-		if err != nil {
-			return err
-		}
-		adds = append(adds, oldform.Change{
-			Path:  strings.TrimSuffix(p.Root, "/") + "/" + oldform.TasksDir,
-			Drops: drops,
-			Note:  oldform.CopiesNote(tool) + ": " + oldform.DropDetail(drops, p.Show),
-		})
-	}
-	// The old header copies of the dispatchers go (D22).
-	if len(heads) > 0 {
-		drops, err := oldform.DropsOf(heads)
-		if err != nil {
-			return err
-		}
-		for _, c := range heads {
-			dropped[c.Path] = true
-		}
-		adds = append(adds, oldform.Change{
-			Path:  strings.TrimSuffix(p.Root, "/") + "/" + oldform.TasksDir,
-			Drops: drops,
-			Note:  oldform.HeaderNote + ": " + oldform.DropDetail(drops, p.Show),
-		})
-	}
-	// The move of a removed file goes.
-	var rest []oldform.Change
-	for _, ch := range p.Changes {
-		if len(ch.Moves) == 0 {
-			rest = append(rest, ch)
-			continue
-		}
-		var moves []oldform.Move
-		for _, m := range ch.Moves {
-			if !dropped[m.From] {
-				moves = append(moves, m)
-			}
-		}
-		if len(moves) == 0 {
-			continue
-		}
-		ch.Moves = moves
-		ch.Note = oldform.MoveNote + ": " + oldform.MoveDetail(moves, p.Show)
-		rest = append(rest, ch)
-	}
-	at := min(p.movesAt, len(rest))
-	p.Changes = append(append(append([]oldform.Change{}, rest[:at]...), adds...), rest[at:]...)
-	return nil
-}
-
-// moving gives the files that the changes of the plan move or remove, for
-// the dry run of the sync (oldform.Moving), or nil.
+// moving gives the files that the changes of the plan remove, for the dry
+// run of the sync (repo.Moving), or nil.
 func (p *PlanResult) moving() map[string]bool {
 	var out map[string]bool
-	for _, ch := range p.Changes {
-		for _, d := range ch.Drops {
+	for _, ch := range append(append([]Change(nil), p.Removal...), p.Changes...) {
+		if ch.Remove {
 			if out == nil {
 				out = map[string]bool{}
 			}
-			out[d.Path] = true
-		}
-		for _, m := range ch.Moves {
-			if out == nil {
-				out = map[string]bool{}
-			}
-			out[m.From] = true
+			out[ch.Path] = true
 		}
 	}
 	return out
 }
 
-// manifestText gives the manifest of the last run of the repo of <sd>: the
-// one of the values folder, else the old one that a migration moves.
-func manifestText(sd Side) []byte {
-	root := strings.TrimSuffix(sd.Root, "/")
-	if b, ok := oldform.ManifestText(root, values.ManifestFile(sd.Values)); ok {
-		return b
-	}
-	b, _ := oldform.ManifestText(root, root+"/"+oldform.OldManifest)
-	return b
-}
-
-// renameWorktree adds the change of init that renames OldWorktreeCmd to
-// NewWorktreeCmd in WtFile and in the worktree_install of each member of
-// repo.toml (D20): one change for both files, whose note lists each file and
-// key. repo.toml is the one that init writes (RepoNew), else the one on disk;
-// it changes through EditTOML, the writer of config set, so its comments
-// stay. Only the command text changes.
-func (p *PlanResult) renameWorktree() error {
-	if p.Mac {
-		return nil
-	}
-	root := strings.TrimSuffix(p.Root, "/")
-	var edits []oldform.Edit
-	var detail []string
-	if b, ok := oldform.WtText(root); ok {
-		path := root + "/" + oldform.WtFile
-		edits = append(edits, oldform.Edit{Path: path, Old: b, Content: []byte(oldform.RenameCmd(string(b)))})
-		detail = append(detail, p.Show(path))
-	}
-	repoFile := values.RepoFile(p.Values)
-	cur := p.RepoNew
-	if cur == nil {
-		if b, err := os.ReadFile(repoFile); err == nil {
-			cur = b
+// writesOutside tells if the plan changes a file outside the values folder,
+// for the dry run of the sync (repo.Unchecked): a check script reads such a
+// file on disk, where it is still the old one, so it runs in the sync of
+// Apply, after the writes.
+func (p *PlanResult) writesOutside() bool {
+	dir := strings.TrimSuffix(p.Values, "/") + "/"
+	for _, ch := range append(append([]Change(nil), p.Removal...), p.Changes...) {
+		if !strings.HasPrefix(ch.Path, dir) {
+			return true
 		}
 	}
-	if cur != nil {
-		raw, err := rawTOML(cur, p.Show(repoFile))
-		if err != nil {
-			return err
-		}
-		names, vals := oldform.OldMembers(raw, "members")
-		if len(names) > 0 {
-			var exprs, keys []string
-			for _, n := range names {
-				exprs = append(exprs, ".members["+q(n)+"].worktree_install = "+strings.TrimSpace(source.JSON(oldform.RenameCmd(vals[n]))))
-				keys = append(keys, "members."+n+".worktree_install")
-			}
-			next, err := EditTOML(cur, exprs)
-			if err != nil {
-				return err
-			}
-			edits = append(edits, oldform.Edit{Path: repoFile, Old: cur, Content: next})
-			detail = append(detail, p.Show(repoFile)+" "+strings.Join(keys, ", "))
-		}
-	}
-	if len(edits) == 0 {
-		return nil
-	}
-	p.Changes = append(p.Changes, oldform.Change{
-		Path:  root + "/.config",
-		Edits: edits,
-		Note:  oldform.RenameNote + ": " + strings.Join(detail, "; "),
-	})
-	return nil
-}
-
-// renamedRepo gives the repo.toml of the rename of init (D20), or nil.
-func (p *PlanResult) renamedRepo() []byte {
-	repoFile := values.RepoFile(p.Values)
-	for _, ch := range p.Changes {
-		for _, e := range ch.Edits {
-			if e.Path == repoFile {
-				return e.Content
-			}
-		}
-	}
-	return nil
+	return false
 }
 
 // rawTOML gives the keys of the TOML text <text>, shown as <shown>.
@@ -1195,29 +981,13 @@ func rawTOML(text []byte, shown string) (*source.Obj, error) {
 	return raw, nil
 }
 
-// toolsHead gives the tools.toml <text> of a migration with the header of
-// tools.toml in place of its first comment lines: they are the header of the
-// old file, or the comment of its first key, and repo.toml keeps them.
-func toolsHead(text []byte) []byte {
-	lines := strings.SplitAfter(string(text), "\n")
-	i := 0
-	for i < len(lines) && strings.HasPrefix(lines[i], "#") {
-		i++
-	}
-	rest := strings.TrimLeft(strings.Join(lines[i:], ""), "\n")
-	return []byte(ToolsHeader + "\n\n" + rest)
-}
-
 // MigrateNeeded tells if bootstrap migrate has a change to make on the side
-// <sd>, whose clone is set: an old form of the values, a missing file of the
-// values folder, an own test task to move, the old worktree command (in
-// oldform.WtFile or in the worktree_install of a member of repo.toml), a
-// known old copy of a test part of a selected tool (knownCopies), or, with
-// <questions>, a question of a selected tool without an answer. It does not
-// count an old header copy of a dispatcher: init alone removes one (D22). A
-// side without values (no values file or folder, and no old form) gives
-// false: its adoption is an explicit bootstrap migrate. It writes nothing and
-// runs no script and no sync, so sync and tui call it first.
+// <sd>, whose clone is set: a step that did not run (StepsPending), a
+// missing file of the values folder, or, with <questions>, a question of a
+// selected tool without an answer. A side without values (no values file or
+// folder, and no old values file) gives false: its adoption is an explicit
+// bootstrap migrate. It writes nothing and runs no script and no sync, so
+// sync and tui call it first; sync stops on a pending step (D29).
 func MigrateNeeded(sd Side, questions bool) (bool, error) {
 	if sd.Mac && !Exists(sd.Values) {
 		return false, nil
@@ -1225,30 +995,24 @@ func MigrateNeeded(sd Side, questions bool) (bool, error) {
 	if !sd.Mac && !Exists(sd.Values) && !Exists(OldValuesOf(sd.Root)) {
 		return false, nil
 	}
-	p := &PlanResult{Side: sd}
-	if err := p.initValues(); err != nil {
-		return false, err
+	if msg, err := StepsPending(sd); err != nil || msg != "" {
+		return msg != "", err
 	}
-	if err := p.taskMoves(); err != nil {
-		return false, err
+	if !sd.Mac {
+		for _, f := range []string{values.RepoFile(sd.Values), values.ToolsFile(sd.Values)} {
+			if !Exists(f) {
+				return true, nil
+			}
+		}
 	}
-	if err := p.renameWorktree(); err != nil {
-		return false, err
-	}
-	if len(p.Changes) > 0 || !p.Existed || !bytes.Equal(p.Next, p.Cur) {
-		return true, nil
+	if !questions {
+		return false, nil
 	}
 	sel, err := SelectionOf(sd, sd.Values, sd.Values)
 	if err != nil {
 		return false, err
 	}
-	if err := p.knownCopies(sel); err != nil {
-		return false, err
-	}
-	if len(p.Changes) > 0 {
-		return true, nil
-	}
-	return questions && len(Pending(sel, nil, nil)) > 0, nil
+	return len(Pending(sel, nil, nil)) > 0, nil
 }
 
 // planner applies the items of a change list to the state of the values

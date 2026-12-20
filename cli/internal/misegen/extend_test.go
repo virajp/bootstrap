@@ -39,12 +39,16 @@ func TestExtend(t *testing.T) {
 	d := source.FromMap(map[string]any{"mise": map[string]any{"shell_alias": map[string]any{"a": "x"}}}).(*source.Obj)
 	idx := &source.Index{Manifests: map[string]*source.Manifest{"t": {MiseOrder: []string{"one", "two"}}}}
 	g := &Generator{Side: source.Macos, Index: idx, Tools: []string{"t"}, Derived: map[string]*source.Obj{"t": d}}
-	in := map[string]any{"mise": map[string]any{
-		"shell_alias": map[string]any{"b": "y"},
-		"tools":       map[string]any{"one": "1", "two": map[string]any{"version": "2"}},
-	}}
+	in := map[string]any{
+		"mise": map[string]any{"shell_alias": map[string]any{"b": "y"}},
+		"install": map[string]any{
+			"one": map[string]any{"via": "mise", "version": "1"},
+			"two": map[string]any{"via": "mise", "version": "2"},
+			"app": map[string]any{"via": "p"},
+		},
+	}
 	got := fmt.Sprint(g.extend("t", "", in))
-	want := "map[mise:map[shell_alias:map[a:x b:y] tools:map[one:1 two:map[depends:[one] version:2]]]]"
+	want := "map[mise:map[shell_alias:map[a:x b:y] tools:map[one:map[version:1] two:map[depends:[one] version:2]]]]"
 	if got != want {
 		t.Errorf("extend = %s, want %s", got, want)
 	}

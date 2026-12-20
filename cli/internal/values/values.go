@@ -71,7 +71,7 @@ func usage(format string, args ...any) *fail.Error { return fail.New(fail.Usage,
 
 // ReadFolder reads the files repo.toml and tools.toml of the values folder
 // <dir>, shown as <shown>, and examines them with the schema (repo.toml) and
-// the shape rules (tools.toml). Each file must exist and have format = 3.
+// the shape rules (tools.toml). Each file must exist and have format = Format.
 // The error holds a message (code 2) for each problem.
 func ReadFolder(dir, shown string) (repo, tools *source.Obj, err error) {
 	var probs []*fail.Error
@@ -130,6 +130,29 @@ func ReadRepo(dir, shown, main string) (*Repo, error) {
 	if err != nil {
 		return nil, err
 	}
+	return repoOf(dir, shown, main, example, repo, tools)
+}
+
+// ReadRepoSelection reads the selection of the values folder <dir> at any
+// format from 3: the [tools.*] and [packs.*] tables of tools.toml, its
+// [overrides.tools.*] tables and the keys of repo.toml, without the schema
+// and the shape rules of the newest format (D31). It reads no install
+// table.
+func ReadRepoSelection(dir, shown string) (*Repo, error) {
+	var raws [2]*source.Obj
+	for i, name := range []string{RepoName, ToolsName} {
+		raw, err := source.ReadTOML(dir + "/" + name)
+		if err != nil {
+			return nil, usage("cannot read %s/%s", shown, name)
+		}
+		raws[i] = raw
+	}
+	return repoOf(dir, shown, "", "", raws[0], raws[1])
+}
+
+// repoOf gives the values of the files <repo> and <tools> of the values
+// folder <dir>, and the first problem of their [tools] and [packs] tables.
+func repoOf(dir, shown, main, example string, repo, tools *source.Obj) (*Repo, error) {
 	shown += "/" + ToolsName
 	v := &Repo{Path: dir, Raw: Combine(repo, tools), User: source.NewObj()}
 	raw := tools
@@ -186,13 +209,15 @@ func ReadRepo(dir, shown, main string) (*Repo, error) {
 	return v, nil
 }
 
-// Combine gives the keys of the repo.toml <repo>, then the [tools.*] and
-// [overrides.*] tables of the tools.toml <tools>, without
-// [overrides.tools.*].
+// Combine gives the keys of the repo.toml <repo>, then the [tools.*],
+// [install], [install_env] and [overrides.*] tables of the tools.toml
+// <tools>, without [overrides.tools.*].
 func Combine(repo, tools *source.Obj) *source.Obj {
 	out := repo.Clone()
-	if tools.Has("tools") {
-		out.Set("tools", tools.Get("tools"))
+	for _, k := range []string{"tools", "install", "install_env"} {
+		if tools.Has(k) {
+			out.Set(k, tools.Get(k))
+		}
 	}
 	if o, ok := tools.Get("overrides").(*source.Obj); ok {
 		rest := source.NewObj()
@@ -270,7 +295,7 @@ type Macos struct {
 	Backup string
 }
 
-const macosKeys = "backup, bootstrap_commit, format, [tools.<name>], [overrides.mise.<path>] and [mise.*]"
+const macosKeys = "backup, bootstrap_commit, format, [tools.<name>], [install.\"<key>\"], [migrations], [overrides.install.\"<key>\"], [overrides.mise.<path>] and [mise.*]"
 
 // ReadMacos reads the Mac values file <path> if it exists, as `_ss_read_values`
 // does. <shown> is the path as a message names it. The error holds each message
@@ -322,7 +347,7 @@ func ReadMacos(path, shown string) (*Macos, error) {
 				v.Backup = s
 			}
 		case "format":
-			// The package oldform examines its value.
+			// FormatOf and FormatStop of the package migrate examine its value.
 		case "tools":
 			t, ok := x.(*source.Obj)
 			if !ok {
@@ -364,15 +389,42 @@ func ReadMacos(path, shown string) (*Macos, error) {
 				break
 			}
 			for _, ok := range t.Keys() {
-				if ok == "mise_env" {
+				switch ok {
+				case "mise", "install":
+				case "mise_env":
 					bad("[overrides.mise_env] in %s: the Mac side has no environments - use [overrides.mise.<path>]", shown)
-				} else if ok != "mise" {
-					bad("[overrides.%s] in %s is not valid - write [tools.<name>] for template values and [overrides.mise.<path>] for mise config", ok, shown)
+				case "install_env":
+					bad("[overrides.install_env] in %s: the Mac side has no environments - use [overrides.install.\"<key>\"]", shown)
+				default:
+					bad("[overrides.%s] in %s is not valid - write [tools.<name>] for template values, [overrides.install.\"<key>\"] for an install entry and [overrides.mise.<path>] for mise config", ok, shown)
 				}
 			}
 		case "mise":
-			if _, ok := x.(*source.Obj); !ok {
+			m, ok := x.(*source.Obj)
+			if !ok {
 				typeBad(k)
+				break
+			}
+			if m.Has("tools") {
+				bad("[mise.tools] in %s is the old table - write each mise tool as [install.\"<key>\"] with via = \"mise\"", shown)
+			}
+			if b, ok := m.Get("bootstrap").(*source.Obj); ok {
+				if b.Has("packages") {
+					bad("[mise.bootstrap.packages] in %s is the old table - write each package as [install.\"<key>\"] with its via", shown)
+				}
+				if b.Has("brew") {
+					bad("[mise.bootstrap.brew] in %s is the old table - the key of an [install.\"<key>\"] entry names its tap", shown)
+				}
+			}
+		case "install":
+			for _, text := range schema.OwnInstallMessages(x, "", shown) {
+				bad("%s", text)
+			}
+		case "install_env":
+			bad("[install_env] in %s: the Mac side has no environments - write [install.\"<key>\"]", shown)
+		case "migrations":
+			for _, text := range schema.MigrationsMessages(x, shown) {
+				bad("%s", text)
 			}
 		default:
 			bad("%s is not a key of %s - the top-level keys are %s", k, shown, macosKeys)
@@ -383,6 +435,39 @@ func ReadMacos(path, shown string) (*Macos, error) {
 	}
 	if t, ok := raw.Get("tools").(*source.Obj); ok {
 		v.User = t
+	}
+	return v, nil
+}
+
+// ReadMacosSelection reads the selection of the Mac values file <path> at
+// any format from 2: its [tools.*] and [packs.*] tables and the key backup,
+// without the rules of the newest format (D31). It reads no install table.
+// A missing file has an empty selection.
+func ReadMacosSelection(path, shown string) (*Macos, error) {
+	v := &Macos{Path: path, User: source.NewObj()}
+	if _, err := os.Stat(path); err != nil {
+		return v, nil
+	}
+	raw, err := source.ReadTOML(path)
+	if err != nil {
+		return v, usage("cannot read %s", shown)
+	}
+	v.Exists = true
+	v.Backup, _ = raw.Get("backup").(string)
+	for _, kind := range []string{"packs", "tools"} {
+		t, ok := raw.Get(kind).(*source.Obj)
+		if !ok {
+			continue
+		}
+		for _, n := range t.Keys() {
+			if !source.NameOK(n) {
+				return v, fail.New(fail.Missing, "%s is not a bootstrap %s (named in %s)", n, strings.TrimSuffix(kind, "s"), shown)
+			}
+			v.Sel = append(v.Sel, Item{Kind: kind, Name: n, Envs: "-"})
+		}
+		if kind == "tools" {
+			v.User = t
+		}
 	}
 	return v, nil
 }

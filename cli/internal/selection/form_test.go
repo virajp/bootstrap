@@ -99,10 +99,10 @@ var formCases = []formCase{
 			"repo-sync: repo/tools/a/tools.toml: parent must be the name of another tool of repo/tools\n" +
 			"--- stdout\n"},
 	{name: "repo-mise-depends", side: source.Repo,
-		over: tree{"repo/tools/a/tools.toml": rt("[mise.tools.ta]\nversion = \"1\"\ndepends = [ \"tb\" ]\n[mise_env.ci.tools.tc]\ndepends = [ \"ta\" ]\n")},
+		over: tree{"repo/tools/a/tools.toml": rt("[install.ta]\nvia = \"mise\"\nversion = \"1\"\ndepends = [ \"tb\" ]\n[install_env.ci.tc]\nvia = \"mise\"\ndepends = [ \"ta\" ]\n")},
 		want: "rc=2\n--- stderr\n" +
-			"repo-sync: repo/tools/a/tools.toml: depends of mise tool ta in [mise.tools] - the sync computes it from depends and parent of the tool; remove it\n" +
-			"repo-sync: repo/tools/a/tools.toml: depends of mise tool tc in [mise_env.ci.tools] - the sync computes it from depends and parent of the tool; remove it\n" +
+			"repo-sync: repo/tools/a/tools.toml: depends of [install.\"ta\"] - the sync computes it from depends and parent of the tool; remove it\n" +
+			"repo-sync: repo/tools/a/tools.toml: depends of [install_env.ci.\"tc\"] - the sync computes it from depends and parent of the tool; remove it\n" +
 			"--- stdout\n"},
 	{name: "repo-new-keys-ok", side: source.Repo,
 		over: tree{
@@ -147,7 +147,7 @@ var formCases = []formCase{
 		over: tree{"macos/tools/m1/tools.toml": "description = 1\nparent = \"m2\"\nfoo = 1\n[tasks.\"x\"]\nsource = \"x\"\nrequires_found = [ \"a\" ]\n", "macos/tools/m1/tasks/x": "x"},
 		want: "rc=2\n--- stderr\n" +
 			"bootstrap: macos/tools/m1/tools.toml: description must be a string\n" +
-			"bootstrap: macos/tools/m1/tools.toml: foo is not a key of tools.toml - the keys are description, summary, category, selectable, stage, depends, parent, runtime, tasks_root, [defaults], [choices], [questions], [contributes], [files], [tasks], [mise], [runner], [hints] and [kinds]\n" +
+			"bootstrap: macos/tools/m1/tools.toml: foo is not a key of tools.toml - the keys are description, summary, category, selectable, stage, depends, parent, runtime, tasks_root, version, [defaults], [choices], [questions], [contributes], [files], [tasks], [install], [installers], [mise], [runner] and [hints]\n" +
 			"bootstrap: macos/tools/m1/tools.toml: [tasks.\"x\"] requires_found is for repo tools only\n" +
 			"--- stdout\n"},
 }

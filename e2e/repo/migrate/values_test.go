@@ -65,9 +65,9 @@ func valuesVdep(c *rc.Case) {
 // valuesMiseVdep: the mise tool of vtest depends on vdep-x through the
 // depends of its tool.
 func valuesMiseVdep(c *rc.Case) {
-	valueTool(c, "vtest", "[mise.tools.vtest-x]", `version = "latest"`)
+	valueTool(c, "vtest", `[install."vtest-x"]`, `via = "mise"`, `version = "latest"`)
 	needsVdep(c)
-	valueTool(c, "vdep", "[defaults]", `items = [ "a" ]`, "[mise.tools.vdep-x]", `version = "latest"`)
+	valueTool(c, "vdep", "[defaults]", `items = [ "a" ]`, `[install."vdep-x"]`, `via = "mise"`, `version = "latest"`)
 }
 
 func valuesReplace(c *rc.Case) {
@@ -219,10 +219,10 @@ config = "mine"
 leak = "mine"
 [tools.vtest]`, Change: valuesDefaults, Message: "[ERROR] config in ", Check: checkEngineKeysRefused})
 	// sync runs migrate first, which migrates the old form.
-	rc.Run(t, rc.Spec{Name: "values: [packs.security] with format = 2 is the old form", OldValues: true,
+	rc.Run(t, rc.Spec{Name: "values: [packs.security] with format = 2 stops the sync", Code: 2, OldValues: true,
 		Values: devValues + `
 [packs.security]
-env = [ "dev" ]`, Message: "[packs.security] removed"})
+env = [ "dev" ]`, Message: ".config/bootstrap.toml has format = 2, and this bootstrap needs format = 4 - run bootstrap migrate, then bootstrap sync"})
 	rc.Run(t, rc.Spec{Name: "values: [packs.security] in repo.toml is not a key", Code: 2, Values: devValues + `
 [packs.security]
 env = [ "dev" ]`, Message: ".config/bootstrap/repo.toml is not a key of repo.toml"})
@@ -326,7 +326,7 @@ func mtestTool(c *rc.Case, lines ...string) {
 }
 
 func mtestBootstrap(c *rc.Case) {
-	mtestTool(c, "[mise.bootstrap.packages]", `brew = "a"`, "[mise.dotfiles]", `src = "b"`, "[mise.env]", `A = "1"`)
+	mtestTool(c, "[mise.bootstrap.other]", `key = "a"`, "[mise.dotfiles]", `src = "b"`, "[mise.env]", `A = "1"`)
 	confFile(c, "mtest", "ci")
 }
 
@@ -374,7 +374,7 @@ func mtestDiff(c *rc.Case, file string) string {
 func checkMtestDevOnly(c *rc.Case) {
 	name := "[mise.bootstrap.*], [mise.dotfiles]"
 	dev, ci := mtestDiff(c, "mise.dev.toml"), mtestDiff(c, "mise.ci.toml")
-	c.CheckThat(name+": the dev file has [bootstrap.packages]", strings.Contains(dev, "[bootstrap.packages]"))
+	c.CheckThat(name+": the dev file has [bootstrap.other]", strings.Contains(dev, "[bootstrap.other]"))
 	c.CheckThat(name+": the dev file has [dotfiles]", strings.Contains(dev, "[dotfiles]"))
 	c.CheckThat(name+": the ci file has [env]", strings.Contains(ci, "+[env]"))
 	c.CheckThat(name+": the ci file lacks bootstrap", !strings.Contains(ci, "[bootstrap"))

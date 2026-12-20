@@ -2,6 +2,7 @@
 # package scan of mac detect. No pack has it.
 
 category = "dev"
+depends = [ "fmlaback" ]
 summary = "The channel tool of the fixture repo"
 
 [defaults]
@@ -10,5 +11,5 @@ channel = ""
 [choices]
 channel = [ "", "beta", "nightly" ]
 
-[mise.bootstrap.packages]
-"brew-cask:chancask<% with .config.channel %>@<% . %><% end %>" = "latest"
+[install."chancask<% with .config.channel %>@<% . %><% end %>"]
+via = "fcask"

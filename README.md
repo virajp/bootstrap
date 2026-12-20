@@ -15,8 +15,8 @@ mise use -g github:virajp/bootstrap
 | Command                                      | Job                                                                                                                                          |
 | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `bootstrap migrate`                          | Migrate or create the values, ask, sync. It never opens the TUI.                                                                             |
-| `bootstrap tui`                              | Open the TUI: select tools and packs, review the changes, then sync. Run `migrate` first when it has a change to make.                       |
-| `bootstrap sync`                             | Run `migrate` first when it has a change to make, then sync the repository of the current folder. `setup:configs` runs it.                   |
+| `bootstrap tui`                              | Open the TUI: select tools and packs, review the changes, then sync. Stop when `migrate` has a change to make.                               |
+| `bootstrap sync`                             | Sync the repository of the current folder. Stop with code 2 when a migration step is pending. `setup:configs` runs it.                       |
 | `bootstrap check`                            | Examine the values against their schema, run the check scripts, and test the projects of each tool.                                          |
 | `bootstrap questions [tool…]`                | List the questions, their proposals and their answers.                                                                                       |
 | `bootstrap detect [--add]`                   | Run the detect scripts, and list each tool that matches and the projects. `--add` adds them.                                                 |
@@ -52,8 +52,8 @@ A repository uses this repository in two ways, in this sequence:
    date. The agent selects the tools, gets the answers of their questions, and
    runs `bootstrap migrate` and `bootstrap add tool <tool…>`.
    `docs/sync/index.md`
-   has the general steps, `migrate.md` has the items for a repository with older
-   copies, one file for each tool in `docs/sync/tools/` tells when the tool is
+   has the general steps, one file for each tool in `docs/sync/tools/` tells
+   when the tool is
    relevant and how to use it, and one file for each pack is in
    `docs/sync/packs/`. `docs/sync/vwf.md` is the entry point for the vwf and
    stackgen plugins: they give it the `init`, `add`, `remove`, `add plugins` and
@@ -136,15 +136,20 @@ default_envs = [
 depends = [ "java", "kotlin" ] # tools added with this one
 root_only = false # true: refused in a submodule; add pack skips it there
 
-# The mise config, in mise syntax. The sync generates
-# .config/mise/conf.d/android/mise.<env>.toml.
-[mise.tools.android-sdk]
+# The install entries of the tool. The sync writes each via = "mise" entry
+# into [tools] of .config/mise/conf.d/android/mise.<env>.toml.
+[install.android-sdk]
 envs = [ "dev", "ci" ] # the allowed environments; the default is [ "dev" ]
 version = "23"
+via = "mise"
 ```
 
-The sync removes the prefix `mise.` from each table: `[mise.settings]` becomes
-`[settings]` of the generated file. The section decides the environments that
+A tool with a structural change in its history also has the top-level key
+`version = N` and the step `migrations/<N>.py`, which `bootstrap migrate` runs
+(see [`docs/design/cli.md`](docs/design/cli.md#the-migration-scripts)). The
+sync removes the prefix `mise.` from each other `[mise.*]` table:
+`[mise.settings]` becomes `[settings]` of the generated file. The section
+decides the environments that
 get it. The sync computes the mise `depends` of each mise tool from `depends`
 and `parent`. [`docs/design/mise.md`](docs/design/mise.md) has the full list and
 an example.
@@ -218,13 +223,16 @@ sets the defaults of the CLI: the jobs, the cache, the URL and the clone.
 - [`repo.md`](docs/design/repo.md): the entry tasks, members, the branch model,
   the protected branches, the pre-commit config, `bootstrap check` and its gate.
 - [`mise.md`](docs/design/mise.md): the generated mise config, the environments
-  and `[overrides.mise*]`.
+  `[install]`, `[install_env.<env>]`, `[overrides.install*]` and
+  `[overrides.mise*]`.
 - [`bootstrap-config.md`](docs/design/bootstrap-config.md): the files and keys
   of `.config/bootstrap/`, their schema, and the old forms.
 
 A repository with an older form of the values, also the old file
-`.config/bootstrap.toml`, runs `bootstrap migrate` once:
-it migrates each old form. `docs/sync/migrate.md` has the manual items.
+`.config/bootstrap.toml`, runs `bootstrap migrate`: it runs the format steps
+of `repo/migrations/` and the tool steps of the selected tools. When it exits
+6, paste the prompt that it prints into an AI app. Until then, `sync` stops
+with code 2 and the hint `run bootstrap migrate, then bootstrap sync`.
 
 ## Templates
 
@@ -243,7 +251,7 @@ Example values, `.config/bootstrap/repo.toml`:
 ```toml
 core_branches = [ "main", "develop" ]
 environments = [ "dev", "ci" ]
-format = 3
+format = 4
 product_name = "my-product"
 repo_name = "my-repo"
 repo_url = "https://github.com/me/my-repo"
@@ -273,7 +281,7 @@ type = "folder"
 and `.config/bootstrap/tools.toml`:
 
 ```toml
-format = 3
+format = 4
 
 [tools.claude]
 # The Claude Code plugins that setup:ai of the claude tool installs.

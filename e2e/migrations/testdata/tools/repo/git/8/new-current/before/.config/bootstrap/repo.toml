@@ -1,0 +1,9 @@
+format = 4
+core_branches = [ "main", "develop" ]
+repo_name = "app"
+
+[branches.main]
+landing = "pr"
+
+[commits]
+scopes = [ "api" ]

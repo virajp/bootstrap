@@ -70,4 +70,5 @@ None.
 ## Migration
 
 - Remove `gcloud` from the repository-owned mise files.
-- Delete `CLOUDSDK_PYTHON` from `.config/mise.toml` (M5 of `migrate.md`).
+- The tool step of `mise` of `bootstrap migrate` deletes `CLOUDSDK_PYTHON`
+  from an own `.config/mise.toml`: this tool sets it.

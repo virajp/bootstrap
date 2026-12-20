@@ -145,14 +145,20 @@ None.
 
 ## Migration
 
+`bootstrap migrate` runs the tool step
+`repo/tools/dprint/migrations/2.py`, which brings an older form of this tool
+to version 2. It asks about an old `exec` block of `dprint.jsonc` with
+`cacheKeyFiles`. When `bootstrap migrate` exits 6, paste its prompt into an AI
+app. See [The migration scripts](../../design/cli.md#the-migration-scripts).
+
 - Remove `dprint` from the mise files of the repository.
 - Remove shfmt. dprint formats shell scripts now.
 - Remove taplo. dprint formats TOML now. Also remove the `[toml]` and
   `evenBetterToml.*` keys from `.vscode/settings.json`.
-- M34 of `migrate.md`: the sync now writes `dprint.jsonc`. It removes the old
+- The sync now writes `dprint.jsonc`. It removes the old
   `extends` of the global config `~/.config/dprint/dprint.jsonc`, and it keeps
   the own excludes of the file.
-- M45 of `migrate.md`: the base excludes (`**/*-lock.yaml`, `**/*.svg`,
+- The base excludes (`**/*-lock.yaml`, `**/*.svg`,
   `**/package-lock.json`) moved to `code_files.excludes` of the `mise` tool.
   Move `[tools.dprint] excludes` and the own excludes of `dprint.jsonc` there.
   The sync removes the `associations` of the `shuck` block, so shuck no longer

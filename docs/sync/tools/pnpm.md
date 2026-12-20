@@ -136,7 +136,8 @@ in the seed:
 
 - Remove pnpm from the repository-owned mise files.
 - If the old files pin a different version, tell the user. For example, a
-  repository pins pnpm `12` (M6 of `migrate.md`).
-- Delete the old `setup/pnpm/*` tasks (M2).
-- Delete the old stackgen copy of `.claude/skills/pnpm/` before the next sync
-  (M62 of `migrate.md`).
+  repository pins pnpm `12`. The format step 4 of `bootstrap migrate` asks
+  about the pin.
+- The tool step of `mise` deletes the old `setup/pnpm/*` tasks.
+- The tool step of `claude` deletes the old stackgen copy of
+  `.claude/skills/pnpm/`, or asks about it.

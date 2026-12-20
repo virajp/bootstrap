@@ -310,3 +310,23 @@ func TestInitAlias(t *testing.T) {
 		t.Errorf("the help names init:\n%s", Usage)
 	}
 }
+
+// TestTomlHidden: toml is a hidden command. The help, the commands of
+// contract and the error of an unknown command do not name it.
+func TestTomlHidden(t *testing.T) {
+	if regexp.MustCompile(`\btoml\b\s+(set|delete|table)`).MatchString(Usage) || strings.Contains(Usage, "\n  toml") {
+		t.Errorf("the help names toml:\n%s", Usage)
+	}
+	for _, c := range append(append([]string{}, commandOrder...), jsonCommands()...) {
+		if c == "toml" {
+			t.Errorf("the commands of contract name toml")
+		}
+	}
+	var stdout, stderr bytes.Buffer
+	if code := Run("1.0.0", []string{"nothing"}, strings.NewReader(""), &stdout, &stderr); code != fail.Usage {
+		t.Fatalf("code %d, want 2", code)
+	}
+	if strings.Contains(stderr.String(), "toml") {
+		t.Errorf("the error of an unknown command names toml: %s", stderr.String())
+	}
+}

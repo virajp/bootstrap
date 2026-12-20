@@ -81,8 +81,7 @@ def main():
   # Kill keyboxd (gpg) to ensure that stale keys are refreshed
   # gpgconf --kill all || true
 
-  # Upgrade mise first to ensure we have the latest features and fixes. mise
-  # manages its own formula ([bootstrap.packages]).
+  # Upgrade mise first to ensure we have the latest features and fixes.
   helpers.print_header("Upgrading MISE ...")
   run("mise", "self-update", "--yes")
 
@@ -92,10 +91,11 @@ def main():
   if run_weekly and os.path.isfile(DEFAULTS_APPLIED):
     run_task_if_exists("vorssaint:backup")
 
-  # Render the Mac tools into $HOME. The sync installs nothing: the
-  # `mise bootstrap` steps follow below. Exit 4: the rest needs a new terminal.
-  # Exit 1: the sync reported errors; the later steps still run, and the task
-  # exits 1 at the end.
+  # Render the Mac tools into $HOME. The sync installs nothing: mise installs
+  # the mise tools, and upgrade:brew the Homebrew packages of the Brewfile,
+  # below. Exit 4: the rest needs a new terminal. Exit 1: the sync reported
+  # errors; the later steps still run, upgrade:brew uninstalls nothing, and the
+  # task exits 1 at the end.
   helpers.print_subheader("Rendering the Mac tools ...")
   configs_rc = exit_code(subprocess.run(["mise", "run", "updateall:configs"], check=False).returncode)
   configs_failed = False
@@ -136,16 +136,19 @@ def main():
     helpers.print_subheader("Updating dprint plugins ...")
     run("mise", "x", "--", "dprint", "config", "update", "--yes", "--config", dprint_config)
 
-  # Upgrade Homebrew and all installed packages (the homebrew tool), with the
-  # GitHub token of fnox's brew profile when fnox is there
+  # Upgrade Homebrew and install the packages of the Brewfile (the homebrew
+  # tool), with the GitHub token of fnox's brew profile when fnox is there.
+  # After a sync with errors, the Brewfile can miss packages, so upgrade:brew
+  # uninstalls nothing.
+  brew_args = ["--no-cleanup"] if configs_failed else []
   if not helpers.task_exists("upgrade:brew"):
     helpers.print_warn("Skipping upgrade:brew: no such task (its tool is not selected)")
   elif shutil.which("fnox"):
     fnox_config = os.path.expanduser("~/.config/fnox/config.toml")
-    run("fnox", "-c", fnox_config, "exec", "--profile", "brew", "--", "mise", "run", "upgrade:brew")
+    run("fnox", "-c", fnox_config, "exec", "--profile", "brew", "--", "mise", "run", "upgrade:brew", *brew_args)
   else:
     helpers.print_warn("fnox is not on PATH: running upgrade:brew without its GitHub token")
-    run("mise", "run", "upgrade:brew")
+    run("mise", "run", "upgrade:brew", *brew_args)
 
   helpers.print_subheader("Installing rest using mise ...")
   run("mise", "bootstrap", "--skip", "macos-defaults,packages", "--yes")

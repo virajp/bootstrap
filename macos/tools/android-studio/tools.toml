@@ -4,5 +4,6 @@ category = "dev"
 description = "Tools for building Android applications"
 summary = "Android Studio, for Android apps"
 
-[mise.bootstrap.packages]
-"brew-cask:android-studio" = "latest" # Tools for building Android applications
+# Tools for building Android applications
+[install."android-studio"]
+via = "cask"

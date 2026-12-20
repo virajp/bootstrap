@@ -1,0 +1,10 @@
+format = 3
+
+core_branches = [ "main" ]
+environments = [ "dev" ]
+
+[commits]
+style = "conventional"
+
+[worktree]
+files = [ ".env" ]

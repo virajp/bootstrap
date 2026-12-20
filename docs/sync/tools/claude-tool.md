@@ -200,17 +200,26 @@ the keys are in
 
 ## Migration
 
-- M62 of `migrate.md`: the next sync adds the bootstrap section at the top of
+`bootstrap migrate` runs the tool step
+`repo/tools/claude/migrations/2.py`, which brings an older form of this tool
+to version 2. It deletes the old stackgen skills and the old `npm-normalize.sh`
+hook with the bootstrap header or a manifest row, and asks about each other
+copy. When `bootstrap migrate` exits 6, paste its prompt into an AI app. See
+[The migration scripts](../../design/cli.md#the-migration-scripts).
+
+- The next sync adds the bootstrap section at the top of
   `CLAUDE.md` and the skills of the selected tools. A repository with
   stackgen copies in `.claude/skills/` deletes them first.
 
-- The tool no longer ships graphify and mempalace (M24 of `migrate.md`).
-- Delete an old `conf.d/ai/` (M7 of `migrate.md`).
-- M34 of `migrate.md`: `bootstrap migrate` moves the old top-level
-  `[claude.plugins.*]` tables into `[tools.claude.plugins.*]`.
-- M41 of `migrate.md`: the tables are in `.config/bootstrap/tools.toml`, and
-  `setup:ai` needs `bootstrap` 4.0.0 or newer.
-- M44 of `migrate.md`: `setup:ai` no longer runs
+- The tool no longer ships graphify and mempalace. The format step 4 deletes
+  their files.
+- The format step 4 deletes an old `conf.d/ai/` with the bootstrap header, and
+  asks about a copy without it.
+- The format step 2 moves the old top-level `[claude.plugins.*]` tables into
+  `[tools.claude.plugins.*]`.
+- The tables are in `.config/bootstrap/tools.toml`, and `setup:ai` needs
+  `bootstrap` 4.0.0 or newer.
+- `setup:ai` no longer runs
   `pnpx @virajp.dev/claude-plugins@latest --all`. Add the `virajp-plugins`
   tool for the vwf plugin. `setup:ai` no longer updates the plugins on each
   run: run `mise run setup:ai --upgrade`, or `mise run setup --upgrade`.

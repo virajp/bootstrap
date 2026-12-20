@@ -1,0 +1,4 @@
+// Shared with bootstrap: repo/tools/vscode/files/.vscode/settings.json.merge.json.
+{
+  "editor.formatOnSave": true
+}

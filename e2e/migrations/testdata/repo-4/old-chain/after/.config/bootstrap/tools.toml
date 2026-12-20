@@ -1,0 +1,24 @@
+# The tools of the repository. The format 3 migration of bootstrap wrote this
+# file from .config/bootstrap.toml.
+format = 4
+
+[tools.dprint]
+
+[tools.git]
+
+[tools.mise]
+
+[tools.python]
+env = [ "dev", "ci" ]
+
+[tools.git.files.".gitignore"]
+"*.log" = { "$mode" = "remove" }
+
+[overrides.tools.git]
+commit_scopes = [ "api" ]
+
+[overrides.install]
+python = "3.12"
+
+[overrides.install_env.dev.pyrefly]
+version = "0.40"

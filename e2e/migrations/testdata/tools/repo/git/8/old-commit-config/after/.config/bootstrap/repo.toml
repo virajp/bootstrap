@@ -1,0 +1,6 @@
+format = 4
+core_branches = [ "main" ]
+repo_name = "app"
+
+[commits]
+scopes = [ "api", "web" ]

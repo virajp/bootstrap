@@ -1,7 +1,7 @@
 # Example: the tools of the base repository acme-product. Its repo facts are
 # in repo.toml.
 
-format = 3
+format = 4
 
 [tools.git]
 

@@ -1,0 +1,17 @@
+# The values of the repository. The format 3 migration of bootstrap wrote
+# this file from .config/bootstrap.toml.
+format = 4
+
+bootstrap_commit = "0123456789abcdef0123456789abcdef01234567"
+core_branches = [ "main" ]
+environments = [ "dev", "ci" ]
+repo_name = "chain"
+
+[branches.main]
+landing = "direct-merge"
+
+[commits]
+scopes = [ "api" ]
+
+[worktree]
+files = [ ".env" ]

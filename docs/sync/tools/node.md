@@ -57,8 +57,8 @@ when the repository selects the `claude` tool and its value `skills` is
 
 The two npm pins have `requires_found = ["package.json", "tsconfig.json"]`: the
 sync writes them only when it finds one of the two files. `npm:typescript` is in
-`[mise.tools]`, because the gate also runs in ci. The pin of the server is in
-`[mise_env.dev.tools]`, so it does not stop `node` in ci. Thus node alone, for
+`[install]`, because the gate also runs in ci. The pin of the server is in
+`[install_env.dev]`, so it does not stop `node` in ci. Thus node alone, for
 example as a dependency of the `linter` tool, gets no server and no pins. If the
 repository adds its first `package.json` or `tsconfig.json` later, run
 `mise run setup:configs` again.
@@ -195,8 +195,8 @@ The sync runs the scripts of the tool from the clone, and never copies them.
 Only `env`. No questions. The keys of the values file are in
 [`docs/design/bootstrap-config.md`](../../design/bootstrap-config.md). The key
 `projects` of `[tools.node]` declares the run folders of `setup:deps:40-node`
-and `code:lint:91-node` (see "Tasks"). The value `audit` is gone: see M73 of
-`migrate.md`.
+and `code:lint:91-node` (see "Tasks"). The value `audit` is gone: the format
+step 4 of `bootstrap migrate` removes it.
 
 ## Files the repository supplies
 
@@ -221,6 +221,13 @@ and `code:lint:91-node` (see "Tasks"). The value `audit` is gone: see M73 of
 
 ## Migration
 
+`bootstrap migrate` runs the tool step
+`repo/tools/node/migrations/2.py`, which brings an older form of this tool
+to version 2. It asks which package manager a repository with a `package.json`
+selects, when it selects neither `pnpm` nor `aube`. When `bootstrap migrate`
+exits 6, paste its prompt into an AI app. See
+[The migration scripts](../../design/cli.md#the-migration-scripts).
+
 - Remove node from the repository-owned mise files.
 - If a repository-owned mise file has `npm:typescript` or `npm:tsx`, move it to
   `devDependencies` in `package.json`. Then make sure that the scripts that
@@ -228,10 +235,9 @@ and `code:lint:91-node` (see "Tasks"). The value `audit` is gone: see M73 of
   `npm:typescript-language-server`: with a `package.json` or a
   `tsconfig.json`, this tool pins both.
 - If the old files pin a different version, tell the user. For example, a
-  repository pins node `26` (M6 of `migrate.md`).
+  repository pins node `26`. The format step 4 asks about the pin.
 - Do the "Migration" items of the package manager that the repository selects.
-  M30 of `migrate.md` has the change from the old `node` tool.
-- Delete the old stackgen copy of `.claude/skills/typescript/` before the next
-  sync (M62 of `migrate.md`).
+- The tool step of `claude` deletes the old stackgen copy of
+  `.claude/skills/typescript/`, or asks about it.
 - An own type check of the repository, for example `code:check` with `tsc`:
-  `code:check:80-tsc` replaces it (M75 of `migrate.md`).
+  `code:check:80-tsc` replaces it. The tool step of `mise` asks about it.

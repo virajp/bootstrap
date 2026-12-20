@@ -16,6 +16,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -34,10 +35,20 @@ const (
 	Check  = "check"
 	After  = "after"
 	Detect = "detect"
-	// Inventory lists the installed package keys of a Mac tool (mac
+	// Inventory lists the installed install entries of a Mac tool (mac
 	// detect).
 	Inventory = source.InventoryScript
+	// Before runs in the first setup of a Mac, before [runner] bootstrap
+	// (D25).
+	Before = source.BeforeScript
 )
+
+// Entry is an install entry as a script gets it and prints it: its key and
+// its via (D43).
+type Entry struct {
+	Key string `json:"key"`
+	Via string `json:"via"`
+}
 
 // Dir is the folder of the scripts in a tool folder.
 const Dir = source.ScriptsDir
@@ -69,9 +80,9 @@ type Input struct {
 	// Declared are the folders of the declared projects of the tool, for a
 	// detect script; nil leaves the key out.
 	Declared []string
-	// Packages are the package keys of an inventory script; nil leaves the
-	// key out.
-	Packages []string
+	// Install are the [install] entries of the catalog, for an inventory
+	// script; nil leaves the key out.
+	Install []Entry
 }
 
 // JSON gives the text of the input.
@@ -102,9 +113,9 @@ func (in Input) JSON() []byte {
 		f, _ := json.Marshal(in.Declared)
 		b.WriteString(`,"declared":` + string(f))
 	}
-	if in.Packages != nil {
-		p, _ := json.Marshal(in.Packages)
-		b.WriteString(`,"packages":` + string(p))
+	if in.Install != nil {
+		p, _ := json.Marshal(in.Install)
+		b.WriteString(`,"install":` + string(p))
 	}
 	b.WriteString("}")
 	return []byte(b.String())
@@ -292,6 +303,34 @@ func (r Runner) one(j Job) Result {
 	return res
 }
 
+// Stream runs the job <j> alone, with bash and the environment of the
+// engine (no exec prefix: a before script runs before [runner] bootstrap
+// installs the tools of the prefix, D25), its stdout and stderr streamed to
+// <stdout> and <stderr>. It gives the exit code (-1 when the script did not
+// start, with the error on <stderr>), and false when the tool has no such
+// script.
+func (r Runner) Stream(j Job, stdout, stderr io.Writer) (int, bool) {
+	if !r.Has(j.Tool, j.Name) {
+		return 0, false
+	}
+	cmd := exec.Command("bash", r.Path(j.Tool, j.Name))
+	cmd.Dir = r.Root
+	if j.Dir != "" && j.Dir != "." {
+		cmd.Dir = filepath.Join(r.Root, j.Dir)
+	}
+	cmd.Stdin = bytes.NewReader(j.Input)
+	cmd.Stdout = stdout
+	cmd.Stderr = stderr
+	if err := cmd.Run(); err != nil {
+		if ee, ok := err.(*exec.ExitError); ok {
+			return ee.ExitCode(), true
+		}
+		_, _ = fmt.Fprintln(stderr, err.Error())
+		return -1, true
+	}
+	return 0, true
+}
+
 // lines gives the lines of <b> that are not empty.
 func lines(b []byte) []string {
 	var out []string
@@ -375,16 +414,17 @@ func (r Runner) Restart(res Result) (string, []*fail.Error) {
 	return s, nil
 }
 
-// Listed is the result of an inventory script: the package keys that the
-// user installed, the other package keys on the machine, and the lines for
-// the user.
+// Listed is the result of an inventory script: the entries that the user
+// installed, the other entries on the machine, and the lines for the user.
 type Listed struct {
-	Installed, Present, Notes []string
+	Installed, Present []Entry
+	Notes              []string
 }
 
 // Listing reads the result of an inventory script: one JSON object with the
-// optional keys installed, present and notes, each a list of strings; a
-// missing list is empty. An exit code that is not 0, or stdout that is not
+// optional keys installed and present, each a list of {"key", "via"}
+// objects of strings, and notes, a list of strings (D43); a missing list is
+// empty. An exit code that is not 0, or stdout that is not
 // such an object, gives problems with code 2. A script that did not run
 // gives nothing.
 func (r Runner) Listing(res Result) (Listed, []*fail.Error) {
@@ -400,27 +440,46 @@ func (r Runner) Listing(res Result) (Listed, []*fail.Error) {
 		return out, r.failed(res, "did not print a JSON object: "+err.Error())
 	}
 	for _, k := range o.Keys() {
-		var dst *[]string
+		var dst *[]Entry
 		switch k {
 		case "installed":
 			dst = &out.Installed
 		case "present":
 			dst = &out.Present
 		case "notes":
-			dst = &out.Notes
 		default:
 			return Listed{}, r.failed(res, "printed the key "+k+" - the keys are installed, present and notes")
 		}
 		list, ok := o.Get(k).([]any)
+		if k == "notes" {
+			for _, e := range list {
+				s, isStr := e.(string)
+				if !isStr {
+					ok = false
+					break
+				}
+				out.Notes = append(out.Notes, s)
+			}
+			if !ok {
+				return Listed{}, r.failed(res, "printed notes that is not a list of strings")
+			}
+			continue
+		}
+		bad := r.failed(res, "printed "+k+" that is not a list of {\"key\", \"via\"} objects of strings")
 		if !ok {
-			return Listed{}, r.failed(res, "printed "+k+" that is not a list of strings")
+			return Listed{}, bad
 		}
 		for _, e := range list {
-			s, ok := e.(string)
-			if !ok {
-				return Listed{}, r.failed(res, "printed "+k+" that is not a list of strings")
+			m, isObj := e.(*source.Obj)
+			if !isObj || m.Len() != 2 {
+				return Listed{}, bad
 			}
-			*dst = append(*dst, s)
+			key, kok := m.Get("key").(string)
+			via, vok := m.Get("via").(string)
+			if !kok || !vok || key == "" || via == "" {
+				return Listed{}, bad
+			}
+			*dst = append(*dst, Entry{Key: key, Via: via})
 		}
 	}
 	return out, nil

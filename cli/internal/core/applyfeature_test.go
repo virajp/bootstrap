@@ -15,7 +15,7 @@ import (
 // feature scripts keeps the values file; a sync with another failed result
 // puts it back (D18 c).
 func TestApplyFeatureErrors(t *testing.T) {
-	const cur = "format = 2\n"
+	const cur = "format = 3\n"
 	feature := report.Result{Kind: report.Script, Path: "scripts/default-f of c", Text: "c: it broke", Feature: true}
 	failed := report.Result{Kind: report.Failed, Path: "~/.config/c/x", Text: "cannot write the target"}
 	cases := []struct {

@@ -1,0 +1,5 @@
+[tools.git]
+commit_scopes = [ "from-overrides" ]
+
+[tools.git.files.".gitignore"]
+"*.log" = { "$mode" = "remove" }

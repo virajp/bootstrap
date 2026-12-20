@@ -32,7 +32,7 @@ func messages(err error) string {
 	return strings.Join(out, "\n")
 }
 
-const head = "format = 3\nrepo_name = \"r\"\ncore_branches = [ \"main\", \"develop\" ]\n"
+const head = "format = 4\nrepo_name = \"r\"\ncore_branches = [ \"main\", \"develop\" ]\n"
 
 func TestCheckRepo(t *testing.T) {
 	cases := []struct{ name, text, want string }{
@@ -98,20 +98,22 @@ args = [ "--fast" ]
 		{"home without url", head + "[home]\nfolder = \"../home\"\ntype = \"sibling\"\n", ""},
 		{"home without folder and type", head + "[home]\nurl = \"u\"\n", "[home] in repo.toml has no folder - run bootstrap sync from the home repo, which writes [home]\n[home] in repo.toml has no type - run bootstrap sync from the home repo, which writes [home]"},
 		{"home of a folder member", head + "[home]\nfolder = \"..\"\ntype = \"folder\"\n", `home.type = "folder" in repo.toml is not one of submodule, sibling`},
-		{"bad format", "format = 2\nrepo_name = \"r\"\ncore_branches = [ \"main\" ]\n", "format = 2 in repo.toml is not one of 3"},
+		{"bad format", "format = 3\nrepo_name = \"r\"\ncore_branches = [ \"main\" ]\n", "format = 3 in repo.toml is not one of 4"},
 		{"wrong type", head + "repo_url = 1\n", "repo_url in repo.toml must be a string"},
-		{"wrong list type", "format = 3\nrepo_name = \"r\"\ncore_branches = \"main\"\n", "core_branches in repo.toml must be a list of strings"},
-		{"missing repo_name", "format = 3\ncore_branches = [ \"main\" ]\n", "repo.toml has no repo_name - it is a required key of repo.toml"},
+		{"wrong list type", "format = 4\nrepo_name = \"r\"\ncore_branches = \"main\"\n", "core_branches in repo.toml must be a list of strings"},
+		{"missing repo_name", "format = 4\ncore_branches = [ \"main\" ]\n", "repo.toml has no repo_name - it is a required key of repo.toml"},
 		{"missing all", "", "repo.toml has no format - it is a required key of repo.toml\nrepo.toml has no repo_name - it is a required key of repo.toml\nrepo.toml has no core_branches - it is a required key of repo.toml"},
-		{"branch not core", "format = 3\nrepo_name = \"r\"\ncore_branches = [ \"main\" ]\n[branches.develop]\nlanding = \"pr\"\n", "[branches.develop] in repo.toml: develop is not in core_branches - add it there, or remove the table"},
+		{"branch not core", "format = 4\nrepo_name = \"r\"\ncore_branches = [ \"main\" ]\n[branches.develop]\nlanding = \"pr\"\n", "[branches.develop] in repo.toml: develop is not in core_branches - add it there, or remove the table"},
 		{"main direct-commit alone (the check script of the tool)", head + "[branches.main]\nlanding = \"direct-commit\"\n", ""},
 		{"both direct-commit", head + "[branches.main]\nlanding = \"direct-commit\"\n[branches.develop]\nlanding = \"direct-commit\"\n", ""},
 		{"default_branch develop", head + "default_branch = \"develop\"\n", ""},
 		{"default_branch not core", head + "default_branch = \"trunk\"\n", `default_branch = "trunk" in repo.toml is not in core_branches - add it there, or change default_branch`},
 		{"default_branch main with develop (the check script of the tool)", head + "default_branch = \"main\"\n", ""},
 		{"default_branch main with a list", head + "default_branch = \"main\"\n[branches.main]\nmerge_never = []\n", ""},
-		{"default_branch main alone", "format = 3\nrepo_name = \"r\"\ncore_branches = [ \"main\" ]\ndefault_branch = \"main\"\n", ""},
-		{"main direct-commit, no develop", "format = 3\nrepo_name = \"r\"\ncore_branches = [ \"main\" ]\n[branches.main]\nlanding = \"direct-commit\"\n", ""},
+		{"default_branch main alone", "format = 4\nrepo_name = \"r\"\ncore_branches = [ \"main\" ]\ndefault_branch = \"main\"\n", ""},
+		{"main direct-commit, no develop", "format = 4\nrepo_name = \"r\"\ncore_branches = [ \"main\" ]\n[branches.main]\nlanding = \"direct-commit\"\n", ""},
+		{"migrations keep", head + "[migrations]\nkeep = [ \"mise:3\" ]\n", ""},
+		{"migrations keep not strings", head + "[migrations]\nkeep = [ 1 ]\n", "migrations.keep in repo.toml must be a list of strings"},
 	}
 	for _, c := range cases {
 		if got := messages(CheckRepo(read(t, c.text), "repo.toml")); got != c.want {
@@ -167,10 +169,10 @@ version = "Cargo.toml"
 
 func TestCheckReleases(t *testing.T) {
 	cases := []struct{ text, want string }{
-		{"format = 3\napi = \"MINOR\"\nweb = \"NONE\"\n", ""},
-		{"format = 3\napi = \"BIG\"\n", `api = "BIG" in releases.toml is not one of NONE, PATCH, MINOR, MAJOR`},
+		{"format = 4\napi = \"MINOR\"\nweb = \"NONE\"\n", ""},
+		{"format = 4\napi = \"BIG\"\n", `api = "BIG" in releases.toml is not one of NONE, PATCH, MINOR, MAJOR`},
 		{"api = \"PATCH\"\n", "releases.toml has no format - it is a required key of releases.toml"},
-		{"format = 3\n[api]\nlevel = \"PATCH\"\n", "api in releases.toml must be a string"},
+		{"format = 4\n[api]\nlevel = \"PATCH\"\n", "api in releases.toml must be a string"},
 	}
 	for _, c := range cases {
 		if got := messages(CheckReleases(read(t, c.text), "releases.toml")); got != c.want {
@@ -218,13 +220,17 @@ func TestFind(t *testing.T) {
 
 func TestCheckToolsShape(t *testing.T) {
 	cases := []struct{ name, text, want string }{
-		{"valid", "format = 3\n[tools.a]\nk = 1\n[overrides.tools.a]\nk = 2\n[overrides.mise.x]\nv = 1\n", ""},
+		{"valid", "format = 4\n[tools.a]\nk = 1\n[overrides.tools.a]\nk = 2\n[overrides.mise.x]\nv = 1\n", ""},
 		{"no format", "[tools.a]\n", "tools.toml has no format - it is a required key of tools.toml"},
-		{"bad format", "format = 2\n", "format = 2 in tools.toml is not valid - the format of a values file is 3"},
-		{"unknown key", "format = 3\nrepo_name = \"r\"\n", "repo_name is not a key of tools.toml - the top-level keys are format, [tools.<name>] and [overrides.*]"},
-		{"override not table", "format = 3\n[overrides.tools]\na = 1\n", "[overrides.tools.a] in tools.toml must be a table"},
-		{"old tools key (CheckTools names it)", "format = 3\n[tools.git.branch.main]\nmerge_model = \"pr\"\n", ""},
-		{"old override key", "format = 3\n[overrides.tools.mise]\nworktree_files = []\n", ""},
+		{"bad format", "format = 3\n", "format = 3 in tools.toml is not valid - the format of a values file is 4"},
+		{"unknown key", "format = 4\nrepo_name = \"r\"\n", "repo_name is not a key of tools.toml - the top-level keys are format, [tools.<name>], [install.\"<key>\"], [install_env.<env>.\"<key>\"] and [overrides.*]"},
+		{"override not table", "format = 4\n[overrides.tools]\na = 1\n", "[overrides.tools.a] in tools.toml must be a table"},
+		{"old tools key (CheckTools names it)", "format = 4\n[tools.git.branch.main]\nmerge_model = \"pr\"\n", ""},
+		{"old override key", "format = 4\n[overrides.tools.mise]\nworktree_files = []\n", ""},
+		{"own install", "format = 4\n[install.fd]\nvia = \"mise\"\nversion = \"1\"\n[install_env.ci.\"npm:x\"]\nvia = \"mise\"\n", ""},
+		{"own install no via", "format = 4\n[install.fd]\nversion = \"1\"\n", "[install.\"fd\"] in tools.toml needs via, a string"},
+		{"own install requires_found", "format = 4\n[install.fd]\nvia = \"mise\"\nrequires_found = [ \"a\" ]\n", "[install.\"fd\"] in tools.toml: requires_found is only for an entry of a tool - remove it"},
+		{"own install string", "format = 4\n[install]\nfd = \"1\"\n", "[install.\"fd\"] in tools.toml must be a table with via, for example via = \"mise\""},
 	}
 	for _, c := range cases {
 		if got := messages(CheckToolsShape(read(t, c.text), "tools.toml")); got != c.want {
@@ -255,10 +261,10 @@ func TestCheckTools(t *testing.T) {
 		t.Fatal(err)
 	}
 	cases := []struct{ name, text, want string }{
-		{"valid", "format = 3\n[tools.a]\nenv = [ \"dev\" ]\nlevel = 2\nname = \"x\"\n[tools.a.files.\".gitignore\"]\n\"*.log\" = { \"$mode\" = \"remove\" }\n", ""},
-		{"unknown key", "format = 3\n[tools.a]\ncolour = 1\n", "[tools.a].colour in tools.toml is not a key of the tool a - its keys are env, files, projects, and its questions and defaults"},
-		{"unknown tool", "format = 3\n[tools.zzz]\ncolour = 1\n", ""},
-		{"override keeps its rules", "format = 3\n[overrides.tools.a]\ncolour = 1\n", ""},
+		{"valid", "format = 4\n[tools.a]\nenv = [ \"dev\" ]\nlevel = 2\nname = \"x\"\n[tools.a.files.\".gitignore\"]\n\"*.log\" = { \"$mode\" = \"remove\" }\n", ""},
+		{"unknown key", "format = 4\n[tools.a]\ncolour = 1\n", "[tools.a].colour in tools.toml is not a key of the tool a - its keys are env, files, projects, and its questions and defaults"},
+		{"unknown tool", "format = 4\n[tools.zzz]\ncolour = 1\n", ""},
+		{"override keeps its rules", "format = 4\n[overrides.tools.a]\ncolour = 1\n", ""},
 	}
 	for _, c := range cases {
 		if got := messages(CheckTools(idx, read(t, c.text), "tools.toml")); got != c.want {
@@ -313,12 +319,12 @@ func TestCheckProjects(t *testing.T) {
 		name, text, want string
 		catalog          bool
 	}{
-		{"valid", "format = 3\n[tools.a]\nprojects = [\"web\"]\n", "", true},
-		{"empty", "format = 3\n[tools.a]\nprojects = []\n", "", true},
-		{"unknown", "format = 3\n[tools.a]\nprojects = [\"web\", \"api\"]\n", "[tools.a].projects in tools.toml names api, which is not a [projects.<name>] table of repo.toml - add [projects.api], or remove the name", false},
-		{"not a list", "format = 3\n[tools.a]\nprojects = \"web\"\n", "[tools.a].projects in tools.toml must be a list of strings - the names of [projects.<name>] tables of repo.toml", false},
-		{"root_only", "format = 3\n[tools.r]\nprojects = [\"web\"]\n", "[tools.r].projects in tools.toml: r is root_only, so it has no projects - remove the key", true},
-		{"root_only without the catalog", "format = 3\n[tools.r]\nprojects = [\"web\"]\n", "", false},
+		{"valid", "format = 4\n[tools.a]\nprojects = [\"web\"]\n", "", true},
+		{"empty", "format = 4\n[tools.a]\nprojects = []\n", "", true},
+		{"unknown", "format = 4\n[tools.a]\nprojects = [\"web\", \"api\"]\n", "[tools.a].projects in tools.toml names api, which is not a [projects.<name>] table of repo.toml - add [projects.api], or remove the name", false},
+		{"not a list", "format = 4\n[tools.a]\nprojects = \"web\"\n", "[tools.a].projects in tools.toml must be a list of strings - the names of [projects.<name>] tables of repo.toml", false},
+		{"root_only", "format = 4\n[tools.r]\nprojects = [\"web\"]\n", "[tools.r].projects in tools.toml: r is root_only, so it has no projects - remove the key", true},
+		{"root_only without the catalog", "format = 4\n[tools.r]\nprojects = [\"web\"]\n", "", false},
 	}
 	for _, c := range cases {
 		var ix *source.Index

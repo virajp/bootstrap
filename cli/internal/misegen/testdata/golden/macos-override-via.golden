@@ -1,0 +1,6 @@
+pre: rc=0
+overrides: rc=2
+| mise: overrides.install."fd".via in values.toml: the via of an install entry is fixed - an override cannot change it
+--- files
+
+--- end

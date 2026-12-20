@@ -1,7 +1,7 @@
 # The fnox tool: fnox and the fnox config (secrets in the macOS
 # Keychain, one profile for each consumer: brew, fnox), and the Claude skill
-# secrets in ~/.claude/skills/secrets/. The [mise.*] tables become
-# ~/.config/mise/conf.d/fnox/mise.toml.
+# secrets in ~/.claude/skills/secrets/. Homebrew installs the formula of
+# [install].
 category = "passwords"
 description = "fnox: secrets from the macOS Keychain, with a profile per consumer, and the Claude skill secrets"
 summary = "fnox, Keychain secrets and the secrets skill"
@@ -10,9 +10,9 @@ summary = "fnox, Keychain secrets and the secrets skill"
 # [contributes.fnox.skill.lines] <tool> = "<line>", and SKILL.md shows one
 # bullet for each key, in key order.
 [defaults.skill.lines]
-
-[mise.bootstrap.packages]
-"brew:fnox" = "latest" # Secret management tool
+# Secret management tool
+[install."fnox"]
+via = "formula"
 
 # The files of the tool, below files/.
 [files.".config/fnox/config.toml"]

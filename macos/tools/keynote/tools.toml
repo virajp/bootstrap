@@ -5,5 +5,6 @@ depends = [ "mas" ]
 description = "Keynote, from the Mac App Store"
 summary = "Keynote, the presentation app"
 
-[mise.bootstrap.packages]
-"mas:361285480" = "latest" # Keynote
+[install."361285480"]
+name = "Keynote"
+via = "mas"

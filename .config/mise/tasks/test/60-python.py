@@ -36,6 +36,7 @@ PACKAGES = [
   "./e2e/repo/langtasks/",
   "./e2e/mac/",
   "./e2e/macostools/",
+  "./e2e/migrations/",
 ]
 
 # The tests never read the real config file of the user: the engine reads

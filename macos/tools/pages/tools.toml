@@ -5,5 +5,6 @@ depends = [ "mas" ]
 description = "Pages, from the Mac App Store"
 summary = "Pages, the word processor"
 
-[mise.bootstrap.packages]
-"mas:361309726" = "latest" # Pages
+[install."361309726"]
+name = "Pages"
+via = "mas"

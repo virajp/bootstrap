@@ -2,11 +2,15 @@
 # the package scan of mac detect. No pack has it.
 
 category = "dev"
+depends = [ "fmlaback" ]
 summary = "The package scan tool of the fixture repo"
 
-[mise.bootstrap.packages]
-"brew-cask:pkgcask" = "latest"
-"brew:pkgfmla" = "latest"
+[install.pkgcask]
+via = "fcask"
 
-[mise.tools.pkgmise]
+[install.pkgfmla]
+via = "fmla"
+
+[install.pkgmise]
 version = "latest"
+via = "mise"

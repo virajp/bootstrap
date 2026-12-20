@@ -8,8 +8,9 @@ summary = "OpenWhispr, voice-to-text dictation"
 # then owned by the app. The app reads only DICTATION_KEY and ACTIVATION_MODE
 # from it on a new install. It keeps the local model choice in its own
 # storage, so the owner selects it once in the app.
-[mise.bootstrap.packages]
-"brew-cask:openwhispr" = "latest" # Voice-to-text dictation with AI agents
+# Voice-to-text dictation with AI agents
+[install."openwhispr"]
+via = "cask"
 
 # The files of the tool, below files/.
 [files."Library/Application Support/open-whispr/.env"]

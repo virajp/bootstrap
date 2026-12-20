@@ -159,8 +159,8 @@ func confFile(c *rc.Case, tool, env string) {
 // The generated dev config of node already exists in the consumer, so the
 // dry run shows its diff. With a package.json or a tsconfig.json, the dev
 // config of node has both pins, without the requires_found key of their
-// entries in [mise.tools] (npm:typescript, with the envs dev and ci) and
-// [mise_env.dev.tools] (D40).
+// entries in [install] (npm:typescript, with the envs dev and ci) and
+// [install_env.dev] (D40).
 func TestNodePins(t *testing.T) {
 	nodeConf := func(c *rc.Case) { confFile(c, "node", "dev") }
 	checkNodePins := func(name string) func(c *rc.Case) {
@@ -200,7 +200,7 @@ func TestLspRefusals(t *testing.T) {
 		Message: "language server 'typescript-lsp' is defined in repo/tools/go and in repo/tools/node - keep one"})
 	rc.Check(t, rc.Spec{Name: "[lsp.x] with a source that the tool does not pin", Code: 2, Values: lspValues,
 		Change:  lspAdd("[lsp.x]", `command = "x"`, `extensions = { ".x" = "x" }`, `source = "nope"`),
-		Message: "repo/tools/go/tools.toml: source 'nope' of [lsp.x] is not a mise tool of this tool - name its pin"})
+		Message: "repo/tools/go/tools.toml: source 'nope' of [lsp.x] is not a mise tool of this tool"})
 	rc.Check(t, rc.Spec{Name: "[lsp.x] with a command with spaces", Code: 2, Values: lspValues,
 		Change:  lspAdd("[lsp.x]", `command = "pyrefly lsp"`, `extensions = { ".x" = "x" }`, `source = "host"`),
 		Message: "repo/tools/go/tools.toml: [lsp.x] command 'pyrefly lsp' has whitespace - command is one binary; put the rest in args"})

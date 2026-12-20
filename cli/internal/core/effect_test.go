@@ -18,7 +18,7 @@ func keys(m map[string]bool) []string {
 }
 
 func TestEffect(t *testing.T) {
-	sd := macFixture(t, "format = 2\n[tools.a]\n[tools.b]\n[tools.e]\n")
+	sd := macFixture(t, "format = 3\n[tools.a]\n[tools.b]\n[tools.e]\n")
 	st, err := Open(sd)
 	if err != nil {
 		t.Fatal(problems(err))

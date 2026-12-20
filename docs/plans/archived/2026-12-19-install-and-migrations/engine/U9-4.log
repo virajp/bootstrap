@@ -1,0 +1,39 @@
+# Security review: install-and-migrations (3a64d36..7b7b3a7)
+
+No vulnerabilities found.
+
+No finding in the branch delta reached the bar of confidence 8/10 or more at MEDIUM or HIGH severity, so the false-positive filter step had no candidates.
+
+## Threat model
+
+- The catalog clone is trusted: its migration, detect and inventory scripts are code the engine runs on purpose.
+- CLI flags and environment variables are trusted.
+- The attacker input considered is the content of a consumer repository (tracked files, symlinks, values in `.config/bootstrap/`) and the output of local package managers (brew, mas) that the inventory scripts read.
+
+## What was examined
+
+1. Repo-side scratch run (`cli/internal/migrate/scratch.go`, `run.go`):
+   - `copyRepo` copies `git ls-files -z --cached --others --exclude-standard`, keeps symlinks as symlinks, and writes a `.git` file that points at the real git dir.
+   - `diffRepo` and `Apply` cannot write outside the root: `files()` uses `WalkDir`, which never descends through a symlink, and `Apply` writes with a temp file and a rename.
+   - The `# PATHS` parser `pathsOf` refuses absolute paths and any `..` part.
+   - The step environment drops inherited `BOOTSTRAP_*` and `GIT_*` variables, then sets `GIT_DIR` and `GIT_WORK_TREE` to the scratch tree.
+   - Item lines are parsed as strict JSON (`DisallowUnknownFields`, a single value only).
+2. Mac-side in-place run (`cli/internal/migrate/save.go`, `wait`):
+   - The save, snapshot and restore code, including the rename-swap put-back.
+   - The process-group kill after a signal (`Setpgid`, then `Kill(-pgid)` until the group is gone).
+   - `# PATHS` entries are joined to HOME but come from trusted catalog scripts.
+3. Python migration library (`repo/migrations/_migrate.py`):
+   - `path()` and `values()` refuse absolute paths outside the values folder, `..` parts, `.git` parts in any case, a link anywhere on the path (except the values folder), a real path outside the root or values folder, and git-ignored paths not named in `# PATHS`. On the Mac side they refuse paths outside the values folder and `# PATHS`.
+   - `git()` allows only an allowlist of read subcommands and blocks `--output` and `-o`.
+   - All subprocess calls take argument lists; there is no `shell=True`.
+4. Brewfile template (`macos/tools/homebrew/files/.config/brewfile`): since 9f531d0, each tap, formula, cask, appdir and mas name is a single-quoted Ruby string with `\` and `'` escaped, and mas ids must be digits only. No Ruby code injection remains from inventory or values input.
+5. Install model and scripts (`cli/internal/misegen/install.go`, `cli/internal/scripts/scripts.go`):
+   - The install model only transforms data for the mise config templates; it runs no commands.
+   - The new `Stream` (before script) and the inventory `Entry` parsing run only catalog scripts by path, with JSON on stdin. Inventory output is parsed with strict types.
+6. Other new files (`cli/internal/core/migrate.go`, `cli/internal/cli/toml.go`, `init.go`): no subprocess calls; path handling not traced line by line.
+
+## Hardening note (not a vulnerability)
+
+- On the repo side, a migration step runs in a scratch copy where tracked symlinks stay symlinks. A catalog step that bypassed the library helpers and wrote through such a link could write outside the scratch tree.
+- This needs both a malicious consumer repository and a catalog step that skips `_migrate.path()`. Every step examined uses `path()` or `values()`, which refuse links.
+- It is not exploitable as the code stands.

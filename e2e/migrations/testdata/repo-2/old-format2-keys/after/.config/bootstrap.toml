@@ -1,0 +1,7 @@
+format = 2
+environments = [ "dev" ]
+
+[tools.git]
+commit_scopes = [ "api" ]
+
+[tools.claude.plugins.user]

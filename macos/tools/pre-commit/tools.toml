@@ -4,8 +4,9 @@ category = "dev"
 depends = [ "python" ]
 summary = "pre-commit through mise, with a shared cache"
 
-[mise.tools.pre-commit]
+[install.pre-commit]
 version = "latest"
+via = "mise"
 
 [mise.env]
 PRE_COMMIT_HOME = "$HOME/.cache/pre-commit"

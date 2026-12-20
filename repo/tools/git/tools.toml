@@ -10,9 +10,13 @@ ports = [ "git:merge:<branch>", "git:worktree:create", "git:worktree:delete" ]
 root_only = false
 summary = "The shared git config and the merge tasks"
 
+# The version of this tool: migrations/8.py brings an older form to it.
+version = 8
+
 # Git worktree manager (wt).
-[mise.tools.worktrunk]
+[install.worktrunk]
 version = "latest"
+via = "mise"
 
 # The gate hooks are tool-neutral: each names a task and nothing else.
 [[contributes.pre-commit.repos]]

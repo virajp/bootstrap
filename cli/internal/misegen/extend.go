@@ -10,8 +10,12 @@ import (
 // [mise.tools] for the environment <env> (empty on the macos side).
 func (g *Generator) extend(tool, env string, t any) any {
 	m, ok := t.(map[string]any)
-	if !ok || tool == "" {
+	if !ok {
 		return t
+	}
+	installView(m)
+	if tool == "" {
+		return m
 	}
 	if d := g.Derived[tool]; d != nil {
 		for _, key := range []string{"mise", "mise_env"} {

@@ -17,7 +17,9 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -25,8 +27,8 @@ import (
 
 	"github.com/virajp/bootstrap/cli/internal/fail"
 	"github.com/virajp/bootstrap/cli/internal/manifest"
+	"github.com/virajp/bootstrap/cli/internal/migrate"
 	"github.com/virajp/bootstrap/cli/internal/misegen"
-	"github.com/virajp/bootstrap/cli/internal/oldform"
 	"github.com/virajp/bootstrap/cli/internal/report"
 	"github.com/virajp/bootstrap/cli/internal/selection"
 	"github.com/virajp/bootstrap/cli/internal/source"
@@ -81,6 +83,7 @@ type state struct {
 	show      string // The values folder in a message.
 	showRepo  string // Its repo.toml in a message.
 	showTools string // Its tools.toml in a message.
+	noteRoot  string // The root of the values file in the note of an override.
 	valDS     any    // The values as gomplate reads them.
 	valErr    error
 
@@ -118,6 +121,7 @@ type state struct {
 	pending     []pend              // _RS_PENDING
 	all         *source.Obj         // The values of the tools (_RS_VALUES_FILE).
 	allJSON     string
+	install     map[string]any         // The .install of a file render (D6).
 	derived     map[string]*source.Obj // The derived mise tables of each tool.
 	dirDone     map[string]bool        // The folders at their dir_perm.
 
@@ -180,7 +184,7 @@ func newState(stdout, stderr io.Writer) *state {
 	})
 	s.pwd = pwd(s.getenv)
 	s.root = s.getenv("MISE_PROJECT_ROOT")
-	s.e = &target.Env{Report: s.r, Stderr: stderr, Pwd: s.pwd, Moving: oldform.Moving}
+	s.e = &target.Env{Report: s.r, Stderr: stderr, Pwd: s.pwd, Moving: Moving}
 	return s
 }
 
@@ -262,6 +266,19 @@ func (s *state) run(args []string) fail.Code {
 	if missing {
 		return fail.Usage
 	}
+	// A format step that did not run stops a sync and a check (D29).
+	stop := false
+	for _, f := range []string{values.RepoFile(valuesDir), values.ToolsFile(valuesDir)} {
+		// A file that does not parse: its reader reports it.
+		format, err := migrate.FormatOf("", f)
+		if msg := migrate.FormatStop(s.path(f), format, values.Format); err == nil && msg != "" {
+			s.log(msg + " - " + migrate.Hint(migrate.Repo))
+			stop = true
+		}
+	}
+	if stop {
+		return fail.Usage
+	}
 	if lookPath("mise", s.getenv("PATH")) == "" {
 		s.log("mise is not available - install it from https://mise.run")
 		return fail.Usage
@@ -270,9 +287,21 @@ func (s *state) run(args []string) fail.Code {
 		valuesDir = s.pwd + "/" + valuesDir
 	}
 	s.values = valuesDir
-	s.show = s.path(valuesDir)
-	s.showRepo = s.path(values.RepoFile(valuesDir))
-	s.showTools = s.path(values.ToolsFile(valuesDir))
+	shown := valuesDir
+	s.noteRoot = s.root
+	if ValuesAs != "" {
+		shown = ValuesAs
+		// The note of an override names the values file relative to the
+		// root: the copy has the path of the real folder below its own root.
+		if rel, err := filepath.Rel(s.root, ValuesAs); err == nil && filepath.IsLocal(rel) {
+			if r, ok := strings.CutSuffix(valuesDir, "/"+filepath.ToSlash(rel)); ok {
+				s.noteRoot = r
+			}
+		}
+	}
+	s.show = s.path(shown)
+	s.showRepo = s.path(values.RepoFile(shown))
+	s.showTools = s.path(values.ToolsFile(shown))
 	if check {
 		return s.check()
 	}
@@ -356,7 +385,7 @@ func (s *state) sync(dryRun bool) fail.Code {
 		Shown:       toolsShown,
 		Values:      values.ToolsFile(s.values),
 		ValuesShown: s.showTools,
-		ProjectRoot: s.root,
+		ProjectRoot: s.noteRoot,
 		Envs:        envs,
 		Getenv:      s.getenv,
 		Index:       s.idx,
@@ -422,10 +451,33 @@ func (s *state) sync(dryRun bool) fail.Code {
 			s.generated[tool+"/"+confDir+"/"+w] = true
 			files = append(files, source.File{Path: confDir + "/" + w, Target: confDir + "/" + w})
 		}
+		// The own [install] entries of tools.toml go into the folder of
+		// own_install_folder, a file of the tool that declares it (D3).
+		if s.idx.RunnerOwner["own_install_folder"] == tool {
+			own, oerr := g.OwnInstall(s.src.ToolDir(tool) + "/" + confDir)
+			for _, w := range own {
+				s.generated[tool+"/"+confDir+"/"+w] = true
+				files = append(files, source.File{Path: confDir + "/" + w, Target: confDir + "/" + w})
+			}
+			if code := s.logAll(oerr); code != fail.OK {
+				failed = append(failed, s.showTools+" [install]")
+				worst = max(worst, code)
+			}
+		}
 		sort.SliceStable(files, func(i, j int) bool { return files[i].Target < files[j].Target })
 		toolFiles[tool] = files
 		if code := s.logAll(err); code != fail.OK {
 			failed = append(failed, toolsShown+"/"+tool+"/tools.toml [mise]")
+			worst = max(worst, code)
+		}
+	}
+
+	// Own [install] entries with no selected tool that declares
+	// own_install_folder stop the sync.
+	if !slices.Contains(tools, s.idx.RunnerOwner["own_install_folder"]) {
+		_, oerr := g.OwnInstall("")
+		if code := s.logAll(oerr); code != fail.OK {
+			failed = append(failed, s.showTools+" [install]")
 			worst = max(worst, code)
 		}
 	}
@@ -515,7 +567,7 @@ func (s *state) sync(dryRun bool) fail.Code {
 		}
 		if rc == fail.OK {
 			step = manifestPath
-			rc = manifest.Write(s.e, file, append(s.rows, s.keptItems()...))
+			rc = manifest.Write(s.e, file, append(append(s.rows, s.keptItems()...), s.versionRows()...))
 		}
 		if rc != fail.OK {
 			failed = append(failed, step)
@@ -552,13 +604,24 @@ func (s *state) sync(dryRun bool) fail.Code {
 	return worst
 }
 
-// ownTasks gives a problem for each own task of the repo at the place of a
-// dispatcher (D4, D7), and for each old command of the worktree setup in
-// the tree and in the members (D20).
-func (s *state) ownTasks() error {
-	return errors.Join(
-		oldform.TaskProblems(s.root, values.ManifestFile(s.values), s.path),
-		oldform.RenameProblems(s.root, s.vals.Raw, s.path(values.RepoFile(s.values)), s.path))
+// toolStop gives the stop of D29 for the selected tools <tools> of the
+// catalog <idx>: a tool step that did not run. A tool is new with no row in
+// the manifest of the values folder (D44).
+func (s *state) toolStop(idx *source.Index, tools []string) error {
+	recs, err := migrate.ReadRecords(values.ManifestFile(s.values))
+	if err != nil {
+		return err
+	}
+	if msg := migrate.ToolsStop(migrate.Pending(migrate.Versions(idx, tools), recs)); msg != "" {
+		return fail.New(fail.Usage, "%s - %s", msg, migrate.Hint(migrate.Repo))
+	}
+	return nil
+}
+
+// versionRows gives the version row of each selected tool, at its version
+// of the catalog (D31, D44): a sync runs only when no tool step is pending.
+func (s *state) versionRows() []manifest.Row {
+	return manifest.VersionRows(migrate.Versions(s.idx, s.res.Tools))
 }
 
 // keptItems gives the item rows of the last run for each shared file that
@@ -736,10 +799,18 @@ func (s *state) check() fail.Code {
 		// catalog when BOOTSTRAP_CLONE is a clone (D10). With no clone, or
 		// a catalog that does not open, there is no NN- check: the line of
 		// the scripts stage says so, or that stage reports the error.
-		for _, p := range oldform.UnnamedParts(s.root, idx) {
-			s.r.Warn(oldform.UnnamedWarning(idx, s.path(s.root+"/"+p)))
+		for _, p := range UnnamedParts(s.root, idx) {
+			s.r.Warn(UnnamedWarning(idx, s.path(s.root+"/"+p)))
 		}
-		return s.logAll(errors.Join(oldform.Repo(s.root, s.vals.Raw, s.show), s.ownTasks()))
+		if idx == nil {
+			return fail.OK
+		}
+		res, err := selection.ResolveRepo(idx, s.vals, s.asSubmodule())
+		if err != nil {
+			// The values stage and the later stages report it.
+			return fail.OK
+		}
+		return s.logAll(s.toolStop(idx, res.Tools))
 	})) && selOK
 	add(s.checkStage("env-rules", envsOK && selOK, func() fail.Code { return s.envRules(sel) }))
 	// The line of core_tools prints as an error but never changes the
@@ -759,7 +830,7 @@ func (s *state) check() fail.Code {
 		Shown:       toolsShown,
 		Values:      values.ToolsFile(s.values),
 		ValuesShown: s.showTools,
-		ProjectRoot: s.root,
+		ProjectRoot: s.noteRoot,
 		Getenv:      s.getenv,
 		Index:       s.envIdx,
 	}

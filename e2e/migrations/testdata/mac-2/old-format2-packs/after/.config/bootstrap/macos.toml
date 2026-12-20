@@ -1,0 +1,11 @@
+# Mac.
+backup = "~/m"
+format = 2
+
+[tools.mise]
+
+[tools.claude-desktop]
+
+[tools.claude]
+
+[tools.jq]

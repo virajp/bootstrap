@@ -100,7 +100,7 @@ write values in it. It has no `[packs.<name>]` table: that is an old form. See
 side:
 
 ```toml
-format = 3
+format = 4
 
 [tools.dprint]
 

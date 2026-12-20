@@ -85,12 +85,12 @@ The tool also sets:
 The Python of the repository:
 
 - The default Python is the latest Python of mise (`latest`, in
-  `[mise.tools.python]`). A repository pins its own Python with
-  `[overrides.mise.tools.python]`, or for one environment with
-  `[overrides.mise_env.<env>.tools.python]`, in
+  `[install.python]`). A repository pins its own Python with
+  `[overrides.install.python]`, or for one environment with
+  `[overrides.install_env.<env>.python]`, in
   `.config/bootstrap/tools.toml`.
 - The check script refuses a pin below 3.11, and a pin in a form that it
-  cannot compare, and stops the sync with code 2 (M68 of `migrate.md`). It
+  cannot compare, and stops the sync with code 2. It
   accepts no override, `latest`, `3`, a version number `X.Y` or `X.Y.Z` of
   3.11 or later, `prefix:<number>` and a table `{ version = "<number>" }`,
   both compared as the number. It refuses each other form: `ref:`, `path:`,
@@ -229,7 +229,7 @@ The sync runs the scripts of the tool from the clone, and never copies them.
 | Script           | Kind   | Use                                                                                                                                                                                                                                                                                 |
 | ---------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `scripts/detect` | detect | `match` with a `pyproject.toml` in a candidate folder, else `none`. Its `projects` are the folders with such a `pyproject.toml`. A `pyproject.toml` with a `[tool.uv.workspace]` table and no `[project]` table is not a project: each member is a project, not the workspace root. |
-| `scripts/check`  | check  | A Python pin of `[overrides.mise.tools.python]` or `[overrides.mise_env.<env>.tools.python]` below 3.11, or in a form that it cannot compare, stops the sync with code 2. So does an engine that cannot answer `bootstrap config show tools --format json`.                         |
+| `scripts/check`  | check  | A Python pin of `[overrides.install.python]` or `[overrides.install_env.<env>.python]` below 3.11, or in a form that it cannot compare, stops the sync with code 2. So does an engine that cannot answer `bootstrap config show tools --format json`.                               |
 
 ## Contributions
 
@@ -259,19 +259,29 @@ Only `env`. No questions. The keys of the values file are in
 ## Adapt to the repository
 
 1. If the repository needs a different Python version, tell the user. A pin
-   goes in `[overrides.mise.tools.python]` and must be 3.11 or later.
+   goes in `[overrides.install.python]` and must be 3.11 or later.
 2. If the repository uses pip, Poetry or a `requirements.txt`, tell the user.
    The task uses uv.
 3. If the repository has its own ruff config, keep it. If it has a
    `[tool.pyrefly]` table or a `pyrefly.toml`, move its settings into
-   `.config/pyrefly.toml` (M66 of `migrate.md`). If it pins ruff or pyrefly in
+   `.config/pyrefly.toml`. The format step 4 of `bootstrap migrate` asks about
+   it. If it pins ruff or pyrefly in
    its dev dependencies, tell the user. The gates use the mise versions.
 
 ## Migration
 
+`bootstrap migrate` runs the tool step
+`repo/tools/python/migrations/4.py`, which brings an older form of this tool
+to version 4. It deletes `UV_NO_CACHE` of `[overrides.mise.env]`, changes
+`code:format:40-ruff` to `code:format:05-dprint` in an own file, and asks about
+a `[tool.ruff.format]` table and a Python pin below 3.11. When `bootstrap
+migrate` exits 6, paste its prompt into an AI app. See
+[The migration scripts](../../design/cli.md#the-migration-scripts).
+
 - Remove python and uv from the repository-owned mise files.
-- Move the old `UV_*` variables (M7 of `migrate.md`).
-- The old `code:check:uv` task of stackgen is now `code:lint:90-uv` (M19 of
-  `migrate.md`).
-- The pyrefly gate moved from `code:lint` to `code:check:50-pyrefly` (M75 of
-  `migrate.md`).
+- Move the old `UV_*` variables. The format step 4 asks about each old mise
+  folder, for example `conf.d/_base/`.
+- The old `code:check:uv` task of stackgen is now `code:lint:90-uv`. The
+  format step 4 deletes the old task, or asks.
+- The pyrefly gate moved from `code:lint` to `code:check:50-pyrefly`. The tool
+  step of `mise` changes the old task name in an own file.

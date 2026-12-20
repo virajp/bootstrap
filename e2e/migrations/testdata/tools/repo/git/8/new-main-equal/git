@@ -1,0 +1,3 @@
+# origin/main and origin/develop are the same commit.
+ref refs/remotes/origin/main main
+ref refs/remotes/origin/develop develop

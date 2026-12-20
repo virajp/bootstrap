@@ -1,0 +1,1 @@
+{"tools":[{"name":"bat","install":["bat"],"install_env":{}},{"name":"claude-status","install":["virajp/tap/claude-status"],"install_env":{}},{"name":"node","install":["node"],"install_env":{}}]}

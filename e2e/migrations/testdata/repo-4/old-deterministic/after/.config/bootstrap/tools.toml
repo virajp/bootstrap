@@ -1,0 +1,19 @@
+format = 4
+
+[tools.claude]
+
+[tools.claude.plugins.user]
+"vwf@virajp-plugins" = "virajp/claude-plugins"
+
+[tools.git]
+
+[tools.mise]
+
+[tools.node]
+env = [ "dev", "ci" ]
+
+[tools.vscode]
+
+[tools.virajp-plugins]
+
+[tools.cloudflare]

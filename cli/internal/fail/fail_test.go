@@ -20,6 +20,7 @@ func TestCodeOf(t *testing.T) {
 		{"missing", New(Missing, "no tool"), Missing},
 		{"terminal", New(Terminal, "open a new terminal"), Terminal},
 		{"network", Wrap(Network, plain, "fetch"), Network},
+		{"decision", New(Decision, "a step needs a decision"), Decision},
 		{"wrapped by fmt", fmt.Errorf("outer: %w", New(Usage, "inner")), Usage},
 		{"joined", errors.Join(plain, New(Network, "a"), New(Usage, "b")), Network},
 		{"joined plain", errors.Join(plain, plain), Other},
@@ -85,5 +86,15 @@ func TestCollector(t *testing.T) {
 	}
 	if !errors.Is(c.Err(), steps[0].err) {
 		t.Error("Err() does not hold the first failure")
+	}
+}
+
+// TestCodes: the codes 0 to 5 keep their numbers, and a decision is 6.
+func TestCodes(t *testing.T) {
+	got := []Code{OK, Other, Usage, Missing, Terminal, Network, Decision}
+	for i, c := range got {
+		if int(c) != i {
+			t.Errorf("code %d = %d, want %d", i, c, i)
+		}
 	}
 }

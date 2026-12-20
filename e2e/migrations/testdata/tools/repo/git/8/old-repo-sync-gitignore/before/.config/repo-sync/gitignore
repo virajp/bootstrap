@@ -1,0 +1,5 @@
+# The own lines of this repository.
+
+*.local
+node_modules/
+!.env.example

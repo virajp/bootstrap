@@ -11,5 +11,6 @@ channel = ""
 [choices]
 channel = [ "", "beta", "esr", "developer-edition", "nightly" ]
 
-[mise.bootstrap.packages]
-"brew-cask:firefox<% with .config.channel %>@<% . %><% end %>" = "latest" # Mozilla Firefox
+# Mozilla Firefox
+[install."firefox<% with .config.channel %>@<% . %><% end %>"]
+via = "cask"

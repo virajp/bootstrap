@@ -7,8 +7,9 @@ description = "codeburn, the usage and cost report of the AI tools, and its aist
 summary = "codeburn, the cost report of the AI tools"
 
 # Tracking usage and performance of AI tools
-[mise.tools."npm:codeburn"]
+[install."npm:codeburn"]
 version = "latest"
+via = "mise"
 
 [mise.shell_alias]
 aistats = "mise x -- codeburn report --period 30days --format tui"

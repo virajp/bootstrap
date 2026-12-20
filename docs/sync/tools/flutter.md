@@ -200,7 +200,7 @@ Only `env`. No questions. The keys of the values file are in
 
 - Remove `flutter` from the repository-owned mise files. For `android-sdk`
   and `java`, see `android.md` and `java.md`.
-- M16 of `migrate.md` has the move of `android-sdk` and `java` out of
-  `flutter`.
+- `android` and `java` own `android-sdk` and `java` now. The tool step of
+  `kotlin` of `bootstrap migrate` asks about a Gradle build that needs Java 21.
 - If the Gradle build uses the Groovy DSL (`*.gradle`), do the migration of
   [`kotlin-dsl.md`](../kotlin-dsl.md) when the user agrees.

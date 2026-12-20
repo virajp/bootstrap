@@ -1,0 +1,1 @@
+{"id":"repo-3-core-branch","file":".config/bootstrap.toml","question":"The repository has no branch main and no branch develop, so the values cannot move to the values folder. Which one does the user create?","instruction":"Create the branch main or develop that the user names, then run bootstrap migrate again."}

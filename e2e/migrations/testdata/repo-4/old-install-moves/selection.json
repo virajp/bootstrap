@@ -1,0 +1,1 @@
+{"tools":[{"name":"go","install":["go","golangci-lint"],"install_env":{"dev":["go:golang.org/x/tools/gopls"]}},{"name":"mise","install":[],"install_env":{}},{"name":"node","install":["node","npm:typescript"],"install_env":{"dev":["npm:typescript-language-server"]}}]}

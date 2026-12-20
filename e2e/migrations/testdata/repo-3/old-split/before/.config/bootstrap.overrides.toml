@@ -1,0 +1,8 @@
+[tools.git]
+commit_scopes = [ "cli" ]
+
+[tools.git.branch.develop]
+merge_model = "direct"
+
+[tools.node]
+version = "24"

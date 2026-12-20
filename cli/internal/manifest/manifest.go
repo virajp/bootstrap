@@ -14,6 +14,7 @@ import (
 
 	"github.com/virajp/bootstrap/cli/internal/fail"
 	"github.com/virajp/bootstrap/cli/internal/header"
+	"github.com/virajp/bootstrap/cli/internal/migrate"
 	"github.com/virajp/bootstrap/cli/internal/report"
 	"github.com/virajp/bootstrap/cli/internal/source"
 	"github.com/virajp/bootstrap/cli/internal/target"
@@ -45,6 +46,17 @@ func (r Row) String() string {
 		return r.Tool + "\t" + r.Path + "\t" + r.Item
 	}
 	return r.Tool + "\t" + r.Path
+}
+
+// VersionRows gives the version row of each tool of <versions> (D31):
+// `#version<TAB><tool><TAB><N>`. Write writes it as each row; Read skips it,
+// as each `#` line, so Stale never removes a file for it.
+func VersionRows(versions map[string]int) []Row {
+	out := make([]Row, 0, len(versions))
+	for t, n := range versions {
+		out = append(out, Row{Tool: migrate.VersionTag, Path: t, Item: strconv.Itoa(max(n, 1))})
+	}
+	return out
 }
 
 // Items gives the item rows of <rows> for each path.

@@ -24,8 +24,9 @@ socket = "~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
 [contributes.git.skill.lines]
 1password = "1Password: its SSH agent holds the keys, and `op-ssh-sign` signs."
 
-[mise.bootstrap.packages]
-"brew-cask:1password" = { appdir = "/Applications", version = "latest" }
+[install."1password"]
+appdir = "/Applications"
+via = "cask"
 
 # The files of the tool, below files/.
 [files.".config/1Password/ssh/agent.toml"]

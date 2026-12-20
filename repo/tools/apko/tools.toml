@@ -7,6 +7,7 @@ root_only = false
 summary = "Builds OCI images from apk packages"
 
 # The mise config, generated into .config/mise/conf.d/apko/mise.<env>.toml.
-[mise.tools.apko]
+[install.apko]
 envs = [ "dev", "ci" ]
 version = "latest"
+via = "mise"

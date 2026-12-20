@@ -103,6 +103,17 @@ func migrateTree(c *mcase) {
 	c.write(p, b.String())
 }
 
+// scriptsTree adds the format steps of macos/migrations/ of the working
+// tree, and the library of the steps, to the tree of the case.
+func scriptsTree(c *mcase) {
+	c.t.Helper()
+	if err := harness.CopyTree(filepath.Join(harness.Root, "macos", "migrations"), filepath.Join(c.work, "migrations")); err != nil {
+		c.t.Fatal(err)
+	}
+	lib := filepath.Join(c.clone, "repo", "migrations", "_migrate.py")
+	c.write(lib, harness.ReadFile(filepath.Join(harness.Root, "repo", "migrations", "_migrate.py")))
+}
+
 // ---- config -----------------------------------------------------------------
 
 // caseConfigMissing: with no folder of macos.toml, a clean sync creates the
@@ -111,7 +122,7 @@ func caseConfigMissing(c *mcase) {
 	c.remove(c.cfg)
 	c.runReal()
 	c.exit(0)
-	c.check("macos.toml at the fixed path", hasLine(c.values, "format = 2"))
+	c.check("macos.toml at the fixed path", hasLine(c.values, "format = 3"))
 }
 
 // caseConfigHome: without XDG_CONFIG_HOME, macos.toml is at
@@ -120,7 +131,7 @@ func caseConfigHome(c *mcase) {
 	c.setEnv("XDG_CONFIG_HOME")
 	c.runReal()
 	c.exit(0)
-	c.check("macos.toml below HOME", hasLine(c.home+"/.config/bootstrap/macos.toml", "format = 2"))
+	c.check("macos.toml below HOME", hasLine(c.home+"/.config/bootstrap/macos.toml", "format = 3"))
 	c.check("no macos.toml below XDG_CONFIG_HOME", !exists(c.values))
 }
 
@@ -198,23 +209,31 @@ func caseAddPackTwo(c *mcase) {
 
 func caseSyncNoFormat(c *mcase) {
 	c.useConfig("old-packs")
-	// mac sync runs mac migrate first; mac check does not migrate.
-	c.runDry()
-	c.exit(0)
-	c.has("bootstrap mac migrate has a change to make: it runs before the sync")
+	// Neither mac sync nor mac check migrates (D29).
+	c.stopsOnOldForm()
 	c.mac("check")
 	c.exit(2)
-	c.has("without format = 2 is the old form - run bootstrap mac migrate")
+	c.has("macos.toml has no key format: it is older than format 3")
+	c.has("- run bootstrap mac migrate, then bootstrap mac sync")
 }
 
 func caseInitMigratePacks(c *mcase) {
 	c.useConfig("old-packs")
-	c.caseTree(migrateTree)
+	c.caseTree(func(c *mcase) { migrateTree(c); scriptsTree(c) })
+	// The tool devtools that bootstrap no longer has is a decision (D9):
+	// mac migrate stops with code 6 and the prompt, and changes nothing.
+	before := catT(c.values)
+	c.mac("init", "--yes", "--no-bootstrap")
+	c.exit(6)
+	c.has("### mac-2-unknown-tool")
+	c.has("Key: `tools.devtools`")
+	c.check("the step that stopped changed nothing", catT(c.values) == before)
+	// The decision: remove the table. Then the steps run to the end.
+	c.write(c.values, strings.Replace(before, "[tools.devtools]\n", "", 1))
+	c.commitConfig()
 	c.mac("init", "--yes", "--no-bootstrap")
 	c.exit(0)
-	c.has("[packs.essentials] removed")
-	c.has("[tools.devtools] removed: bootstrap no longer has the tool")
-	c.check("format = 2", hasLine(c.values, "format = 2"))
+	c.check("format = 3", hasLine(c.values, "format = 3"))
 	c.check("no [packs.*] table", !hasRe(c.values, `^\[packs\.`))
 	c.check("no [tools.devtools]", !hasStr(c.values, "[tools.devtools]"))
 	c.check("alfred of the frozen pack essentials is selected", hasLine(c.values, "[tools.alfred]"))
@@ -227,11 +246,35 @@ func caseInitMigratePacks(c *mcase) {
 	c.exit(0)
 }
 
+// caseInitStopAfterStep: the step 2 finishes and the step 3 stops for a
+// decision, so mac migrate exits 6 and writes nothing, also not the change
+// of the step 2 (D73). After the answer, the steps run to the end.
+func caseInitStopAfterStep(c *mcase) {
+	c.useConfig("old-packs")
+	c.caseTree(func(c *mcase) { migrateTree(c); scriptsTree(c) })
+	fixed := strings.Replace(catT(c.values), "[tools.devtools]\n", "", 1)
+	c.write(c.values, fixed+"\n\n[mise.bootstrap.packages]\nplain = \"1\"\n")
+	c.commitConfig()
+	before := catT(c.values)
+	c.mac("init", "--yes", "--no-bootstrap")
+	c.exit(6)
+	c.has("### D27-unknown-kind")
+	c.check("the stop writes nothing: macos.toml is as before", catT(c.values) == before)
+	c.check("the stop writes nothing: no format", !hasRe(c.values, `^format`))
+	// The answer: remove the package. Then the steps run to the end.
+	c.write(c.values, fixed+"\n")
+	c.commitConfig()
+	c.mac("init", "--yes", "--no-bootstrap")
+	c.exit(0)
+	c.check("format = 3", hasLine(c.values, "format = 3"))
+	c.check("no [packs.*] table", !hasRe(c.values, `^\[packs\.`))
+}
+
 // ---- the required members of the pack base ---------------------------------
 
 func caseRequiredTable(c *mcase) {
 	c.useConfig("-")
-	c.write(c.values, harness.Lines("format = 2", "", "[tools.core]"))
+	c.write(c.values, harness.Lines("format = 3", "", "[tools.core]"))
 	c.commitConfig()
 	before := catT(c.values)
 	c.runDry()
@@ -576,14 +619,16 @@ func caseGenerated(c *mcase) {
 	if l := lines(c.manifest); len(l) > 0 {
 		rows = l[1:]
 	}
-	row := regexp.MustCompile("^[a-z][a-z0-9-]*\t[^/\t~][^\t]*$")
+	// A version row of each selected tool (D31) comes first: # sorts first.
+	row := regexp.MustCompile("^([a-z][a-z0-9-]*\t[^/\t~][^\t]*|#version\t[a-z][a-z0-9-]*\t[0-9]+)$")
 	good := true
 	for _, r := range rows {
 		if !row.MatchString(r) {
 			good = false
 		}
 	}
-	c.check("each other line is <tool><TAB><path relative to HOME>", good)
+	c.check("each other line is <tool><TAB><path relative to HOME>, or a version row", good)
+	c.check("the version row of core", hasLine(c.manifest, "#version\tcore\t1"))
 	c.check("the other lines are sorted", isFile(c.manifest) && sort.StringsAreSorted(rows))
 	c.check("no path names HOME", !hasStr(c.manifest, c.home))
 	c.check("core values.txt is listed", hasLine(c.manifest, "core\t.config/core/values.txt"))
@@ -667,6 +712,69 @@ func caseFirstSetup(c *mcase) {
 	c.check("the sync writes the core targets", isFile(c.home+"/.config/core/values.txt"))
 	c.check("the sync sets the commit", hasStr(c.values, commitLine()))
 	c.check("the sync runs no mise bootstrap", harness.ReadFile(log) == "bootstrap --yes\n")
+}
+
+// beforeScripts adds a before script to the init-stage tool init, which
+// logs a line and the tool of its input to <log> and prints a line, and to
+// the main-stage tool core, which must not run. The script of init exits
+// with <code>.
+func beforeScripts(log string, code int) func(c *mcase) {
+	return func(c *mcase) {
+		c.write(filepath.Join(c.work, "tools", "init", "scripts", "before"), harness.Lines(
+			"#!/usr/bin/env bash",
+			`tool=$(jq -r .tool)`,
+			`echo "before $tool" >> "`+log+`"`,
+			`echo "the before script of init"`,
+			fmt.Sprintf("exit %d", code)))
+		c.write(filepath.Join(c.work, "tools", "core", "scripts", "before"), harness.Lines(
+			"#!/usr/bin/env bash",
+			`echo "before core" >> "`+log+`"`))
+	}
+}
+
+// caseFirstSetupBefore: the first setup runs the before script of each
+// init-stage tool after it writes the manifest and before mise bootstrap,
+// with the input of an after script and its output on the terminal (D25).
+// A sync runs no before script.
+func caseFirstSetupBefore(c *mcase) {
+	log := c.dir + "/mise.log"
+	c.useConfig("init")
+	c.caseTree(beforeScripts(log, 0))
+	c.logMise(log)
+	c.mac("migrate", "--yes")
+	c.exit(4)
+	c.has("the before script of init")
+	c.check("the before script runs before mise bootstrap", harness.ReadFile(log) == "before init\nbootstrap --yes\n")
+	c.syncWith(nil)
+	c.exit(0)
+	c.check("the sync runs no before script", harness.ReadFile(log) == "before init\nbootstrap --yes\n")
+}
+
+// caseFirstSetupBeforeFails: a before script that exits 1 stops the first
+// setup with code 1, before mise bootstrap.
+func caseFirstSetupBeforeFails(c *mcase) {
+	log := c.dir + "/mise.log"
+	c.useConfig("init")
+	c.caseTree(beforeScripts(log, 3))
+	c.logMise(log)
+	c.mac("migrate", "--yes")
+	c.exit(1)
+	c.has("macos/tools/init/scripts/before failed with exit code 3")
+	c.check("no mise bootstrap", harness.ReadFile(log) == "before init\n")
+	c.check("the manifest is written", exists(c.manifest))
+}
+
+// caseFirstSetupBeforeNoBootstrap: --no-bootstrap and a dry run run no before
+// script.
+func caseFirstSetupBeforeNoBootstrap(c *mcase) {
+	log := c.dir + "/mise.log"
+	c.useConfig("init")
+	c.caseTree(beforeScripts(log, 0))
+	c.mac("migrate", "--yes", "--dry-run")
+	c.exit(0)
+	c.mac("migrate", "--yes", "--no-bootstrap")
+	c.exit(0)
+	c.check("no before script ran", !exists(log))
 }
 
 func caseFirstSetupNoBootstrap(c *mcase) {
@@ -791,7 +899,7 @@ func caseValuesMissing(c *mcase) {
 	c.runReal()
 	c.exit(0)
 	c.check("macos.toml starts with the header", firstLine(c.values) == "# The values of the Mac sync of bootstrap. See docs/setup/index.md.")
-	c.check("format = 2", hasLine(c.values, "format = 2"))
+	c.check("format = 3", hasLine(c.values, "format = 3"))
 	c.check("the tables of the required members", hasLine(c.values, "[tools.mise]"))
 	c.check("it has the commit line", hasLine(c.values, commitLine()))
 }
@@ -860,7 +968,7 @@ func caseCommitMoved(c *mcase) {
 
 func caseCommitLink(c *mcase) {
 	c.useConfig("-")
-	c.write(c.user+"/real.toml", harness.Lines("format = 2", "[tools.core]", "[tools.mise]", "[tools.opt]"))
+	c.write(c.user+"/real.toml", harness.Lines("format = 3", "[tools.core]", "[tools.mise]", "[tools.opt]"))
 	c.symlink(c.user+"/real.toml", c.values)
 	c.runReal()
 	c.exit(0)
@@ -1449,7 +1557,7 @@ func caseBackupTargetDeselected(c *mcase) {
 	c.runReal()
 	c.exit(0)
 	c.check("the target is in the clone", isFile(clone+"/notes/backup.txt"))
-	c.write(c.values, harness.Lines("backup = \""+clone+"\"", "format = 2", "", "[tools.core]", "", "[tools.mise]"))
+	c.write(c.values, harness.Lines("backup = \""+clone+"\"", "format = 3", "", "[tools.core]", "", "[tools.mise]"))
 	c.runReal()
 	c.exit(0)
 	c.check("the stale rule removes the file in the clone", !exists(clone+"/notes/backup.txt"))
@@ -1475,7 +1583,7 @@ func caseConfigLost(c *mcase) {
 	c.remove(c.values)
 	c.runReal()
 	c.exit(2)
-	c.has("a sync finished on this Mac, but " + c.values + " does not exist - move your macos.toml there (docs/sync/migrate.md, M56)")
+	c.has("a sync finished on this Mac, but " + c.values + " does not exist - move your macos.toml to " + filepath.Dir(c.values) + ", then run bootstrap mac migrate")
 	c.check("the files of the tools stay", exists(c.home+"/.config/context/context.txt"))
 	c.mac("migrate", "--yes", "--no-bootstrap")
 	c.exit(2)

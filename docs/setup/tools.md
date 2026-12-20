@@ -18,13 +18,14 @@ copies it. The schema of `tools.toml` is in
 `bootstrap mac sync` renders the selected tools into `$HOME`, and the
 `root = "backup"` targets into the backup clone. It installs nothing. The task
 `mise run updateall:configs` of the tool `mise` runs that
-command, and `updateall` then runs `mise bootstrap`. Only the first setup of a
-Mac, which `bootstrap mac migrate` does, runs `mise bootstrap` itself.
+command, and `updateall` then runs `mise bootstrap` and `upgrade:brew`. Only
+the first setup of a Mac, which `bootstrap mac migrate` does, runs the
+`before` script of `homebrew` and `mise bootstrap` itself.
 
 `macos.toml`, at the fixed place `~/.config/bootstrap/macos.toml`, selects
 the tools:
 
-- `format = 2`: the form of the file.
+- `format = 3`: the form of the file.
 - `backup`: the backup clone, for example the private `macos-setup` clone.
 - `bootstrap_commit`: the commit of the last clean run that changed a file.
   The sync writes it.
@@ -39,7 +40,7 @@ of the pack `base` and each tool in `depends`, transitively.
 `bootstrap mac remove tool <tool…>`, `bootstrap mac replace tool <old> <new>`
 and `bootstrap mac detect --add` change the `[tools.<name>]` tables.
 `bootstrap mac detect --add` also adds an installed package that no tool has to
-`[mise.bootstrap.packages]` or `[mise.tools]` of `macos.toml`.
+the own `[install]` table of `macos.toml`.
 
 A key of `[tools.<name>]` sets a value of that tool. It answers a question of
 the tool, or it replaces a key of `[defaults]` of its `tools.toml`. A key of
@@ -54,7 +55,7 @@ channel, set `channel` in its table, for example:
 channel = "developer-edition"
 ```
 
-The sync then renders the cask `brew-cask:firefox@developer-edition`. The
+The sync then renders the cask `firefox@developer-edition`. The
 section of each browser below gives its channels. `bootstrap mac detect --add`
 finds an installed channel cask, and writes its `channel`. When the stable
 cask is installed too, the stable channel wins. When two other channels are
@@ -80,7 +81,7 @@ runs that script at each sync (see [`1password`](#1password) and
 
 Each Chromium browser tool gives `chromium`: its `executable` is the
 executable of its app, for its channel. The folder is the `appdir` of the cask
-package, with the `[overrides.mise.bootstrap.packages]` of `macos.toml`, else
+entry, with the `[overrides.install."<key>"]` of `macos.toml`, else
 `${HOME}/Applications`. Firefox and Zen do not give it. The shell files of the
 tool `mise` export `CHROME_EXECUTABLE` as the `executable` of the `chromium`
 pick. With no pick, they do not set the variable.
@@ -91,25 +92,63 @@ and its `sign_program` is the program that signs a git commit with that agent.
 gives its own `sign_program`. The tools `git` and `ssh` read the pick (see
 [`git`](#git) and [`ssh`](#ssh)).
 
-`[mise.bootstrap.packages]` of a `tools.toml` lists the Homebrew formulae
-(`brew:<name>`), the casks (`brew-cask:<name>`) and the Mac App Store apps
-(`mas:<adam id>`). A dev tool that mise installs goes in `[mise.tools]`, for
-example `usage` of `mise`. mise, not a Brewfile, installs these packages.
-`bootstrap mac detect` finds the installed packages with the `inventory`
-scripts of `homebrew` (the `brew:` and `brew-cask:` keys) and `mas` (the `mas:`
-keys), and the `[kinds]` tables of `homebrew`, `mas` and `mise` give the kind
-of each Mac tool: a `brew:` key or a key of `[mise.tools]` is a
-`terminal app`, and a `brew-cask:` or `mas:` key is a `desktop app`, which
-wins.
-`upgrade:brew` upgrades them with `mise bootstrap packages upgrade` and
-`mise bootstrap packages apply`. The Brewfile holds only the VS Code
-extensions. Each tool with a `mas:` package depends on `mas`. A tool holds one
+The `[install."<key>"]` table of a `tools.toml` lists the packages of the
+tool. The key is the native name, and `via` says which program installs it:
+
+```toml
+[install."bat"]
+via = "formula" # a Homebrew formula
+
+[install."visual-studio-code"]
+via = "cask" # a Homebrew cask; appdir = "/Applications" changes its folder
+
+[install."1352778147"]
+name = "Bitwarden"
+via = "mas" # a Mac App Store app: the key is its id, name is its name
+
+[install.usage]
+version = "latest"
+via = "mise" # a dev tool that mise installs
+```
+
+Homebrew installs each `formula`, `cask` and `mas` entry from one Brewfile,
+`~/.config/brewfile`, which the tool `homebrew` renders. `upgrade:brew`
+installs and upgrades them, and uninstalls each formula, cask and tap that the
+Brewfile does not list (see [`homebrew`](#homebrew)). mise installs each
+`mise` entry. A formula or cask key with two slashes names its tap, for
+example `virajp/tap/claude-status`. An entry with `trusted = true` gets
+`trusted: true` in the Brewfile. The own `[install]` table of `macos.toml` adds
+the packages of the owner in the same form, and an own entry wins over an
+entry of a tool with the same key and the same `via`.
+`[overrides.install."<key>"]` of `macos.toml` changes a property of an entry of
+a selected tool, for example `appdir`. It cannot change `via`.
+
+`homebrew` declares the installers `formula` and `cask` in
+`[installers.<via>]`, and `mas` declares `mas`. `via = "mise"` needs no
+declaration. `bootstrap mac detect` finds the installed packages with the
+`inventory` scripts of `homebrew` (the `formula` and `cask` entries) and `mas`
+(the `mas` entries). The installers give the kind of each Mac tool: a `formula`
+entry is a `Homebrew formula` (rank 1), a `mise` entry is a `mise tool`
+(rank 1), a `cask` entry is a `Homebrew cask` (rank 2), and a `mas` entry is an
+`App Store app` (rank 2). A rank of 2 wins. Each tool with a `mas` entry
+depends on `mas`. A tool holds one
 app or one package. The exceptions are `fonts` (the Nerd Fonts casks), `zsh`
 (zsh and zinit) and `mise` (`usage`, `github:virajp/bootstrap` and
 `ca-certificates`). The shells load the drop-in files of `~/.config/bash/`,
 `~/.config/zsh/` and `~/.config/fish/conf.d/` in the order of their names. A
 tool adds its own drop-in, for example `01a-homebrew.zsh` of `homebrew` and
 `01b-mise.zsh` of `mise`.
+
+A tool with no structural change since its creation has no `version` key: it
+is version 1. A tool with structural changes, for example a renamed value key
+or a removed file, has a top-level `version = N` and one script
+`migrations/<N>.py`, which brings any older form of the tool to version `N`.
+`bootstrap mac migrate` runs the format steps of `macos/migrations/` first,
+then the step of each selected tool whose recorded version is lower. The
+manifest of the Mac records the version of each tool. A new tool gets its
+version with no step. A step that needs a decision of the owner exits 6, and
+the command prints a prompt for an AI app. See
+[`docs/design/cli.md`](../design/cli.md) ("The migration scripts").
 
 Each task of a Mac tool is a Python uv script with a `.py` name, and mise
 removes `.py` from the task name. Each task has
@@ -150,8 +189,9 @@ Each section below gives these items for one tool:
 - **Tasks:** each task file below `~/.config/mise/tasks/`. `library` marks a
   library, on any path, which is not a task.
 - **Scripts:** the scripts in `scripts/` of the tool. The sync runs them, and
-  does not copy them. The exception is `inventory`: `bootstrap mac detect`
-  runs it, and the sync does not.
+  does not copy them. The exceptions are `inventory`, which
+  `bootstrap mac detect` runs, and `before`, which only the first setup of
+  `bootstrap mac migrate` runs.
 - **Contributes to `<tool>`:** the keys that the tool adds to the values of
   the tool `<tool>` (`[contributes.<tool>]`), for example `extensions` of
   `visual-studio-code`, or its line of `skill.lines`, a line of the skill of
@@ -160,13 +200,18 @@ Each section below gives these items for one tool:
   `macos.toml` replaces it.
 - **Choices:** the keys of `[choices]`, each with its permitted values. `""`
   is the default.
+- **Install:** the `[install."<key>"]` entries of `tools.toml`: each key,
+  with its `via` and its other properties.
 - **Mise sections:** the `[mise.*]` tables of `tools.toml`. They become
   `~/.config/mise/conf.d/<tool>/mise.toml`, which the sync generates.
-- **Kinds:** the `[kinds."<prefix>"]` tables of `tools.toml`: the kind of the
-  Mac tools whose package keys start with `<prefix>`, its `rank`, and its
+- **Installers:** the `[installers.<via>]` tables of `tools.toml`: the
+  `kind` of the Mac tools with an entry of that `via`, its `rank`, and its
   `note`, the line of the TUI for a removed tool of the kind. The TUI shows
   the kind of each Mac tool, else `config only`. See
-  [`docs/design/tools.md`](../design/tools.md#the-kinds-table).
+  [`docs/design/tools.md`](../design/tools.md).
+- **Version:** the top-level `version` of `tools.toml`, for a tool with a
+  structural history. `migrations/<N>.py` of the tool brings an older form
+  to version `N` (see [How a tool works](#how-a-tool-works)).
 - **Runtime:** the `runtime` paths of `tools.toml`: the files and folders
   below `$HOME` that the program of the tool writes. They must not go into
   git, so the backup clone does not link a folder that holds one: it links the
@@ -229,7 +274,7 @@ vault as a candidate, and the owner selects one.
   `sign_program`)
 - **Contributes to `git`:** the line `1password` of `skill.lines` (the skill
   `git-identity`)
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `1password` (cask, `appdir = "/Applications"`)
 - **Question `ssh_vault`:**
   [`macos/tools/1password/tools.toml`](../../macos/tools/1password/tools.toml)
 
@@ -242,7 +287,7 @@ The 1Password CLI (op).
 - **Files:** none
 - **Contributes to `fnox`:** the line `1password-cli` of `skill.lines` (the
   skill `secrets`)
-- **Mise sections:** `[mise.tools]`
+- **Install:** `1password` (mise, `version = "latest"`)
 
 ### `1password-safari`
 
@@ -251,7 +296,7 @@ The 1Password CLI (op).
 - **Packs:** `1password-apps`
 - **Depends:** `mas`, `1password`
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `1569813296` (mas, `name = "1Password for Safari"`)
 
 ### `age`
 
@@ -261,7 +306,7 @@ age, the encryption tool.
 - **Files:** none
 - **Contributes to `fnox`:** the line `age` of `skill.lines` (the skill
   `secrets`)
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `age` (formula)
 
 ### `alfred`
 
@@ -269,7 +314,7 @@ Application launcher and productivity software.
 
 - **Packs:** `essentials`
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `alfred` (cask)
 
 ### `android-studio`
 
@@ -277,7 +322,7 @@ Tools for building Android applications.
 
 - **Packs:** `mobile-dev`
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `android-studio` (cask)
 
 ### `bash`
 
@@ -300,7 +345,7 @@ because it needs the live terminal) and `FNOX_CONFIG_DIR`. It adds
   - `~/.config/bash/00-bootstrap.bash` — copy
 - **Contributes to `homebrew`:** `shells`
 - **Contributes to `visual-studio-code`:** `extensions`
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `bash` (formula)
 
 ### `bat`
 
@@ -308,7 +353,8 @@ bat, an alternative to cat, and its alias.
 
 - **Packs:** `base` (required)
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`, `[mise.shell_alias]`
+- **Install:** `bat` (formula)
+- **Mise sections:** `[mise.shell_alias]`
 
 ### `battery-health`
 
@@ -317,13 +363,13 @@ Battery Health 2, from the Mac App Store.
 - **Packs:** `essentials`
 - **Depends:** `mas`
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `1120214373` (mas, `name = "Battery Health 2"`)
 
 ### `bitwarden`
 
 Bitwarden, the password manager, and its SSH agent. The value `build` is the
-build on the Mac: `cask` (the `.dmg` build, the cask `brew-cask:bitwarden`) or
-`app-store` (the package `mas:1352778147`). The tool gives the feature
+build on the Mac: `cask` (the `.dmg` build, the cask `bitwarden`) or
+`app-store` (the `mas` entry `1352778147`). The tool gives the feature
 `ssh-agent` of the tool `mise`. The socket is `~/.bitwarden-ssh-agent.sock`
 (`cask`) or
 `~/Library/Containers/com.bitwarden.desktop/Data/.bitwarden-ssh-agent.sock`
@@ -349,7 +395,8 @@ but the tool cache of mise.
   `git-identity`)
 - **Defaults:** `build = "cask"`
 - **Choices:** `build`: `"cask"`, `"app-store"`
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `bitwarden` (cask), or with `build = "app-store"` `1352778147`
+  (mas, `name = "Bitwarden"`)
 
 ### `brave-browser`
 
@@ -364,7 +411,8 @@ Brave.
   (`executable`)
 - **Defaults:** `channel = ""`, the stable channel
 - **Choices:** `channel`: `""`, `"beta"`, `"nightly"`
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `brave-browser` (cask), or `brave-browser@<channel>` with
+  `channel`
 
 ### `btop`
 
@@ -372,7 +420,7 @@ btop, the resource monitor for the terminal.
 
 - **Packs:** `base` (required)
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `btop` (formula)
 
 ### `cardhop`
 
@@ -381,7 +429,7 @@ Cardhop, from the Mac App Store.
 - **Packs:** none
 - **Depends:** `mas`
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `1290358394` (mas, `name = "Cardhop"`)
 
 ### `claude`
 
@@ -462,7 +510,12 @@ and `--allow-dangerously-skip-permissions`. `cc` uses the default model, and
   - `~/.claude/output-styles/terse.md` — copy
 - **Tasks:**
   - `~/.config/mise/tasks/func/claude.py`
-- **Mise sections:** `[mise.bootstrap.packages]`, `[mise.shell_alias]`
+- **Install:** `claude-code@latest` (cask)
+- **Mise sections:** `[mise.shell_alias]`
+- **Version:** 2. `migrations/2.py` moves the values `settings` and `lists`
+  of `[tools.claude-cli]` to `[tools.claude]` (a value in both tables is a
+  question), and asks about the lines of an old `~/.claude/CLAUDE.md` that
+  the bootstrap section repeats.
 
 ### `claude-desktop`
 
@@ -471,21 +524,20 @@ Claude Desktop.
 - **Packs:** `claude-apps`
 - **Depends:** `claude`
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `claude` (cask)
 
 ### `claude-status`
 
 The status line of Claude Code (from the virajp/tap tap). When this tool is
 selected, the merge spec of `~/.claude/settings.json` of `claude` adds
 `statusLine`, `subagentStatusLine` and the `PostToolUse` hook of
-`claude-status`. The tool declares the tap `virajp/tap` in
-`[mise.bootstrap.brew.taps]`, and its package is
-`brew:virajp/tap/claude-status`.
+`claude-status`. Its formula key `virajp/tap/claude-status` has two slashes,
+so the Brewfile gets the tap line of `virajp/tap`.
 
 - **Packs:** `claude-apps`
 - **Depends:** `claude-cli`
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.brew]`, `[mise.bootstrap.packages]`
+- **Install:** `virajp/tap/claude-status` (formula)
 
 ### `cli`
 
@@ -515,7 +567,8 @@ codeburn, the usage and cost report of the AI tools, and its aistats alias.
 - **Packs:** `claude-apps`
 - **Depends:** `claude-cli`, `node`
 - **Files:** none
-- **Mise sections:** `[mise.tools]`, `[mise.shell_alias]`
+- **Install:** `npm:codeburn` (mise, `version = "latest"`)
+- **Mise sections:** `[mise.shell_alias]`
 
 ### `comet`
 
@@ -526,7 +579,7 @@ else in `~/Applications`. Homebrew has no other channel of Comet.
 - **Packs:** none
 - **Files:** none
 - **Contributes to `mise`:** `features.chromium.comet` (`executable`)
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `comet` (cask)
 
 ### `coreutils`
 
@@ -534,7 +587,7 @@ coreutils, the GNU core utilities.
 
 - **Packs:** `base` (required)
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `coreutils` (formula)
 
 ### `curl`
 
@@ -542,7 +595,7 @@ curl, which transfers data with URLs.
 
 - **Packs:** `base` (required)
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `curl` (formula)
 
 ### `daisydisk`
 
@@ -551,7 +604,7 @@ DaisyDisk, from the Mac App Store.
 - **Packs:** `disk`
 - **Depends:** `mas`
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `411643860` (mas, `name = "DaisyDisk"`)
 
 ### `dasel`
 
@@ -561,7 +614,7 @@ fish file loads the completion only when `dasel` is on PATH.
 - **Packs:** none
 - **Files:**
   - `~/.config/fish/conf.d/53-dasel.fish` — copy
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `dasel` (formula)
 
 ### `developer`
 
@@ -570,7 +623,7 @@ Developer, from the Mac App Store.
 - **Packs:** `mobile-dev`
 - **Depends:** `mas`
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `640199958` (mas, `name = "Developer"`)
 
 ### `diff-so-fancy`
 
@@ -579,7 +632,7 @@ alias `diff` runs `diff-so-fancy`. The git config sets no pager.
 
 - **Packs:** `base` (required)
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `diff-so-fancy` (formula)
 
 ### `disk-doctor`
 
@@ -588,7 +641,7 @@ Disk Doctor, from the Mac App Store.
 - **Packs:** `disk`
 - **Depends:** `mas`
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `455970963` (mas, `name = "Disk Doctor"`)
 
 ### `disk-map`
 
@@ -597,7 +650,7 @@ Disk Map, from the Mac App Store.
 - **Packs:** `disk`
 - **Depends:** `mas`
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `715464874` (mas, `name = "Disk Map"`)
 
 ### `doggo`
 
@@ -605,7 +658,8 @@ doggo, the DNS lookup utility, and the dig alias.
 
 - **Packs:** `base` (required)
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`, `[mise.shell_alias]`
+- **Install:** `doggo` (formula)
+- **Mise sections:** `[mise.shell_alias]`
 
 ### `dprint`
 
@@ -616,7 +670,7 @@ dprint, the code formatter, and its global config.
   - `~/.config/dprint/dprint.jsonc` — merge
 - **Contributes to `visual-studio-code`:** `extensions`
 - **Defaults:** `settings`, `blocks`, `excludes`, `plugins`
-- **Mise sections:** `[mise.tools]`
+- **Install:** `dprint` (mise, `version = "latest"`)
 - **Plugins:** The global config formats the base formats only: TOML, JSON,
   Markdown, YAML, shell and Python. A repository gets its own
   `dprint.jsonc`, which extends no other config. The ruff plugin
@@ -635,7 +689,7 @@ Duplicate Detective, from the Mac App Store.
 - **Packs:** `disk`
 - **Depends:** `mas`
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `686428787` (mas, `name = "Duplicate Detective"`)
 
 ### `easyfind`
 
@@ -643,7 +697,7 @@ Find files, folders, or contents in any file.
 
 - **Packs:** `essentials`
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `easyfind` (cask)
 
 ### `eza`
 
@@ -651,7 +705,8 @@ eza, a modern replacement for ls, and the ls and tree aliases.
 
 - **Packs:** `base` (required)
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`, `[mise.shell_alias]`
+- **Install:** `eza` (formula)
+- **Mise sections:** `[mise.shell_alias]`
 
 ### `final-cut-pro`
 
@@ -660,7 +715,7 @@ Final Cut Pro, from the Mac App Store.
 - **Packs:** none
 - **Depends:** `mas`
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `424389933` (mas, `name = "Final Cut Pro"`)
 
 ### `firefox`
 
@@ -672,7 +727,7 @@ not based on Chromium.
 - **Defaults:** `channel = ""`, the stable channel
 - **Choices:** `channel`: `""`, `"beta"`, `"esr"`, `"developer-edition"`,
   `"nightly"`
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `firefox` (cask), or `firefox@<channel>` with `channel`
 
 ### `fish`
 
@@ -702,7 +757,8 @@ The path `/opt/homebrew/bin/fish` goes to the `/etc/shells` block of the tool
 - **Contributes to `homebrew`:** `shells`
 - **Contributes to `visual-studio-code`:** `extensions`
 - **Defaults:** `login_shell`
-- **Mise sections:** `[mise.bootstrap.packages]`, `[mise.bootstrap.user]`
+- **Install:** `fish` (formula)
+- **Mise sections:** `[mise.bootstrap.user]`
 - **Runtime:** `~/.config/fish/fish_variables`. Thus the backup clone links
   `conf.d/`, `functions/` and `config.fish`, not `~/.config/fish`.
 
@@ -731,7 +787,7 @@ user token").
     `when = "claude.skills"`
 - **Defaults:** `skill.lines`, an empty table. `1password-cli` and `age` add
   their lines.
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `fnox` (formula)
 - **Skill `secrets`:** secrets come from fnox (the macOS Keychain) or op. Give
   a secret to a command with `fnox exec` or `op run`. Never print a secret,
   never write it to a file, never put it in the chat. The skill ships only
@@ -743,7 +799,9 @@ The Nerd Fonts casks (Fira Code, Hack, Iosevka, Iosevka Term, Meslo LG).
 
 - **Packs:** `base` (required)
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `font-fira-code-nerd-font` (cask), `font-hack-nerd-font` (cask),
+  `font-iosevka-nerd-font` (cask), `font-iosevka-term-nerd-font` (cask),
+  `font-meslo-lg-nerd-font` (cask)
 
 ### `fzf`
 
@@ -751,7 +809,7 @@ fzf, the command-line fuzzy finder.
 
 - **Packs:** `base` (required)
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `fzf` (formula)
 
 ### `gcloud`
 
@@ -762,7 +820,8 @@ the system `python3` (3.9 on macOS) and fails.
 - **Packs:** none
 - **Depends:** `python`
 - **Files:** none
-- **Mise sections:** `[mise.tools]`, `[mise.env]`
+- **Install:** `gcloud` (mise, `version = "latest"`)
+- **Mise sections:** `[mise.env]`
 
 ### `gh`
 
@@ -777,7 +836,7 @@ the spec adds only `version`, `git_protocol`, `editor`, `pager` and the alias
   - `~/.config/gh/config.yml` — merge
 - **Contributes to `git`:** the line `gh` of `skill.lines` (the skill
   `git-identity`)
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `gh` (formula)
 - **Runtime:** `~/.config/gh/hosts.yml`. Thus the backup clone links
   `config.yml`, not `~/.config/gh`.
 - **Question `editor`:**
@@ -792,7 +851,7 @@ MesloLGS Nerd Font, so the tool depends on `fonts`.
 - **Depends:** `fonts`
 - **Files:**
   - `~/.config/ghostty/config` — copy
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `ghostty` (cask)
 
 ### `git`
 
@@ -841,7 +900,8 @@ and the git alias `p` push only the current branch.
   lines.
 - **Choices:** `github_match` and `gitlab_match`: `"remote"`, `"folder"`,
   `"both"`
-- **Mise sections:** `[mise.bootstrap.packages]`, `[mise.shell_alias]`
+- **Install:** `git` (formula)
+- **Mise sections:** `[mise.shell_alias]`
 - **Skill `git-identity`:** the identity for each forge comes from `includeIf`,
   never a local `user.email`. The commits of a forge with a signing key are
   signed with SSH, by the signing program of the agent of that forge, else by
@@ -891,8 +951,8 @@ selected forges change these files:
   with a signing key.
 
 The Mac side has no check of an unknown key, so an old git key stays in
-`macos.toml` and does nothing. M72 of
-[`docs/sync/migrate.md`](../sync/migrate.md) moves the old keys.
+`macos.toml` and does nothing. The Mac format step 3
+(`macos/migrations/3.py`) of `bootstrap mac migrate` moves the old keys.
 
 ### `git-tools`
 
@@ -900,7 +960,7 @@ git-tools, more git commands.
 
 - **Packs:** `base` (required)
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `git-tools` (formula)
 
 ### `github-desktop`
 
@@ -908,7 +968,7 @@ GitHub Desktop.
 
 - **Packs:** `essentials`
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `github` (cask)
 
 ### `glab`
 
@@ -918,7 +978,7 @@ glab, the GitLab CLI.
 - **Files:** none
 - **Contributes to `git`:** the line `glab` of `skill.lines` (the skill
   `git-identity`)
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `glab` (formula)
 
 ### `google-chrome`
 
@@ -932,7 +992,8 @@ in `~/Applications`.
   (`executable`)
 - **Defaults:** `channel = ""`, the stable channel
 - **Choices:** `channel`: `""`, `"beta"`, `"dev"`, `"canary"`
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `google-chrome` (cask), or `google-chrome@<channel>` with
+  `channel`
 
 ### `gping`
 
@@ -940,7 +1001,7 @@ gping, ping with a graph.
 
 - **Packs:** `base` (required)
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `gping` (formula)
 
 ### `handbrake`
 
@@ -948,19 +1009,56 @@ Open-source video transcoder.
 
 - **Packs:** `media`
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `handbrake-app` (cask)
 
 ### `homebrew`
 
 Homebrew: its environment, the brew alias, the Brewfile, its upgrade task and
 its shellenv in bash, zsh and fish. `HOMEBREW_CASK_OPTS` gives `brew` the cask
-folder of mise, `~/Applications`. The alias `brew` runs
+folder `~/Applications`. The alias `brew` runs
 `fnox -c $HOME/.config/fnox/config.toml exec -P brew -- brew`, so `brew` gets
 the GitHub token of the profile `brew` of fnox. Thus the tool depends on
 `fnox`. The shellenv files (`01a-`, `05-`) run before the mise drop-ins
-(`01b-`, `06-`), so the tools of mise win on PATH. The Brewfile holds only the
-VS Code extensions of `visual-studio-code`, with no line when that tool is not
-selected.
+(`01b-`, `06-`), so the tools of mise win on PATH.
+
+The Brewfile `~/.config/brewfile` is a template. The sync renders it from the
+`formula`, `cask` and `mas` entries of the selected tools and of the own
+`[install]` of `macos.toml` (`.install.formula`, `.install.cask` and
+`.install.mas`), with the overrides. Each value is a single-quoted Ruby string.
+It has these lines, each group sorted by key:
+
+1. `cask_args appdir: "~/Applications", adopt: true`.
+2. One `tap '<user>/<repo>', trusted: true` line for each tap that a formula
+   or cask key with two slashes names (`virajp/tap` of
+   `virajp/tap/claude-status`). The property `tap_url` of the entry gives a URL
+   that is not the default: `tap '<user>/<repo>', '<url>', trusted: true`.
+3. One `brew '<key>'` line for each formula.
+4. One `cask '<key>'` line for each cask, with `, args: { appdir: '<appdir>' }`
+   when the entry has `appdir`.
+5. One `mas '<name>', id: <key>` line for each `mas` entry (`name`, else the
+   key). A `mas` key that is not all digits stops the render.
+6. The VS Code extensions of `visual-studio-code`, only when the cask
+   `visual-studio-code` is selected.
+
+An entry with `trusted = true` gets `, trusted: true` on its `brew` or `cask`
+line. The Brewfile is the one source of the Homebrew trust: the cleanup of
+`upgrade:brew` resets the trust of Homebrew to the trust that the Brewfile
+declares, and removes each trust that the owner added with `brew trust`. To
+trust an own app, give its own `[install]` entry of `macos.toml`
+`trusted = true`. A `version` property has no effect on a Homebrew entry.
+
+`upgrade:brew` runs `brew update --force`, then `upgrade:tailscale` when that
+task exists, then `brew bundle install --upgrade` of the Brewfile, then
+`brew bundle cleanup --force --formula --cask --tap` of the Brewfile. The
+cleanup uninstalls each formula, cask and tap that the Brewfile does not list.
+Thus a removed tool loses its formulas and casks at the next `upgrade:brew`.
+An App Store app or a VS Code extension that the Brewfile does not list stays.
+With `--no-cleanup`, the task installs and upgrades, prints one warning line,
+and uninstalls nothing. `updateall` gives `--no-cleanup` when
+`updateall:configs` exits 1, because the Brewfile of a sync with errors can
+miss packages. `updateall` runs `upgrade:brew` under
+`fnox exec --profile brew` when fnox is on `PATH`, else without the token, with
+a warning.
 
 The tool owns the block `bootstrap` of `/etc/shells`: one line for each path in
 `shells`, which `bash`, `zsh` and `fish` contribute, in the order of the
@@ -971,20 +1069,6 @@ lines of the file, and uses `sudo` for the change, so the owner runs
 `/etc/shells`, because mise uses the most local declaration of a path as a
 whole.
 
-`upgrade:brew` updates Homebrew and runs `upgrade:tailscale` when that task
-exists. Then it runs `mise bootstrap packages prune`, which removes each
-package that no tool and no `[mise.bootstrap.packages]` of `macos.toml`
-declares, and it upgrades and applies the declared packages. The prune ignores
-each mise config below `/private/tmp` and `/private/var/folders`
-(`MISE_IGNORED_CONFIG_PATHS`): mise tracks the configs of a test run there, and
-a tracked config that is not trusted stops the prune. Thus the TUI
-tells, for a removed tool with a `brew:` key, that its formula stays installed
-until the next `upgrade:brew`. `updateall` runs
-`upgrade:brew` under `fnox exec --profile brew` when fnox is on `PATH`, else
-without the token, with a warning. Its other `mise bootstrap` step gets no
-token from fnox. `brew:casks` runs by hand only: it installs the Brewfile, and
-removes each cask and VS Code extension that the Brewfile does not hold.
-
 - **Packs:** `base` (required)
 - **Depends:** `fnox`
 - **Files:**
@@ -993,15 +1077,24 @@ removes each cask and VS Code extension that the Brewfile does not hold.
   - `~/.config/fish/conf.d/05-homebrew.fish` — copy
   - `~/.config/zsh/01a-homebrew.zsh` — copy
 - **Tasks:**
-  - `~/.config/mise/tasks/brew/casks.py`
   - `~/.config/mise/tasks/upgrade/brew.py`
-- **Scripts:** `inventory`. `bootstrap mac detect` runs it, also when the tool
-  is not selected. The formulas of `brew leaves --installed-on-request` and
-  the casks of `brew list --cask` are installed, and each formula of
-  `brew list --formula`, the dependencies included, is present. A brew name
-  matches each package key of its prefix with the same short name, the part
-  after the last `/`, so `terraform` matches `brew:hashicorp/tap/terraform`.
-  A name with no key gives `brew:<name>` or `brew-cask:<name>`. Without
+- **Scripts:** `before`, `check` and `inventory`. The first setup of
+  `bootstrap mac migrate` runs `before` before the `mise bootstrap` step: it
+  runs `brew bundle install` of the Brewfile, and a failure ends the first
+  setup with code 1. `--no-bootstrap` and a dry run skip it. Each Mac sync runs
+  `check`: it stops the sync with code 2 when `/opt/homebrew/bin/brew` is not
+  an executable file, and its message names the official installer,
+  `/bin/bash -c "$(curl -fsSL
+  https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"`.
+  `bootstrap mac detect` runs `inventory`, also when the tool is not selected.
+  Each formula of `brew leaves` (all leaves, also a dependency that no formula
+  needs now) and each cask of `brew list --cask --full-name` is installed, and
+  each formula of `brew list --formula`, the dependencies included, is
+  present. Each line is an entry with a key and a `via` (`formula` or `cask`).
+  A brew name matches each `[install]` entry of its `via` with the same short
+  name, the part after the last `/`, so `terraform` matches the formula
+  `hashicorp/tap/terraform`. A name with no entry gives its brew line as the
+  key. Without
   `brew`, the script gives the note `brew is not installed, so Homebrew
   packages are not scanned`. A `brew` command that fails stops `mac detect`.
   The script reads and writes its JSON with the `jq` of `PATH`, else
@@ -1011,10 +1104,9 @@ removes each cask and VS Code extension that the Brewfile does not hold.
 - **Defaults:** `shells = []`. `bash`, `zsh` and `fish` add their paths.
 - **Mise sections:** `[mise.env]`, `[mise.shell_alias]`,
   `[mise.bootstrap.files]`
-- **Kinds:** `brew:` is a `terminal app` (rank 1), with the note
-  `stays installed until the next upgrade:brew, which prunes it.`;
-  `brew-cask:` is a `desktop app` (rank 2), with the note
-  `stays installed. Uninstall it yourself.`
+- **Installers:** `formula` is a `Homebrew formula` (rank 1), and `cask` is a
+  `Homebrew cask` (rank 2), each with the note
+  `the next upgrade:brew uninstalls it.`
 
 ### `httping`
 
@@ -1022,7 +1114,8 @@ httping, which pings a web server over HTTP, and the hping alias.
 
 - **Packs:** `base` (required)
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`, `[mise.shell_alias]`
+- **Install:** `httping` (formula)
+- **Mise sections:** `[mise.shell_alias]`
 
 ### `imagemagick`
 
@@ -1030,7 +1123,7 @@ ImageMagick, the image manipulation tool.
 
 - **Packs:** none
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `imagemagick` (formula)
 
 ### `ipcalc`
 
@@ -1038,7 +1131,7 @@ ipcalc, the IP address calculator.
 
 - **Packs:** `base` (required)
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `ipcalc` (formula)
 
 ### `jq`
 
@@ -1046,7 +1139,7 @@ jq, the command-line JSON processor.
 
 - **Packs:** `base` (required)
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `jq` (formula)
 
 ### `keynote`
 
@@ -1055,7 +1148,7 @@ Keynote, from the Mac App Store.
 - **Packs:** `iwork`
 - **Depends:** `mas`
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `361285480` (mas, `name = "Keynote"`)
 
 ### `kindle`
 
@@ -1064,7 +1157,7 @@ Kindle, from the Mac App Store.
 - **Packs:** none
 - **Depends:** `mas`
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `302584613` (mas, `name = "Kindle"`)
 
 ### `lazygit`
 
@@ -1073,7 +1166,7 @@ lazygit, a simple terminal UI for git.
 - **Packs:** `base` (required)
 - **Depends:** `git`
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `lazygit` (formula)
 
 ### `lcov`
 
@@ -1081,7 +1174,7 @@ lcov, the code coverage tool.
 
 - **Packs:** `dev`
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `lcov` (formula)
 
 ### `macos-defaults`
 
@@ -1110,7 +1203,7 @@ Magnet, from the Mac App Store.
 - **Packs:** none
 - **Depends:** `mas`
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `441258766` (mas, `name = "Magnet"`)
 
 ### `mas`
 
@@ -1120,7 +1213,8 @@ Mac App Store command-line interface.
 - **Files:** none
 - **Scripts:** `inventory`. `bootstrap mac detect` runs it, also when the tool
   is not selected. The leading number of each line of `mas list`, after its
-  leading white space, gives `mas:<id>` as installed. A line with no leading
+  leading white space, gives a `mas` entry with that id as installed. A line
+  with no leading
   number, for example a warning, is skipped. Without `mas`, the script gives
   the note `mas is not installed, so App Store apps are not scanned`. A
   `mas list` that fails stops `mac detect`, except when it prints nothing and
@@ -1128,9 +1222,12 @@ Mac App Store command-line interface.
   and writes its JSON with the `jq` of `PATH`, else `mise x jq@latest`.
 - **Contributes to `mise`:** the line `mas` of `skill.lines` (the skill
   `mac-setup`)
-- **Mise sections:** `[mise.bootstrap.packages]`
-- **Kinds:** `mas:` is a `desktop app` (rank 2), with the note
-  `stays installed. Uninstall it yourself.`
+- **Install:** `mas` (formula)
+- **Installers:** `mas` is an `App Store app` (rank 2), with the note
+  `stays installed. Uninstall it yourself.` A `mas` entry has the App Store id
+  as its key and the name of the app in `name`. The Brewfile installs it with
+  a `mas` line, and the cleanup of `upgrade:brew` never uninstalls an App Store
+  app.
 
 ### `microsoft-edge`
 
@@ -1144,7 +1241,8 @@ in `~/Applications`.
   (`executable`)
 - **Defaults:** `channel = ""`, the stable channel
 - **Choices:** `channel`: `""`, `"beta"`, `"dev"`, `"canary"`
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `microsoft-edge` (cask), or `microsoft-edge@<channel>` with
+  `channel`
 
 ### `microsoft-excel`
 
@@ -1153,7 +1251,7 @@ Microsoft Excel, from the Mac App Store.
 - **Packs:** `ms-office`
 - **Depends:** `mas`
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `462058435` (mas, `name = "Microsoft Excel"`)
 
 ### `microsoft-powerpoint`
 
@@ -1162,7 +1260,7 @@ Microsoft PowerPoint, from the Mac App Store.
 - **Packs:** `ms-office`
 - **Depends:** `mas`
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `462062816` (mas, `name = "Microsoft PowerPoint"`)
 
 ### `microsoft-word`
 
@@ -1171,7 +1269,7 @@ Microsoft Word, from the Mac App Store.
 - **Packs:** `ms-office`
 - **Depends:** `mas`
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `462054704` (mas, `name = "Microsoft Word"`)
 
 ### `mise`
 
@@ -1248,10 +1346,9 @@ pick exists. The place of `macos.toml` is fixed, at
 - **Choices:** `defaults.features.chromium`: a tool of `features.chromium`;
   `defaults.features.ssh-agent`: a tool of `features.ssh-agent`
   (`{ from = "features.<feature>" }`)
-- **Mise sections:** `[mise.tools]`, `[mise.bootstrap.packages]`,
-  `[mise.shell_alias]`
-- **Kinds:** `"[mise.tools]"`, the reserved name for each key of
-  `[mise.tools]`, is a `terminal app` (rank 1), with no note.
+- **Install:** `usage` (mise, `version = "latest"`), `ca-certificates`
+  (formula), `github:virajp/bootstrap` (mise, `version = "latest"`)
+- **Mise sections:** `[mise.shell_alias]`
 - **Skill `mac-setup`:** to install or remove a tool or an app, or to change a
   setting, edit `macos.toml` and run `mise run updateall:configs`.
   `mise run updateall` also installs the packages. Never run `brew install`,
@@ -1262,8 +1359,7 @@ pick exists. The place of `macos.toml` is fixed, at
   of the Mac. `<backup>` is the backup clone (`macos-setup`). The sync writes
   the skill only when the `claude` tool is selected and its value `skills` is
   true. Without `backup`, the sync skips the skill.
-- **CA certificates:** `[mise.bootstrap.packages]` installs
-  `brew:ca-certificates`.
+- **CA certificates:** the formula entry `ca-certificates` installs them.
   It is in this tool, because each Mac must have it.
 - **Entry of the Mac sync:** `updateall:configs` runs `bootstrap mac sync`,
   with the flags `--dry-run`, `--no-bootstrap` and `--verbose`, and exits
@@ -1284,7 +1380,7 @@ pick exists. The place of `macos.toml` is fixed, at
   3. `mise install --include-task-tools`, `mise upgrade` and `mise prune`.
   4. With the `dprint` tool, `dprint config update` of
      `~/.config/dprint/dprint.jsonc`.
-  5. `upgrade:brew`.
+  5. `upgrade:brew`, with `--no-cleanup` when `updateall:configs` exited 1.
   6. `mise bootstrap --skip macos-defaults,packages`, `mise reshim` and
      `mise doctor`.
   7. `upgrade:npm` and `upgrade:ai`.
@@ -1319,7 +1415,7 @@ pick exists. The place of `macos.toml` is fixed, at
   stops the task. Then the task downloads the macOS updates and runs
   `mas upgrade`. The aliases are `updateall`, `osx-upgrade`,
   `cancelPrintJobs` and `listServices`.
-- **CLI:** `[mise.tools]` installs `github:virajp/bootstrap`, the CLI
+- **CLI:** the `mise` entry `github:virajp/bootstrap` installs the CLI
   `bootstrap`. mise reads the release tags `bootstrap@X.Y.Z` as the
   versions `X.Y.Z`. `minimum_release_age_excludes` names
   `github:virajp/bootstrap`, so mise installs a new release of the CLI with no
@@ -1365,7 +1461,8 @@ does nothing when npm is not on PATH.
 - **Tasks:**
   - `~/.config/mise/tasks/upgrade/npm.py`
 - **Contributes to `visual-studio-code`:** `extensions`
-- **Mise sections:** `[mise.settings]`, `[mise.tools]`, `[mise.env]`
+- **Install:** `node` (mise, `version = "lts"`)
+- **Mise sections:** `[mise.settings]`, `[mise.env]`
 
 ### `notion`
 
@@ -1373,7 +1470,7 @@ App to write, plan, collaborate, and get organised.
 
 - **Packs:** none
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `notion` (cask)
 
 ### `numbers`
 
@@ -1382,7 +1479,7 @@ Numbers, from the Mac App Store.
 - **Packs:** `iwork`
 - **Depends:** `mas`
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `361304891` (mas, `name = "Numbers"`)
 
 ### `obsidian`
 
@@ -1390,7 +1487,7 @@ Knowledge base that works on top Markdown files.
 
 - **Packs:** none
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `obsidian` (cask)
 
 ### `opencode`
 
@@ -1398,7 +1495,8 @@ OpenCode, the AI coding agent, and its alias.
 
 - **Packs:** none
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`, `[mise.shell_alias]`
+- **Install:** `opencode` (formula)
+- **Mise sections:** `[mise.shell_alias]`
 
 ### `openwhispr`
 
@@ -1411,7 +1509,7 @@ from it, on a new install.
 - **Files:**
   - `~/Library/Application Support/open-whispr/.env` — seed, with the hotkey
     `Alt+S` and the `push` activation mode
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `openwhispr` (cask)
 - **Manual step:** OpenWhispr keeps the transcription mode and the model in its
   own storage, not in a file. On the first start, select **Local**, then
   **Whisper** with the **turbo** model. The app downloads the model to
@@ -1428,7 +1526,7 @@ Opera. It gives the feature `chromium` of the tool `mise`: the executable
 - **Contributes to `mise`:** `features.chromium.opera` (`executable`)
 - **Defaults:** `channel = ""`, the stable channel
 - **Choices:** `channel`: `""`, `"beta"`, `"developer"`
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `opera` (cask), or `opera@<channel>` with `channel`
 
 ### `orbstack`
 
@@ -1443,8 +1541,8 @@ gives the `orb` SSH host, and the `ssh` tool puts it at the top of
   - `~/.config/fish/conf.d/90-orbstack.fish` — copy
   - `~/.config/zsh/90-orbstack.zsh` — copy
 - **Contributes to `ssh`:** `includes`
-- **Mise sections:** `[mise.bootstrap.packages]`, `[mise.env]`,
-  `[mise.shell_alias]`
+- **Install:** `orbstack` (cask)
+- **Mise sections:** `[mise.env]`, `[mise.shell_alias]`
 
 ### `orca`
 
@@ -1452,7 +1550,7 @@ Orchestrating AI coding agents.
 
 - **Packs:** none
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.brew]`, `[mise.bootstrap.packages]`
+- **Install:** `stablyai/orca/orca` (cask)
 
 ### `pages`
 
@@ -1461,7 +1559,7 @@ Pages, from the Mac App Store.
 - **Packs:** `iwork`
 - **Depends:** `mas`
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `361309726` (mas, `name = "Pages"`)
 
 ### `pdf-protector`
 
@@ -1470,7 +1568,7 @@ PDF Protector, from the Mac App Store.
 - **Packs:** none
 - **Depends:** `mas`
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `566631581` (mas, `name = "PDF Protector"`)
 
 ### `pdf-squeezer`
 
@@ -1479,7 +1577,7 @@ PDF Squeezer, from the Mac App Store.
 - **Packs:** none
 - **Depends:** `mas`
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `1502111349` (mas, `name = "PDF Squeezer"`)
 
 ### `pre-commit`
 
@@ -1489,7 +1587,8 @@ pre-commit through mise, with a shared cache in `~/.cache/pre-commit`
 - **Packs:** `base` (required)
 - **Depends:** `python`
 - **Files:** none
-- **Mise sections:** `[mise.tools]`, `[mise.env]`
+- **Install:** `pre-commit` (mise, `version = "latest"`)
+- **Mise sections:** `[mise.env]`
 
 ### `prettyping`
 
@@ -1497,7 +1596,8 @@ prettyping, an enhanced ping, and the ping alias.
 
 - **Packs:** `base` (required)
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`, `[mise.shell_alias]`
+- **Install:** `prettyping` (formula)
+- **Mise sections:** `[mise.shell_alias]`
 
 ### `pstree`
 
@@ -1507,7 +1607,8 @@ pstree, the process tree, with the func:myps task and its myps alias.
 - **Files:** none
 - **Tasks:**
   - `~/.config/mise/tasks/func/myps.py`
-- **Mise sections:** `[mise.bootstrap.packages]`, `[mise.shell_alias]`
+- **Install:** `pstree` (formula)
+- **Mise sections:** `[mise.shell_alias]`
 
 ### `python`
 
@@ -1517,7 +1618,8 @@ which the Mac tasks use through `python="3"`, and does not compile it
 
 - **Packs:** `base` (required)
 - **Files:** none
-- **Mise sections:** `[mise.settings]`, `[mise.tools]`
+- **Install:** `python` (mise, `version = "latest"`)
+- **Mise sections:** `[mise.settings]`
 
 ### `ripgrep`
 
@@ -1525,7 +1627,7 @@ ripgrep, the fast search tool.
 
 - **Packs:** `base` (required)
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `ripgrep` (formula)
 
 ### `ruby`
 
@@ -1538,7 +1640,7 @@ because the file has no extension.
 - **Packs:** `base` (required)
 - **Files:**
   - `~/.gemrc` — merge
-- **Mise sections:** `[mise.tools]`
+- **Install:** `ruby` (mise, `version = "latest"`)
 
 ### `setapp`
 
@@ -1548,7 +1650,7 @@ Collection of apps available by subscription.
 - **Files:** none
 - **Contributes to `mise`:** the line `setapp` of `skill.lines` (the skill
   `mac-setup`)
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `setapp` (cask)
 
 ### `sill`
 
@@ -1556,7 +1658,7 @@ Sill menu bar app.
 
 - **Packs:** none
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.brew]`, `[mise.bootstrap.packages]`
+- **Install:** `saffsanity/sill/sill` (cask)
 
 ### `ssh`
 
@@ -1607,7 +1709,7 @@ starship init.
   - `~/.config/fish/conf.d/51-prompt.fish` — copy
   - `~/.config/starship.toml` — copy
   - `~/.config/zsh/02b-starship.zsh` — copy
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `starship` (formula)
 
 ### `sublime-text`
 
@@ -1615,7 +1717,8 @@ Text editor for code, markup and prose, and the edit alias.
 
 - **Packs:** `dev`
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`, `[mise.shell_alias]`
+- **Install:** `sublime-text` (cask)
+- **Mise sections:** `[mise.shell_alias]`
 
 ### `superfile`
 
@@ -1629,12 +1732,13 @@ depends on `bat` and `zoxide`.
 - **Depends:** `bat`, `zoxide`
 - **Files:**
   - `~/Library/Application Support/superfile/config.toml` — merge
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `superfile` (formula)
 
 ### `tailscale`
 
 Tailscale (the formula; tailscaled runs as a root brew service) and its daemon
-and upgrade tasks. mise installs the formula, and only the daemon goes through
+and upgrade tasks. Homebrew installs the formula from the Brewfile, and only
+the daemon goes through
 `brew services`, because tailscaled needs root for the utun interface and mise
 has no root services on macOS. The App Store app is sandboxed and cannot run
 the Tailscale SSH server, so the tool uses the formula. `updateall` runs
@@ -1643,7 +1747,7 @@ the Tailscale SSH server, so the tool uses the formula. `updateall` runs
 because a start of a running daemon restarts it and drops the tunnel.
 `upgrade:brew` runs `upgrade:tailscale` first. It stops the service, gives the
 root-owned keg back to the user, so that `brew cleanup` can remove it,
-upgrades the formula with `mise bootstrap packages upgrade` and starts the
+upgrades the formula with `brew upgrade --formula tailscale` and starts the
 service again.
 
 - **Packs:** `essentials`
@@ -1651,7 +1755,7 @@ service again.
 - **Tasks:**
   - `~/.config/mise/tasks/tailscale/daemon.py`
   - `~/.config/mise/tasks/upgrade/tailscale.py`
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `tailscale` (formula)
 
 ### `taskexplorer`
 
@@ -1659,7 +1763,7 @@ Explore running tasks (processes).
 
 - **Packs:** `essentials`
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `taskexplorer` (cask)
 
 ### `telegram`
 
@@ -1672,7 +1776,8 @@ larger than 1 MB in its App Store group container, and starts Telegram again.
 - **Files:** none
 - **Tasks:**
   - `~/.config/mise/tasks/cleanupTelegram.py`
-- **Mise sections:** `[mise.bootstrap.packages]`, `[mise.shell_alias]`
+- **Install:** `747648890` (mas, `name = "Telegram"`)
+- **Mise sections:** `[mise.shell_alias]`
 
 ### `testflight`
 
@@ -1681,7 +1786,7 @@ TestFlight, from the Mac App Store.
 - **Packs:** `mobile-dev`
 - **Depends:** `mas`
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `899247664` (mas, `name = "TestFlight"`)
 
 ### `the-unarchiver`
 
@@ -1690,7 +1795,7 @@ The Unarchiver, from the Mac App Store.
 - **Packs:** `essentials`
 - **Depends:** `mas`
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `425424353` (mas, `name = "The Unarchiver"`)
 
 ### `thebrowsercompany-dia`
 
@@ -1702,7 +1807,7 @@ cask, else in `~/Applications`. Homebrew has no other channel of Dia.
 - **Files:** none
 - **Contributes to `mise`:** `features.chromium.thebrowsercompany-dia`
   (`executable`)
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `thebrowsercompany-dia` (cask)
 
 ### `touchid-sudo`
 
@@ -1723,7 +1828,7 @@ Transporter, from the Mac App Store.
 - **Packs:** `mobile-dev`
 - **Depends:** `mas`
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `1450874784` (mas, `name = "Transporter"`)
 
 ### `tree`
 
@@ -1731,7 +1836,7 @@ tree, the directory tree.
 
 - **Packs:** `base` (required)
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `tree` (formula)
 
 ### `uv`
 
@@ -1742,7 +1847,13 @@ downloading a Python of its own.
 
 - **Packs:** `base` (required)
 - **Files:** none
-- **Mise sections:** `[mise.settings]`, `[mise.tools]`, `[mise.env]`
+- **Install:** `uv` (mise, `version = "latest"`)
+- **Mise sections:** `[mise.settings]`, `[mise.env]`
+- **Version:** 2. The tool no longer sets `UV_NO_CACHE`, and an override
+  cannot add a key. `migrations/2.py` deletes `UV_NO_CACHE` of
+  `[overrides.mise.env]` of `macos.toml`. For a true value it first asks
+  whether the Mac must keep the uv cache off: for a yes, the value goes to the
+  own `[mise.env]`.
 
 ### `visual-studio-code`
 
@@ -1751,10 +1862,10 @@ Open-source code editor.
 - **Packs:** `base`
 - **Files:** none
 - **Defaults:** `extensions`, the VS Code extensions of
-  `~/.config/brewfile` (homebrew), which the task `brew:casks` installs. Each
+  `~/.config/brewfile` (homebrew), which `upgrade:brew` installs. Each
   selected tool adds its own in `[contributes.visual-studio-code]`, and
   `extensions` of `[tools.visual-studio-code]` in `macos.toml` adds more.
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `visual-studio-code` (cask)
 
 ### `vlc`
 
@@ -1762,7 +1873,7 @@ Multimedia player.
 
 - **Packs:** `media`
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `vlc` (cask)
 
 ### `vorssaint`
 
@@ -1819,7 +1930,8 @@ at another time:
   - `~/.config/mise/tasks/vorssaint/backup.py` (template)
 - **Defaults:** `backup_skip`, the list of the shell patterns of the state
   keys. A list in `[tools.vorssaint]` of `macos.toml` adds its items.
-- **Mise sections:** `[mise.bootstrap.packages]`, `[mise.bootstrap.macos]`
+- **Install:** `vorssaint` (cask)
+- **Mise sections:** `[mise.bootstrap.macos]`
 - **Compare:** in the bootstrap repository,
   `mise run vorssaint:diff <backup.plist>` compares a Vorssaint backup
   (Settings > Export) with the defaults of this tool. Add `--all` to also show
@@ -1831,7 +1943,7 @@ Rust-based terminal.
 
 - **Packs:** `terminal`
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `warp` (cask)
 
 ### `watch`
 
@@ -1839,7 +1951,7 @@ watch, which runs a command again and again.
 
 - **Packs:** `base` (required)
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `watch` (formula)
 
 ### `wget`
 
@@ -1847,7 +1959,7 @@ wget, the network downloader.
 
 - **Packs:** `base` (required)
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `wget` (formula)
 
 ### `whatsapp`
 
@@ -1855,7 +1967,7 @@ Native desktop client for WhatsApp.
 
 - **Packs:** none
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `whatsapp` (cask)
 
 ### `worktrunk`
 
@@ -1864,7 +1976,7 @@ worktrunk, a manager of git worktrees.
 - **Packs:** none
 - **Depends:** `git`
 - **Files:** none
-- **Mise sections:** `[mise.tools]`
+- **Install:** `worktrunk` (mise, `version = "latest"`)
 
 ### `xcode`
 
@@ -1873,7 +1985,7 @@ Xcode, from the Mac App Store.
 - **Packs:** `mobile-dev`
 - **Depends:** `mas`
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `497799835` (mas, `name = "Xcode"`)
 
 ### `yq`
 
@@ -1881,7 +1993,7 @@ yq, the YAML processor.
 
 - **Packs:** `base` (required)
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `yq` (formula)
 
 ### `zed`
 
@@ -1889,7 +2001,7 @@ Multiplayer code editor.
 
 - **Packs:** none
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `zed` (cask)
 
 ### `zed-delta`
 
@@ -1897,7 +2009,7 @@ Multiplayer environment for coding with agents.
 
 - **Packs:** none
 - **Files:** none
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `zed-delta` (cask)
 
 ### `zen`
 
@@ -1908,7 +2020,7 @@ based on Chromium.
 - **Files:** none
 - **Defaults:** `channel = ""`, the stable channel
 - **Choices:** `channel`: `""`, `"twilight"`
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `zen` (cask), or `zen@<channel>` with `channel`
 
 ### `zoxide`
 
@@ -1920,7 +2032,8 @@ before `02b-starship.zsh` of `starship`.
 - **Files:**
   - `~/.config/fish/conf.d/52-zoxide.fish` — copy
   - `~/.config/zsh/02a-zoxide.zsh` — copy
-- **Mise sections:** `[mise.bootstrap.packages]`, `[mise.shell_alias]`
+- **Install:** `zoxide` (formula)
+- **Mise sections:** `[mise.shell_alias]`
 
 ### `zsh`
 
@@ -1947,4 +2060,4 @@ to the `/etc/shells` block of the tool `homebrew`.
   - `~/.zshenv` — copy
   - `~/.zshrc` — copy
 - **Contributes to `homebrew`:** `shells`
-- **Mise sections:** `[mise.bootstrap.packages]`
+- **Install:** `zinit` (formula), `zsh` (formula)

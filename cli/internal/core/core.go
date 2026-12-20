@@ -19,7 +19,7 @@ import (
 
 	"github.com/virajp/bootstrap/cli/internal/fail"
 	"github.com/virajp/bootstrap/cli/internal/macos"
-	"github.com/virajp/bootstrap/cli/internal/oldform"
+	"github.com/virajp/bootstrap/cli/internal/migrate"
 	"github.com/virajp/bootstrap/cli/internal/repo"
 	"github.com/virajp/bootstrap/cli/internal/report"
 	"github.com/virajp/bootstrap/cli/internal/source"
@@ -168,11 +168,20 @@ func CheckLayout(sd Side, initCmd bool) error {
 	old := OldValuesOf(sd.Root)
 	switch hasOld, hasFolder := Exists(old), Exists(sd.Values); {
 	case hasOld && hasFolder:
-		return problem(fail.Usage, sd.Show(old)+" and "+sd.Show(sd.Values)+" both hold the values of the repository", oldform.FolderHint)
+		return problem(fail.Usage, sd.Show(old)+" and "+sd.Show(sd.Values)+" both hold the values of the repository", folderHint)
 	case initCmd:
 		return nil
 	case hasOld:
-		return problem(fail.Usage, sd.Show(old)+" is the old form of the values of the repository", "run bootstrap migrate")
+		// D29: the stop of the format step that did not run, as sync gives it.
+		format, err := migrate.FormatOf(old, "")
+		if err != nil {
+			return err
+		}
+		msg := migrate.FormatStop(sd.Show(old), format, newestFormat(false))
+		if msg == "" {
+			msg = sd.Show(old) + " is the old form of the values of the repository"
+		}
+		return problem(fail.Usage, msg, migrate.Hint(migrate.Repo))
 	case hasFolder:
 		for _, f := range []string{values.RepoFile(sd.Values), values.ToolsFile(sd.Values)} {
 			if !Exists(f) {

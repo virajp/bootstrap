@@ -7,7 +7,9 @@ excludes = [
   "**/package-lock.json",
   "repo/packs.toml",
   "macos/packs.toml",
-  "cli/internal/oldform/packs-v2/",
+  "repo/migrations/packs-v2/",
+  "macos/migrations/packs-v2/",
+  "e2e/migrations/testdata/",
   "**/*.merge.toml",
 ]
 # The file lists of the code:format, code:lint and code:check gates, from the

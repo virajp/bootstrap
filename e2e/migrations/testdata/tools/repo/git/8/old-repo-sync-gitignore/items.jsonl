@@ -1,0 +1,1 @@
+{"id":"M18-repo-sync-gitignore","file":".config/repo-sync/gitignore","question":"The lines of .config/repo-sync/gitignore are now in .gitignore, and the old file stops bootstrap. Delete it? If a line only cancels a shared line with !, the shared line can go instead: [tools.git.files.\".gitignore\"] \"<line>\" = { \"$mode\" = \"remove\" } of .config/bootstrap/tools.toml."}

@@ -7,6 +7,9 @@ description = "dprint, the formatter of the sync and of code:format, with the sh
 root_only = false
 summary = "The formatter and the shared dprint.jsonc"
 
+# The version of this tool: migrations/2.py brings an older form to it.
+version = 2
+
 # The base of the shared dprint.jsonc: the top-level settings, the blocks of
 # the base formats and their plugins. A tool adds its blocks and plugins in
 # [contributes.dprint]. setup:dprint updates the version of each plugin in the
@@ -112,9 +115,10 @@ extensions = [ "dprint.dprint" ]
 # The mise config, generated into .config/mise/conf.d/dprint/mise.<env>.toml.
 
 # Formatter
-[mise.tools.dprint]
+[install.dprint]
 envs = [ "dev", "ci" ]
 version = "latest"
+via = "mise"
 
 # The files of the tool, below files/.
 # A shared file: the blocks and plugins of the selected tools merge into it.

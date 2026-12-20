@@ -4,8 +4,9 @@ category = "cli"
 description = "prettyping, an enhanced ping, and the ping alias"
 summary = "prettyping, a better ping"
 
-[mise.bootstrap.packages]
-"brew:prettyping" = "latest" # Enhanced ping with visual output
+# Enhanced ping with visual output
+[install."prettyping"]
+via = "formula"
 
 [mise.shell_alias]
 ping = "prettyping -i 2 --nolegend"

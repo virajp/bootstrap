@@ -133,9 +133,9 @@ func detectRepo(t *testing.T) (string, string, func(args ...string) (fail.Code, 
 		writeFile(t, filepath.Join(clone, "repo", "tools", tool, "scripts", "detect"), "#!/bin/bash\necho '"+out+"'\n", 0o755)
 	}
 	dir := filepath.Join(root, ".config", "bootstrap")
-	writeFile(t, filepath.Join(dir, "repo.toml"), "format = 3\nrepo_name = \"x\"\ncore_branches = [ \"main\" ]\n", 0o644)
+	writeFile(t, filepath.Join(dir, "repo.toml"), "format = 4\nrepo_name = \"x\"\ncore_branches = [ \"main\" ]\n", 0o644)
 	values := filepath.Join(dir, "tools.toml")
-	const text = "format = 3\n\n[tools.a]\n"
+	const text = "format = 4\n\n[tools.a]\n"
 	writeFile(t, values, text, 0o644)
 	// The sync copies a clone with a commit, and writes only to a clean tree.
 	for _, dir := range []string{clone, root} {
@@ -232,8 +232,8 @@ func TestDetectAdd(t *testing.T) {
 // Mac tool, and each installed package of no Mac tool as an AddPackage item
 // to the own [mise] tables of macos.toml, in one write and one sync (D7,
 // D16 f). The inventory scripts of fmlaback and appcmd and the fake mise
-// give the installed packages; an offered package also adds the tool of
-// the script that reported it. The fake mise runs the real one for each
+// give the installed entries; an offered entry also adds the tool of the
+// script that reported it, and goes into the own [install] of macos.toml. The fake mise runs the real one for each
 // command but ls.
 func TestMacDetectAdd(t *testing.T) {
 	mise, err := exec.LookPath("mise")
@@ -248,17 +248,19 @@ func TestMacDetectAdd(t *testing.T) {
 	writeFile(t, filepath.Join(clone, "macos", "categories.toml"), catalogFile, 0o644)
 	writeFile(t, filepath.Join(clone, "macos", "packs.toml"), "[pack.base]\n", 0o644)
 	writeFile(t, filepath.Join(clone, "macos", "tools", "pkgtool", "tools.toml"),
-		catalogKeys+"\n[mise.bootstrap.packages]\n\"brew:pkgfmla\" = \"latest\"\n", 0o644)
-	writeFile(t, filepath.Join(clone, "macos", "tools", "fmlaback", "tools.toml"), catalogKeys, 0o644)
+		"depends = [ \"fmlaback\" ]\n"+catalogKeys+"\n[install.pkgfmla]\nvia = \"fmla\"\n", 0o644)
+	writeFile(t, filepath.Join(clone, "macos", "tools", "fmlaback", "tools.toml"),
+		catalogKeys+"\n[installers.fmla]\nkind = \"terminal app\"\nrank = 1\n\n[installers.fcask]\nkind = \"desktop app\"\nrank = 2\n", 0o644)
 	writeFile(t, filepath.Join(clone, "macos", "tools", "fmlaback", "scripts", "inventory"),
-		"cat > /dev/null\necho '{\"installed\": [\"brew:pkgfmla\", \"brew:loosefmla\", \"brew-cask:loosecask\"]}'\n", 0o755)
-	writeFile(t, filepath.Join(clone, "macos", "tools", "appcmd", "tools.toml"), catalogKeys+macRunnerTOML, 0o644)
+		"cat > /dev/null\necho '{\"installed\": [{\"key\": \"pkgfmla\", \"via\": \"fmla\"}, {\"key\": \"loosefmla\", \"via\": \"fmla\"}, {\"key\": \"loosecask\", \"via\": \"fcask\"}]}'\n", 0o755)
+	writeFile(t, filepath.Join(clone, "macos", "tools", "appcmd", "tools.toml"),
+		catalogKeys+macRunnerTOML+"\n[installers.app]\nkind = \"desktop app\"\nrank = 2\n", 0o644)
 	writeFile(t, filepath.Join(clone, "macos", "tools", "appcmd", "scripts", "inventory"),
-		"cat > /dev/null\necho '{\"installed\": [\"mas:123\"]}'\n", 0o755)
+		"cat > /dev/null\necho '{\"installed\": [{\"key\": \"123\", \"via\": \"app\"}]}'\n", 0o755)
 	writeFile(t, filepath.Join(bin, "mise"), "#!/bin/sh\nif [ \"$1\" = ls ]; then echo '{\"loosetool\": []}'; exit 0; fi\n"+
 		"exec '"+mise+"' \"$@\"\n", 0o755)
 	values := filepath.Join(cfg, "macos.toml")
-	const text = "format = 2\n"
+	const text = "format = 3\n"
 	writeFile(t, values, text, 0o644)
 	for _, args := range [][]string{{"init", "-q"}, {"add", "-A"}, {"-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--no-gpg-sign", "-m", "c"}} {
 		if out, err := exec.Command("git", append([]string{"-C", cfg}, args...)...).CombinedOutput(); err != nil {
@@ -282,15 +284,22 @@ func TestMacDetectAdd(t *testing.T) {
 	}
 	b, _ := os.ReadFile(values)
 	for _, line := range []string{
-		"[tools.pkgtool]", "[tools.appcmd]", "[tools.fmlaback]", "[mise.tools.loosetool]",
-		`"brew:loosefmla" = "latest"`, `"brew-cask:loosecask" = "latest"`, `"mas:123" = "latest"`,
+		"[tools.pkgtool]", "[tools.appcmd]", "[tools.fmlaback]",
+		"[install.loosetool]\nvia = \"mise\"\nversion = \"latest\"",
+		"[install.loosefmla]\nvia = \"fmla\"", "[install.loosecask]\nvia = \"fcask\"", "[install.123]\nvia = \"app\"",
 	} {
 		if !strings.Contains(string(b), line+"\n") {
 			t.Errorf("macos.toml has no line %s: %q", line, b)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(home, ".config", "mise", "conf.d", "pkgtool", "mise.toml")); err != nil {
-		t.Errorf("the sync did not write the file of pkgtool: %v", err)
+	// The own mise entry goes into the own config; an entry of another via
+	// never reaches a mise file.
+	own, err := os.ReadFile(filepath.Join(home, ".config", "mise", "conf.d", "zz-macos", "mise.toml"))
+	if err != nil || !strings.Contains(string(own), "[tools.loosetool]") || strings.Contains(string(own), "loosefmla") {
+		t.Errorf("the own config: %v %q", err, own)
+	}
+	if _, err := os.Stat(filepath.Join(home, ".config", "mise", "conf.d", "pkgtool", "mise.toml")); err == nil {
+		t.Error("the sync wrote a mise file for pkgtool, which has no mise entry")
 	}
 	if code, out, errs := run("detect"); code != fail.OK || !strings.Contains(out, "No tool to add") {
 		t.Errorf("after --add: code %d stdout %q stderr %q", code, out, errs)

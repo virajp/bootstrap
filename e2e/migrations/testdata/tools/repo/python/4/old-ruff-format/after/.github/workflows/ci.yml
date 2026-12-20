@@ -1,0 +1,4 @@
+jobs:
+  fmt:
+    steps:
+      - run: mise run code:format:05-dprint --all

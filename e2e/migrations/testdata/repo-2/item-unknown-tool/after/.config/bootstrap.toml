@@ -1,0 +1,32 @@
+environments = [ "dev" ]
+
+[tools.repo-sync]
+
+[tools.git.branch.main]
+# The protected main branch.
+direct_commit = false
+
+[tools.dprint]
+
+[tools.git]
+commit_scopes = [ "api" ]
+
+[tools.linter]
+
+[tools.mise]
+worktree_files = [ ".env" ]
+
+[tools.gitleaks]
+
+[tools.grype]
+
+[tools.osv-scanner]
+
+[tools.pre-commit]
+
+[tools.node]
+
+[tools.python]
+
+[tools.git.files.".gitignore"."*.log"]
+"$mode" = "remove"

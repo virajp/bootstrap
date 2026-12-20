@@ -1,7 +1,7 @@
 # Example: the submodule iac. It is a pulumi polyrepo with the branch develop
 # only.
 
-format = 3
+format = 4
 
 # The bootstrap commit of the last sync. The sync writes it.
 bootstrap_commit = ""

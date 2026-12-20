@@ -1,0 +1,6 @@
+format = 2
+repo_name = "x"
+
+[tools.git]
+# The scopes.
+commit_scopes = [ "api" ]

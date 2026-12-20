@@ -1,0 +1,4 @@
+# main has a commit that develop lacks, on origin too.
+commit main
+ref refs/remotes/origin/main main
+ref refs/remotes/origin/develop develop

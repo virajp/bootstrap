@@ -1,0 +1,6 @@
+# The tools of this repository.
+
+[tools.kotlin]
+
+[overrides.install.java]
+version = "21"

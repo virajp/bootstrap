@@ -1,0 +1,11 @@
+# The environment variables of this repository for `MISE_ENV=dev`.
+[env]
+SHOP_PORT = "8080"
+GOTOOLCHAIN = "auto"
+
+[tools]
+"npm:prettier" = { version = "3", postinstall = "corepack enable" }
+
+[settings]
+experimental = true
+npm.package_manager = "pnpm"

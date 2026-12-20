@@ -4,5 +4,6 @@ category = "cli"
 description = "btop, the resource monitor for the terminal"
 summary = "btop, the resource monitor"
 
-[mise.bootstrap.packages]
-"brew:btop" = "latest" # Resource monitor for the terminal
+# Resource monitor for the terminal
+[install."btop"]
+via = "formula"

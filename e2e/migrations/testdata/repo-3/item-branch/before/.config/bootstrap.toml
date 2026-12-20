@@ -1,0 +1,8 @@
+format = 2
+environments = [ "dev" ]
+
+[tools.git.branch.develop]
+direct_commit = true
+
+[tools.git.branch.feature]
+direct_commit = false

@@ -61,13 +61,13 @@ when the repository selects the `claude` tool and its value `skills` is
 
 ## mise tools
 
-| mise tool              | Version  | Environments | Note                                                                                   |
-| ---------------------- | -------- | ------------ | -------------------------------------------------------------------------------------- |
-| `ktlint`               | `latest` | dev, ci      | The layout gate.                                                                       |
-| `github:detekt/detekt` | `latest` | dev, ci      | The correctness gate. `detekt-cli` runs on the JDK of `java`.                          |
-| `http:kotlin-lsp`      | `latest` | dev          | From the JetBrains downloads, for macOS arm64 and x64 only. In `[mise_env.dev.tools]`. |
+| mise tool              | Version  | Environments | Note                                                                                |
+| ---------------------- | -------- | ------------ | ----------------------------------------------------------------------------------- |
+| `ktlint`               | `latest` | dev, ci      | The layout gate.                                                                    |
+| `github:detekt/detekt` | `latest` | dev, ci      | The correctness gate. `detekt-cli` runs on the JDK of `java`.                       |
+| `http:kotlin-lsp`      | `latest` | dev          | From the JetBrains downloads, for macOS arm64 and x64 only. In `[install_env.dev]`. |
 
-`kotlin-lsp` is in `[mise_env.dev.tools]`, not in `[mise.tools]`. Thus it
+`kotlin-lsp` is in `[install_env.dev]`, not in `[install]`. Thus it
 stays in dev, and it does not stop `kotlin` in ci.
 
 The tool declares the language server `kotlin-lsp` (`kotlin-lsp --stdio`, for
@@ -301,13 +301,21 @@ None.
 
 ## Migration
 
+`bootstrap migrate` runs the tool step
+`repo/tools/kotlin/migrations/2.py`, which brings an older form of this tool
+to version 2. It asks about a Gradle build that needs Java 21, because the
+`java` tool gives `lts` now. When `bootstrap migrate` exits 6, paste its prompt
+into an AI app. See
+[The migration scripts](../../design/cli.md#the-migration-scripts).
+
 - Remove `http:kotlin-lsp` from the repository-owned mise files.
 - Delete the old stackgen copies: `conf.d/ktlint/` and `conf.d/detekt/`, and
-  the task `code:lint:ktlint` (M19 of `migrate.md`).
+  the task `code:lint:ktlint`. The format step 4 deletes them, or asks.
 - The old `.config/ktlint.editorconfig` and `.config/detekt.yml` of stackgen
   stay as they are: the sync does not write a seed that exists.
 - If the Gradle build uses the Groovy DSL (`*.gradle`), do the migration of
   [`kotlin-dsl.md`](../kotlin-dsl.md) when the user agrees.
-- Delete the old stackgen copy of `.claude/skills/kotlin/` before the next sync
-  (M62 of `migrate.md`).
-- See M75 of `migrate.md` for the new gate `code:check:30-kotlin`.
+- The tool step of `claude` deletes the old stackgen copy of
+  `.claude/skills/kotlin/`, or asks about it.
+- `code:check:30-kotlin` is a new gate. The tool step of `mise` asks about an
+  own `code:check` task.

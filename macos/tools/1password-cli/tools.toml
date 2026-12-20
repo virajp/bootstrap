@@ -10,5 +10,6 @@ summary = "The 1Password CLI (op)"
 [contributes.fnox.skill.lines]
 1password-cli = "1Password: give a secret with `op run`. Never print the output of `op read`."
 
-[mise.tools.1password]
+[install.1password]
 version = "latest"
+via = "mise"

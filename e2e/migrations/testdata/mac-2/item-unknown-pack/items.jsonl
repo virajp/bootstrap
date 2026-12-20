@@ -1,0 +1,1 @@
+{"id":"mac-2-unknown-pack","file":"@ROOT@/.config/bootstrap/macos.toml","key":"packs.nope","question":"[packs.nope] names the pack nope, which bootstrap never had. Which Mac tools of bootstrap did it add?","instruction":"Add a [tools.<tool>] table to macos.toml for each tool that the user names, then remove [packs.nope]."}

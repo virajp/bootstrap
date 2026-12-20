@@ -1,0 +1,1 @@
+{"id":"M08-root-config","file":"fnox.toml","question":"The fnox config of a repository is .config/fnox.toml, and the repository also has an old fnox.toml at the root. Which secrets of the old file are still in use?","instruction":"Move each secret of fnox.toml that is in use to a [profiles.<name>.secrets] table of .config/fnox.toml, then delete fnox.toml."}

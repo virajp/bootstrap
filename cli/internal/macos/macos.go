@@ -21,8 +21,8 @@ import (
 
 	"github.com/virajp/bootstrap/cli/internal/fail"
 	"github.com/virajp/bootstrap/cli/internal/manifest"
+	"github.com/virajp/bootstrap/cli/internal/migrate"
 	"github.com/virajp/bootstrap/cli/internal/misegen"
-	"github.com/virajp/bootstrap/cli/internal/oldform"
 	"github.com/virajp/bootstrap/cli/internal/questions"
 	"github.com/virajp/bootstrap/cli/internal/report"
 	"github.com/virajp/bootstrap/cli/internal/selection"
@@ -75,6 +75,17 @@ const FirstSetupFlag = "--first-setup"
 // but a missing or a wrong pick does not stop the sync.
 const NoPickFlag = "--no-pick-check"
 
+// Format is the value of the key format of macos.toml: the highest format
+// step of macos/migrations of the clone (TestFormats). bootstrap config
+// checks it with no clone, so it is a constant.
+const Format = 3
+
+// versionRows gives the version row of each selected tool, at its version
+// of the catalog (D31, D44): a sync runs only when no tool step is pending.
+func (s *state) versionRows() []manifest.Row {
+	return manifest.VersionRows(migrate.Versions(s.idx, s.res.Tools))
+}
+
 // ManifestFile is the path of the manifest of the Mac: macos-generated.tsv
 // of the cache.
 func ManifestFile(getenv func(string) string) string {
@@ -114,7 +125,7 @@ func LostValues(getenv func(string) string, dir string) string {
 	if NeedsFirstSetup(getenv) || isFile(dir+"/"+valuesName) {
 		return ""
 	}
-	return "a sync finished on this Mac, but " + dir + "/" + valuesName + " does not exist - move your " + valuesName + " there (docs/sync/migrate.md, M56)"
+	return "a sync finished on this Mac, but " + dir + "/" + valuesName + " does not exist - move your " + valuesName + " to " + dir + ", then run bootstrap mac migrate"
 }
 
 // NeedsFirstSetup tells if no sync finished on this Mac: it has no manifest.
@@ -167,11 +178,16 @@ type state struct {
 	res     *selection.Resolved
 	all     *source.Obj // _SS_ALL_VALUES
 	ctx     map[string]any
-	derived map[string]*source.Obj // The derived mise tables of each tool.
-	gen     []genFile
-	miseBad []badTool
-	plan    []planItem
-	handled []string // _SS_HANDLED
+	// install is the .install of a file render (D6): of each selected
+	// tool, and installInit of the init-stage tools only, for the first
+	// setup (D25). initRender: the run renders the init stage only.
+	install, installInit map[string]any
+	initRender           bool
+	derived              map[string]*source.Obj // The derived mise tables of each tool.
+	gen                  []genFile
+	miseBad              []badTool
+	plan                 []planItem
+	handled              []string // _SS_HANDLED
 
 	ok, total int
 	failed    string
@@ -318,6 +334,16 @@ func (s *state) run(args []string) fail.Code {
 		return s.logAll(err)
 	}
 	s.res = res
+	// A tool step that did not run stops the sync (D29). A Mac whose
+	// manifest is gone has new tools only (D44).
+	recs, err := migrate.ReadRecords(manifestFile)
+	if err != nil {
+		return s.logAll(err)
+	}
+	if msg := migrate.ToolsStop(migrate.Pending(migrate.Versions(idx, res.Tools), recs)); msg != "" {
+		s.log("%s - %s", msg, migrate.Hint(migrate.Macos))
+		return fail.Usage
+	}
 	if code := s.toolValues(); code != fail.OK {
 		return code
 	}
@@ -419,7 +445,7 @@ func (s *state) run(args []string) fail.Code {
 		s.r.Summary(0)
 		return fail.OK
 	}
-	if manifest.Write(s.e, manifestFile, append(append(s.rows, s.keptItems()...), s.keptBackup()...)) != fail.OK {
+	if manifest.Write(s.e, manifestFile, append(append(append(s.rows, s.keptItems()...), s.keptBackup()...), s.versionRows()...)) != fail.OK {
 		s.r.Summary(1)
 		return fail.Other
 	}
@@ -467,15 +493,17 @@ func restartLine(idx *source.Index) string {
 // firstSetup is the first setup of a Mac, which mac migrate runs when no
 // sync finished on the Mac (no manifest). It writes the files of the init
 // stage (the shells and their depends: Homebrew, mise, uv, python), writes
-// their manifest rows, and runs the bootstrap command of [runner], which
-// installs them and sets the login shell. Then it runs the after scripts of
-// the init stage and stops with fail.Terminal: the rest needs a new
-// terminal, then bootstrap mac sync. Without <bootstrap>, or when no tool
-// declares bootstrap of [runner] (D7), it runs no bootstrap step, no after
-// script, prints no new-terminal warning, and gives fail.OK. It sets no
+// their manifest rows, runs the before script of each tool of the init stage
+// (D25), then the bootstrap command of [runner], which installs them and
+// sets the login shell. Then it runs the after scripts of the init stage
+// and stops with fail.Terminal: the rest needs a new terminal, then
+// bootstrap mac sync. Without <bootstrap>, or when no tool declares
+// bootstrap of [runner] (D7), it runs no before script, no bootstrap step,
+// no after script, prints no new-terminal warning, and gives fail.OK. It sets no
 // bootstrap_commit: only a sync of each tool does.
 func (s *state) firstSetup(dryRun, bootstrap bool, manifestFile string) fail.Code {
 	s.e.DryRun = dryRun
+	s.initRender = true
 	worst := s.render("init")
 	if worst != fail.OK {
 		s.reportFailed()
@@ -486,7 +514,7 @@ func (s *state) firstSetup(dryRun, bootstrap bool, manifestFile string) fail.Cod
 		s.r.Summary(0)
 		return fail.OK
 	}
-	if manifest.Write(s.e, manifestFile, s.rows) != fail.OK {
+	if manifest.Write(s.e, manifestFile, append(s.rows, s.versionRows()...)) != fail.OK {
 		s.r.Summary(1)
 		return fail.Other
 	}
@@ -494,6 +522,10 @@ func (s *state) firstSetup(dryRun, bootstrap bool, manifestFile string) fail.Cod
 	if _, declared := s.idx.RunnerBootstrap(); !bootstrap || !declared {
 		s.r.Summary(0)
 		return fail.OK
+	}
+	if s.before() != fail.OK {
+		s.r.Summary(1)
+		return fail.Other
 	}
 	if s.bootstrap() != fail.OK {
 		s.r.Summary(1)
@@ -523,10 +555,12 @@ func (s *state) abs(p string) string {
 func (s *state) readValues() fail.Code {
 	file := s.config + "/" + valuesName
 	if isFile(file) {
-		if raw, err := source.ReadTOML(file); err == nil {
-			if err := oldform.Mac(raw, s.e.Show(file)); err != nil {
-				return s.logAll(err)
-			}
+		// A format step that did not run stops the sync (D29). A file that
+		// does not parse: its reader reports it.
+		format, err := migrate.FormatOf("", file)
+		if msg := migrate.FormatStop(s.e.Show(file), format, Format); err == nil && msg != "" {
+			s.log("%s - %s", msg, migrate.Hint(migrate.Macos))
+			return fail.Usage
 		}
 	}
 	v, err := values.ReadMacos(file, s.e.Show(file))
@@ -557,7 +591,7 @@ func (s *state) toolValues() fail.Code {
 	if err != nil {
 		return s.logAll(err)
 	}
-	m, err := values.Merge(values.Input{
+	in := values.Input{
 		Index:       s.idx,
 		Selected:    s.res.Tools,
 		Keep:        s.res.Keep,
@@ -567,12 +601,27 @@ func (s *state) toolValues() fail.Code {
 		Overrides:   over,
 		Derive:      s.derive,
 		NoPickCheck: s.noPick,
-		// The [overrides.mise] table of macos.toml, for .packages of a
-		// contribution render (D10).
-		MiseOverrides: values.MiseOverridesFile(s.valFile),
+		// The [install] and [overrides.install] tables of macos.toml, for
+		// .install of a contribution render (D6).
+		InstallValues: values.InstallValuesFile(s.valFile),
 		Getenv:        s.getenv,
-	})
+	}
+	m, err := values.Merge(in)
 	if err != nil {
+		return s.logAll(err)
+	}
+	// The .install of the file renders: a templated key or via is examined
+	// here, in each sync and check (D6).
+	if s.install, err = values.InstallOf(in, m, nil); err != nil {
+		return s.logAll(err)
+	}
+	var initTools []string
+	for _, t := range m.Tools {
+		if s.res.Init[t] {
+			initTools = append(initTools, t)
+		}
+	}
+	if s.installInit, err = values.InstallOf(in, m, initTools); err != nil {
 		return s.logAll(err)
 	}
 	if missing := questions.Missing(s.idx, s.res.Tools, s.values.User, over); len(missing) > 0 {
@@ -581,7 +630,7 @@ func (s *state) toolValues() fail.Code {
 			if g.Group {
 				what = "group"
 			}
-			s.log("the %s %s has no answer in %s - %s", what, g.Name(), valuesName, oldform.MacHint)
+			s.log("the %s %s has no answer in %s - %s", what, g.Name(), valuesName, "run bootstrap mac migrate")
 		}
 		return fail.Usage
 	}
@@ -804,7 +853,7 @@ func (s *state) recordCommit(commit string) fail.Code {
 
 // newValues is the start of a macos.toml that a sync creates: the header and
 // the key format of the new form.
-var newValues = valuesHeader + "\n\n" + oldform.FormatKey + " = " + strconv.Itoa(oldform.Format)
+var newValues = valuesHeader + "\n\n" + "format = " + strconv.Itoa(Format)
 
 // requiredTables writes an empty [tools.<name>] table into macos.toml for
 // each required member of the pack base that has no table, so a user can add

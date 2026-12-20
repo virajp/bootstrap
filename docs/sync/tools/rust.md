@@ -61,10 +61,10 @@ The library writes no manifest. The tasks of the tool use it through
 | `core:rust`                    | `latest` | dev, ci      | The `default` profile, which has clippy and rustfmt. |
 | `zola`                         | `latest` | dev, ci      |                                                      |
 | `cargo:cargo-edit`             | `latest` | dev, ci      | Only with a `Cargo.toml`. For the outdated report.   |
-| `aqua:rust-lang/rust-analyzer` | `latest` | dev          | The language server. In `[mise_env.dev.tools]`.      |
+| `aqua:rust-lang/rust-analyzer` | `latest` | dev          | The language server. In `[install_env.dev]`.         |
 
 The tool declares the language server `rust-analyzer` (`.rs`), from the
-`aqua:rust-lang/rust-analyzer` pin. The pin is in `[mise_env.dev.tools]`, so it
+`aqua:rust-lang/rust-analyzer` pin. The pin is in `[install_env.dev]`, so it
 stays in dev and does not stop `rust` in ci. The language server is in
 [`docs/design/tools.md`](../../design/tools.md) ("The `[lsp]` table").
 `bootstrap lsp` lists it, and `code:lsp:check` of the `mise` tool tests that it
@@ -204,13 +204,18 @@ No questions. The keys of the values file are in
 
 ## Migration
 
+`bootstrap migrate` runs the tool step
+`repo/tools/rust/migrations/2.py`, which brings an older form of this tool
+to version 2. It asks about each own task that fetches or upgrades the crates.
+When `bootstrap migrate` exits 6, paste its prompt into an AI app. See
+[The migration scripts](../../design/cli.md#the-migration-scripts).
+
 - Remove `core:rust`, zola, rust-analyzer and cargo-edit from the
   repository-owned mise files.
 - Remove an own task that installs or upgrades the crates, for example
-  `setup:deps:rust`. `setup:deps:55-rust` replaces it. See M65 of
-  [`migrate.md`](../migrate.md).
+  `setup:deps:rust`. `setup:deps:55-rust` replaces it.
 - `--upgrade` no longer runs `cargo upgrade --incompatible`, so it no longer
   writes a new major version into `Cargo.toml`. Edit a range by hand to take a
   new major version.
-- `code:check:70-cargo` and `code:lint:75-clippy` are new gates: see M75 of
-  [`migrate.md`](../migrate.md).
+- `code:check:70-cargo` and `code:lint:75-clippy` are new gates. The tool step
+  of `mise` asks about an own `code:check` task.

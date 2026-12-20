@@ -7,18 +7,18 @@ import (
 	"github.com/virajp/bootstrap/e2e/internal/harness"
 )
 
-// TestContributionRender: a contribution is a template with the values and
-// the packages of its own tool, with the [overrides.mise] of macos.toml on
-// a package (D10).
+// TestContributionRender: a contribution is a template with the values of
+// its own tool and .install, with the [overrides.install] of macos.toml on
+// an entry (D6).
 func TestContributionRender(t *testing.T) {
-	runCase(t, "contributions: a template reads the packages of its tool", func(c *mcase) { c.contribRenderCase(false) })
-	runCase(t, "contributions: a template reads the override of a package", func(c *mcase) { c.contribRenderCase(true) })
+	runCase(t, "contributions: a template reads the install entries", func(c *mcase) { c.contribRenderCase(false) })
+	runCase(t, "contributions: a template reads the override of an install entry", func(c *mcase) { c.contribRenderCase(true) })
 }
 
 // contribTools adds the owner tool crowner, which renders its value path
 // into ~/.config/crowner/path.txt, and the tool crapp, with the value
-// channel, a package whose key is a template, and a contribution path that
-// reads that package.
+// channel, the installer cr, an entry of cr whose key is a template, and a
+// contribution path that reads .install.cr.
 func contribTools(c *mcase) {
 	c.write(c.toolsToml("crowner"), harness.Lines(
 		`summary = "x"`,
@@ -43,20 +43,24 @@ func contribTools(c *mcase) {
 		"[defaults]",
 		`channel = "beta"`,
 		"",
-		"[mise.bootstrap.packages]",
-		`"brew-cask:x<% with .config.channel %>@<% . %><% end %>" = "latest"`,
+		"[installers.cr]",
+		`kind = "desktop app"`,
+		"rank = 2",
+		"",
+		`[install."x<% with .config.channel %>@<% . %><% end %>"]`,
+		`via = "cr"`,
 		"",
 		"[contributes.crowner]",
-		`path = '<% $p := index .packages (printf "brew-cask:x@%s" .config.channel) %><% if test.IsKind "map" $p %><% $p.appdir | default "~/Applications" %><% else %>~/Applications<% end %>'`,
+		`path = '<% $p := index .install.cr (printf "x@%s" .config.channel) %><% $p.appdir | default "~/Applications" %>'`,
 	))
 }
 
 func (c *mcase) contribRenderCase(override bool) {
 	c.useConfig("ok")
 	c.caseTree(contribTools)
-	lines := []string{"format = 2", ""}
+	lines := []string{"format = 3", ""}
 	if override {
-		lines = append(lines, `[overrides.mise.bootstrap.packages."brew-cask:x@beta"]`, `appdir = "/Applications"`, "")
+		lines = append(lines, `[overrides.install."x@beta"]`, `appdir = "/Applications"`, "")
 	}
 	lines = append(lines, "[tools.core]", "", "[tools.mise]", "", "[tools.crowner]", "", "[tools.crapp]")
 	c.write(c.values, harness.Lines(lines...))
@@ -68,5 +72,5 @@ func (c *mcase) contribRenderCase(override bool) {
 		c.check("the contribution reads the appdir of the override", hasStr(file, "path=/Applications\n"))
 		return
 	}
-	c.check("the contribution reads the string package", hasStr(file, "path=~/Applications\n"))
+	c.check("the contribution reads the entry", hasStr(file, "path=~/Applications\n"))
 }

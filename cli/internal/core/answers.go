@@ -133,17 +133,17 @@ func (m *pickMerge) picks(user *source.Obj) ([]values.Pick, error) {
 		Overrides:   sel.Over,
 		NoPickCheck: true,
 	}
-	// The same derive step and [overrides.mise] table as the front-end of
+	// The same derive step and [install] tables as the front-end of
 	// the sync (macos.go toolValues, repo/context.go), so the candidates
 	// are the ones of the next sync. The stderr of a failing script reaches
 	// the user through the problem of the derive step.
 	var derive func([]string, map[string]*source.Obj) (map[string]*source.Obj, error)
 	if m.sd.Mac {
 		derive = macos.Derive(m.sd.Home(), sel.Idx, io.Discard)
-		in.MiseOverrides = values.MiseOverridesFile(m.file)
+		in.InstallValues = values.InstallValuesFile(m.file)
 	} else {
 		derive = repo.Derive(m.sd.Root, m.file, sel.Idx, io.Discard)
-		in.MiseOverrides = values.MiseOverridesOf(sel.Raw)
+		in.InstallValues = values.InstallValuesOf(sel.Raw)
 	}
 	in.Derive = func(tools []string, base map[string]*source.Obj) (map[string]*source.Obj, error) {
 		if !m.ran {

@@ -2,6 +2,7 @@ package migrate
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -19,8 +20,6 @@ commit_scopes = [ "api" ]
 worktree_files = [ ".env" ]
 extensions = [ "foo.bar" ]
 
-[tools.repo-sync]
-
 [branch.main]
 # The protected main branch.
 direct_commit = false
@@ -29,10 +28,11 @@ direct_commit = false
 add = [ "docs/prompts/" ]
 remove = [ "*.log" ]`
 
-const msgOldForm = ".config/bootstrap.toml is the old form of the values of the repository - run bootstrap migrate"
-
-// msgMigrateFirst is the line of a sync that runs migrate first.
-const msgMigrateFirst = "bootstrap migrate has a change to make: it runs before the sync"
+// The stops of a sync with a format step that did not run (D29).
+const (
+	msgNoFormat = ".config/bootstrap.toml has no key format: it is older than format 4 - run bootstrap migrate, then bootstrap sync"
+	msgFormat2  = ".config/bootstrap.toml has format = 2, and this bootstrap needs format = 4 - run bootstrap migrate, then bootstrap sync"
+)
 
 // step is one command of the engine. The output of a quiet step is lost.
 type step struct {
@@ -90,14 +90,13 @@ func checkValuesUnchanged(c *rc.Case) {
 func checkInitMigrated(c *rc.Case) {
 	rv := c.RepoValues
 	c.CheckThat("init: the old values file is gone", rc.NoFile(c.OldFile))
-	c.CheckThat("init: repo.toml has format = 3", c.TomlQ(".format == 3", rv))
-	c.CheckThat("init: tools.toml has format = 3", c.TomlQ(".format == 3", ""))
+	c.CheckThat("init: repo.toml has format = 4", c.TomlQ(".format == 4", rv))
+	c.CheckThat("init: tools.toml has format = 4", c.TomlQ(".format == 4", ""))
 	c.CheckThat("init: commit_scopes is [commits] scopes", c.TomlQ(`.commits.scopes[0] == "api"`, rv))
 	c.CheckThat("init: [branch.main] is [branches.main]", c.TomlQ(`.branches.main.landing == "direct-merge"`, rv))
 	c.CheckThat("init: core_branches", c.TomlQ(`(.core_branches | join(",")) == "main"`, rv))
 	c.CheckThat("init: worktree_files is [worktree] files", c.TomlQ(`.worktree.files[0] == ".env"`, rv))
 	c.CheckThat("init: no [branch.main] in tools.toml", notGrep(c.ToolsValues, "branch"))
-	c.CheckThat("init: no [tools.repo-sync]", notGrep(c.ToolsValues, "repo-sync"))
 	c.CheckThat("init: no [overrides.gitignore]", notGrep(c.ToolsValues, "overrides"))
 	c.CheckThat("init: the remove line of .gitignore", c.TomlQ(`.tools.git.files[".gitignore"]["*.log"]["$mode"] == "remove"`, ""))
 	c.CheckThat("init: the add line in .gitignore", lineIn(c.Path(".gitignore"), "docs/prompts/"))
@@ -118,21 +117,118 @@ func TestMigrateOldForm(t *testing.T) {
 	rc.Run(t, rc.Spec{Name: "init --dry-run", NoFormat: true, Values: oldValues,
 		Call: engineSeq(run("migrate", "--dry-run")), Message: "changes, nothing written", Check: func(c *rc.Case) {
 			checkValuesUnchanged(c)
-			c.CheckThat("init --dry-run: the values file in the list", reIn(c.Log, `consumer/\.config/bootstrap\.toml +moved to \.config/bootstrap/`))
+			c.CheckThat("init --dry-run: the old values file in the list", reIn(c.Log, `removed +.*consumer/\.config/bootstrap\.toml`))
+			c.CheckThat("init --dry-run: the new repo.toml in the list", reIn(c.Log, `new +.*consumer/\.config/bootstrap/repo\.toml`))
+			c.CheckThat("init --dry-run: the steps in the list", c.LogHas("run repo/migrations/2.py"))
 		}})
-	rc.Run(t, rc.Spec{Name: "sync on the old form: migrate first", NoFormat: true, Values: oldValues,
-		Call: syncOldForm, Message: msgMigrateFirst, Check: checkInitMigrated})
-	rc.Run(t, rc.Spec{Name: "check on the old form: run bootstrap migrate", Code: 2, NoFormat: true, Values: oldValues,
-		Call: checkOldForm, Message: msgOldForm, Check: checkValuesUnchanged})
-	rc.Run(t, rc.Spec{Name: "sync on the old form with format = 2: migrate first", OldValues: true,
-		Values: devValues, Call: syncOldForm, Message: msgMigrateFirst})
-	rc.Run(t, rc.Spec{Name: "check on the old form with format = 2: run bootstrap migrate", Code: 2, OldValues: true,
-		Values: devValues, Call: checkOldForm, Message: msgOldForm})
+	rc.Run(t, rc.Spec{Name: "sync on the old form: the stop of a step that did not run", Code: 2, NoFormat: true, Values: oldValues,
+		Call: syncOldForm, Message: msgNoFormat, Check: checkValuesUnchanged})
+	rc.Run(t, rc.Spec{Name: "check on the old form: the stop of a step that did not run", Code: 2, NoFormat: true, Values: oldValues,
+		Call: checkOldForm, Message: msgNoFormat, Check: checkValuesUnchanged})
+	rc.Run(t, rc.Spec{Name: "sync on the old form with format = 2: the stop of a step that did not run", Code: 2, OldValues: true,
+		Values: devValues, Call: syncOldForm, Message: msgFormat2})
+	rc.Run(t, rc.Spec{Name: "check on the old form with format = 2: the stop of a step that did not run", Code: 2, OldValues: true,
+		Values: devValues, Call: checkOldForm, Message: msgFormat2})
 	rc.Run(t, rc.Spec{Name: "init stops on a values file with changes that are not committed", Code: 2, NoFormat: true,
 		Values: oldValues, Call: func(c *rc.Case) int {
 			appendLines(c, c.OldFile, "# a change that is not committed")
 			return c.Engine("migrate", "--yes")
 		}, Message: ".config/bootstrap.toml has changes that are not committed", Check: checkValuesUnchanged})
+	// A step that fails: migrate writes nothing, and the repository stays.
+	rc.Run(t, rc.Spec{Name: "a failed step leaves the repository unchanged", Code: 2, NoFormat: true, Values: oldValues,
+		Change: func(c *rc.Case) {
+			writeLines(c, c.ClonePath("repo/migrations/3.py"), "#!/usr/bin/env python3", "import sys",
+				"print('step 3 broke', file=sys.stderr)", "sys.exit(1)")
+		}, Call: initYes, Message: "repo/migrations/3.py failed with exit code 1", Check: func(c *rc.Case) {
+			checkValuesUnchanged(c)
+			c.CheckThat("a failed step: the old values file has no format", !reIn(c.OldFile, "^format"))
+		}})
+}
+
+// unknownTool: an old values file with a table of a tool that bootstrap
+// never had: the format step 2 stops for a decision (D9).
+const unknownTool = `environments = [ "dev" ]
+
+[tools.repo-sync]`
+
+// TestMigrateDecision: a step that needs a decision stops migrate with code
+// 6 and the prompt (D9), and writes nothing, also not the changes of the
+// steps before it (D73); a dry run writes nothing either.
+func TestMigrateDecision(t *testing.T) {
+	rc.Run(t, rc.Spec{Name: "a decision: code 6 and the prompt", Code: 6, NoFormat: true, Values: unknownTool,
+		Call: initYes, Message: "### repo-2-unknown-tool", Check: func(c *rc.Case) {
+			c.CheckThat("a decision: the key of the item", c.LogHas("Key: `tools.repo-sync`"))
+			c.CheckThat("a decision: the old file stays", reIn(c.OldFile, `^\[tools\.repo-sync\]`))
+			c.CheckThat("a decision: no values folder", !exists(c.Values))
+		}})
+	rc.Run(t, rc.Spec{Name: "a decision: --json gives .data.prompt and .data.items", Code: 6, NoFormat: true, Values: unknownTool,
+		Call: engineSeq(run("migrate", "--yes", "--json")), Check: func(c *rc.Case) {
+			var env struct {
+				Code int `json:"code"`
+				Data struct {
+					Prompt string `json:"prompt"`
+					Items  []struct {
+						ID string `json:"id"`
+					} `json:"items"`
+				} `json:"data"`
+			}
+			line := ""
+			for _, l := range strings.Split(c.LogText(), "\n") {
+				if strings.HasPrefix(l, `{"contract"`) {
+					line = l
+				}
+			}
+			err := json.Unmarshal([]byte(line), &env)
+			c.CheckThat("a decision --json: the envelope", err == nil && env.Code == 6)
+			c.CheckThat("a decision --json: .data.prompt", strings.Contains(env.Data.Prompt, "repo-2-unknown-tool"))
+			c.CheckThat("a decision --json: .data.items", len(env.Data.Items) == 1 && env.Data.Items[0].ID == "repo-2-unknown-tool")
+		}})
+	// The step 2 finishes, and the step 3 stops: no main and no develop.
+	stopAt3 := func(c *rc.Case) { consumerNoCoreBranch(c) }
+	rc.Run(t, rc.Spec{Name: "a decision after a step: the stop writes nothing", Code: 6, NoFormat: true, Values: devValues,
+		Change: stopAt3, Call: initYes, Message: "### repo-3-core-branch", Check: func(c *rc.Case) {
+			c.CheckThat("a decision after a step: the step 2 is not written", !reIn(c.OldFile, `^format`))
+			c.CheckThat("a decision after a step: no values folder", !exists(c.Values))
+			c.CheckThat("a decision after a step: the tree is clean", git(c, "status", "--porcelain") == "")
+		}})
+	rc.Run(t, rc.Spec{Name: "a decision after a step: a dry run writes nothing", Code: 6, NoFormat: true, Values: devValues,
+		Change: stopAt3, Call: engineSeq(run("migrate", "--dry-run")), Message: "### repo-3-core-branch", Check: func(c *rc.Case) {
+			c.CheckThat("a dry run: the old file has no format", !reIn(c.OldFile, `^format`))
+		}})
+}
+
+// TestToolSteps: the tool steps (D31, D44). A tool with file rows and no
+// version row runs its catch-up step once, and migrate writes its version
+// row; a tool that add tool writes, or a [tools.<name>] table by hand, is
+// new, and the sync after it does not stop.
+func TestToolSteps(t *testing.T) {
+	goValues := devValues + "\n[tools.go]"
+	rc.Run(t, rc.Spec{Name: "a tool step: the sync stops, migrate runs it once", Code: 2, Values: goValues,
+		Change: func(c *rc.Case) {
+			writeLines(c, filepath.Join(c.Values, "repo-generated.tsv"), manifestFirst, "go\t.config/mise/conf.d/go/mise.dev.toml")
+		}, Call: syncOldForm, Message: "the tool step go 1 to 2 did not run - run bootstrap migrate, then bootstrap sync",
+		Check: func(c *rc.Case) {
+			c.CommitConsumer()
+			got := caseEngine(c, nil, "migrate", "--yes")
+			c.CheckThat("a tool step: migrate exits 0", got == 0)
+			c.CheckThat("a tool step: migrate runs the step", c.LogHas("run repo/tools/go/migrations/2.py"))
+			c.CheckThat("a tool step: the version row", lineIn(filepath.Join(c.Values, "repo-generated.tsv"), "#version\tgo\t2"))
+			c.CommitConsumer()
+			got = caseEngine(c, nil, "migrate")
+			c.CheckThat("a tool step: a second migrate exits 0", got == 0)
+			c.CheckThat("a tool step: a second migrate has nothing to change", c.LogHas("Nothing to change"))
+			got = caseEngine(c, nil, "sync")
+			c.CheckThat("a tool step: the sync after it exits 0", got == 0)
+		}})
+	rc.Run(t, rc.Spec{Name: "a tool step: add tool writes the version row", Values: devValues,
+		Call: engineSeq(quiet("sync"), run("add", "tool", "--yes", "go"), run("sync")), Message: "Synced: ",
+		Check: func(c *rc.Case) {
+			c.CheckThat("add tool: the version row of go", lineIn(filepath.Join(c.Values, "repo-generated.tsv"), "#version\tgo\t2"))
+		}})
+	rc.Run(t, rc.Spec{Name: "a tool step: a [tools.<name>] table by hand is new", Values: goValues,
+		Call: syncOldForm, Message: "Synced: ", Check: func(c *rc.Case) {
+			c.CheckThat("a new tool: the version row of go", lineIn(filepath.Join(c.Values, "repo-generated.tsv"), "#version\tgo\t2"))
+		}})
 }
 
 // init of the old form with format = 2 (D4, D5, D11, D15, D18): the keys
@@ -191,20 +287,20 @@ func TestMigrateFormat2(t *testing.T) {
 	rc.Run(t, rc.Spec{Name: "init migrates the keys of format = 2, then init changes nothing", OldValues: true,
 		Values: movedValues, Change: movedFiles, Call: engineSeq(run("migrate", "--yes"), run("migrate")),
 		Message: "Nothing to change", Check: checkInitMoved})
-	rc.Run(t, rc.Spec{Name: "init: a branch table of a branch that does not exist", Code: 2, OldValues: true,
+	rc.Run(t, rc.Spec{Name: "init: a branch table of a branch that does not exist", Code: 6, OldValues: true,
 		Values: `environments = [ "dev" ]
 [tools.git.branch.develop]
 direct_commit = true`, Call: initYes,
-		Message: ".config/bootstrap.toml names a branch that is not main or develop, or that does not exist in git - remove the table or create the branch",
+		Message: "[tools.git.branch.develop] names a branch that is not main or develop, or that does not exist in git",
 		Check:   checkNoFolder})
-	rc.Run(t, rc.Spec{Name: "init: a branch table of a branch that is not main or develop", Code: 2, OldValues: true,
+	rc.Run(t, rc.Spec{Name: "init: a branch table of a branch that is not main or develop", Code: 6, OldValues: true,
 		Values: `environments = [ "dev" ]
 [tools.git.branch.feature]
 direct_commit = false`, Change: func(c *rc.Case) { git(c, "branch", "feature") }, Call: initYes,
-		Message: "remove the table or create the branch", Check: checkNoFolder})
-	rc.Run(t, rc.Spec{Name: "init: neither main nor develop", Code: 2, OldValues: true, Values: devValues,
+		Message: "### repo-3-branch", Check: checkNoFolder})
+	rc.Run(t, rc.Spec{Name: "init: neither main nor develop", Code: 6, OldValues: true, Values: devValues,
 		Change: consumerNoCoreBranch, Call: initYes,
-		Message: ".config/bootstrap.toml cannot migrate - create main or develop, then run bootstrap migrate again", Check: checkNoFolder})
+		Message: "### repo-3-core-branch", Check: checkNoFolder})
 	rc.Run(t, rc.Spec{Name: "init: an old member without a type gets type submodule", OldValues: true, Values: `environments = [ "dev" ]
 [member.lib]
 folder = "sub"`, Change: consumerWithSubmodule, Call: initYes, Message: "Synced: ", Check: func(c *rc.Case) {
@@ -213,14 +309,14 @@ folder = "sub"`, Change: consumerWithSubmodule, Call: initYes, Message: "Synced:
 	}})
 }
 
-// TestMigrateNew: init in a repository without values: format = 3 and a
+// TestMigrateNew: init in a repository without values: format = 4 and a
 // table for each member of base in tools.toml, and the branch of HEAD in
 // core_branches.
 func TestMigrateNew(t *testing.T) {
 	rc.Run(t, rc.Spec{Name: "init without a values file", Values: devValues, Call: initNew, Message: "Synced: ", Check: func(c *rc.Case) {
 		rv := c.RepoValues
-		c.CheckThat("init: the new repo.toml has format = 3", c.TomlQ(".format == 3", rv))
-		c.CheckThat("init: the new tools.toml has format = 3", c.TomlQ(".format == 3", ""))
+		c.CheckThat("init: the new repo.toml has format = 4", c.TomlQ(".format == 4", rv))
+		c.CheckThat("init: the new tools.toml has format = 4", c.TomlQ(".format == 4", ""))
 		c.CheckThat("init: the new repo.toml has core_branches", c.TomlQ(`(.core_branches | join(",")) == "main"`, rv))
 		c.CheckThat("init: the new values file has the members of base",
 			c.TomlQ(`.tools | (has("mise") and has("dprint") and has("vscode") and has("osv-scanner"))`, ""))
@@ -250,7 +346,7 @@ func TestMigrateNew(t *testing.T) {
 		c.CommitConsumer()
 		return c.Engine("migrate", "--yes")
 	}, Message: "Synced: ", Check: func(c *rc.Case) {
-		c.CheckThat("init: tools.toml is there again", c.TomlQ(".format == 3", ""))
+		c.CheckThat("init: tools.toml is there again", c.TomlQ(".format == 4", ""))
 	}})
 	rc.Run(t, rc.Spec{Name: "init outside a git repository", Code: 2, Values: devValues, Call: func(c *rc.Case) int {
 		plain := filepath.Join(c.Dir, "plain")
@@ -330,7 +426,9 @@ func TestTestPorts(t *testing.T) {
 		c.CheckThat("the test ports: mise run test:e2e runs test:e2e:10-a", c.LogHas("part-e2e-a"))
 	}})
 	// D21: an unshaped repo, with no values folder, has its own test/_default
-	// with a depends on test:go, and a stray test/e2e file.
+	// with a depends on test:go, and a stray test/e2e file. migrate makes new
+	// values at the newest format, so no format step moves the own tasks:
+	// the sync stops at the file test/e2e, and the own tasks stay.
 	rc.Run(t, rc.Spec{Name: "the init move: an unshaped repo with its own test tasks", Code: 2, Values: devValues,
 		Change: func(c *rc.Case) {
 			if err := os.RemoveAll(c.Values); err != nil {
@@ -341,32 +439,22 @@ func TestTestPorts(t *testing.T) {
 			ownTask(c, "test/e2e", "echo own-test-e2e")
 		}, Call: checkOldForm, Message: ".config/bootstrap not found - run bootstrap migrate", Check: func(c *rc.Case) {
 			got := caseEngine(c, nil, "init", "--yes")
-			c.CheckThat("the init move: init exits 0", got == 0)
-			c.CheckThat("the init move: init names the move", c.LogHas("move own test tasks into 50-local parts"))
-			c.CheckThat("the init move: test/_default is test/50-local", taskHas(c, "test/50-local", "own-test-default"))
-			c.CheckThat("the init move: test/e2e is test/e2e/50-local", taskHas(c, "test/e2e/50-local", "own-test-e2e"))
+			c.CheckThat("the init move: init fails", got != 0)
+			c.CheckThat("the init move: the sync names test/e2e", c.LogHas(tasksDir+"/test/e2e is a file of this repo, but the sync needs a folder there - move it"))
+			c.CheckThat("the init move: test/e2e stays", taskHas(c, "test/e2e", "own-test-e2e"))
 			c.CheckThat("the init move: test/go stays", taskHas(c, "test/go", "own-test-go"))
-			c.CheckThat("the init move: the dispatcher of test", isDispatcher(c, "test"))
-			c.CheckThat("the init move: the dispatcher of test:e2e", isDispatcher(c, "test:e2e"))
-			got = consumerMise(c, "test")
-			c.CheckThat("the init move: mise run test exits 0", got == 0)
-			c.CheckThat("the init move: mise run test runs the old test as a part", c.LogHas("own-test-default"))
-			c.CheckThat("the init move: its depends still runs test:go", c.LogHas("own-test-go"))
-			got = caseEngine(c, nil, "check")
-			c.CheckThat("the init move: check exits 0", got == 0)
-			c.CheckThat("the init move: a warning for test/go, which only a #MISE depends names (D13)",
-				c.LogHas(tasksDir+"/test/go has no name that matches ^[0-9][0-9]-. (part_pattern of mise), so its dispatcher does not run it"))
 		}})
 	// D8, D20: test/50-local exists, so init moves no file, also not
 	// test/e2e.
-	rc.Run(t, rc.Spec{Name: "the init move: a 50-local that exists stops init", Code: 2, Values: devValues,
+	rc.Run(t, rc.Spec{Name: "the init move: a 50-local that exists stops init", Code: 6, Values: devValues,
 		Change: func(c *rc.Case) {
+			c.Format3()
 			ownTask(c, "test/_default", "echo own-test-default")
 			ownTask(c, "test/50-local", "echo own-test-local")
 			ownTask(c, "test/e2e", "echo own-test-e2e")
-		}, Call: initYes, Message: "is a task of this repo at the place of a dispatcher of bootstrap, and ",
+		}, Call: initYes, Message: "### M42-part-exists",
 		Check: func(c *rc.Case) {
-			c.CheckThat("a taken 50-local: names test/_default", c.LogHas(tasksDir+"/test/_default is a task of this repo"))
+			c.CheckThat("a taken 50-local: names test/_default", c.LogHas(tasksDir+"/test/_default is a task of the repository at the place of a dispatcher"))
 			c.CheckThat("a taken 50-local: names test/50-local", c.LogHas(tasksDir+"/test/50-local exists"))
 			c.CheckThat("a taken 50-local: test/_default stays", taskHas(c, "test/_default", "own-test-default"))
 			c.CheckThat("a taken 50-local: test/50-local stays", taskHas(c, "test/50-local", "own-test-local"))
@@ -376,6 +464,7 @@ func TestTestPorts(t *testing.T) {
 	// dispatcher folder with no NN- name is a warning of check.
 	rc.Run(t, rc.Spec{Name: "the init move: test/golden/_default, and a part with no NN- name", Values: devValues,
 		Change: func(c *rc.Case) {
+			c.Format3()
 			ownTask(c, "test/golden/_default", "echo own-golden")
 			ownTask(c, "code/lint/mylint", "echo own-lint")
 		}, Call: engineSeq(quiet("migrate", "--yes"), run("check")),
@@ -389,7 +478,7 @@ func TestTestPorts(t *testing.T) {
 	// docs/plans/2026-11-18-python-tasks-repo: init writes the dispatcher
 	// test/_default.py and removes the old copy.
 	rc.Run(t, rc.Spec{Name: "the init move: a test/_default with the header is removed", Values: devValues,
-		Change: func(c *rc.Case) { headerFile(c, tasksDir+"/test/_default") }, Call: initYes, Check: func(c *rc.Case) {
+		Change: func(c *rc.Case) { c.Format3(); headerFile(c, tasksDir+"/test/_default") }, Call: initYes, Check: func(c *rc.Case) {
 			c.CheckThat("a synced test/_default: the dispatcher", isDispatcher(c, "test"))
 			c.CheckThat("a synced test/_default: no test/50-local", rc.NoFile(c.Path(tasksDir+"/test/50-local")))
 			c.CheckThat("a synced test/_default: no old test/_default", rc.NoFile(c.Path(tasksDir+"/test/_default")))
@@ -403,6 +492,7 @@ func TestTestPorts(t *testing.T) {
 	}
 	rc.Run(t, rc.Spec{Name: "a declared group: migrate removes its header copy", Values: devValues,
 		Change: func(c *rc.Case) {
+			c.Format3()
 			declared(c)
 			headerFile(c, tasksDir+"/setup/configs/_default")
 		}, Call: initYes, Check: func(c *rc.Case) {
@@ -437,12 +527,14 @@ func declareTaskKeys(c *rc.Case, top, entry, key string) {
 	harness.WriteFile(c.T, p, text)
 }
 
-// The test parts of the tools (R2e D4, D5, D16, D17, D19, D25, D26): init
-// removes a known old copy of a part, the compose test/golden task of the
-// stackgen pack, at claude-plugins commit 0562cb44: its bytes give the
-// replaces hash of the android part test/golden/40-android. Without
+// The test parts of the tools (R2e D4, D5, D16, D17, D19, D25, D26): the
+// format step 4 (D42) removes a known old copy of a part, the compose
+// test/golden task of the stackgen pack, at claude-plugins commit 0562cb44:
+// its bytes give the replaces hash of the android part
+// test/golden/40-android. Each case of a copy has values at format 3, so
+// check stops with the step 4 pending (D29), and migrate runs it. Without
 // CLAUDE_PLUGINS_CLONE, each case of a copy is skipped with one line (D21).
-const msgOldCopy = "is an old copy of the task test/golden/40-android.py of the tool android - run bootstrap migrate"
+const msgFormat3 = "has format = 3, and this bootstrap needs format = 4 - run bootstrap migrate, then bootstrap sync"
 
 // oldGolden reads the old copy from CLAUDE_PLUGINS_CLONE. It gives nil when
 // the variable is empty.
@@ -485,8 +577,8 @@ func oldCopy(c *rc.Case, old []byte, rel string) {
 }
 
 // addLocalCopy: init, add tool android, then the old copy at
-// test/golden/50-local. With <edited>, a line goes at the end of the copy,
-// so it is the repo's own.
+// test/golden/50-local, and format = 3. With <edited>, a line goes at the
+// end of the copy, so it is the repo's own.
 func addLocalCopy(old []byte, edited bool) func(c *rc.Case) int {
 	return func(c *rc.Case) int {
 		for _, args := range [][]string{{"migrate", "--yes"}, {"add", "tool", "android", "--yes"}} {
@@ -500,6 +592,7 @@ func addLocalCopy(old []byte, edited bool) func(c *rc.Case) int {
 		if edited {
 			appendLines(c, c.Path(tasksDir+"/test/golden/50-local"), "# an edit of the repo")
 		}
+		c.Format3()
 		c.CommitConsumer()
 		return c.Engine("check")
 	}
@@ -509,16 +602,17 @@ func TestToolTestParts(t *testing.T) {
 	old := oldGolden(t)
 	androidValues := devValues + `
 [tools.android]`
-	oldAtGroup := func(c *rc.Case) { oldCopy(c, old, "test/golden") }
-	// D25, D26: the values select android before the first init; the old
+	oldAtGroup := func(c *rc.Case) { c.Format3(); oldCopy(c, old, "test/golden") }
+	// D25, D26, D29, D42: the values select android, at format 3; the old
 	// copy is at the old path test/golden. check gives code 2 and the fix of
-	// init; init removes it, and R1c does not move it. The consumer has no
-	// Gradle settings file, so the sync writes no android part (D37).
+	// migrate; the step 4 removes the copy, and its M42 move does not move
+	// it. The consumer has no Gradle settings file, so the sync writes no
+	// android part (D37).
 	copyCase(t, old, rc.Spec{Name: "the tool test parts: an old copy at test/golden", Code: 2, Cmd: "check", Args: noArgs,
-		Values: androidValues, Change: oldAtGroup, Message: " - run bootstrap migrate", Check: func(c *rc.Case) {
+		Values: androidValues, Change: oldAtGroup, Message: msgFormat3, Check: func(c *rc.Case) {
 			got := caseEngine(c, nil, "init", "--yes")
 			c.CheckThat("an old copy at test/golden: init exits 0", got == 0)
-			c.CheckThat("an old copy at test/golden: init names the removal", c.LogHas("remove old copies of the android test parts"))
+			c.CheckThat("an old copy at test/golden: no item of the step 4", c.LogLacks("M42-"))
 			c.CheckThat("an old copy at test/golden: the dispatcher of test:golden", isDispatcher(c, "test:golden"))
 			c.CheckThat("an old copy at test/golden: not moved to 50-local", rc.NoFile(c.Path(tasksDir+"/test/golden/50-local")))
 			c.CheckThat("an old copy at test/golden: no part 40-android without a Gradle settings file",
@@ -526,30 +620,31 @@ func TestToolTestParts(t *testing.T) {
 			got = caseEngine(c, nil, "check")
 			c.CheckThat("an old copy at test/golden: check after init exits 0", got == 0)
 		}})
-	// D25: init, add tool android, then the old copy at
-	// test/golden/50-local.
+	// D25, D29, D42: init, add tool android, then the old copy at
+	// test/golden/50-local, at format 3.
 	copyCase(t, old, rc.Spec{Name: "the tool test parts: an old copy at test/golden/50-local", Code: 2, Values: devValues,
-		Call: addLocalCopy(old, false), Message: msgOldCopy, Check: func(c *rc.Case) {
+		Call: addLocalCopy(old, false), Message: msgFormat3, Check: func(c *rc.Case) {
 			got := caseEngine(c, nil, "init", "--yes")
 			c.CheckThat("an old copy at test/golden/50-local: init exits 0", got == 0)
-			c.CheckThat("an old copy at test/golden/50-local: init names the removal", c.LogHas("remove old copies of the android test parts"))
+			c.CheckThat("an old copy at test/golden/50-local: no item of the step 4", c.LogLacks("M42-"))
 			c.CheckThat("an old copy at test/golden/50-local: removed", rc.NoFile(c.Path(tasksDir+"/test/golden/50-local")))
 			got = caseEngine(c, nil, "check")
 			c.CheckThat("an old copy at test/golden/50-local: check after init exits 0", got == 0)
 		}})
-	// D16: an edited copy is the repo's own: no warning, and init keeps it.
-	copyCase(t, old, rc.Spec{Name: "the tool test parts: an edited copy at test/golden/50-local stays", Values: devValues,
-		Call: addLocalCopy(old, true), Check: func(c *rc.Case) {
-			c.CheckThat("an edited copy: check names no old copy", c.LogLacks("is an old copy"))
+	// D16: an edited copy is the repo's own: the step 4 keeps it, with no
+	// item.
+	copyCase(t, old, rc.Spec{Name: "the tool test parts: an edited copy at test/golden/50-local stays", Code: 2, Values: devValues,
+		Call: addLocalCopy(old, true), Message: msgFormat3, Check: func(c *rc.Case) {
 			got := caseEngine(c, nil, "init", "--yes")
 			c.CheckThat("an edited copy: init exits 0", got == 0)
-			c.CheckThat("an edited copy: init removes nothing", c.LogLacks("remove old copies"))
+			c.CheckThat("an edited copy: no item of the step 4", c.LogLacks("M42-"))
 			c.CheckThat("an edited copy: it stays", lineIn(c.Path(tasksDir+"/test/golden/50-local"), "# an edit of the repo"))
 		}})
-	// D17: without the android tool, R1c moves the old copy to 50-local.
+	// D17, D42: without the android tool, the M42 move of the step 4 moves
+	// the old copy to 50-local.
 	copyCase(t, old, rc.Spec{Name: "the tool test parts: no android tool, the old copy moves to 50-local", Values: devValues,
-		Change: oldAtGroup, Call: initYes, Message: "move own test tasks into 50-local parts", Check: func(c *rc.Case) {
-			c.CheckThat("no android tool: init removes nothing", c.LogLacks("remove old copies"))
+		Change: oldAtGroup, Call: initYes, Message: "Synced: ", Check: func(c *rc.Case) {
+			c.CheckThat("no android tool: no item of the step 4", c.LogLacks("M42-"))
 			b, err := os.ReadFile(c.Path(tasksDir + "/test/golden/50-local"))
 			c.CheckThat("no android tool: the copy is test/golden/50-local", err == nil && bytes.Equal(b, old))
 		}})
@@ -603,28 +698,46 @@ func TestMigratePacks(t *testing.T) {
 env = [ "dev" ]
 
 [tools.cosign]
-env = [ "dev", "ci" ]
-
-[tools.devtools]`, Call: initNoTui, Message: "Synced: ", Check: func(c *rc.Case) {
+env = [ "dev", "ci" ]`, Call: initNoTui, Message: "Synced: ", Check: func(c *rc.Case) {
 		tv := c.ToolsValues
-		c.CheckThat("migration: format = 3", c.TomlQ(".format == 3", ""))
+		c.CheckThat("migration: format = 4", c.TomlQ(".format == 4", ""))
 		c.CheckThat("migration: no [packs.*] table", notGrep(tv, `^\[packs\.`))
 		c.CheckThat("migration: a tool of the pack gets the env of the pack", c.TomlQ(`(.tools.apko.env | join(",")) == "dev"`, ""))
 		c.CheckThat("migration: a tool with a table keeps its env", c.TomlQ(`(.tools.cosign.env | join(",")) == "dev,ci"`, ""))
-		c.CheckThat("migration: the removed tool goes", notGrep(tv, "devtools"))
-		c.CheckThat("migration: the removed tool is listed", c.LogHas("[tools.devtools] removed: bootstrap no longer has the tool"))
 		c.CheckThat("migration: a tool of the frozen pack base", c.TomlQ(`.tools | (has("dprint") and has("pre-commit"))`, ""))
 		c.CheckThat("migration: no table of a member of base that is not required", notGrep(tv, "vscode"))
 		c.CheckThat("migration: no table for _security_base", notGrep(tv, "_security_base"))
 	}})
-	rc.Run(t, rc.Spec{Name: "init of an old values file with an unknown pack", Code: 3, NoFormat: true, Values: `environments = [ "dev" ]
-[packs.nope]`, Call: initNoTui, Message: "nope is not a bootstrap pack (named in "})
+	rc.Run(t, rc.Spec{Name: "init of an old values file with an unknown pack", Code: 6, NoFormat: true, Values: `environments = [ "dev" ]
+[packs.nope]`, Call: initNoTui, Message: "### repo-2-unknown-pack"})
+	// D54, D59: a file at format = 2 runs the step 2 again, so its [packs.*]
+	// table migrates.
 	rc.Run(t, rc.Spec{Name: "init migrates a [packs.*] table of a values file with format = 2", OldValues: true,
 		Values: `environments = [ "dev" ]
 [packs.container-build]`, Call: initNoTui, Message: "Synced: ", Check: func(c *rc.Case) {
 			c.CheckThat("a [packs.*] table with format = 2: the table of apko", c.TomlQ(`.tools | has("apko")`, ""))
 			c.CheckThat("a [packs.*] table with format = 2: no [packs.*] table", notGrep(c.ToolsValues, `^\[packs\.`))
 			c.CheckThat("a [packs.*] table with format = 2: no table of vscode", notGrep(c.ToolsValues, "vscode"))
+		}})
+	// D60: a value that the steps leave wrong names the real values file, not
+	// its temporary copy.
+	rc.Run(t, rc.Spec{Name: "init: an error after the steps names the real values file", Code: 2, Values: devValues,
+		Change: func(c *rc.Case) {
+			c.Format3()
+			script := c.ClonePath("repo/migrations/4.py")
+			writeLines(c, script, "#!/usr/bin/env python3", "import os, sys",
+				"sys.path.insert(0, os.path.join(os.environ['BOOTSTRAP_CLONE'], 'repo', 'migrations'))",
+				"import _migrate",
+				"_migrate.toml_set('.config/bootstrap/repo.toml', 'nope', 1)",
+				"_migrate.set_format('.config/bootstrap/repo.toml', 4)",
+				"_migrate.set_format('.config/bootstrap/tools.toml', 4)",
+				"_migrate.finish()")
+			if err := os.Chmod(script, 0o755); err != nil {
+				c.T.Fatal(err)
+			}
+		}, Call: initYes, Message: "is not a key of repo.toml", Check: func(c *rc.Case) {
+			c.CheckThat("the real path: the message names the values folder", c.LogHas("nope in "+c.RepoValues+" is not a key of repo.toml"))
+			c.CheckThat("the real path: no temporary copy", c.LogLacks("bootstrap-init."))
 		}})
 	rc.Run(t, rc.Spec{Name: "init again does not add a removed member of base", Values: devValues, Call: func(c *rc.Case) int {
 		if code := c.Synced(); code != 0 {
@@ -684,5 +797,136 @@ func TestAddFail(t *testing.T) {
 		}, Message: "as it was before the command", Check: func(c *rc.Case) {
 			c.CheckThat("a failed sync: the values file does not select go", notGrep(c.ToolsValues, `go\]`))
 			c.CheckThat("a failed sync: the info line names the values file", c.LogHas("Put back "+c.ToolsValues+" as it was"))
+		}})
+}
+
+// TestMigrateOwnInstall: a values file with an own [install_env.dev] entry
+// and an [overrides.install] entry of a selected tool. After migrate --yes,
+// a second migrate plans the files of these entries as the sync does, so it
+// has nothing to change.
+func TestMigrateOwnInstall(t *testing.T) {
+	rc.Run(t, rc.Spec{Name: "own and override install entries: a second migrate has nothing to change", Values: `environments = [ "dev" ]
+[tools.java]
+[install_env.dev.crane]
+version = "0.20"
+via = "mise"
+[overrides.install.java]
+version = "21"`, Call: engineSeq(run("migrate", "--yes"), run("migrate")), Message: "Nothing to change"})
+}
+
+// TestMigrateDecisionLoop: the loop of the prompt with no commit (D69,
+// D73). The format step 4 finishes and the catch-up step of dprint stops:
+// migrate --yes exits 6 and leaves the tree clean (no format = 4, no
+// version row), the keep answer goes into repo.toml with bootstrap toml
+// set, migrate --yes then exits 0, and a second migrate has nothing to
+// change.
+func TestMigrateDecisionLoop(t *testing.T) {
+	rc.Run(t, rc.Spec{Name: "the decision loop: stop, keep answer, migrate, nothing to change", Values: devValues,
+		Change: func(c *rc.Case) {
+			c.Format3()
+			writeLines(c, filepath.Join(c.Values, "repo-generated.tsv"), manifestFirst, "dprint\tdprint.jsonc")
+			writeLines(c, c.Path("dprint.jsonc"), `{ "exec": { "commands": [ { "command": "own", "exts": [ "own" ], "cacheKeyFiles": [ "gone" ] } ] } }`)
+		}, Call: func(c *rc.Case) int {
+			if code := c.Engine("migrate", "--yes"); code != 6 {
+				c.T.Errorf("the first migrate --yes: code %d, want 6", code)
+				return code
+			}
+			c.CheckThat("the decision loop: the item", c.LogHas("### M40-exec"))
+			c.CheckThat("the decision loop: the stop leaves the tree clean", git(c, "status", "--porcelain") == "")
+			set := &harness.Cmd{Dir: c.Consumer, Env: c.Env, Args: []string{harness.Bin, "toml", "set",
+				".config/bootstrap/repo.toml", "migrations.keep", `["M40-exec"]`}}
+			if code, out := set.Run(); code != 0 {
+				c.T.Errorf("bootstrap toml set: code %d: %s", code, out)
+				return code
+			}
+			if code := c.Engine("migrate", "--yes"); code != 0 {
+				return code
+			}
+			return c.Engine("migrate")
+		}, Message: "Nothing to change", Check: func(c *rc.Case) {
+			c.CheckThat("the decision loop: repo.toml has format = 4", c.TomlQ(".format == 4", c.RepoValues))
+			c.CheckThat("the decision loop: the answer stays", c.TomlQ(`.migrations.keep[0] == "M40-exec"`, c.RepoValues))
+			c.CheckThat("the decision loop: the version row of dprint", lineIn(filepath.Join(c.Values, "repo-generated.tsv"), "#version\tdprint\t2"))
+		}})
+}
+
+// TestMigrateKeepAnswer: the answer of a decision item in [migrations] keep
+// of repo.toml, not committed, does not stop migrate (D69); another change
+// that is not committed in repo.toml still stops it.
+func TestMigrateKeepAnswer(t *testing.T) {
+	keep := func(other bool) func(c *rc.Case) int {
+		return func(c *rc.Case) int {
+			if other {
+				harness.WriteFile(c.T, c.RepoValues, strings.Replace(harness.ReadFile(c.RepoValues), `repo_name = "test"`, `repo_name = "other"`, 1))
+			}
+			appendLines(c, c.RepoValues, "", "[migrations]", `keep = [ "repo-4-probe" ]`)
+			return c.Engine("migrate", "--yes")
+		}
+	}
+	rc.Run(t, rc.Spec{Name: "migrate takes a keep answer that is not committed", Values: devValues,
+		Change: func(c *rc.Case) { c.Format3() }, Call: keep(false), Message: "Synced: ", Check: func(c *rc.Case) {
+			c.CheckThat("a keep answer: repo.toml has format = 4", c.TomlQ(".format == 4", c.RepoValues))
+			c.CheckThat("a keep answer: the answer stays", c.TomlQ(`.migrations.keep[0] == "repo-4-probe"`, c.RepoValues))
+		}})
+	rc.Run(t, rc.Spec{Name: "migrate stops on a keep answer and another change that is not committed", Code: 2, Values: devValues,
+		Change: func(c *rc.Case) { c.Format3() }, Call: keep(true), Message: "nothing written", Check: func(c *rc.Case) {
+			c.CheckThat("a keep answer and another change: repo.toml is named", c.LogHas("repo.toml has changes that are not committed"))
+			c.CheckThat("a keep answer and another change: repo.toml stays at format = 3", c.TomlQ(".format == 3", c.RepoValues))
+		}})
+}
+
+// TestMigrateZzRepo: a format 3 repository with a zz-repo [tools] key and a
+// zz-repo [settings] key that a selected tool ships. The step 4 moves both
+// keys into tools.toml, and the check script of mise judges the files of the
+// plan, not the old files on disk: migrate --yes exits 0, a second migrate
+// has nothing to change, and check exits 0. With a decision item first, the
+// stop (code 6) leaves the tree clean, and after the keep answer migrate
+// --yes exits 0. A check script that still fails after the writes stops
+// the sync of migrate, and the repository stays as it was.
+func TestMigrateZzRepo(t *testing.T) {
+	zz := func(c *rc.Case) {
+		c.Format3()
+		writeLines(c, c.Path(".config/mise/conf.d/zz-repo/mise.dev.toml"), "[tools]", `"npm:git-conventional-commits" = "2"`,
+			"", "[settings]", "gpg_verify = false")
+	}
+	moved := func(c *rc.Case, name string) {
+		c.CheckThat(name+": repo.toml has format = 4", c.TomlQ(".format == 4", c.RepoValues))
+		c.CheckThat(name+": the [tools] key is an own entry", c.TomlQ(`.install_env.dev["npm:git-conventional-commits"] | (.version == "2" and .via == "mise")`, ""))
+		c.CheckThat(name+": the setting is an override", c.TomlQ(`.overrides.mise_env.dev.settings.gpg_verify == false`, ""))
+		zzFile := c.Path(".config/mise/conf.d/zz-repo/mise.dev.toml")
+		c.CheckThat(name+": zz-repo has no [tools] key", rc.NoFile(zzFile) || notGrep(zzFile, "git-conventional-commits"))
+		c.CheckThat(name+": zz-repo has no gpg_verify", rc.NoFile(zzFile) || notGrep(zzFile, "gpg_verify"))
+		c.CommitConsumer()
+		c.CheckThat(name+": a second migrate exits 0", caseEngine(c, nil, "migrate") == 0)
+		c.CheckThat(name+": a second migrate has nothing to change", c.LogHas("Nothing to change"))
+		c.CheckThat(name+": check exits 0", caseEngine(c, nil, "check") == 0)
+	}
+	rc.Run(t, rc.Spec{Name: "zz-repo keys: migrate --yes moves them and exits 0", Values: devValues,
+		Change: zz, Call: initYes, Message: "Synced: ", Check: func(c *rc.Case) { moved(c, "zz-repo keys") }})
+	rc.Run(t, rc.Spec{Name: "zz-repo keys after a decision: stop, keep answer, migrate --yes", Values: devValues,
+		Change: func(c *rc.Case) {
+			zz(c)
+			writeLines(c, filepath.Join(c.Values, "repo-generated.tsv"), manifestFirst, "dprint\tdprint.jsonc")
+			writeLines(c, c.Path("dprint.jsonc"), `{ "exec": { "commands": [ { "command": "own", "exts": [ "own" ], "cacheKeyFiles": [ "gone" ] } ] } }`)
+		}, Call: func(c *rc.Case) int {
+			if code := c.Engine("migrate", "--yes"); code != 6 {
+				c.T.Errorf("the first migrate --yes: code %d, want 6", code)
+				return code
+			}
+			c.CheckThat("zz-repo after a decision: the item", c.LogHas("### M40-exec"))
+			c.CheckThat("zz-repo after a decision: the stop leaves the tree clean", git(c, "status", "--porcelain") == "")
+			set := &harness.Cmd{Dir: c.Consumer, Env: c.Env, Args: []string{harness.Bin, "toml", "set",
+				".config/bootstrap/repo.toml", "migrations.keep", `["M40-exec"]`}}
+			if code, out := set.Run(); code != 0 {
+				c.T.Errorf("bootstrap toml set: code %d: %s", code, out)
+				return code
+			}
+			return c.Engine("migrate", "--yes")
+		}, Message: "Synced: ", Check: func(c *rc.Case) { moved(c, "zz-repo after a decision") }})
+	rc.Run(t, rc.Spec{Name: "zz-repo keys and a check script that fails: the repository stays", Code: 2, Values: fixtureValues,
+		Change: func(c *rc.Case) { zz(c); checkFails(c) }, Call: initYes, Message: "fixture: the first problem", Check: func(c *rc.Case) {
+			c.CheckThat("a failed check: repo.toml stays at format = 3", c.TomlQ(".format == 3", c.RepoValues))
+			c.CheckThat("a failed check: zz-repo keeps its key", reIn(c.Path(".config/mise/conf.d/zz-repo/mise.dev.toml"), "git-conventional-commits"))
+			c.CheckThat("a failed check: the tree is clean", git(c, "status", "--porcelain") == "")
 		}})
 }

@@ -4,5 +4,6 @@ category = "cli"
 description = "gping, ping with a graph"
 summary = "gping, ping with a graph"
 
-[mise.bootstrap.packages]
-"brew:gping" = "latest" # Ping with a graph
+# Ping with a graph
+[install."gping"]
+via = "formula"

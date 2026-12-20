@@ -1,0 +1,1 @@
+{"tools":[{"name":"dprint","install":["dprint"],"install_env":{}},{"name":"git","install":[],"install_env":{}},{"name":"mise","install":["usage"],"install_env":{"dev":["github:virajp/bootstrap"]}},{"name":"python","install":["python","uv","ruff"],"install_env":{"dev":["pyrefly"]}}]}

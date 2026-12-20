@@ -1,0 +1,7 @@
+# The mise config of this repository.
+
+[env]
+MERGE_MODEL = "direct"
+
+[settings]
+experimental = true

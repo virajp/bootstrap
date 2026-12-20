@@ -1,0 +1,5 @@
+# a comment
+keep = 2
+
+[install."a/b"]
+via = "formula"

@@ -15,8 +15,9 @@ import (
 // The render of the contributions (D10): a string of a [contributes.<owner>]
 // table can be a template. It renders with the values of its own tool, the
 // contributing tool: .config holds the values of that tool after pass 1 of
-// the merge, .env holds HOME and USER, and .packages the packages of that
-// tool (Packages). Pass 2 merges the rendered contributions.
+// the merge, .env holds HOME and USER, and .install the install entries of
+// the selected tools and the own entries (Install). Pass 2 merges the
+// rendered contributions.
 
 // isTemplate tells if <s> holds a template.
 func isTemplate(s string) bool { return strings.Contains(s, "<%") }
@@ -93,6 +94,8 @@ func renderMerge(in Input) (*Result, error) {
 	}
 	rendered := map[string]*source.Obj{}
 	var probs []*fail.Error
+	var install map[string]any
+	installDone := false
 	for _, t := range r1.Tools {
 		m := in.Index.Manifests[t]
 		c := contributionsOf(m.Raw)
@@ -106,12 +109,20 @@ func renderMerge(in Input) (*Result, error) {
 			continue
 		}
 		ctx := map[string]any{"config": config, "env": renderEnv(getenv)}
-		pkgs, err := Packages(m.Raw, ctx, in.MiseOverrides, getenv)
-		if err != nil {
-			probs = append(probs, fail.New(fail.Usage, "%s[mise.bootstrap.packages] %s", at, err))
-			continue
+		if !installDone {
+			installDone = true
+			configs := map[string]any{}
+			for _, n := range r1.Tools {
+				if c, err := toTemplate(r1.Values[n]); err == nil {
+					configs[n] = c
+				}
+			}
+			install, err = Install(InstallInput{Index: in.Index, Tools: r1.Tools, Configs: configs, Values: in.InstallValues, ShownValues: in.ShownValues, Getenv: getenv})
+			if err != nil {
+				return nil, err
+			}
 		}
-		ctx["packages"] = pkgs
+		ctx["install"] = install
 		out := source.NewObj()
 		for _, owner := range c.Keys() {
 			v, msgs := renderValue(c.Get(owner), ctx, getenv, nil)
@@ -198,82 +209,4 @@ func renderValue(v any, ctx any, getenv func(string) string, path []string) (any
 		return out, msgs
 	}
 	return v, nil
-}
-
-// Packages gives the .packages of a render of the tool of the manifest
-// <raw>: each key of its [mise.bootstrap.packages], rendered with <ctx>
-// when it holds a template, to its value with the override of the
-// [overrides.mise] table <over> at bootstrap.packages.<key> (D5: a table
-// over a string makes the string { version = <string> }, then the tables
-// merge; any other override replaces the value). A value is a string or a
-// table, with the types of a template context. env.Getenv of a key reads
-// <getenv> (nil: the process environment). The error names the key whose
-// render fails.
-func Packages(raw *source.Obj, ctx map[string]any, over *source.Obj, getenv func(string) string) (map[string]any, error) {
-	out := map[string]any{}
-	pkgs, ok := getpath(raw, []string{"mise", "bootstrap", "packages"}).(*source.Obj)
-	if !ok {
-		return out, nil
-	}
-	var ovs *source.Obj
-	if over != nil {
-		ovs, _ = getpath(over, []string{"bootstrap", "packages"}).(*source.Obj)
-	}
-	for _, k := range pkgs.Keys() {
-		key := k
-		if isTemplate(k) {
-			s, err := render(k, ctx, getenv)
-			if err != nil {
-				return nil, fmt.Errorf("%s: cannot render: %s", k, err)
-			}
-			key = s
-		}
-		v := pkgs.Get(k)
-		if ovs != nil && ovs.Has(key) {
-			v = liftMerge(v, ovs.Get(key))
-		}
-		tv, err := toTemplate(v)
-		if err != nil {
-			return nil, fmt.Errorf("%s: cannot build the context of the render", k)
-		}
-		out[key] = tv
-	}
-	return out, nil
-}
-
-// liftMerge merges the override <o> into the package value <v> (D5).
-func liftMerge(v, o any) any {
-	if _, ok := o.(*source.Obj); !ok {
-		return o
-	}
-	if s, ok := v.(string); ok {
-		t := source.NewObj()
-		t.Set("version", s)
-		v = t
-	}
-	return replaceMerge(v, o)
-}
-
-// MiseOverridesOf gives the [overrides.mise] table of the values <raw>, or
-// nil.
-func MiseOverridesOf(raw *source.Obj) *source.Obj {
-	if raw == nil {
-		return nil
-	}
-	o, _ := getpath(raw, []string{"overrides", "mise"}).(*source.Obj)
-	return o
-}
-
-// MiseOverridesFile gives the [overrides.mise] table of the values file
-// <path>, or nil: also for no file, or a file that does not parse (its
-// reader reports that).
-func MiseOverridesFile(path string) *source.Obj {
-	if path == "" {
-		return nil
-	}
-	raw, err := source.ReadTOML(path)
-	if err != nil {
-		return nil
-	}
-	return MiseOverridesOf(raw)
 }

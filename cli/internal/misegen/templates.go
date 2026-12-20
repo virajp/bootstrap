@@ -9,21 +9,22 @@ package misegen
 // of the table .v that is not a table, as a JSON list after the path .p, one
 // per line. "se_has" prints 1 when the table .v has a value at the path .p
 // that is not a table. "se_lift" is for a leaf .p of a mise path whose value
-// is a string or a table with version: bootstrap.packages.<key>.<leaf> or
-// tools.<name>.<leaf>. It prints the path of <key> or <name> as a JSON list
-// when the table .v has a string there, or a table when .t is set.
+// is a string or a table with version: tools.<name>.<leaf>. It prints the
+// path of <name> as a JSON list when the table .v has a string there, or a
+// table when .t is set.
 const defines = `<% define "se_leaves" %><% range $k, $x := .v %><% $p := coll.Append $k $.p %><% if test.IsKind "map" $x %><% template "se_leaves" (dict "p" $p "v" $x) %><% else %><% $p | data.ToJSON %>
 <% end %><% end %><% end -%>
 <% define "se_has" %><% $v := .v %><% $ok := true %><% range .p %><% if not (test.IsKind "map" $v) %><% $ok = false %><% else if not (has $v .) %><% $ok = false %><% else %><% $v = index $v . %><% end %><% end %><% if and $ok (not (test.IsKind "map" $v)) %>1<% end %><% end -%>
-<% define "se_lift" %><% $p := .p %><% $q := coll.Slice %><% if and (eq (len $p) 4) (eq (index $p 0) "bootstrap") (eq (index $p 1) "packages") %><% $q = coll.Slice "bootstrap" "packages" (index $p 2) %><% else if and (eq (len $p) 3) (eq (index $p 0) "tools") %><% $q = coll.Slice "tools" (index $p 1) %><% end %><% if $q %><% $v := .v %><% $ok := true %><% range $q %><% if not (test.IsKind "map" $v) %><% $ok = false %><% else if not (has $v .) %><% $ok = false %><% else %><% $v = index $v . %><% end %><% end %><% if and $ok (or (test.IsKind "string" $v) (and .t (test.IsKind "map" $v))) %><% $q | data.ToJSON %><% end %><% end %><% end -%>
+<% define "se_lift" %><% $p := .p %><% $q := coll.Slice %><% if and (eq (len $p) 3) (eq (index $p 0) "tools") %><% $q = coll.Slice "tools" (index $p 1) %><% end %><% if $q %><% $v := .v %><% $ok := true %><% range $q %><% if not (test.IsKind "map" $v) %><% $ok = false %><% else if not (has $v .) %><% $ok = false %><% else %><% $v = index $v . %><% end %><% end %><% if and $ok (or (test.IsKind "string" $v) (and .t (test.IsKind "map" $v))) %><% $q | data.ToJSON %><% end %><% end %><% end -%>
 `
 
 // overridesTemplate is _SE_MISE_OVERRIDES_TEMPLATE without the defines. It
 // examines the mise and mise_env keys of [overrides] of the values file (.o)
 // against the tools.toml of each selected tool (.tool_<name>). It prints one
 // "<problem> <path> <arg>" line, tab separated, for each problem. A leaf of
-// [overrides.mise] below a string at bootstrap.packages.<key> or tools.<name>
-// of [mise] is found (se_lift): the apply changes that string to a table.
+// [overrides.mise] below a string at tools.<name> of [mise] is found
+// (se_lift): the apply changes that string to a table. The caller examines
+// [overrides.install] and [overrides.install_env] itself (installChecks).
 const overridesTemplate = defines + `<% if has .o "overrides" -%>
 <% $ov := .o.overrides -%>
 <% $side := env.Getenv "BOOTSTRAP_MISE_SIDE" -%>
@@ -84,8 +85,10 @@ none	overrides.<% join $p "." %>	<% if $only %>mise_env.<% $only %>.<% join $res
 // from the [mise] and [mise_env] tables of a tools.toml (.t), as TOML, with the
 // overrides of the values file (.o). After the TOML, a "#@override <path>" line
 // names each output path that an override changed. A leaf of [overrides.mise]
-// below a string package or tool (se_lift) changes the string to
-// { version = <string> } before the merge.
+// below a string tool (se_lift) changes the string to { version = <string> }
+// before the merge. The caller gives the [install] entries as [mise.tools]
+// (installView) and [overrides.install] as [overrides.mise.tools]
+// (overridesView).
 const miseTemplate = defines + `<% $m := dict %><% if has .t "mise" %><% $m = .t.mise %><% end -%>
 <% $macos := eq (env.Getenv "BOOTSTRAP_MISE_SIDE") "macos" -%>
 <% if and $macos (has .t "mise_env") %><% test.Fail "[mise_env.*] is not valid on the macos side, which has no environments" %><% end -%>

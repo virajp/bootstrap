@@ -1,0 +1,4 @@
+# The own mise config of this repository, for dev.
+
+[tools]
+usage = "latest"

@@ -1,0 +1,3 @@
+// >>> vscode.d
+"x": 1
+// <<< vscode.d

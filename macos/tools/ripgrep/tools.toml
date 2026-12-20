@@ -4,5 +4,6 @@ category = "cli"
 description = "ripgrep, the fast search tool"
 summary = "ripgrep, the fast search tool"
 
-[mise.bootstrap.packages]
-"brew:ripgrep" = "latest" # Fast search tool
+# Fast search tool
+[install."ripgrep"]
+via = "formula"

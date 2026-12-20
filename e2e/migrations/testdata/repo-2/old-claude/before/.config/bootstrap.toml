@@ -1,0 +1,8 @@
+environments = [ "dev" ]
+
+[claude.plugins.user]
+# A plugin.
+vwf = true
+
+[tools.claude.plugins.project]
+stackgen = true

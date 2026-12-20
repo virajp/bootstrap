@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -357,16 +358,55 @@ func (c *Case) Path(rel string) string { return filepath.Join(c.Consumer, rel) }
 // ClonePath gives the path of <rel> in the clone.
 func (c *Case) ClonePath(rel string) string { return filepath.Join(c.Clone, rel) }
 
+// Versioned gives the manifest rows <rows> with the version row of each of
+// their tools (D31), with the version of the tool in the clone of the case
+// (1 with no key version), as a sync of this engine writes them: a seeded
+// manifest of an earlier sync has them, so no tool step is pending.
+func (c *Case) Versioned(rows []string) []string {
+	out := append([]string(nil), rows...)
+	seen := map[string]bool{}
+	ver := regexp.MustCompile(`(?m)^version = ([0-9]+)$`)
+	for _, r := range rows {
+		tool, _, ok := strings.Cut(r, "\t")
+		if !ok || tool == "" || strings.HasPrefix(tool, "#") || seen[tool] {
+			continue
+		}
+		seen[tool] = true
+		// A tool of no catalog folder is never selected: it needs no row.
+		b, err := os.ReadFile(filepath.Join(c.Clone, "repo", "tools", tool, "tools.toml"))
+		if err != nil {
+			continue
+		}
+		n := "1"
+		if m := ver.FindSubmatch(b); m != nil {
+			n = string(m[1])
+		}
+		out = append(out, "#version\t"+tool+"\t"+n)
+	}
+	return out
+}
+
+// Format3 sets format = 3 in repo.toml and tools.toml of the case: the
+// values of the format before the [install] table, which the format step
+// repo/migrations/4.py brings to format 4.
+func (c *Case) Format3() {
+	c.T.Helper()
+	for _, f := range []string{c.RepoValues, c.ToolsValues} {
+		harness.WriteFile(c.T, f, strings.Replace(harness.ReadFile(f), "format = 4\n", "format = 3\n", 1))
+	}
+}
+
 // WriteValues writes the values folder <dir> of a case. The common keys
 // (format, repo_name, repo_url, and core_branches when <body> has none) and
-// the top-level keys and tables of <body> go to repo.toml; the [tools.*] and
-// [overrides.*] tables, and a top-level tools or overrides key, go to
-// tools.toml, after its format. A line inside a multi-line string stays with
+// the top-level keys and tables of <body> go to repo.toml; the [tools.*],
+// [install.*], [install_env.*] and [overrides.*] tables, and a top-level
+// tools, install, install_env or overrides key, go to tools.toml, after its
+// format. A line inside a multi-line string stays with
 // its key.
 func WriteValues(t testing.TB, dir, body string) {
 	t.Helper()
 	var repo, tools strings.Builder
-	repo.WriteString("format = 3\nrepo_name = \"test\"\nrepo_url = \"https://example.com/test\"\n")
+	repo.WriteString("format = 4\nrepo_name = \"test\"\nrepo_url = \"https://example.com/test\"\n")
 	hasCore := false
 	for _, l := range strings.Split(body, "\n") {
 		if strings.HasPrefix(l, "core_branches") && strings.HasPrefix(strings.TrimLeft(l[len("core_branches"):], " \t"), "=") {
@@ -376,10 +416,10 @@ func WriteValues(t testing.TB, dir, body string) {
 	if !hasCore {
 		repo.WriteString("core_branches = [ \"main\" ]\n")
 	}
-	tools.WriteString("format = 3\n")
+	tools.WriteString("format = 4\n")
 	out, ml := &repo, false
 	for _, l := range strings.Split(body, "\n") {
-		if !ml && out == &repo && isKey(l, "tools", "overrides") {
+		if !ml && out == &repo && isKey(l, "tools", "install", "install_env", "overrides") {
 			tools.WriteString(l + "\n")
 			continue
 		}
@@ -423,9 +463,9 @@ func isTableHeader(l string) bool {
 	return ch == '_' || ch == '"' || (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z')
 }
 
-// isToolsTable: /^\[(tools|overrides)([].]|$)/.
+// isToolsTable: /^\[(tools|install|install_env|overrides)([].]|$)/.
 func isToolsTable(l string) bool {
-	for _, n := range []string{"[tools", "[overrides"} {
+	for _, n := range []string{"[tools", "[install_env", "[install", "[overrides"} {
 		if rest, ok := strings.CutPrefix(l, n); ok {
 			return rest == "" || rest[0] == ']' || rest[0] == '.'
 		}
@@ -511,7 +551,8 @@ func NewForm(t testing.TB, dir string) {
 		}
 		rel, _ := filepath.Rel(dir, p)
 		rel = filepath.ToSlash(rel)
-		if rel == "tools.toml" || strings.HasPrefix(rel, "files/") || strings.HasPrefix(rel, "tasks/") || strings.HasPrefix(rel, "scripts/") {
+		if rel == "tools.toml" || strings.HasPrefix(rel, "files/") || strings.HasPrefix(rel, "tasks/") || strings.HasPrefix(rel, "scripts/") ||
+			strings.HasPrefix(rel, "migrations/") {
 			return nil
 		}
 		rels = append(rels, rel)

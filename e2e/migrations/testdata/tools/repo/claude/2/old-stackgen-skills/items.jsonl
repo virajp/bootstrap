@@ -1,0 +1,2 @@
+{"id":"M62-stackgen-skill","file":".claude/skills/eslint","question":"bootstrap no longer has this stackgen skill: its rules are lines of the bootstrap section of CLAUDE.md now. Delete the folder?"}
+{"id":"M62-stackgen-skill","file":".claude/skills/typescript","question":"This is the stackgen copy of a skill that bootstrap now ships, and the sync writes it again. Delete the folder? Move each own rule of the repository to references/local.md of the new skill after the sync."}

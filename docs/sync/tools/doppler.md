@@ -75,5 +75,5 @@ Only `env`. No questions. See
 ## Migration
 
 - Remove `doppler` from the repository-owned mise files.
-- Delete an old `setup:secrets` task for Doppler. `setup:secrets:10-doppler`
-  replaces it (M3 of `migrate.md`).
+- `setup:secrets:10-doppler` replaces an old `setup:secrets` task for
+  Doppler. The tool step of `mise` of `bootstrap migrate` deletes the old task.

@@ -123,6 +123,32 @@ func (s *state) after(stage string) ([]string, fail.Code) {
 	return restart, s.logAll(source.Problems(probs))
 }
 
+// before runs the before script of each selected tool of the init stage
+// (D25), one at a time in the order of the after scripts, with the input of
+// an after script and the output streamed to the terminal. A script that
+// exits with a code that is not 0 stops the run: it gives fail.Other.
+func (s *state) before() fail.Code {
+	r := s.runner()
+	var tools []string
+	for _, t := range s.res.Tools {
+		if s.inStage("init", t) {
+			tools = append(tools, t)
+		}
+	}
+	for _, j := range s.jobs(scripts.Before, tools, s.toolVals) {
+		if !r.Has(j.Tool, j.Name) {
+			continue
+		}
+		s.r.Step("Running " + r.ShownPath(j.Tool, j.Name))
+		code, _ := r.Stream(j, s.stdout, s.stderr)
+		if code != 0 {
+			s.log("%s failed with exit code %d", r.ShownPath(j.Tool, j.Name), code)
+			return fail.Other
+		}
+	}
+	return fail.OK
+}
+
 // features runs the feature script default-<feature> of the picked tool of
 // each { from } choice, one after another, in the order of the picks, with
 // the input of an after script. <feature> is the last segment of the key of

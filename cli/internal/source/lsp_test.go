@@ -15,10 +15,12 @@ func TestLSPParse(t *testing.T) {
 	write(t, root, map[string]string{
 		"repo/categories.toml": "[category.core]\ntitle = \"Core\"\n",
 		"repo/tools/a/tools.toml": lspTool(`
-[mise.tools.pa]
+[install.pa]
+via = "mise"
 version = "latest"
 
-[mise_env.dev.tools.da]
+[install_env.dev.da]
+via = "mise"
 version = "latest"
 
 [lsp.pa-lsp]
@@ -86,8 +88,8 @@ func TestLSPRules(t *testing.T) {
 			[]string{`repo/tools/a/tools.toml: [lsp.s] needs source, the mise tool of this tool that provides the command, or "host"`}},
 		{"not a table", "lsp = 1\n", "",
 			[]string{"repo/tools/a/tools.toml: [lsp] must be a table of [lsp.<server>] tables"}},
-		{"source of another tool", "[lsp.s]\ncommand = \"x\"\nextensions = { \".x\" = \"x\" }\nsource = \"pb\"\n", "[mise.tools.pb]\nversion = \"1\"\n",
-			[]string{`repo/tools/a/tools.toml: source 'pb' of [lsp.s] is not a mise tool of this tool - name its pin of [mise.tools] or [mise_env.<env>.tools], or write "host"`}},
+		{"source of another tool", "[lsp.s]\ncommand = \"x\"\nextensions = { \".x\" = \"x\" }\nsource = \"pb\"\n", "[install.pb]\nvia = \"mise\"\nversion = \"1\"\n",
+			[]string{`repo/tools/a/tools.toml: source 'pb' of [lsp.s] is not a mise tool of this tool - name the key of its [install] or [install_env.<env>] entry with via = "mise", or write "host"`}},
 		{"one name in two tools", "[lsp.s]\ncommand = \"x\"\nextensions = { \".x\" = \"x\" }\nsource = \"host\"\n", "[lsp.s]\ncommand = \"y\"\nextensions = { \".y\" = \"y\" }\nsource = \"host\"\n",
 			[]string{"language server 's' is defined in repo/tools/a and in repo/tools/b - keep one"}},
 	}

@@ -1,0 +1,29 @@
+# The header.
+format = 2
+repo_name = "x"
+environments = [ "dev" ]
+
+[tools.git]
+# The scopes.
+commit_scopes = [ "api" ]
+
+[tools.git.branch.main]
+merge_model = "pr"
+direct_commit = false
+
+[tools.git.branch.develop]
+merge_model = "pr"
+merge_from = [ "main" ]
+
+[tools.mise]
+worktree_files = [ ".env" ]
+
+[tools.node]
+version = "22"
+
+[member.web]
+folder = "web"
+type = "folder"
+
+[overrides.mise.settings]
+jobs = 2

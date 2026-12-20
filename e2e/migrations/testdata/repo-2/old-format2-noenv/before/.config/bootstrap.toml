@@ -1,0 +1,4 @@
+format = 2
+[packs.base]
+[packs.security]
+env = [ "dev" ]

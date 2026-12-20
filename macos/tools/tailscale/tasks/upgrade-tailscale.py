@@ -5,12 +5,12 @@
 # requires-python = ">=3.11"
 # dependencies = []
 # ///
-# MISE description="Upgrade Tailscale (mise-poured formula, runs as a root brew service)"
+# MISE description="Upgrade the Tailscale formula (runs as a root brew service)"
 # MISE hide=true
 # MISE dir="~"
 # MISE tools={uv="latest", python="3"}
 
-# The formula is mise's ([bootstrap.packages]); only the daemon goes through
+# Homebrew installs the formula from the Brewfile; only the daemon goes through
 # `brew services`, because tailscaled needs root for the utun interface and mise
 # has no privileged services on macOS. The App Store build is sandboxed and
 # cannot run the Tailscale SSH server, which is why the formula's daemon is used.
@@ -87,7 +87,7 @@ def main():
     helpers.print_warn("Cannot find the Tailscale keg: skipping the ownership step")
 
   helpers.print_subheader("Upgrading Tailscale ...")
-  run("mise", "bootstrap", "packages", "upgrade", "brew:tailscale", "--yes")
+  run("brew", "upgrade", "--formula", "tailscale")
 
   helpers.print_subheader("Cleaning up old Tailscale versions ...")
   run("sudo", "brew", "cleanup", "tailscale")

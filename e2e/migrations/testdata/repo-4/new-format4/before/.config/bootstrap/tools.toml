@@ -1,0 +1,11 @@
+format = 4
+
+[tools.python]
+env = [ "dev", "ci" ]
+
+[install.jq]
+version = "1.7"
+via = "mise"
+
+[overrides.install.python]
+version = "3.12"

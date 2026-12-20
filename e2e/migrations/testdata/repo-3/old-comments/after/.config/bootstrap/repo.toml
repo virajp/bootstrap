@@ -1,0 +1,8 @@
+format = 3
+
+core_branches = [ "main" ]
+repo_name = "x"
+
+[commits]
+scopes = [ "api" ]
+style = "conventional"

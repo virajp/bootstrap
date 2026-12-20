@@ -75,7 +75,7 @@ func featureTools(c *mcase) {
 func (c *mcase) featureCase(mode string) {
 	c.useConfig("ok")
 	c.caseTree(featureTools)
-	c.write(c.values, harness.Lines("format = 2", "", "[tools.core]", "", "[tools.mise]", "",
+	c.write(c.values, harness.Lines("format = 3", "", "[tools.core]", "", "[tools.mise]", "",
 		"[tools.featowner]", `defaults.features.f = "fa"`, "", "[tools.fa]", "", "[tools.fb]"))
 	c.commitConfig()
 	if mode != "" {

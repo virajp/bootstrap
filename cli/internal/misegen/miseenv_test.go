@@ -10,7 +10,7 @@ import (
 	"github.com/virajp/bootstrap/cli/internal/source"
 )
 
-// TestMiseEnvRequiresFound: a [mise_env.dev.tools] entry with requires_found
+// TestMiseEnvRequiresFound: an [install_env.dev] entry with requires_found
 // is in mise.dev.toml only when any one of its names is found, and the file
 // never has the key (D40). An entry without requires_found is always there.
 func TestMiseEnvRequiresFound(t *testing.T) {
@@ -23,11 +23,13 @@ default_envs = [ "dev" ]
 depends = []
 root_only = false
 
-[mise_env.dev.tools.ts]
+[install_env.dev.ts]
+via = "mise"
 version = "1"
 requires_found = [ "package.json", "tsconfig.json" ]
 
-[mise_env.dev.tools.other]
+[install_env.dev.other]
+via = "mise"
 version = "2"
 `,
 	} {

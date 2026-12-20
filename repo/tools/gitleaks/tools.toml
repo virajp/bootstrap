@@ -13,9 +13,10 @@ summary = "Scans the code for secrets"
 
 # The mise config, generated into .config/mise/conf.d/gitleaks/mise.<env>.toml.
 # In dev and ci, because CI runs `code:sec` too.
-[mise.tools.gitleaks]
+[install.gitleaks]
 envs = [ "dev", "ci" ]
 version = "latest"
+via = "mise"
 
 # The files of the tool, below files/.
 [files.".config/gitleaks.toml"]

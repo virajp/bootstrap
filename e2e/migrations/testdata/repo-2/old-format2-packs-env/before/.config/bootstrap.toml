@@ -1,0 +1,10 @@
+format = 2
+
+[packs.base]
+env = [ "ci" ]
+
+[packs.security]
+env = [ "dev" ]
+
+[tools.grype]
+env = [ "dev" ]

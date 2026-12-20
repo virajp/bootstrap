@@ -6,8 +6,9 @@ category = "cli"
 description = "zoxide, the fast directory jumper, its shell init and the cd alias"
 summary = "zoxide, the fast directory jumper"
 
-[mise.bootstrap.packages]
-"brew:zoxide" = "latest" # Fast directory jumper
+# Fast directory jumper
+[install."zoxide"]
+via = "formula"
 
 [mise.shell_alias]
 cd = "z"

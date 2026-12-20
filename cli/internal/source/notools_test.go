@@ -26,9 +26,10 @@ import (
 // TestEngineNamesNoGitValue fails a word that equals a value of the git tool
 // (each string leaf and list item of core_branch_candidates, [defaults] and
 // [choices] of repo/tools/git/tools.toml and macos/tools/git/tools.toml), or
-// a [kinds] prefix of a tool of macos/tools/ without its trailing ":". Its own
-// allow list can let a word. It fails when it finds no git value, so a moved
-// key cannot make it pass empty; the kinds source can be empty.
+// the via of an [installers.<via>] table of a tool of macos/tools/: the engine
+// names no via but the frame value mise (D6). Its own allow list can let a
+// word. It fails when it finds no git value, so a moved key cannot make it
+// pass empty; the installers source can be empty.
 //
 // The engine knows these tools by its frame: mise (it generates and writes the
 // mise config, and runs mise x and mise bootstrap), git (the repository, the
@@ -38,12 +39,9 @@ var frameTools = map[string]bool{"mise": true, "git": true, "bash": true}
 // englishWords are tool names that are also English words in a message.
 var englishWords = map[string]bool{"go": true, "tree": true}
 
-// exempt holds the files that both tests skip: the migration of the old form
-// of a values file names the old tools, keys and values.
-var exempt = map[string]bool{
-	"internal/oldform/oldform.go": true,
-	"internal/oldform/folder.go":  true,
-}
+// exempt holds the files that both tests skip: none since the migration
+// scripts of the catalog replaced the old forms of the engine.
+var exempt = map[string]bool{}
 
 // allowed holds the tool names that a file can use, by file.
 var allowed = map[string][]string{
@@ -63,7 +61,7 @@ var allowed = map[string][]string{
 	"internal/format/jsonparse.go": {"jq"},
 }
 
-// allowedValues holds the git values and kind prefixes that a file can use,
+// allowedValues holds the git values and installer vias that a file can use,
 // by file.
 var allowedValues = map[string][]string{
 	// The Mac stage main of a tool.
@@ -176,11 +174,11 @@ func gitValues(t *testing.T, root string) map[string]bool {
 	return values
 }
 
-// kindPrefixes gives the [kinds] prefixes of each <dir>/*/tools.toml, in
-// lower case and without the trailing ":". It can be empty.
-func kindPrefixes(t *testing.T, dir string) map[string]bool {
+// installerVias gives the via of each [installers.<via>] table of each
+// <dir>/*/tools.toml, in lower case. It can be empty.
+func installerVias(t *testing.T, dir string) map[string]bool {
 	t.Helper()
-	prefixes := map[string]bool{}
+	vias := map[string]bool{}
 	files, err := filepath.Glob(filepath.Join(dir, "*", "tools.toml"))
 	if err != nil {
 		t.Fatal(err)
@@ -190,17 +188,17 @@ func kindPrefixes(t *testing.T, dir string) map[string]bool {
 		if err != nil {
 			t.Fatal(err)
 		}
-		ks, _ := m.Get("kinds").(*Obj)
+		ks, _ := m.Get("installers").(*Obj)
 		if ks == nil {
 			continue
 		}
 		for _, p := range ks.Keys() {
-			if p = strings.ToLower(strings.TrimSuffix(p, ":")); p != "" {
-				prefixes[p] = true
+			if p = strings.ToLower(p); p != "" && p != MiseVia {
+				vias[p] = true
 			}
 		}
 	}
-	return prefixes
+	return vias
 }
 
 // literalWord is one word of a string literal of the engine code.
@@ -291,7 +289,7 @@ func TestEngineNamesNoGitValue(t *testing.T) {
 	engine, lits := engineWords(t)
 	root := filepath.Dir(engine)
 	values := gitValues(t, root)
-	kinds := kindPrefixes(t, filepath.Join(root, "macos", "tools"))
+	vias := installerVias(t, filepath.Join(root, "macos", "tools"))
 	var found []string
 	for _, l := range lits {
 		if lets(allowedValues, l.rel, l.word) {
@@ -299,15 +297,16 @@ func TestEngineNamesNoGitValue(t *testing.T) {
 		}
 		if values[l.word] {
 			found = append(found, l.pos+": "+l.word)
-		} else if kinds[l.word] {
-			found = append(found, l.pos+": "+l.word+" (a package kind)")
+		} else if vias[l.word] {
+			found = append(found, l.pos+": "+l.word+" (a via)")
 		}
 	}
 	report(t, "git value", found)
 }
 
-// TestKindPrefixes reads the [kinds] prefixes of a fixture catalog.
-func TestKindPrefixes(t *testing.T) {
+// TestInstallerVias reads the vias of the [installers] tables of a fixture
+// catalog.
+func TestInstallerVias(t *testing.T) {
 	dir := t.TempDir()
 	write := func(tool, text string) {
 		if err := os.MkdirAll(filepath.Join(dir, tool), 0o755); err != nil {
@@ -317,16 +316,16 @@ func TestKindPrefixes(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("pkg", "[kinds.\"Brew-Cask:\"]\nkind = \"a desktop app\"\n[kinds.\"brew:\"]\nkind = \"a terminal app\"\n")
-	write("plain", "description = \"no kinds\"\n")
-	got := kindPrefixes(t, dir)
-	if len(got) != 2 || !got["brew-cask"] || !got["brew"] {
-		t.Errorf("kindPrefixes gave %v, want brew and brew-cask", got)
+	write("pkg", "[installers.Cask]\nkind = \"a desktop app\"\n[installers.formula]\nkind = \"a terminal app\"\n")
+	write("plain", "description = \"no installers\"\n")
+	got := installerVias(t, dir)
+	if len(got) != 2 || !got["cask"] || !got["formula"] {
+		t.Errorf("installerVias gave %v, want cask and formula", got)
 	}
 	if w := words("Brew-Cask:x"); strings.Join(w, " ") != "brew-cask brew cask x" {
 		t.Errorf("words gave %v, want brew-cask brew cask x", w)
 	}
-	if len(kindPrefixes(t, t.TempDir())) != 0 {
-		t.Error("an empty catalog gave a prefix")
+	if len(installerVias(t, t.TempDir())) != 0 {
+		t.Error("an empty catalog gave a via")
 	}
 }

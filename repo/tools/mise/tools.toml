@@ -32,6 +32,9 @@ summary = "The mise config, the tasks and the sync entry"
 # The folder of the task files in a consumer.
 tasks_root = ".config/mise/tasks"
 
+# The version of this tool: migrations/11.py brings an older form to it.
+version = 11
+
 # The commands of the messages of the engine: next is the command after a sync.
 [hints]
 next = "MISE_ENV=dev mise run setup"
@@ -90,13 +93,15 @@ extensions = [ "hverlin.mise-vscode", "redhat.vscode-yaml", "tamasfe.even-better
 # The mise config, generated into .config/mise/conf.d/mise/mise.<env>.toml.
 
 # JSON and YAML queries. In dev and ci, because the tasks use them in both.
-[mise.tools.jq]
+[install.jq]
 envs = [ "dev", "ci" ]
 version = "latest"
+via = "mise"
 
-[mise.tools.yq]
+[install.yq]
 envs = [ "dev", "ci" ]
 version = "latest"
+via = "mise"
 
 # The settings of .config/mise.toml, with the same values: a change here also
 # changes files/.config/mise.toml.tmpl. The sync writes them in each
@@ -125,8 +130,9 @@ run = "find .config/mise/tasks/ -name '*' -type f -exec chmod 755 {} \\;"
 # The CLI of the sync, in dev only. setup:configs and code:lint:60-bootstrap
 # run it. Its release tags are bootstrap@X.Y.Z, and mise shows bootstrap@2.0.2
 # as 2.0.2.
-[mise_env.dev.tools."github:virajp/bootstrap"]
+[install_env.dev."github:virajp/bootstrap"]
 version = "latest"
+via = "mise"
 
 # dev run on macOS
 # selects macOS binaries.
@@ -147,6 +153,8 @@ os = "linux"
 [runner]
 exec = [ "mise", "x", "--" ]
 own_folder = "zz-repo"
+# The generated folder of the own [install] entries of the values file.
+own_install_folder = "zz-install"
 tasks = [ "mise", "tasks", "ls", "--json", "--no-global", "--hidden" ]
 
 # The files of the tool, below files/.

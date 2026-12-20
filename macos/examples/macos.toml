@@ -8,7 +8,7 @@
 
 # The bootstrap commit of the last sync. The sync writes it.
 bootstrap_commit = ""
-format = 2
+format = 3
 
 [tools.1password]
 # The answer to the question ssh_vault of 1password.

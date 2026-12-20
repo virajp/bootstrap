@@ -1,7 +1,7 @@
 # Example: the tools of the submodule backend. Its repo facts are in
 # repo.toml.
 
-format = 3
+format = 4
 
 [tools.git]
 
@@ -27,5 +27,5 @@ env = [ "dev", "ci" ]
 
 # Override the defaults of the tools. The path after overrides is the path in
 # repo/tools/<tool>/tools.toml.
-[overrides.mise.tools.node]
+[overrides.install.node]
 version = "22"

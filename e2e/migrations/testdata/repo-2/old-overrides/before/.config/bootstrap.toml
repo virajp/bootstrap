@@ -1,0 +1,8 @@
+environments = [ "dev" ]
+
+[overrides.gitignore]
+# The lines.
+add = [ "a/", "node_modules/" ]
+
+[overrides.mise.settings]
+jobs = 2

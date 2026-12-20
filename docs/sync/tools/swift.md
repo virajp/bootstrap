@@ -299,8 +299,9 @@ No questions. The keys of the values file are in
 ## Migration
 
 - Delete the old stackgen copies: `conf.d/swiftlint/` and `conf.d/swiftui/`,
-  and the task `code:lint:swift-format` (M19 of `migrate.md`).
-- `bootstrap migrate` removes the old `test/golden` task of the swiftui pack of
+  and the task `code:lint:swift-format`. The format step 4 of
+  `bootstrap migrate` deletes them, or asks.
+- The format step 4 removes the old `test/golden` task of the swiftui pack of
   stackgen, at its old path or at `test/golden/50-local`. It knows each
   released version by its sha256 (`replaces`). A copy that the repository
   changed stays: compare it with the part, and delete it when the part does
@@ -308,6 +309,7 @@ No questions. The keys of the values file are in
   are now the env values above.
 - The old `.config/swiftlint.yml` and `.config/swift-format.json` of stackgen
   stay as they are: the sync does not write a seed that exists.
-- Delete the old stackgen copy of `.claude/skills/swift/` before the next sync
-  (M62 of `migrate.md`).
-- See M75 of `migrate.md` for the new gate `code:check:60-swift`.
+- The tool step of `claude` deletes the old stackgen copy of
+  `.claude/skills/swift/`, or asks about it.
+- `code:check:60-swift` is a new gate. The tool step of `mise` asks about an
+  own `code:check` task.

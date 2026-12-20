@@ -15,7 +15,7 @@ import (
 // without `env`. It gives the code of the merge, after its messages.
 func (s *state) toolValues() fail.Code {
 	over := s.vals.Over
-	m, err := values.Merge(values.Input{
+	in := values.Input{
 		Index:       s.idx,
 		Selected:    s.res.Tools,
 		Keep:        s.res.Keep,
@@ -25,12 +25,19 @@ func (s *state) toolValues() fail.Code {
 		Overrides:   over,
 		Derive:      s.derive,
 		NoPickCheck: s.noPick,
-		// The [overrides.mise] table of tools.toml, for .packages of a
-		// contribution render (D10).
-		MiseOverrides: values.MiseOverridesOf(s.vals.Raw),
+		// The [install] and [overrides.install] tables of tools.toml, for
+		// .install of a contribution render (D6).
+		InstallValues: values.InstallValuesOf(s.vals.Raw),
 		Getenv:        s.getenv,
-	})
+	}
+	m, err := values.Merge(in)
 	if err != nil {
+		return s.logAll(err)
+	}
+	// The .install of the file renders: a templated key or via, and an own
+	// entry of a selected tool (D45), are examined here, in each sync and
+	// check (D6).
+	if s.install, err = values.InstallOf(in, m, nil); err != nil {
 		return s.logAll(err)
 	}
 	if missing := questions.Missing(s.idx, s.res.Tools, s.vals.User, over); len(missing) > 0 {
@@ -50,7 +57,10 @@ func (s *state) toolValues() fail.Code {
 
 // contexts holds the shared template context: the JSON text of
 // `_rs_context`.
-type contexts struct{ shared []byte }
+type contexts struct {
+	shared  []byte
+	install map[string]any // The .install of each template (D6).
+}
 
 // of gives the context of the templates of <tool>: the shared context plus
 // `config`, the values of that tool (the file <tool>.json of
@@ -69,6 +79,10 @@ func (c *contexts) of(tool string) (any, error) {
 		config = all[tool]
 	}
 	m["config"] = config
+	m["install"] = c.install
+	if c.install == nil {
+		m["install"] = map[string]any{}
+	}
 	return m, nil
 }
 
@@ -120,7 +134,7 @@ func (s *state) contexts() *contexts {
 	if !ok {
 		return nil
 	}
-	return &contexts{shared: []byte(out)}
+	return &contexts{shared: []byte(out), install: s.install}
 }
 
 // memberTables gives the names of the members of <rows> that have a

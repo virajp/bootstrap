@@ -1,0 +1,3 @@
+[pre-start]
+# Set up the worktree.
+install = "mise run setup:worktree"

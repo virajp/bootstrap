@@ -1,0 +1,1 @@
+{"id":"repo-2-unknown-pack","file":".config/bootstrap.toml","key":"packs.nope","question":"[packs.nope] names the pack nope, which bootstrap never had. Which tools of bootstrap did it add?","instruction":"Add a [tools.<tool>] table to .config/bootstrap.toml for each tool that the user names, then remove [packs.nope]."}

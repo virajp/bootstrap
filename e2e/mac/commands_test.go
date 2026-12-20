@@ -128,21 +128,30 @@ func (c *mcase) oldMacValues() {
 	c.mkdir(c.home + "/macos-setup")
 }
 
+// stopsOnOldForm: a step of mac migrate that did not run stops the sync
+// with code 2 and the hint, and the sync writes nothing (D29).
+func (c *mcase) stopsOnOldForm() {
+	c.t.Helper()
+	before := catT(c.values)
+	c.runDry()
+	c.exit(2)
+	c.has("macos.toml has no key format: it is older than format 3")
+	c.has("- run bootstrap mac migrate, then bootstrap mac sync")
+	c.check("macos.toml is unchanged", catT(c.values) == before)
+}
+
 func caseSyncOldForm(c *mcase) {
 	c.oldMacValues()
-	// mac sync runs mac migrate first.
-	c.runDry()
-	c.exit(0)
-	c.has("bootstrap mac migrate has a change to make: it runs before the sync")
+	c.stopsOnOldForm()
 }
 
 func caseInitMigrate(c *mcase) {
 	c.oldMacValues()
+	c.caseTree(scriptsTree)
 	c.mac("init", "--yes", "--no-bootstrap")
 	c.exit(0)
-	c.has("[tools.macos-setup] to [tools.mise]")
+	c.has("run macos/migrations/2.py; run macos/migrations/3.py")
 	c.check("no [tools.macos-setup]", !hasStr(c.values, "macos-setup]"))
-	c.has("config_path of [tools.mise] to backup")
 	c.check("config_path is the key backup", hasLine(c.values, `backup = "~/macos-setup"`) && !hasStr(c.values, "config_path"))
 	c.check("the [tools.mise] table", hasLine(c.values, "[tools.mise]"))
 	c.check("the header comment stays", hasLine(c.values, "# My Mac."))
@@ -157,6 +166,7 @@ func caseInitMigrate(c *mcase) {
 
 func caseInitDirtyValues(c *mcase) {
 	c.oldMacValues()
+	c.caseTree(scriptsTree)
 	harness.AppendFile(c.t, c.values, "# a change that is not committed\n")
 	c.mac("init", "--yes", "--no-bootstrap")
 	c.exit(2)
@@ -164,21 +174,17 @@ func caseInitDirtyValues(c *mcase) {
 	c.check("the old form stays", hasStr(c.values, "[tools.macos-setup]"))
 }
 
-// caseSyncDirtyValues: the migrate that sync starts edits only keys of
-// macos.toml, as the sync does, so a change that is not committed there does
-// not stop it, and the change stays.
+// caseSyncDirtyValues: the stop of D29 comes first, also on a macos.toml
+// with changes that are not committed, and the change stays.
 func caseSyncDirtyValues(c *mcase) {
 	c.oldMacValues()
 	harness.AppendFile(c.t, c.values, "# a change that is not committed\n")
-	c.runReal()
-	c.exit(0)
-	c.lacks("has changes that are not committed")
-	c.check("migrate removes [tools.macos-setup]", !hasStr(c.values, "macos-setup]"))
+	c.stopsOnOldForm()
 	c.check("the change that is not committed stays", hasLine(c.values, "# a change that is not committed"))
-	c.check("the sync writes the files", isFile(c.home+"/.config/opt/opt.txt"))
+	c.check("the sync writes no file", !exists(c.home+"/.config/opt/opt.txt"))
 }
 
-// caseInitNew: a new macos.toml has format = 2 and a table for each member
+// caseInitNew: a new macos.toml has format = 3 and a table for each member
 // of the pack base.
 func caseInitNew(c *mcase) {
 	c.useConfig("-")
@@ -186,7 +192,7 @@ func caseInitNew(c *mcase) {
 	c.mac("init", "--yes", "--no-bootstrap")
 	c.exit(0)
 	c.check("the header line", hasLine(c.values, "# The values of the Mac sync of bootstrap. See docs/setup/index.md."))
-	c.check("format = 2", hasLine(c.values, "format = 2"))
+	c.check("format = 3", hasLine(c.values, "format = 3"))
 	c.check("core is selected", hasLine(c.values, "[tools.core]"))
 	c.check("mise is selected", hasLine(c.values, "[tools.mise]"))
 	c.check("merger, a member of base that is not required, is selected", hasLine(c.values, "[tools.merger]"))
@@ -211,7 +217,7 @@ func caseInitOtherRepo(c *mcase) {
 	env := harness.SetEnv(c.env, "BOOTSTRAP_CLONE="+c.clone)
 	c.execIn(c.user, env, harness.Bin, "mac", "init", "--yes", "--no-bootstrap")
 	c.exit(0)
-	c.check("macos.toml at the fixed path", hasLine(c.values, "format = 2"))
+	c.check("macos.toml at the fixed path", hasLine(c.values, "format = 3"))
 	c.check("no macos.toml in the current folder", !exists(c.user+"/macos.toml"))
 }
 
@@ -258,16 +264,16 @@ func caseMacDetect(c *mcase) {
 	c.mac("detect", "--no-bootstrap")
 	c.exit(1)
 	c.has("pkgtool is found, but it is not selected")
-	c.has("brew:pkgfmla, +1 more: installed")
-	c.has("brew:loosefmla is installed, but no Mac tool has it - add it to [mise.bootstrap.packages] of macos.toml")
-	c.has("brew-cask:loosecask is installed, but no Mac tool has it")
+	c.has("pkgfmla, +1 more: installed")
+	c.has(`loosefmla is installed, but no Mac tool has it - add it to [install."loosefmla"] of macos.toml`)
+	c.has("loosecask is installed, but no Mac tool has it")
 	c.has("chantool is found, but it is not selected")
-	c.lacks("brew-cask:chancask@beta is installed")
-	c.has("mas:123 is installed, but no Mac tool has it")
-	c.has("loosetool is installed, but no Mac tool has it - add it to [mise.tools] of macos.toml")
+	c.lacks("chancask@beta is installed")
+	c.has("123 is installed, but no Mac tool has it")
+	c.has(`loosetool is installed, but no Mac tool has it - add it to [install."loosetool"] of macos.toml`)
 	c.lacks("pkgmise is installed")
-	c.lacks("brew:pkgfmla is installed")
-	c.lacks("brew:depfmla")
+	c.lacks("pkgfmla is installed")
+	c.lacks("depfmla")
 }
 
 func caseMacDetectYes(c *mcase) {
@@ -276,16 +282,17 @@ func caseMacDetectYes(c *mcase) {
 	c.mac("detect", "--add", "--yes", "--no-bootstrap")
 	c.exit(0)
 	c.check("macos.toml selects pkgtool", hasLine(c.values, "[tools.pkgtool]"))
-	c.check("macos.toml selects appcmd for the mas: app", hasLine(c.values, "[tools.appcmd]"))
+	c.check("macos.toml selects appcmd for the app", hasLine(c.values, "[tools.appcmd]"))
 	c.check("macos.toml selects fmlaback for the formula and the cask", hasLine(c.values, "[tools.fmlaback]"))
-	c.check("macos.toml has the formula", hasLine(c.values, `"brew:loosefmla" = "latest"`))
-	c.check("macos.toml has the cask", hasLine(c.values, `"brew-cask:loosecask" = "latest"`))
-	c.check("macos.toml has the app", hasLine(c.values, `"mas:123" = "latest"`))
-	c.check("macos.toml has the mise tool", hasLine(c.values, "[mise.tools.loosetool]"))
+	c.check("macos.toml has the formula", hasStr(c.values, "[install.loosefmla]\nvia = \"fmla\"\n"))
+	c.check("macos.toml has the cask", hasStr(c.values, "[install.loosecask]\nvia = \"fcask\"\n"))
+	c.check("macos.toml has the app", hasStr(c.values, "[install.123]\nvia = \"app\"\n"))
+	c.check("macos.toml has the mise tool", hasStr(c.values, "[install.loosetool]\nvia = \"mise\"\nversion = \"latest\"\n"))
 	// Of two installed channels, the first choice of [choices] wins.
 	c.check("macos.toml selects chantool", hasLine(c.values, "[tools.chantool]"))
 	c.check("macos.toml has the channel of chantool", hasLine(c.values, `channel = "beta"`))
-	c.check("the sync renders the cask of the channel", hasLine(c.home+"/.config/mise/conf.d/chantool/mise.toml", `"brew-cask:chancask@beta" = "latest"`))
+	c.check("the own mise tool is in the own config", hasStr(c.home+"/.config/mise/conf.d/zz-macos/mise.toml", "[tools.loosetool]\nversion = \"latest\"\n"))
+	c.check("an entry of another via is in no mise file", !exists(c.home+"/.config/mise/conf.d/chantool/mise.toml"))
 	c.commitConfig()
 	c.mac("detect", "--no-bootstrap")
 	c.exit(0)
@@ -301,7 +308,65 @@ func caseMacDetectNobrew(c *mcase) {
 	c.has("fmlalist is not installed, so the formulae and casks are not scanned")
 	c.has("applist is not installed, so the App Store apps are not scanned")
 	c.has("loosetool is installed, but no Mac tool has it")
-	c.lacks("brew:loosefmla")
+	c.lacks("loosefmla")
+}
+
+// ---- the package scan of mac migrate (D27) -----------------------------------
+
+// caseMigrateScanYes: mac migrate --yes on a new macos.toml runs the package
+// scan and selects each offered tool; each installed entry of no tool goes
+// to the own [install] table.
+func caseMigrateScanYes(c *mcase) {
+	c.useConfig("-")
+	c.fakePackages(false)
+	c.mac("migrate", "--yes", "--no-bootstrap")
+	c.exit(0)
+	c.check("format = 3", hasLine(c.values, "format = 3"))
+	c.check("a catalog key: pkgtool is selected", hasLine(c.values, "[tools.pkgtool]"))
+	c.check("a catalog key: chantool is selected", hasLine(c.values, "[tools.chantool]"))
+	c.check("the backend fmlaback is selected", hasLine(c.values, "[tools.fmlaback]"))
+	c.check("an unknown key: the own formula", hasStr(c.values, "[install.loosefmla]\nvia = \"fmla\"\n"))
+	c.check("an unknown key: the own mise tool", hasStr(c.values, "[install.loosetool]\nvia = \"mise\"\nversion = \"latest\"\n"))
+}
+
+// caseMigrateScanDecline: on a terminal, mac migrate asks for each offered
+// tool; the installed entries of a declined tool go to the own [install]
+// table.
+func caseMigrateScanDecline(c *mcase) {
+	if _, err := exec.LookPath("script"); err != nil {
+		c.t.Skip("no script command: the terminal case needs a pseudo-terminal")
+	}
+	c.useConfig("-")
+	c.fakePackages(false)
+	c.macTerm([][2]string{{"? chantool is installed", "y\n"}, {"? pkgtool is installed", "n\n"}, {"[y/N]", "y\n"}},
+		"migrate", "--no-bootstrap")
+	c.exit(0)
+	c.check("the accepted chantool is selected", hasLine(c.values, "[tools.chantool]"))
+	c.check("the declined pkgtool is not selected", !hasStr(c.values, "[tools.pkgtool]"))
+	c.check("the formula of the declined pkgtool is an own entry", hasStr(c.values, "[install.pkgfmla]\nvia = \"fmla\"\n"))
+}
+
+// caseMigrateScanDryRun: a dry run of mac migrate runs no package scan.
+func caseMigrateScanDryRun(c *mcase) {
+	c.useConfig("-")
+	c.fakePackages(false)
+	c.mac("migrate", "--dry-run", "--no-bootstrap")
+	c.exit(0)
+	c.lacks("pkgtool")
+	c.lacks("loosefmla")
+	c.check("no macos.toml", !exists(c.values))
+}
+
+// caseMigrateScanFails: an inventory script that fails stops mac migrate
+// with code 2, and it writes no macos.toml.
+func caseMigrateScanFails(c *mcase) {
+	c.useConfig("-")
+	c.fakePackages(false)
+	c.write(c.dir+"/fake/.local/bin/fmlalist", harness.Lines("#!/bin/sh", "echo 'fmlalist broke' >&2", "exit 1"))
+	c.mac("migrate", "--yes", "--no-bootstrap")
+	c.exit(2)
+	c.has("macos/tools/fmlaback/scripts/inventory failed with exit code 1")
+	c.check("no macos.toml", !exists(c.values))
 }
 
 // caseMacDetectInventoryFails: an inventory script that exits 1 stops
@@ -372,6 +437,41 @@ func caseMacRemove(c *mcase) {
 	c.exit(0)
 	c.check("opt is not selected", !hasStr(c.values, "[tools.opt]"))
 	c.check("the file of opt is gone", !exists(c.home+"/.config/opt/opt.txt"))
+}
+
+// caseMacRemoveKeep: a removal script that needs a decision stops mac
+// remove tool with code 6 and writes nothing (D73); the keep answer in
+// macos.toml, not committed, then lets it finish (D75).
+func caseMacRemoveKeep(c *mcase) {
+	c.useConfig("ok")
+	c.caseTree(func(c *mcase) {
+		scriptsTree(c)
+		script := filepath.Join(c.work, "tools/opt/migrations/remove.py")
+		c.write(script, harness.Lines(
+			"#!/usr/bin/env python3",
+			"import os, sys",
+			"sys.path.insert(0, os.path.join(os.environ['BOOTSTRAP_CLONE'], 'repo', 'migrations'))",
+			"import _migrate",
+			"_migrate.item('opt-remove-probe', 'macos.toml', 'keep it?')",
+			"_migrate.finish()",
+		))
+		if err := os.Chmod(script, 0o755); err != nil {
+			c.t.Fatal(err)
+		}
+	})
+	c.runReal()
+	c.commitConfig()
+	c.mac("remove", "tool", "--yes", "--no-bootstrap", "opt")
+	c.exit(6)
+	c.has("### opt-remove-probe")
+	c.check("the stop writes nothing: opt stays selected", hasStr(c.values, "[tools.opt]"))
+	c.check("the stop writes nothing: the config folder is clean", c.git("-C", c.cfg, "status", "--porcelain") == "")
+	c.execIn(c.cfg, harness.SetEnv(c.env, "BOOTSTRAP_CLONE="+c.clone), harness.Bin, "toml", "set", "macos.toml", "migrations.keep", `["opt-remove-probe"]`)
+	c.exit(0)
+	c.mac("remove", "tool", "--yes", "--no-bootstrap", "opt")
+	c.exit(0)
+	c.check("opt is not selected", !hasStr(c.values, "[tools.opt]"))
+	c.check("the answer stays", hasStr(c.values, "opt-remove-probe"))
 }
 
 func caseMacRemoveRefused(c *mcase) {

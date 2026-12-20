@@ -1,0 +1,34 @@
+backup = "backup"
+format = 3
+
+[packs.security]
+
+[tools.git]
+email_gitlab = "me@gitlab.example.com"
+github_email = "me@example.com"
+github_signing_key = "ssh-ed25519 AAAA sign"
+gitlab_email = "other@gitlab.example.com"
+gitlab_signing_key = "ssh-ed25519 AAAA sign"
+
+[tools.node]
+
+[mise.bootstrap.packages]
+"npm:prettier" = "3"
+"brew:jq" = [ "1", "2" ]
+"brew:wget" = "1.24"
+
+[mise.bootstrap.brew.taps]
+"lost/tap" = "https://example.com/lost.git"
+
+[install.wget]
+version = "1.25"
+via = "formula"
+
+[overrides.mise.bootstrap.packages]
+"brew:gone" = "1"
+
+[overrides.mise.tools]
+node = "22"
+
+[overrides.install]
+node = "20"

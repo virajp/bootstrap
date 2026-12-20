@@ -1,0 +1,11 @@
+repos:
+  - repo: local
+    hooks:
+      - id: proto
+        name: Lint the proto files
+        entry: "mise x -- buf lint"
+        language: system
+  - repo: https://github.com/qoomon/git-conventional-commits
+    rev: v2.6.7
+    hooks:
+      - id: conventional-commits

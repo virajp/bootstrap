@@ -1,0 +1,1 @@
+{"id":"M55-claude-values","file":"@ROOT@/.config/bootstrap/macos.toml","key":"tools.claude-cli.settings","question":"The value settings is now in [tools.claude], and macos.toml has it in [tools.claude-cli] and in [tools.claude]. Which one is right?","instruction":"Merge the right content into [tools.claude.settings], then delete [tools.claude-cli.settings]."}

@@ -9,8 +9,8 @@ import (
 const (
 	msgOldSeed     = `repo/tools/fixture/tools.toml: seed is not supported; use [files."<target>"] with mode = "seed"`
 	msgOldTable    = `repo/tools/fixture/tools.toml: [seed_requires] is not supported; use requires in [files."<target>"]`
-	msgOldRequires = `fixture/tools.toml: requires of mise tool fixture-x is the old key - write requires_found = ["x.toml"]`
-	msgOldFiles    = `repo/tools/fixture/tools.toml: files in [mise.tools.fixture-x] is not supported; use requires_found in [files."<target>"]`
+	msgOldRequires = `fixture/tools.toml: [install."fixture-x"] requires is not a key of an install entry - write requires_found = [...] with the file names`
+	msgOldFiles    = `fixture/tools.toml: [install."fixture-x"] files is not a key of an install entry - write requires_found = [...] with the file names`
 )
 
 // fixtureWith gives a change: the tool fixture with these lines in its
@@ -29,22 +29,17 @@ func TestOldKeys(t *testing.T) {
 		Change: fixtureWith(`seed = [ "a.txt" ]`), Message: msgOldSeed})
 	rc.Run(t, rc.Spec{Name: "the old [seed_requires], a tool that is not selected", Code: 2, Values: noToolValues,
 		Change: fixtureWith(`[seed_requires]`, `"a.txt" = "package.json"`), Message: msgOldTable})
-	rc.Run(t, rc.Spec{Name: "the old requires of a mise entry", Code: 2, Values: noToolValues,
-		Change: fixtureWith(`[mise.tools.fixture-x]`, `requires = "x.toml"`, `version = "latest"`), Message: msgOldRequires})
-	rc.Run(t, rc.Spec{Name: "the old files of a mise entry", Code: 2, Values: noToolValues,
-		Change: fixtureWith(`[mise.tools.fixture-x]`, `files = [ "a.txt" ]`, `version = "latest"`), Message: msgOldFiles})
+	rc.Run(t, rc.Spec{Name: "the old requires of an install entry", Code: 2, Values: noToolValues,
+		Change: fixtureWith(`[install.fixture-x]`, `requires = "x.toml"`, `version = "latest"`, `via = "mise"`), Message: msgOldRequires})
+	rc.Run(t, rc.Spec{Name: "the old files of an install entry", Code: 2, Values: noToolValues,
+		Change: fixtureWith(`[install.fixture-x]`, `files = [ "a.txt" ]`, `version = "latest"`, `via = "mise"`), Message: msgOldFiles})
+	rc.Run(t, rc.Spec{Name: "the old [mise.tools] table", Code: 2, Values: noToolValues,
+		Change: fixtureWith(`[mise.tools.fixture-x]`, `version = "latest"`), Message: `fixture/tools.toml: [mise.tools] is the old table - write each mise tool as [install."<key>"] with via = "mise"`})
 	rc.Run(t, rc.Spec{Name: "an old requires and an old files in one entry", Code: 2, Values: noToolValues,
-		Change: fixtureWith(`[mise.tools.fixture-x]`, `files = [ "a.txt" ]`, `requires = "x.toml"`, `version = "latest"`),
+		Change: fixtureWith(`[install.fixture-x]`, `files = [ "a.txt" ]`, `requires = "x.toml"`, `version = "latest"`, `via = "mise"`),
 		Check: func(c *rc.Case) {
 			c.CheckThat("an old requires and an old files: the requires message", c.LogHas(msgOldRequires))
 			c.CheckThat("an old requires and an old files: the files message", c.LogHas(msgOldFiles))
-		}})
-	rc.Run(t, rc.Spec{Name: "an old files in two entries", Code: 2, Values: noToolValues,
-		Change: fixtureWith(`[mise.tools.fixture-a]`, `files = [ "a.txt" ]`, `version = "latest"`,
-			`[mise.tools.fixture-b]`, `files = [ "a.txt" ]`, `version = "latest"`),
-		Check: func(c *rc.Case) {
-			c.CheckThat("an old files in two entries: one message", c.LogCount("files in [mise.tools.", 1))
-			c.CheckThat("an old files in two entries: the first entry", c.LogHas("files in [mise.tools.fixture-a] is not supported"))
 		}})
 	rc.Run(t, rc.Spec{Name: "seed and [seed_requires]", Code: 2, Values: noToolValues,
 		Change: fixtureWith(`seed = [ "a.txt" ]`, `[seed_requires]`, `"a.txt" = "package.json"`), Message: msgOldSeed,
@@ -61,50 +56,47 @@ func fixtureConf(c *rc.Case) {
 
 func miseFoundTwo(c *rc.Case) {
 	fixtureTool(c)
-	fixtureToml(c, `[mise.tools.fixture-x]`, `requires_found = [ "marker.toml", "other.toml" ]`, `version = "latest"`)
+	fixtureToml(c, `[install.fixture-x]`, `requires_found = [ "marker.toml", "other.toml" ]`, `version = "latest"`, `via = "mise"`)
 	fixtureConf(c)
 	markerAt(c, ".")
 }
 
 func miseEnvFound(c *rc.Case) {
 	fixtureTool(c)
-	fixtureToml(c, `[mise_env.dev.tools.fixture-x]`, `requires_found = [ "marker.toml", "other.toml" ]`, `version = "latest"`)
+	fixtureToml(c, `[install_env.dev.fixture-x]`, `requires_found = [ "marker.toml", "other.toml" ]`, `version = "latest"`, `via = "mise"`)
 	fixtureConf(c)
 }
 
-// The keys that are valid only in [mise.tools], and requires_found of a mise
-// entry, also in [mise_env.<env>.tools] (D40).
+// The keys of an install entry, and requires_found of an install entry, also
+// in [install_env.<env>] (D40).
 func TestMiseKeys(t *testing.T) {
-	rc.Run(t, rc.Spec{Name: "[mise_env.dev.tools] requires and files", Code: 2, Values: noToolValues,
-		Change: fixtureWith(`[mise_env.dev.tools.fixture-x]`, `files = [ "a.txt" ]`, `requires = "x.toml"`, `version = "latest"`),
-		Check: func(c *rc.Case) {
-			c.CheckThat("[mise_env.dev.tools]: requires", c.LogHas("fixture/tools.toml: requires of mise tool fixture-x in [mise_env.dev.tools] is valid only in [mise.tools]"))
-			c.CheckThat("[mise_env.dev.tools]: files", c.LogHas("fixture/tools.toml: files of mise tool fixture-x in [mise_env.dev.tools] is valid only in [mise.tools]"))
-		}})
-	// requires_found of a [mise_env.<env>.tools] entry (D40): any-of, and the
+	rc.Run(t, rc.Spec{Name: "[install_env.dev] envs", Code: 2, Values: noToolValues,
+		Change:  fixtureWith(`[install_env.dev.fixture-x]`, `envs = [ "dev" ]`, `version = "latest"`, `via = "mise"`),
+		Message: `fixture/tools.toml: [install_env.dev."fixture-x"] envs is valid only in [install]`})
+	// requires_found of an [install_env.<env>] entry (D40): any-of, and the
 	// written entry has no requires_found key.
-	rc.Run(t, rc.Spec{Name: "[mise_env.dev.tools] requires_found, one of two names found", Values: fixtureValues,
+	rc.Run(t, rc.Spec{Name: "[install_env.dev] requires_found, one of two names found", Values: fixtureValues,
 		Change: func(c *rc.Case) {
 			miseEnvFound(c)
 			consumerFile(c, "other.toml")
 		}, Message: "[tools.fixture-x]",
 		Check: func(c *rc.Case) {
-			checkLogLacks(c, "[mise_env.dev.tools] requires_found, one of two names found", "requires_found")
+			checkLogLacks(c, "[install_env.dev] requires_found, one of two names found", "requires_found")
 		}})
-	rc.Run(t, rc.Spec{Name: "[mise_env.dev.tools] requires_found, no name found", Values: fixtureValues,
+	rc.Run(t, rc.Spec{Name: "[install_env.dev] requires_found, no name found", Values: fixtureValues,
 		Change: miseEnvFound,
 		Check: func(c *rc.Case) {
-			checkLogLacks(c, "[mise_env.dev.tools] requires_found, no name found", "fixture-x")
+			checkLogLacks(c, "[install_env.dev] requires_found, no name found", "fixture-x")
 		}})
-	rc.Run(t, rc.Spec{Name: "[mise_env.dev.tools] requires_found, an empty list", Code: 2, Values: noToolValues,
-		Change:  fixtureWith(`[mise_env.dev.tools.fixture-x]`, `requires_found = []`, `version = "latest"`),
-		Message: "fixture/tools.toml: requires_found of mise tool fixture-x in [mise_env.dev.tools] must be a non-empty list of file names"})
+	rc.Run(t, rc.Spec{Name: "[install_env.dev] requires_found, an empty list", Code: 2, Values: noToolValues,
+		Change:  fixtureWith(`[install_env.dev.fixture-x]`, `requires_found = []`, `version = "latest"`, `via = "mise"`),
+		Message: `fixture/tools.toml: [install_env.dev."fixture-x"] requires_found must be a non-empty list of file names`})
 	rc.Run(t, rc.Spec{Name: "requires_found of a mise entry, a name with a /", Code: 2, Values: noToolValues,
-		Change:  fixtureWith(`[mise.tools.fixture-x]`, `requires_found = [ "a/x.toml" ]`, `version = "latest"`),
-		Message: "fixture/tools.toml: requires_found of mise tool fixture-x: 'a/x.toml' must be a file name, with no /"})
+		Change:  fixtureWith(`[install.fixture-x]`, `requires_found = [ "a/x.toml" ]`, `version = "latest"`, `via = "mise"`),
+		Message: `fixture/tools.toml: [install."fixture-x"] requires_found: 'a/x.toml' must be a file name, with no /`})
 	rc.Run(t, rc.Spec{Name: "requires_found of a mise entry, an empty list", Code: 2, Values: noToolValues,
-		Change:  fixtureWith(`[mise.tools.fixture-x]`, `requires_found = []`, `version = "latest"`),
-		Message: "fixture/tools.toml: requires_found of mise tool fixture-x must be a non-empty list of file names"})
+		Change:  fixtureWith(`[install.fixture-x]`, `requires_found = []`, `version = "latest"`, `via = "mise"`),
+		Message: `fixture/tools.toml: [install."fixture-x"] requires_found must be a non-empty list of file names`})
 	// requires_found is any-of (D38): one of the two names is enough.
 	rc.Run(t, rc.Spec{Name: "requires_found of a mise entry, one of two names found", Values: fixtureValues,
 		Change: miseFoundTwo, Message: "[tools.fixture-x]",

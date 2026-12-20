@@ -9,8 +9,10 @@ dprint	dprint.jsonc	{"kind":"item","path":["excludes"],"value":"**/*-lock.yaml"}
 dprint	dprint.jsonc	{"kind":"item","path":["excludes"],"value":"**/*.merge.toml"}
 dprint	dprint.jsonc	{"kind":"item","path":["excludes"],"value":"**/*.svg"}
 dprint	dprint.jsonc	{"kind":"item","path":["excludes"],"value":"**/package-lock.json"}
-dprint	dprint.jsonc	{"kind":"item","path":["excludes"],"value":"cli/internal/oldform/packs-v2/**"}
+dprint	dprint.jsonc	{"kind":"item","path":["excludes"],"value":"e2e/migrations/testdata/**"}
+dprint	dprint.jsonc	{"kind":"item","path":["excludes"],"value":"macos/migrations/packs-v2/**"}
 dprint	dprint.jsonc	{"kind":"item","path":["excludes"],"value":"macos/packs.toml"}
+dprint	dprint.jsonc	{"kind":"item","path":["excludes"],"value":"repo/migrations/packs-v2/**"}
 dprint	dprint.jsonc	{"kind":"item","path":["excludes"],"value":"repo/packs.toml"}
 dprint	dprint.jsonc	{"kind":"item","path":["plugins"],"match":"^npm:@dprint/exec@"}
 dprint	dprint.jsonc	{"kind":"item","path":["plugins"],"match":"^npm:@dprint/json@"}

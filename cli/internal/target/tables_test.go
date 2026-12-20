@@ -14,7 +14,7 @@ import (
 func TestAddTables(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "v.toml")
-	text := "# Head.\nformat = 2\n\n[tools.a]\n# own\nx = 1\n"
+	text := "# Head.\nformat = 3\n\n[tools.a]\n# own\nx = 1\n"
 	if err := os.WriteFile(file, []byte(text), 0o640); err != nil {
 		t.Fatal(err)
 	}
@@ -55,13 +55,13 @@ func TestAddTablesNewFile(t *testing.T) {
 	file := filepath.Join(dir, "macos.toml")
 	var b bytes.Buffer
 	e := &Env{Report: report.NewReport(&b, report.Options{Prefix: "bootstrap"}), Pwd: dir}
-	if code := e.AddTables(file, []string{"m"}, "# New.\n\nformat = 2\n", false); code != fail.OK {
+	if code := e.AddTables(file, []string{"m"}, "# New.\n\nformat = 3\n", false); code != fail.OK {
 		t.Fatalf("code %d: %s", code, b.String())
 	}
 	got, _ := os.ReadFile(file)
 	// The blank line after the header stays, so bootstrap_commit goes after
 	// the header and the header stays on line 1.
-	if !strings.HasPrefix(string(got), "# New.\n\nformat = 2\n") || !strings.Contains(string(got), "[tools.m]") {
+	if !strings.HasPrefix(string(got), "# New.\n\nformat = 3\n") || !strings.Contains(string(got), "[tools.m]") {
 		t.Errorf("new file = %q", got)
 	}
 	if code := e.RecordCommit(file, "bootstrap_commit", "abc", "", ""); code != fail.OK {
@@ -80,11 +80,11 @@ func TestAddTablesNewFile(t *testing.T) {
 func TestRecordCommitFormatBlock(t *testing.T) {
 	cases := []struct{ name, in, want string }{
 		// A format block with more keys after it: the key goes before them.
-		{"keys", "# Head.\n\nformat = 3\n\ncore = 1\n", "# Head.\n\nformat = 3\n\n# c\nbootstrap_commit = \"abc\"\ncore = 1\n"},
+		{"keys", "# Head.\n\nformat = 4\n\ncore = 1\n", "# Head.\n\nformat = 4\n\n# c\nbootstrap_commit = \"abc\"\ncore = 1\n"},
 		// Only tables after the format block: the key goes before format.
-		{"tables", "# Head.\n\nformat = 3\n\n[tools.a]\n", "# Head.\n\n# c\nbootstrap_commit = \"abc\"\nformat = 3\n\n[tools.a]\n"},
+		{"tables", "# Head.\n\nformat = 4\n\n[tools.a]\n", "# Head.\n\n# c\nbootstrap_commit = \"abc\"\nformat = 4\n\n[tools.a]\n"},
 		// No blank line after format: the key goes before format.
-		{"no blank", "# Head.\n\nformat = 3\ncore = 1\n", "# Head.\n\n# c\nbootstrap_commit = \"abc\"\nformat = 3\ncore = 1\n"},
+		{"no blank", "# Head.\n\nformat = 4\ncore = 1\n", "# Head.\n\n# c\nbootstrap_commit = \"abc\"\nformat = 4\ncore = 1\n"},
 	}
 	for _, c := range cases {
 		dir := t.TempDir()

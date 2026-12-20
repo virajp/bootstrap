@@ -20,14 +20,15 @@ the sync is in [cli.md](cli.md#the-exit-codes).
 | `repo`  | `repo/tools/`  | The path in the repository                                               | `bootstrap sync`     |
 | `macos` | `macos/tools/` | The path below `$HOME`, or below the backup clone with `root = "backup"` | `bootstrap mac sync` |
 
-A tool folder has four parts:
+A tool folder has five parts:
 
 ```text
 repo/tools/<tool>/
 ├── tools.toml   necessary
 ├── files/       optional: the config files and merge specs, one entry each in [files]
 ├── tasks/       optional: the task files, one entry each in [tasks]
-└── scripts/     optional: derive, check, after, detect, inventory (Mac only), migrate-<tool>, default-<feature>, question-<name>
+├── scripts/     optional: derive, check, after, detect, before and inventory (Mac only), migrate-<tool>, default-<feature>, question-<name>
+└── migrations/  optional: <N>.py, the step to the version <N> of the tool, remove.py, and _*.py library files
 ```
 
 Each file below `files/` and `tasks/` has an entry. The entry gives its target.
@@ -36,7 +37,8 @@ For example, the entry `[tasks."git/merge/develop.py"]` with
 `repo/tools/git/tasks/git-merge-develop.py` to
 `.config/mise/tasks/git/merge/develop.py` in a consumer. A script is not
 copied: the engine runs it from the clone. See
-[cli.md](cli.md#the-scripts-of-a-tool).
+[cli.md](cli.md#the-scripts-of-a-tool). A migration step is not copied either:
+see [The `migrations/` folder](#the-migrations-folder).
 
 ## The `tools.toml` file
 
@@ -45,6 +47,7 @@ sync.
 
 | Key                                             | `repo`    | `macos`   | Meaning                                                                                                                                                                                                                                                                                                                     |
 | ----------------------------------------------- | --------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `version`                                       | Optional  | Optional  | An integer of 1 or more: the version of the tool. No key is version 1. A tool with a step in `migrations/` has the number of its highest step. See [The `migrations/` folder](#the-migrations-folder).                                                                                                                      |
 | `default_envs`                                  | Necessary | Refused   | A list: the environments of the tool when the values file gives it no `env`, for example `["dev"]`. It must include the main environment (`main_env`, see [The mise keys](#the-mise-keys)).                                                                                                                                 |
 | `depends`                                       | Optional  | Optional  | The tools that the sync adds with this one, transitively. On the repo side, each gets the environments of this tool.                                                                                                                                                                                                        |
 | `root_only`                                     | Optional  | Refused   | `true`: the tool is not for a submodule member. See [repo.md](repo.md#root_only).                                                                                                                                                                                                                                           |
@@ -68,6 +71,8 @@ sync.
 | `[lsp.<server>]`                                | Optional  | Unknown   | One language server of the tool. See [The `[lsp]` table](#the-lsp-table).                                                                                                                                                                                                                                                   |
 | `[mise.*]`                                      | Optional  | Optional  | The mise config of the tool. See [mise.md](mise.md#the-mise-sections).                                                                                                                                                                                                                                                      |
 | `[mise_env.<env>.*]`                            | Optional  | Refused   | More mise config for one environment. See [mise.md](mise.md#the-mise-sections).                                                                                                                                                                                                                                             |
+| `[install."<key>"]`                             | Optional  | Optional  | One thing that the tool installs, with its `via`. See [mise.md](mise.md#the-install-table).                                                                                                                                                                                                                                 |
+| `[install_env.<env>."<key>"]`                   | Optional  | Refused   | One mise tool of one environment, with `via = "mise"`. See [mise.md](mise.md#the-install-table).                                                                                                                                                                                                                            |
 | `ports`                                         | Optional  | Refused   | A list: the task ports of the tasks of the tool. See [The task keys](#the-task-keys).                                                                                                                                                                                                                                       |
 | `tasks_root`                                    | Optional  | Optional  | The folder of the task files in the target. See [The task keys](#the-task-keys).                                                                                                                                                                                                                                            |
 | `part_pattern`                                  | Optional  | Refused   | The name rule of a part of a group. See [The task keys](#the-task-keys).                                                                                                                                                                                                                                                    |
@@ -76,14 +81,15 @@ sync.
 | `env_names`                                     | Optional  | Refused   | The names of the mise environments. See [The mise keys](#the-mise-keys).                                                                                                                                                                                                                                                    |
 | `main_env`                                      | Optional  | Refused   | The main mise environment. See [The mise keys](#the-mise-keys).                                                                                                                                                                                                                                                             |
 | `[runner]`                                      | Optional  | Optional  | The mise commands of the engine and its own folder. See [The mise keys](#the-mise-keys).                                                                                                                                                                                                                                    |
-| `[kinds."<prefix>"]`                            | Refused   | Optional  | The kind of the Mac tools whose package keys start with `<prefix>`. See [The `[kinds]` table](#the-kinds-table).                                                                                                                                                                                                            |
+| `[installers.<via>]`                            | Refused   | Optional  | An installer of the `[install]` entries with that `via`. See [The `[installers]` table](#the-installers-table).                                                                                                                                                                                                             |
 
 The sync examines the `tools.toml` of each tool of the clone, selected or not.
 
 On the Mac side, "refused" means that the key stops the sync, with the message
 `is for
-repo tools only`. On the repo side, `[kinds]` stops the sync with the message
-`kinds is for Mac tools only`. "Unknown" means that the Mac side does not know
+repo tools only`. On the repo side, `[installers]` stops the sync with the
+message `installers is for Mac tools only`. "Unknown" means that the Mac side
+does not know
 the key: it
 stops the sync with the message `is not a key of tools.toml`, as any other
 top-level key does. Any other top-level key also stops the sync, for example a
@@ -91,6 +97,14 @@ typo such
 as `depend`. `depends` must be a list of tool names. The only value of `stage`
 is
 `"init"`.
+
+`version` that is not an integer, or that is below 1, stops the sync with
+`version = <value> - the version of a tool is an integer of 1 or more`.
+
+The old install tables `[mise.tools]`, `[mise_env.<env>.tools]`, the packages
+and the taps of `[mise.bootstrap]`, and the old table of the kinds stop the
+sync. The message names the new table, for example `[mise.tools] is the old
+table - write each mise tool as [install."<key>"] with via = "mise"`.
 
 `default_envs` and the `envs` of a mise tool can name only the environment
 names of `env_names`, the scope of
@@ -182,8 +196,8 @@ declares them.
 
 - `env_names` (repo side): a non-empty list of distinct environment names, each
   `[a-z][a-z0-9-]*`, in the order of the files, for example `["dev", "ci"]`.
-  `environments`, `env`, `default_envs`, the `envs` of a mise tool and
-  `[mise_env.<env>]` can name only these names.
+  `environments`, `env`, `default_envs`, the `envs` of a mise tool,
+  `[mise_env.<env>]` and `[install_env.<env>]` can name only these names.
 - `main_env` (repo side): a name of `env_names`, for example `"dev"`. It is the
   environment that `environments` and each `env` must include, the default of
   `environments`, the default `envs` of a mise tool, the one environment that
@@ -198,14 +212,15 @@ declares them.
 - `[runner]`: a table of the mise commands of the engine. Each command is a
   list of arguments.
 
-| Key            | `repo`   | `macos`  | Value                                                                                                      | Result when no tool declares it                                                                    |
-| -------------- | -------- | -------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `exec`         | Optional | Optional | A command: the prefix of each tool call of the engine. See [cli.md](cli.md#the-tool-calls).                | The engine runs each tool directly.                                                                |
-| `tasks`        | Optional | Refused  | A command: the task list of `describe`, as JSON.                                                           | `describe` lists no task, and no port is present.                                                  |
-| `path`         | Refused  | Optional | A string that starts with `~/`: the path of mise for the mise check of the Mac sync. See [mac.md](mac.md). | The Mac sync has no mise check.                                                                    |
-| `install_hint` | Refused  | Optional | A string: the install command of the message of the mise check.                                            | It comes with `path`.                                                                              |
-| `bootstrap`    | Refused  | Optional | A command: the step after a Mac sync. `--no-bootstrap` skips it.                                           | No step after a Mac sync, as with `--no-bootstrap`.                                                |
-| `own_folder`   | Optional | Optional | One folder name `[a-z0-9][a-z0-9-]*`: the folder of the owner in `conf.d/`, which loads last.              | No folder rule. On the Mac side, no own file: own `[mise.*]` tables in `macos.toml` stop the sync. |
+| Key                  | `repo`   | `macos`  | Value                                                                                                                                                                                                    | Result when no tool declares it                                                                    |
+| -------------------- | -------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `exec`               | Optional | Optional | A command: the prefix of each tool call of the engine. See [cli.md](cli.md#the-tool-calls).                                                                                                              | The engine runs each tool directly.                                                                |
+| `tasks`              | Optional | Refused  | A command: the task list of `describe`, as JSON.                                                                                                                                                         | `describe` lists no task, and no port is present.                                                  |
+| `path`               | Refused  | Optional | A string that starts with `~/`: the path of mise for the mise check of the Mac sync. See [mac.md](mac.md).                                                                                               | The Mac sync has no mise check.                                                                    |
+| `install_hint`       | Refused  | Optional | A string: the install command of the message of the mise check.                                                                                                                                          | It comes with `path`.                                                                              |
+| `bootstrap`          | Refused  | Optional | A command: the step after a Mac sync. `--no-bootstrap` skips it.                                                                                                                                         | No step after a Mac sync, as with `--no-bootstrap`.                                                |
+| `own_folder`         | Optional | Optional | One folder name `[a-z0-9][a-z0-9-]*`: the folder of the owner in `conf.d/`, which loads last.                                                                                                            | No folder rule. On the Mac side, no own file: own `[mise.*]` tables in `macos.toml` stop the sync. |
+| `own_install_folder` | Optional | Refused  | One folder name `[a-z0-9][a-z0-9-]*`: the generated folder of the own `[install]` entries of `tools.toml` in `conf.d/`, `zz-install` in the `mise` tool. See [mise.md](mise.md#the-own-install-entries). | Own `[install]` entries with `via = "mise"` stop the sync.                                         |
 
 These stop the sync with code 2:
 
@@ -214,8 +229,8 @@ These stop the sync with code 2:
 - A `[runner]` key of the other side (`is for repo tools only`, `is for Mac
   tools only`), and a key that is not a key of `[runner]`.
 - A command that is not a non-empty list of strings that are not empty, an
-  `install_hint` that is not a non-empty string, and an `own_folder` that is
-  not one folder name.
+  `install_hint` that is not a non-empty string, and an `own_folder` or an
+  `own_install_folder` that is not one folder name.
 - A `path` that does not start with `~/`, that names no file below it, or that
   is not clean: a `.` or `..` part, an empty part or a slash at the end, which
   the mise check can never find.
@@ -272,43 +287,49 @@ Linux still syncs a repository that has a macOS-only tool. These commands
 examine `selectable` and `hosts` only for the names that the command gives,
 not for their dependencies.
 
-### The `[kinds]` table
+### The `[installers]` table
 
-A Mac tool can declare the kinds of the package keys of the side, one
-`[kinds."<prefix>"]` table for each kind. The TUI shows the kind of each Mac
-tool, and the uninstall lines of a change that removes Mac tools (see
-[cli.md](cli.md#the-tui)). The engine names no kind and no prefix: it reads
-these tables.
+A Mac tool declares each via other than `"mise"` that its `[install]` entries
+use, one `[installers.<via>]` table for each via (see
+[mise.md](mise.md#the-install-table)). The TUI and `bootstrap mac detect` show
+the kind of each Mac tool, and the TUI shows the uninstall lines of a change
+that removes Mac tools (see [cli.md](cli.md#the-tui)). The engine names no via
+other than `"mise"`: it reads these tables.
 
 ```toml
-[kinds."brew-cask:"]
-kind = "desktop app"
-note = "stays installed. Uninstall it yourself."
+[installers.cask]
+kind = "Homebrew cask"
+note = "the next upgrade:brew uninstalls it."
 rank = 2
 ```
 
+- The via: `[a-z0-9][a-z0-9-]*`, other than `mise`, which is the frame
+  installer of the engine (kind `mise tool`, rank 1).
 - `kind`: a string that is not empty, the label of the kind.
-- `rank`: an integer. When the keys of a tool match two kinds, the kind with
+- `rank`: an integer. When the entries of a tool have two vias, the kind with
   the higher rank wins; a tie takes the first entry in the order of the tools
   of the side, then of the file.
 - `note`: an optional string, the line of the TUI for a removed tool of the
   kind. A kind with no note gives no line.
-- An entry matches each key of `[mise.bootstrap.packages]` of a tool that
-  starts with `<prefix>`, as the scan renders it with the `[defaults]` of the
-  tool. The reserved name `"[mise.tools]"` matches each key of
-  `[mise.tools]`. A tool with no key that matches a kind is `config only`.
-- Today `homebrew` (`brew:` and `brew-cask:`), `mas` (`mas:`) and `mise`
-  (`"[mise.tools]"`) of `macos/tools/` declare the kinds.
+- A tool with no `[install]` entry is `config only`.
+- Today `homebrew` (`formula` and `cask`) and `mas` (`mas`) of `macos/tools/`
+  declare installers.
 
 These stop the sync with code 2:
 
-- A `[kinds]` that is not a table of tables, a key of an entry other than
-  `kind`, `rank` and `note`, an empty or missing `kind`, a `rank` that is not
-  an integer, and a `note` that is not a string.
-- Two tools of the side that declare one prefix, with the message
-  `[kinds."<prefix>"] is declared in <tool folder> and in <tool folder> -
-  keep one`.
-- `[kinds]` on the repo side, with the message `kinds is for Mac tools only`.
+- An `[installers]` that is not a table of tables, a key of an entry other
+  than `kind`, `rank` and `note`, an empty or missing `kind`, a `rank` that is
+  not an integer, a `note` that is not a string, and `[installers.mise]`.
+- Two tools of the side that declare one via, with the message
+  `[installers.<via>] is declared in <tool folder> and in <tool folder> - keep
+  one`.
+- `[installers]` on the repo side, with the message
+  `installers is for Mac tools only`.
+- An `[install]` entry whose via no tool in the closure of the `depends` of its
+  tool declares (the tool itself and the required members of the pack `base`
+  included), so a selection always holds the declaring tool. The catalog check
+  examines only a literal via and a literal key; the sync examines a templated
+  via or key after the render.
 
 ### The categories file
 
@@ -357,19 +378,31 @@ The sync never copies the categories file.
   that ship
   one target stop the sync.
 - Each regular file of the tool folder, other than `tools.toml`, is below
-  `files/`, `tasks/` or `scripts/`. A file outside these folders is the old
+  `files/`, `tasks/`, `scripts/` or `migrations/`. A file outside these folders
+  is the old
   form of a tool folder, and it stops the sync.
 - A file of `scripts/` must be `derive`, `check`, `after`, `detect`,
   `migrate-<tool>`, `default-<feature>` or `question-<name>`, where
   `<feature>` and `<name>` match `[a-z0-9][a-z0-9-]*`, or on the Mac side
-  `inventory`. Any other file there stops the sync, and on the repo side
-  `scripts/inventory` stops it with `is for Mac tools only`. The Mac side runs
+  `before` and `inventory`. Any other file there stops the sync, and on the
+  repo side `scripts/before` and `scripts/inventory` stop it with
+  `is for Mac tools only`. The first setup of a Mac runs a `before` script
+  (see [mac.md](mac.md#the-first-setup-and-exit-4)); today the `homebrew` tool
+  ships one. The Mac side runs
   no `detect` script, and only the Mac side runs a `default-<feature>` and an
   `inventory` script (see [The `from` choices](#the-from-choices) and
   [cli.md](cli.md#the-package-scan-of-mac-detect)). Today the `homebrew` and
-  `mas` tools of `macos/tools/` ship an `inventory` script.
+  `mas` tools of `macos/tools/` ship an `inventory` script. An `inventory`
+  script prints one JSON object: `{"installed": [{"key": "<key>", "via":
+  "<via>"}], "present": [...], "notes": [...]}`. The engine matches each entry
+  by its key and its via against the `[install]` entries of the catalog.
   The sync never runs a `question-<name>` script: the `detect` of a question
   runs it as `"$BOOTSTRAP_TOOL_DIR/scripts/question-<name>"`, on both sides.
+- A file of `migrations/` must be `<N>.py`, with an integer `<N>` of 2 or
+  more and no leading zero, or `remove.py`. A name that starts with `_` or `.`
+  is not a step, for example a library file `_common.py` or `__pycache__/`.
+  Any other file there stops the sync. See
+  [The `migrations/` folder](#the-migrations-folder).
 - Each file below `files/` and `tasks/` has an entry: the entry names it in
   `source`, or a folder entry names a folder above it. A file without an entry
   stops the sync.
@@ -387,10 +420,33 @@ A tool name is the name of its folder. A pack name must not be a tool folder.
 
 These keys are gone. Each stops the sync with a message that names the new
 key: the top-level `seed` key, the old table of seed conditions
-`[seed_requires]`, the `requires` and the `files` of a mise entry, the
+`[seed_requires]`, the `requires` and the `files` of an install entry, the
 `extensions` key (now `[contributes.vscode] extensions`) and `[[precommit]]`
 (now `[[contributes.pre-commit.repos]]` with an `id`). On the Mac side,
 `stage = "shell"` also stops the sync and names `stage = "init"`.
+
+### The `migrations/` folder
+
+A tool with a structural change has a version and one migration step: a
+change that a sync cannot do alone, for example a renamed or removed value
+key, a renamed or removed shipped file or task, or a moved file. A tool with no
+such change is version 1, with no `version` key and no step. Each structural
+change adds 1 to `version`, and the tool has one step for its newest version,
+`migrations/<version>.py`, which brings each older form of the tool to the
+newest form in one run. For example, `repo/tools/python/` has `version = 4`
+and `migrations/4.py`. When the folder has a step, its highest step must be
+the version, else the sync stops with `the highest migration is
+migrations/<N>.py, but the version of the tool is <version> - write version =
+<N>`.
+
+`migrations/remove.py` is the optional removal step of a tool: the engine runs
+it when a removal drops the tool. No tool ships one today.
+
+The engine runs each step from the clone and never copies it. A step is a
+Python uv script with the standard library only, the `Synced from bootstrap`
+header and mode 755, and it imports the library
+`repo/migrations/_migrate.py`. The protocol, the order of the steps and the
+version record are in [cli.md](cli.md#the-migration-scripts).
 
 ## The `[files]` table
 
@@ -738,14 +794,14 @@ the tool provides for an editor. `bootstrap lsp`, the `lsp` field of
 `describe` and the task `code:lsp:check` read them. See
 [cli.md](cli.md#lsp).
 
-| Key                      | Meaning                                                                                                                        |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| `command`                | Necessary. One binary, with no whitespace. The rest of the command line goes in `args`.                                        |
-| `args`                   | A list of strings, the arguments of `command`. The default is `[]`.                                                            |
-| `extensions`             | Necessary. A table of `".<ext>" = "<language id>"` that is not empty.                                                          |
-| `startup_timeout`        | An integer of milliseconds above 0. Left out of the output when it is not set.                                                 |
-| `initialization_options` | A table: the options that the editor sends in the initialize request. Left out of the output when it is not set.               |
-| `source`                 | Necessary. The mise tool of the same tool that provides `command`, in `[mise.tools]` or `[mise_env.<env>.tools]`, or `"host"`. |
+| Key                      | Meaning                                                                                                                                          |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `command`                | Necessary. One binary, with no whitespace. The rest of the command line goes in `args`.                                                          |
+| `args`                   | A list of strings, the arguments of `command`. The default is `[]`.                                                                              |
+| `extensions`             | Necessary. A table of `".<ext>" = "<language id>"` that is not empty.                                                                            |
+| `startup_timeout`        | An integer of milliseconds above 0. Left out of the output when it is not set.                                                                   |
+| `initialization_options` | A table: the options that the editor sends in the initialize request. Left out of the output when it is not set.                                 |
+| `source`                 | Necessary. The mise tool of the same tool that provides `command`, an `[install]` or `[install_env.<env>]` key with `via = "mise"`, or `"host"`. |
 
 A server follows its source pin: it is listed only when its tool is in the main
 environment (`main_env`)
@@ -865,25 +921,25 @@ engine renders it with the values of its own tool, the contributing tool, in
 two passes of the merge (see [cli.md](cli.md#the-values-of-a-tool)). The
 context has only these values:
 
-| Value       | Content                                                                                                                                                                                                                        |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `.config`   | The merged values of the contributing tool after the first pass, in which the contributions are not rendered.                                                                                                                  |
-| `.env`      | `HOME` and `USER`.                                                                                                                                                                                                             |
-| `.packages` | Each key of `[mise.bootstrap.packages]` of the contributing tool, rendered, to its value with the `[overrides.mise.bootstrap.packages.<key>]` of the values file: a string, or a table (see [mise.md](mise.md#the-overrides)). |
+| Value      | Content                                                                                                                                                                                                                                                     |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.config`  | The merged values of the contributing tool after the first pass, in which the contributions are not rendered.                                                                                                                                               |
+| `.env`     | `HOME` and `USER`.                                                                                                                                                                                                                                          |
+| `.install` | Each `[install]` entry of the selected tools, with the overrides of the values file, and each own `[install]` entry, by via: a map from the via to a map from the rendered key to the properties of the entry (see [mise.md](mise.md#the-install-context)). |
 
 For example, a tool gives the folder of its app, which an override of the
-values file can set as `appdir` of the package:
+values file can set as `appdir` of the cask:
 
 ```toml
-[mise.bootstrap.packages]
-"brew-cask:x<% with .config.channel %>@<% . %><% end %>" = "latest"
+[install."x<% with .config.channel %>@<% . %><% end %>"]
+via = "cask"
 
 [contributes.mise.features.browser.x]
-path = '<% $p := index .packages (printf "brew-cask:x@%s" .config.channel) %><% if test.IsKind "map" $p %><% $p.appdir | default "~/Applications" %><% else %>~/Applications<% end %>'
+path = '<% $p := index .install.cask (printf "x@%s" .config.channel) %><% if test.IsKind "map" $p %><% $p.appdir | default "~/Applications" %><% else %>~/Applications<% end %>'
 ```
 
-A render that fails, or a package key that cannot render, stops the sync with
-code 2. The context has no `.all`.
+A render that fails, or an `[install]` key that cannot render, stops the sync
+with code 2. The context has no `.all`.
 
 `[choices]` limits a value of the tool. Its key is a value key of the tool,
 or a dotted path below the values of the tool, written as a quoted TOML key,
@@ -899,8 +955,8 @@ channel = "" # the stable channel
 [choices]
 channel = [ "", "beta", "esr", "developer-edition", "nightly" ]
 
-[mise.bootstrap.packages]
-"brew-cask:firefox<% with .config.channel %>@<% . %><% end %>" = "latest"
+[install."firefox<% with .config.channel %>@<% . %><% end %>"]
+via = "cask"
 ```
 
 - Each list entry of `[choices]` must be a list of distinct strings that is
@@ -910,8 +966,8 @@ channel = [ "", "beta", "esr", "developer-edition", "nightly" ]
   that is not in its list stops the sync with code 2:
   `[tools.<tool>] of <values file> sets <key> to <value>, which is not one of
   its choices - the choices are <list>`. A key with no value is not examined.
-- `bootstrap mac detect` renders a template key of `[mise.bootstrap.packages]`
-  once for each choice. See
+- `bootstrap mac detect` renders a template key of `[install]` once for each
+  choice. See
   [cli.md](cli.md#the-package-scan-of-mac-detect).
 
 ### The `from` choices

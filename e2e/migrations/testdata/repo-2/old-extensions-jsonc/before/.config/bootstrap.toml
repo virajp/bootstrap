@@ -1,0 +1,2 @@
+environments = [ "dev" ]
+extensions = [ "foo.bar", "a.b", "x.y" ]

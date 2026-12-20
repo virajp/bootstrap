@@ -4,5 +4,6 @@ category = "ai"
 description = "Multiplayer environment for coding with agents"
 summary = "Zed Delta, coding with AI agents"
 
-[mise.bootstrap.packages]
-"brew-cask:zed-delta" = "latest" # Multiplayer environment for coding with agents
+# Multiplayer environment for coding with agents
+[install."zed-delta"]
+via = "cask"

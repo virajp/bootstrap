@@ -8,7 +8,7 @@ import (
 // lines, comments and arrays with spaces.
 const member = `# The values of this repository.
 
-format = 3
+format = 4
 
 # The bootstrap commit of the last sync. The sync writes it.
 bootstrap_commit = "abc"
@@ -64,6 +64,33 @@ func TestSet(t *testing.T) {
 			"[branches.\"release.1\"]\nlanding = \"a\\\"b\"\n"},
 		{"an inline table in an array", "", []string{"x"}, `[{"b":1,"a":"y"}]`,
 			"x = [ { a = \"y\", b = 1 } ]\n"},
+		// The quoted key of a tap, with dots and slashes, and a comment above
+		// and beside the key.
+		{"a quoted key with dots and slashes, the comments stay",
+			"# the taps\n[install.\"virajp/tap/claude-status\"] # a tap\n# the via\nvia = \"formula\" # beside\n",
+			[]string{"install", "virajp/tap/claude-status", "via"}, `"cask"`,
+			"# the taps\n[install.\"virajp/tap/claude-status\"] # a tap\n# the via\nvia = \"cask\" # beside\n"},
+		{"a new key of a quoted table with dots", "[install.\"a.b/c\"]\nvia = \"mise\"\n",
+			[]string{"install", "a.b/c", "version"}, `"1.2"`,
+			"[install.\"a.b/c\"]\nversion = \"1.2\"\nvia = \"mise\"\n"},
+		{"a dotted key changes in place, the comments stay",
+			"# above\nhome.folder = \"..\" # beside\nhome.type = \"x\"\n",
+			[]string{"home", "folder"}, `"up"`,
+			"# above\nhome.folder = \"up\" # beside\nhome.type = \"x\"\n"},
+		{"a new key of a table of dotted keys is dotted too",
+			"[tools]\n# above\ngo.v = 1 # beside\n\n[z]\nb = 2\n",
+			[]string{"tools", "go", "w"}, `2`,
+			"[tools]\n# above\ngo.v = 1 # beside\ngo.w = 2\n\n[z]\nb = 2\n"},
+		{"a key of the top level next to a dotted key", "home.folder = \"..\"\n", []string{"repo_name"}, `"x"`,
+			"home.folder = \"..\"\nrepo_name = \"x\"\n"},
+		{"a key in an inline table on the path, the comments stay",
+			"# above\nhome = { folder = \"..\", type = \"x\" } # beside\n",
+			[]string{"home", "folder"}, `"up"`,
+			"# above\nhome = { folder = \"up\", type = \"x\" } # beside\n"},
+		{"a new key below an inline table", "home = { a = 1.0 }\n", []string{"home", "sub", "b"}, `true`,
+			"home = { a = 1.0, sub = { b = true } }\n"},
+		{"an inline table at the path stays inline", "home = { folder = \"..\" } # beside\n", []string{"home"}, `{"folder":"x"}`,
+			"home = { folder = \"x\" } # beside\n"},
 	}
 	for _, c := range cases {
 		got, ok := Set([]byte(c.src), c.path, decode(t, c.value))
@@ -82,15 +109,15 @@ func TestSetNotOk(t *testing.T) {
 		name, src string
 		path      []string
 	}{
-		{"a dotted key", "home.folder = \"..\"\n", []string{"repo_name"}},
 		{"an array of tables", "[[x]]\na = 1\n", []string{"repo_name"}},
-		{"an inline table on the path", "home = { folder = \"..\" }\n", []string{"home", "folder"}},
-		{"an inline table at the path", "home = { folder = \"..\" }\n", []string{"home"}},
 		{"a string that does not end", "a = \"x\n", []string{"b"}},
+		{"a value inside an array", "a = [ { b = 1 } ]\n", []string{"a", "b"}},
+		{"a date in the inline table", "a = { d = 1979-05-27 }\n", []string{"a", "b"}},
+		{"a table on a dotted key outside it", "home.folder = \"..\"\n\n[z]\nb = 1\n", []string{"home"}},
 	}
 	for _, c := range cases {
 		value := any("v")
-		if c.name == "an inline table at the path" {
+		if c.name == "a table on a dotted key outside it" {
 			value = map[string]any{"folder": "x"}
 		}
 		if _, ok := Set([]byte(c.src), c.path, value); ok {
@@ -119,6 +146,21 @@ func TestDelete(t *testing.T) {
 		{"a key alone between blank lines takes one", "a = 1\n\nb = 2\n\nc = 3\n", []string{"b"}, false,
 			"a = 1\n\nc = 3\n"},
 		{"a missing key changes nothing", member, []string{"nothing"}, true, member},
+		{"a dotted key, the comments stay", "# above\na.b = 1 # beside\na.c = 2\n", []string{"a", "b"}, false,
+			"# above\na.c = 2\n"},
+		{"a table of dotted keys", "x = 0\na.b = 1\na.c = 2\n", []string{"a"}, false, "x = 0\n"},
+		{"the last dotted key, and its empty header with prune", "[t]\na.b = 1\n\n[z]\nc = 1\n", []string{"t", "a", "b"}, true,
+			"[z]\nc = 1\n"},
+		{"a key of an inline table, the comments stay", "# above\nh = { a = 1, b = 2 } # beside\n", []string{"h", "a"}, false,
+			"# above\nh = { b = 2 } # beside\n"},
+		{"the last key of an inline table, and the key with prune", "x = 1\nh = { a = 1 }\n", []string{"h", "a"}, true,
+			"x = 1\n"},
+		{"the last key of an inline table stays without prune", "h = { a = 1 }\n", []string{"h", "a"}, false,
+			"h = {}\n"},
+		{"a missing key of an inline table changes nothing", "h = { a = 1 }\n", []string{"h", "b"}, true,
+			"h = { a = 1 }\n"},
+		{"a quoted key with slashes", "[install.\"a/b/c\"]\nvia = \"cask\"\n\n[z]\nb = 1\n", []string{"install", "a/b/c"}, true,
+			"[z]\nb = 1\n"},
 	}
 	for _, c := range cases {
 		got, ok := Delete([]byte(c.src), c.path, c.prune)
@@ -133,18 +175,23 @@ func TestDelete(t *testing.T) {
 }
 
 func TestEnsureTable(t *testing.T) {
-	tools := "format = 3\n\n[tools.go]\n\n[tools.mise]\nx = 1\n\n[overrides.tools.mise]\ny = 2\n"
+	tools := "format = 4\n\n[tools.go]\n\n[tools.mise]\nx = 1\n\n[overrides.tools.mise]\ny = 2\n"
 	cases := []struct {
 		name, src string
 		path      []string
 		out       string
 	}{
 		{"after the last tools table", tools, []string{"tools", "rust"},
-			"format = 3\n\n[tools.go]\n\n[tools.mise]\nx = 1\n\n[tools.rust]\n\n[overrides.tools.mise]\ny = 2\n"},
+			"format = 4\n\n[tools.go]\n\n[tools.mise]\nx = 1\n\n[tools.rust]\n\n[overrides.tools.mise]\ny = 2\n"},
 		{"a table that is there", tools, []string{"tools", "go"}, tools},
 		{"a table with only a sub-table is there", "[tools.go.env]\na = 1\n", []string{"tools", "go"}, "[tools.go.env]\na = 1\n"},
-		{"no tools table: at the end", "format = 3\n", []string{"tools", "go"}, "format = 3\n\n[tools.go]\n"},
+		{"no tools table: at the end", "format = 4\n", []string{"tools", "go"}, "format = 4\n\n[tools.go]\n"},
 		{"the last table of the file", "[tools.go]\n", []string{"tools", "rust"}, "[tools.go]\n\n[tools.rust]\n"},
+		{"a table of dotted keys is there", "tools.go.v = 1\n", []string{"tools", "go"}, "tools.go.v = 1\n"},
+		{"a table in an inline table, the comments stay", "# above\nh = { a = 1 } # beside\n", []string{"h", "s"},
+			"# above\nh = { a = 1, s = {} } # beside\n"},
+		{"an inline table that has the table", "h = { s = { a = 1 } }\n", []string{"h", "s"}, "h = { s = { a = 1 } }\n"},
+		{"a quoted key with dots and slashes", "", []string{"install", "virajp/tap/x.y"}, "[install.\"virajp/tap/x.y\"]\n"},
 	}
 	for _, c := range cases {
 		got, ok := EnsureTable([]byte(c.src), c.path)
@@ -165,4 +212,19 @@ func replace(s, old, new string) string {
 		}
 	}
 	panic("no " + old)
+}
+
+// TestDecodeTrailing: a text with other text after its one JSON value does
+// not decode; space after the value does.
+func TestDecodeTrailing(t *testing.T) {
+	for _, text := range []string{`"x" | load("/etc/hosts")`, `"x" | env(HOME)`, `1 2`, `{"a":1}}`, `[1] x`} {
+		if v, ok := Decode(text); ok {
+			t.Errorf("%s: decoded as %v", text, v)
+		}
+	}
+	for _, text := range []string{`"x"`, " [1, 2] \n", `{"a":1}`} {
+		if _, ok := Decode(text); !ok {
+			t.Errorf("%q: does not decode", text)
+		}
+	}
 }

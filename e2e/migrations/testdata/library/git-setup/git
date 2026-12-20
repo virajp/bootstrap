@@ -1,0 +1,7 @@
+# main ahead of develop, origin/main and origin/develop, and the upstream of develop.
+commit main
+ref refs/remotes/origin/main main
+ref refs/remotes/origin/develop develop
+config remote.origin.url ../origin.git
+config branch.develop.remote origin
+config branch.develop.merge refs/heads/develop

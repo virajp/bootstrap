@@ -19,7 +19,8 @@ tool has `selectable = false`: `bootstrap add tool <tool…>` refuses it by name
 with code 2, `bootstrap add pack <pack…>` writes no table for it, and
 `bootstrap detect` does not propose it. Select a scanner instead. `sync` accepts
 a values file with a `[tools._security_base]` table, and `check` shows a warning
-for it. Remove the table (M37 of `migrate.md`).
+for it. The format step 4 of `bootstrap migrate` deletes an empty table, and
+asks about a table with values.
 
 ## What the tool ships
 

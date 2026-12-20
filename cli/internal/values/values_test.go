@@ -31,10 +31,10 @@ func folder(t *testing.T, repo, tools string) string {
 	return dir
 }
 
-const repoHead = "format = 3\nrepo_name = \"r\"\ncore_branches = [ \"main\", \"develop\" ]\n"
+const repoHead = "format = 4\nrepo_name = \"r\"\ncore_branches = [ \"main\", \"develop\" ]\n"
 
 func TestReadRepoSelection(t *testing.T) {
-	text := "format = 3\n[tools.b]\nenv = [ \"dev\", \"ci\" ]\nk = 1\n\n[tools.a]\n\n[overrides.tools.b]\nk = 2\n\n[overrides.mise.x]\nv = 1\n"
+	text := "format = 4\n[tools.b]\nenv = [ \"dev\", \"ci\" ]\nk = 1\n\n[tools.a]\n\n[overrides.tools.b]\nk = 2\n\n[overrides.mise.x]\nv = 1\n"
 	v, err := ReadRepo(folder(t, repoHead, text), "bootstrap", "")
 	if err != nil {
 		t.Fatal(err)
@@ -69,15 +69,15 @@ func TestReadRepoSelection(t *testing.T) {
 // TestReadFolder: the rules of the files of the values folder.
 func TestReadFolder(t *testing.T) {
 	cases := []struct{ name, repo, tools, want string }{
-		{"valid", repoHead, "format = 3\n", ""},
+		{"valid", repoHead, "format = 4\n", ""},
 		{"no folder files", "-", "-", "bootstrap has no repo.toml - run bootstrap migrate\nbootstrap has no tools.toml - run bootstrap migrate"},
 		{"no tools.toml", repoHead, "-", "bootstrap has no tools.toml - run bootstrap migrate"},
-		{"no format", "repo_name = \"r\"\ncore_branches = [ \"main\" ]\n", "format = 3\n", "bootstrap/repo.toml without format = 3 is not valid - run bootstrap migrate"},
-		{"old format", repoHead, "format = 2\n", "format = 2 in bootstrap/tools.toml is not valid - the format of a values file is 3"},
-		{"unknown repo key", repoHead + "colour = 1\n", "format = 3\n", "colour in bootstrap/repo.toml is not a key of repo.toml"},
-		{"unknown tools key", repoHead, "format = 3\n[packs.x]\n", "packs is not a key of bootstrap/tools.toml - the top-level keys are format, [tools.<name>] and [overrides.*]"},
-		{"old override key", repoHead, "format = 3\n[overrides.tools.git]\ncommit_scopes = []\n", ""},
-		{"missing repo_name", "format = 3\ncore_branches = [ \"main\" ]\n", "format = 3\n", "bootstrap/repo.toml has no repo_name - it is a required key of repo.toml"},
+		{"no format", "repo_name = \"r\"\ncore_branches = [ \"main\" ]\n", "format = 4\n", "bootstrap/repo.toml without format = 4 is not valid - run bootstrap migrate"},
+		{"old format", repoHead, "format = 3\n", "format = 3 in bootstrap/tools.toml is not valid - the format of a values file is 4"},
+		{"unknown repo key", repoHead + "colour = 1\n", "format = 4\n", "colour in bootstrap/repo.toml is not a key of repo.toml"},
+		{"unknown tools key", repoHead, "format = 4\n[packs.x]\n", "packs is not a key of bootstrap/tools.toml - the top-level keys are format, [tools.<name>], [install.\"<key>\"], [install_env.<env>.\"<key>\"] and [overrides.*]"},
+		{"old override key", repoHead, "format = 4\n[overrides.tools.git]\ncommit_scopes = []\n", ""},
+		{"missing repo_name", "format = 4\ncore_branches = [ \"main\" ]\n", "format = 4\n", "bootstrap/repo.toml has no repo_name - it is a required key of repo.toml"},
 	}
 	for _, c := range cases {
 		_, _, err := ReadFolder(folder(t, c.repo, c.tools), "bootstrap")
@@ -102,10 +102,10 @@ func TestMergeEmpty(t *testing.T) {
 // and gives no example of env when the catalog declares no main_env (D8).
 func TestReadRepoExample(t *testing.T) {
 	for _, c := range []struct{ tools, main, want string }{
-		{"format = 3\ntools = [ \"a\" ]\n", "base", `for example [tools.node] env = ["base"]; the pack base is always added`},
-		{"format = 3\ntools = [ \"a\" ]\n", "", "for example [tools.node]; the pack base is always added"},
-		{"format = 3\n[tools.a]\nenv = \"base\"\n", "base", `[tools.a] in bootstrap/tools.toml: env must be a list, for example env = ["base"]`},
-		{"format = 3\n[tools.a]\nenv = \"base\"\n", "", "[tools.a] in bootstrap/tools.toml: env must be a list"},
+		{"format = 4\ntools = [ \"a\" ]\n", "base", `for example [tools.node] env = ["base"]; the pack base is always added`},
+		{"format = 4\ntools = [ \"a\" ]\n", "", "for example [tools.node]; the pack base is always added"},
+		{"format = 4\n[tools.a]\nenv = \"base\"\n", "base", `[tools.a] in bootstrap/tools.toml: env must be a list, for example env = ["base"]`},
+		{"format = 4\n[tools.a]\nenv = \"base\"\n", "", "[tools.a] in bootstrap/tools.toml: env must be a list"},
 	} {
 		_, err := ReadRepo(folder(t, repoHead, c.tools), "bootstrap", c.main)
 		m := source.Messages(err)

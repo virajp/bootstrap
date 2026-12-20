@@ -1,0 +1,16 @@
+format = 4
+
+core_branches = [ "main" ]
+environments = [ "dev", "ci" ]
+# The old key of the deploys.
+repo_name = "shop"
+
+[members.api]
+folder = "api"
+type = "sibling"
+url = "https://example.com/api.git"
+# The worktree setup of the member.
+worktree_install = "mise run git:worktree:setup && echo done"
+
+[release.app.prod]
+type = "task"

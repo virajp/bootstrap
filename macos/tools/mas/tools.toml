@@ -1,18 +1,20 @@
-# The mas tool: the Mac App Store command-line interface. The [mise.*] tables
-# become ~/.config/mise/conf.d/mas/mise.toml.
+# The mas tool: the Mac App Store command-line interface, a Homebrew formula.
+# It declares the via mas: Homebrew installs each mas entry of the Brewfile
+# with it.
 category = "system"
 description = "Mac App Store command-line interface"
 summary = "mas, the Mac App Store CLI"
 
 # The line of the mas tool in the Claude skill of mise.
 [contributes.mise.skill.lines]
-mas = "Mac App Store: an app is `mas:<id>`, for example `mas:361285480`."
+mas = "Mac App Store: an app is `[install.\"<id>\"]` with `via = \"mas\"` and `name`, for example `[install.\"361285480\"]`. `upgrade:brew` installs each `mas` entry from the Brewfile and never uninstalls one."
 
-# The kind of the App Store package keys, for the TUI.
-[kinds."mas:"]
-kind = "desktop app"
+# The installer of the App Store entries, for detect and the TUI.
+[installers.mas]
+kind = "App Store app"
 note = "stays installed. Uninstall it yourself."
 rank = 2
 
-[mise.bootstrap.packages]
-"brew:mas" = "latest" # Mac App Store command-line interface
+# Mac App Store command-line interface
+[install."mas"]
+via = "formula"

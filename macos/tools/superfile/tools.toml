@@ -9,8 +9,9 @@ summary = "superfile, the terminal file manager"
 # superfile rewrites its config, so it is a shared file: the spec adds only
 # the keys of bootstrap. sidebar_sections is a block, so bootstrap owns the
 # list and its order holds.
-[mise.bootstrap.packages]
-"brew:superfile" = "latest" # File management utility
+# File management utility
+[install."superfile"]
+via = "formula"
 
 # The files of the tool, below files/.
 [files."Library/Application Support/superfile/config.toml"]

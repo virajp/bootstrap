@@ -1,0 +1,7 @@
+# The tools of this repository.
+
+[tools.linter]
+
+[install_env.ci.usage]
+version = "latest"
+via = "mise"

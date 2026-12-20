@@ -47,7 +47,7 @@ func contribClone(t *testing.T, extra map[string]string) string {
 // after them, against <clone>. It gives the code, stderr and the root.
 func contribSync(t *testing.T, clone string, tools []string, toolsToml string) (fail.Code, string, string) {
 	t.Helper()
-	body := "format = 3\n"
+	body := "format = 4\n"
 	for _, n := range tools {
 		body += "\n[tools." + n + "]\n"
 		if n == "own" {

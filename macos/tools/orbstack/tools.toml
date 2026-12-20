@@ -9,8 +9,9 @@ summary = "OrbStack, for Docker and Kubernetes"
 [contributes.ssh]
 includes = [ "~/.orbstack/ssh/config" ]
 
-[mise.bootstrap.packages]
-"brew-cask:orbstack" = "latest" # Replacement for Docker Desktop
+# Replacement for Docker Desktop
+[install."orbstack"]
+via = "cask"
 
 [mise.env]
 # Docker

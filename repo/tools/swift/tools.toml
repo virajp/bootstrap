@@ -32,9 +32,10 @@ swift = "The Package.resolved inside .xcodeproj belongs to Xcode: change it only
 # The mise config, generated into .config/mise/conf.d/swift/mise.<env>.toml.
 # SwiftLint is the correctness gate. swift-format comes with the Swift
 # toolchain of the host, so it has no mise tool.
-[mise.tools.swiftlint]
+[install.swiftlint]
 envs = [ "dev", "ci" ]
 version = "latest"
+via = "mise"
 
 # Swift needs a macOS host, also in CI. The mise tool sets os = "linux" for
 # ci, and conf.d/swift/ loads after conf.d/mise/, so this value wins. Thus each

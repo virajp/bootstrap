@@ -1,0 +1,1 @@
+{"id":"repo-2-extensions-json","file":".vscode/extensions.json","question":".vscode/extensions.json is not a JSON object with comments that bootstrap can read. Fix the file, or drop the old extensions of .config/bootstrap.toml?","instruction":"Fix .vscode/extensions.json, or remove the key extensions of .config/bootstrap.toml, then run bootstrap migrate again."}

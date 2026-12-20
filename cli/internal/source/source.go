@@ -73,6 +73,13 @@ func (x *Index) OwnFolder() (string, bool) {
 	return x.runner.OwnFolder, x.runner.Declared["own_folder"]
 }
 
+// OwnInstallFolder gives own_install_folder of [runner] (repo side): the
+// generated config folder of the own [install] entries of the values file,
+// and whether a tool declares it (D3).
+func (x *Index) OwnInstallFolder() (string, bool) {
+	return x.runner.OwnInstallFolder, x.runner.Declared["own_install_folder"]
+}
+
 // Source is the clone copy of bootstrap, seen from one side.
 type Source struct {
 	Root string // The root of the clone (tests use the working tree).

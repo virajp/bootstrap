@@ -1,0 +1,28 @@
+# The values of this Mac.
+format = 2
+
+[tools.bat]
+
+[tools.claude-status]
+
+[tools.node]
+
+# The own packages of this Mac.
+[mise.bootstrap.packages]
+"brew:own/tap/tool" = "latest"
+"brew-cask:firefox" = "latest"
+"brew:wget" = "1.24"
+"mas:409183694" = "latest" # Keynote
+
+[mise.bootstrap.brew.taps]
+"own/tap" = "https://example.com/own-tap.git"
+"virajp/tap" = "https://github.com/virajp/homebrew-tap.git"
+
+[mise.tools.deno]
+version = "2"
+
+[overrides.mise.bootstrap.packages]
+"brew:bat" = { version = "0.24" }
+
+[overrides.mise.tools]
+node = "22"

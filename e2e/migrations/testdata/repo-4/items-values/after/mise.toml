@@ -1,0 +1,8 @@
+[settings]
+lockfile = true
+
+[tools]
+node = "22"
+
+[tasks.test]
+run = "go test ./..."

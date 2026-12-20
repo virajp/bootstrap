@@ -67,10 +67,10 @@ name, so it can hide a missing secret.
 
 ## Scripts
 
-| Script           | Kind   | Use                                                                                                                                                                          |
-| ---------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scripts/check`  | check  | When `.config/fnox.toml` exists, it stops the sync with code 2 for a top-level `[secrets]` table, a `[profiles.default]` table, or no named profile. Each message names M25. |
-| `scripts/detect` | detect | `match` with `.config/fnox.toml`, else `none`.                                                                                                                               |
+| Script           | Kind   | Use                                                                                                                                                                              |
+| ---------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/check`  | check  | When `.config/fnox.toml` exists, it stops the sync with code 2 for a top-level `[secrets]` table, a `[profiles.default]` table, or no named profile. Each message names the fix. |
+| `scripts/detect` | detect | `match` with `.config/fnox.toml`, else `none`.                                                                                                                                   |
 
 The sync runs the scripts from the clone of `bootstrap`, and never copies
 them. See [`docs/design/tools.md`](../../design/tools.md).
@@ -110,6 +110,16 @@ None. The seed supplies `.config/fnox.toml`. Add each secret with
 
 ## Migration
 
+`bootstrap migrate` runs the tool step
+`repo/tools/fnox/migrations/3.py`, which brings an older form of this tool
+to version 3. It moves a root `fnox.toml` to `.config/fnox.toml`, adds `root =
+true`, and moves the secrets of a top-level `[secrets]` table to a named
+profile. It asks about each other change, for example an `fnox exec` call
+without `-P`. When `bootstrap migrate` exits 6, paste its prompt into an AI app.
+See [The migration scripts](../../design/cli.md#the-migration-scripts).
+
+These items are for the adoption:
+
 1. If the repository has `fnox.toml` at its root, move it to
    `.config/fnox.toml`. Then the seed does not replace it.
 2. Change each `fnox exec` call to `mise x -- fnox -P <profile> exec`.
@@ -124,7 +134,7 @@ None. The seed supplies `.config/fnox.toml`. Add each secret with
       change the keychain provider: `service = "<product_name>"` and
       `prefix = "<repo_name>/"`. Move the existing secrets to the new names.
    3. Move each secret of the top-level `[secrets]` table to a named profile,
-      and delete the table (M25 of `migrate.md`).
+      and delete the table.
 5. Remove `fnox` from the repository-owned mise files.
-6. Delete an old `setup:secrets` task for fnox. `setup:secrets:20-fnox`
-   replaces it (M3 of `migrate.md`).
+6. `setup:secrets:20-fnox` replaces an old `setup:secrets` task for fnox.
+   The tool step of `mise` of `bootstrap migrate` deletes the old task.

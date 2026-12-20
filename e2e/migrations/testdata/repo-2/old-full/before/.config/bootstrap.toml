@@ -1,0 +1,18 @@
+# The header.
+repo_name = "x"
+commit_scopes = [ "api" ]
+worktree_files = [ ".env" ]
+extensions = [ "foo.bar" ]
+
+[tools.node]
+
+[branch.main]
+# Inside.
+direct_commit = false
+
+[claude.plugins.project]
+vwf = true
+
+[overrides.gitignore]
+add = [ "docs/prompts/" ]
+remove = [ "*.log" ]

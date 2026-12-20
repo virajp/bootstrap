@@ -9,8 +9,9 @@ summary = "Secrets from Doppler"
 
 # The mise config, generated into .config/mise/conf.d/doppler/mise.<env>.toml.
 # Only dev: ci has its own secret management.
-[mise.tools.doppler]
+[install.doppler]
 version = "latest"
+via = "mise"
 
 # The task files of the tool, below tasks/. The key is the path below
 # .config/mise/tasks/.

@@ -1,0 +1,5 @@
+backup = "~/backup"
+
+[tools.mise]
+# The old answer.
+config_path = "~/old"

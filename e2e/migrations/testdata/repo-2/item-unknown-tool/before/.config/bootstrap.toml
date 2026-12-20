@@ -1,0 +1,14 @@
+environments = [ "dev" ]
+commit_scopes = [ "api" ]
+worktree_files = [ ".env" ]
+extensions = [ "foo.bar" ]
+
+[tools.repo-sync]
+
+[branch.main]
+# The protected main branch.
+direct_commit = false
+
+[overrides.gitignore]
+add = [ "docs/prompts/" ]
+remove = [ "*.log" ]

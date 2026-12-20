@@ -1,15 +1,16 @@
-# The appcmd tool of the fixture repo: the backend of the mas: keys, for the
+# The appcmd tool of the fixture repo: the backend of the via app, for the
 # package scan of mac detect. Its inventory script lists the apps of the fake
-# command applist of e2e/mac, and mac detect adds it with a mas: app. No pack
-# has it.
+# command applist of e2e/mac, and mac detect adds it with an app entry. No
+# pack has it.
 
 category = "dev"
+depends = [ "fmlaback" ]
 summary = "The App Store command of the fixture repo"
 
-[kinds."mas:"]
+[installers.app]
 kind = "desktop app"
 note = "stays installed. Uninstall it yourself."
 rank = 2
 
-[mise.bootstrap.packages]
-"brew:mas" = "latest"
+[install.mas]
+via = "fmla"

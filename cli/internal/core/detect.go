@@ -38,12 +38,16 @@ type Detection struct {
 	*State
 	// NoScripts: no tool of the repo side has a detect script.
 	NoScripts bool
-	Tools     []string            // The tools with a detect script or a package key, sorted.
+	Tools     []string            // The tools with a detect script or an [install] entry, sorted.
 	Found     map[string]Detected // The result of each tool of Tools.
 	Proposals []Proposal          // The tools that match and are not selected, in the order of Tools.
 	Offers    []string            // The offered tools of Proposals.
-	// Unknown are the installed packages of no Mac tool and of no own
-	// [mise] table of macos.toml: each one is an offer for those tables.
+	// Installed holds the installed entries of each Mac tool that are not
+	// own [install] entries of macos.toml: mac migrate writes them to the
+	// own [install] for a tool that the user declines (D27).
+	Installed map[string][]Package
+	// Unknown are the installed entries of no Mac tool and of no own
+	// [install] entry of macos.toml: each one is an offer for that table.
 	Unknown []Package
 	// Choices holds the installed choice of each Mac tool whose installed
 	// package is not the one of its defaults, for example the cask of a
@@ -65,7 +69,7 @@ type Detection struct {
 	// whose name has no letter or digit.
 	Warnings []string
 	// reporter is the tool whose inventory script reported each installed
-	// package key (Mac side).
+	// entry (Mac side).
 	reporter map[Package]string
 	// folders are the candidate folders of the repo that each detect script
 	// and each workspace reader gets, the root first (repo side).
@@ -103,7 +107,7 @@ func DetectState(st *State) (*Detection, error) {
 		}
 		scan := scanMac(st, inv)
 		d.Tools, d.Found, d.Unknown, d.reporter = scan.tools, scan.found, scan.unknown, inv.reporter
-		d.Choices = scan.choice
+		d.Choices, d.Installed = scan.choice, scan.installed
 	} else {
 		if err := d.detectScripts(); err != nil || d.NoScripts {
 			return d, err
@@ -235,9 +239,9 @@ func Result(r scripts.Runner, res scripts.Result, rootOnly bool, folders map[str
 }
 
 // Items gives the items of the change list that add the tools <tools> and
-// the own packages <pkgs>. A package also adds the tool whose inventory
-// script reported it, when it is not selected: the own [mise] tables have no
-// depends.
+// the own entries <pkgs>. An entry also adds the tool whose inventory
+// script reported it, when it is not selected: an own [install] entry has no
+// depends, and its via needs a selected tool that declares it (D6).
 func (d *Detection) Items(tools []string, pkgs []Package) []Item {
 	for _, p := range pkgs {
 		if t := d.reporter[p]; t != "" && !d.Selected(t) && !slices.Contains(tools, t) {

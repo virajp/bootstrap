@@ -4,5 +4,6 @@ category = "media"
 description = "Open-source video transcoder"
 summary = "HandBrake, the video transcoder"
 
-[mise.bootstrap.packages]
-"brew-cask:handbrake-app" = "latest" # Open-source video transcoder
+# Open-source video transcoder
+[install."handbrake-app"]
+via = "cask"

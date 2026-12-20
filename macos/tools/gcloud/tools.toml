@@ -5,8 +5,9 @@ depends = [ "python" ]
 description = "The Google Cloud CLI (gcloud) and its env"
 summary = "The Google Cloud CLI"
 
-[mise.tools.gcloud]
+[install.gcloud]
 version = "latest"
+via = "mise"
 
 [mise.env]
 # GCP related

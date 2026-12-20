@@ -198,7 +198,8 @@ func (s *state) merge(it planItem, tmp, real, explicit, show string) ([]string, 
 }
 
 // context gives the template context of <tool>: .config, .all, .tools,
-// .cli_dir and .env, as the ctx/<tool>.json file of bash.
+// .cli_dir and .env, as the ctx/<tool>.json file of bash, and .install (D6):
+// in the first setup, of the init-stage tools only (D25).
 func (s *state) context(tool string) (any, error) {
 	if c, ok := s.ctx[tool]; ok {
 		return c, nil
@@ -219,6 +220,15 @@ func (s *state) context(tool string) (any, error) {
 	c, err := tmpl.DecodeJSON([]byte(source.JSON(o)))
 	if err != nil {
 		return nil, err
+	}
+	if m, ok := c.(map[string]any); ok {
+		m["install"] = s.install
+		if s.initRender {
+			m["install"] = s.installInit
+		}
+		if m["install"] == nil {
+			m["install"] = map[string]any{}
+		}
 	}
 	s.ctx[tool] = c
 	return c, nil

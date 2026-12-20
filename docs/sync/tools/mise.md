@@ -96,11 +96,11 @@ It also declares the mise keys that the engine reads (see
 
 ## mise tools
 
-| mise tool                 | Version  | Environments | Note                                                                                                                                                                                 |
-| ------------------------- | -------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `jq`                      | `latest` | dev, ci      | JSON queries                                                                                                                                                                         |
-| `yq`                      | `latest` | dev, ci      | YAML queries                                                                                                                                                                         |
-| `github:virajp/bootstrap` | `latest` | dev          | The CLI `bootstrap`, from `[mise_env.dev.tools]`. `setup:configs` and the gate run it. `minimum_release_age_excludes` of `.config/mise.toml` names it, so a new release has no wait. |
+| mise tool                 | Version  | Environments | Note                                                                                                                                                                              |
+| ------------------------- | -------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `jq`                      | `latest` | dev, ci      | JSON queries                                                                                                                                                                      |
+| `yq`                      | `latest` | dev, ci      | YAML queries                                                                                                                                                                      |
+| `github:virajp/bootstrap` | `latest` | dev          | The CLI `bootstrap`, from `[install_env.dev]`. `setup:configs` and the gate run it. `minimum_release_age_excludes` of `.config/mise.toml` names it, so a new release has no wait. |
 
 The tool also sets:
 
@@ -296,10 +296,10 @@ or CI job runs it.
 
 The sync runs these scripts from the clone, and never copies them.
 
-| Script           | Kind   | Use                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| ---------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scripts/derive` | derive | In a repository with submodule or sibling members that have a `[members.<name>]` table, it gives the dev aliases `setup-all` and `setup-<member>` as `mise.shell_alias`. It reads the tables with `bootstrap config get repo.members`.                                                                                                                                                                                                                                    |
-| `scripts/check`  | check  | It examines `[tools]`, `[env]` and `[settings]` of each `.config/mise/conf.d/zz-repo/mise.<env>.toml`. It stops the sync with code 2 on a key that bootstrap ships for `<env>` and that the repository can set in `.config/bootstrap/`: one line for each key, with the override or the `bootstrap add tool` that replaces it, and M76 of `migrate.md`. A file that yq cannot parse also stops it. See [`docs/design/mise.md`](../../design/mise.md#the-rule-of-zz-repo). |
+| Script           | Kind   | Use                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ---------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/derive` | derive | In a repository with submodule or sibling members that have a `[members.<name>]` table, it gives the dev aliases `setup-all` and `setup-<member>` as `mise.shell_alias`. It reads the tables with `bootstrap config get repo.members`.                                                                                                                                                                                                                                                                                                                                             |
+| `scripts/check`  | check  | It examines `[tools]`, `[env]` and `[settings]` of each `.config/mise/conf.d/zz-repo/mise.<env>.toml`. It stops the sync with code 2 on each `[tools]` key, with the fix `move it to [install_env.<env>."<key>"] of .config/bootstrap/tools.toml, with via = "mise"`, and on an `[env]` or `[settings]` key that bootstrap ships for `<env>` and that the repository can set in `.config/bootstrap/`: one line for each key, with the override that replaces it. A file that yq cannot parse also stops it. See [`docs/design/mise.md`](../../design/mise.md#the-rule-of-zz-repo). |
 
 ## Contributions
 
@@ -367,36 +367,53 @@ None.
    sync again" of [`index.md`](../index.md)).
 2. Move each shell function of the repository to
    `.config/mise/tasks/_scripts/local`.
-3. Move each mise tool, mise setting and `[env]` value of the repository that
-   a tool ships to `[overrides.mise*]` of `.config/bootstrap/tools.toml` (see
-   "Overrides of a mise default" of [`index.md`](../index.md)), and select the
-   tool of each other mise tool of the catalog. Move only the other keys to the
-   seeds `.config/mise/conf.d/zz-repo/mise.<env>.toml`. The check script
-   refuses a key there that bootstrap ships (M76 of `migrate.md`).
+3. Move each mise tool of the repository that a selected tool ships to
+   `[overrides.install."<key>"]`, and each mise setting and `[env]` value that
+   a tool ships to `[overrides.mise*]`, of `.config/bootstrap/tools.toml` (see
+   "Overrides of a mise default" of [`index.md`](../index.md)). Select the
+   tool of each other mise tool of the catalog. Move each other mise tool to
+   the own `[install."<key>"]` or `[install_env.<env>."<key>"]` of
+   `tools.toml`, with `via = "mise"`. Move only the other `[env]` and
+   `[settings]` keys to the seeds `.config/mise/conf.d/zz-repo/mise.<env>.toml`.
+   The check script refuses each `[tools]` key there, and a key there that
+   bootstrap ships.
 
 ## Migration
 
+`bootstrap migrate` runs the tool step
+`repo/tools/mise/migrations/11.py`, which brings an older form of this tool
+to version 11. It deletes the old tasks of this tool with the bootstrap header
+or a manifest row, moves the values of an own `.config/mise.toml`, changes each
+old task name of an own file, and asks about each other old file, for example an
+own task that sources an old shell library. When `bootstrap migrate` exits 6,
+paste its prompt into an AI app. See
+[The migration scripts](../../design/cli.md#the-migration-scripts).
+
 - Remove `jq` and `yq` from the mise files of the repository.
-- The general items M3, M5, M10, M14 and M17 of `migrate.md` are about the
-  files of this tool.
-- M34 of `migrate.md` installs `bootstrap`, and moves `worktree_files` into
+- The format step 2 moves `worktree_files` into
   `[tools.mise]`. This tool now ships `setup:configs` and the gate
   `code:lint:60-bootstrap`, which replace the tasks of an old tool.
-- M41 of `migrate.md`: `bootstrap migrate` moves `worktree_files` to
+- The format step 3 moves `worktree_files` to
   `[worktree].files` of `repo.toml`. `code:format` and `code:lint` lose their
   member flags, and `git:worktree:list` no longer reads `.config/vwf.yaml` or
   `.config/vwf-membership.yaml`.
-- M45 of `migrate.md`: `code:format` and `code:lint` examine only the
+- `code:format` and `code:lint` examine only the
   uncommitted files without `--all`, and the excludes of the gates move into
   `code_files.excludes`. `shell_files_in_scope` of `helpers` is gone.
-- M48 of `migrate.md`: each task of this tool is a `.py` file, and the shell
+- Each task of this tool is a `.py` file, and the shell
   libraries `helpers`, `checks`, `placeholder` and `worktrees-page` are gone.
   A task of the repository that sources one of them moves to Python.
-- M51 of `migrate.md`: each own task of the repository is a Python uv script
+- Each own task of the repository is a Python uv script
   too, also a task that sources no shell library.
-- M75 of `migrate.md`: the new group `code:check`, its hook, the lists of each
+- The new group `code:check`, its hook, the lists of each
   group and the warning of a group with no file. An own `code:check` task of the
   repository moves before the sync.
-- M76 of `migrate.md`: the check script refuses a key of `zz-repo` that
-  bootstrap ships, and the six settings of `.config/mise.toml` are also in
-  `[mise.settings]`. Move each refused key to the overrides before the sync.
+- The check script refuses each `[tools]` key of `zz-repo`, and an `[env]` or
+  `[settings]` key there that bootstrap ships. The six settings of
+  `.config/mise.toml` are also in `[mise.settings]`. The format step 4 moves
+  the own `[tools]` entries of `zz-repo` to the own `[install]` and
+  `[install_env.<env>]` tables of `tools.toml`. It moves each `[env]` or
+  `[settings]` key there that a selected tool ships for that environment to
+  `[overrides.mise_env.<env>.env]` or `[overrides.mise_env.<env>.settings]` of
+  `tools.toml`, with no question, so the value stays. It asks about
+  `REPO_NAME` and `MEMBERS`.

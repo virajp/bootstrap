@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/virajp/bootstrap/cli/internal/fail"
-	"github.com/virajp/bootstrap/cli/internal/oldform"
 	"github.com/virajp/bootstrap/cli/internal/values"
 )
 
@@ -69,7 +68,7 @@ func runCheck(t *testing.T) ([]Stage, []Finding, fail.Code, string) {
 }
 
 func TestCheckPass(t *testing.T) {
-	checkRepo(t, repoHead+"environments = [\"dev\"]\n", "format = 3\n")
+	checkRepo(t, repoHead+"environments = [\"dev\"]\n", "format = 4\n")
 	stages, loose, code, errText := runCheck(t)
 	if code != fail.OK || len(loose) != 0 {
 		t.Fatalf("code %d, loose %+v, stderr %q", code, loose, errText)
@@ -90,7 +89,7 @@ func TestCheckPass(t *testing.T) {
 
 func TestCheckFailAndSkipped(t *testing.T) {
 	clone := declaredClone(t, "")
-	checkRepo(t, repoHead+"environments = [\"prod\"]\n", "format = 3\n")
+	checkRepo(t, repoHead+"environments = [\"prod\"]\n", "format = 4\n")
 	t.Setenv("BOOTSTRAP_CLONE", clone)
 	stages, _, code, errText := runCheck(t)
 	if code != fail.Usage {
@@ -112,7 +111,7 @@ func TestCheckFailAndSkipped(t *testing.T) {
 }
 
 func TestCheckUnknownKey(t *testing.T) {
-	checkRepo(t, repoHead+"unknown_key = 1\n", "format = 3\n")
+	checkRepo(t, repoHead+"unknown_key = 1\n", "format = 4\n")
 	stages, loose, code, errText := runCheck(t)
 	if code != fail.Usage || len(loose) != 0 {
 		t.Fatalf("code %d, loose %+v, stderr %q", code, loose, errText)
@@ -129,7 +128,7 @@ func TestCheckUnknownKey(t *testing.T) {
 }
 
 func TestCheckEarlyFailure(t *testing.T) {
-	root := checkRepo(t, repoHead, "format = 3\n")
+	root := checkRepo(t, repoHead, "format = 4\n")
 	if err := os.Remove(values.ToolsFile(values.FolderOf(root))); err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +140,7 @@ func TestCheckEarlyFailure(t *testing.T) {
 }
 
 func TestCheckCoreTools(t *testing.T) {
-	checkRepo(t, repoHead+"environments = [\"dev\"]\ncore_tools = [\"x\"]\n", "format = 3\n")
+	checkRepo(t, repoHead+"environments = [\"dev\"]\ncore_tools = [\"x\"]\n", "format = 4\n")
 	stages, loose, code, errText := runCheck(t)
 	if len(loose) != 0 || !strings.Contains(errText, "core_tools in") {
 		t.Fatalf("code %d, loose %+v, stderr %q", code, loose, errText)
@@ -154,27 +153,10 @@ func TestCheckCoreTools(t *testing.T) {
 	}
 }
 
-func TestCheckOwnTestTask(t *testing.T) {
-	// D4 and D7: a test/_default that the manifest does not list gives code 2
-	// in the stage old-forms, with the fix of init.
-	root := checkRepo(t, repoHead+"environments = [\"dev\"]\n", "format = 3\n")
-	writeFile(t, root+"/.config/mise/tasks/test/_default", "#!/bin/bash\n")
-	stages, _, code, errText := runCheck(t)
-	if code != fail.Usage {
-		t.Fatalf("code %d, stderr %q", code, errText)
-	}
-	s := stageOf(t, stages, "old-forms")
-	if s.Status != StageFail || len(s.Findings) != 1 || s.Findings[0].Code != fail.Usage ||
-		!strings.Contains(s.Findings[0].Message, ".config/mise/tasks/test/_default is a task of this repo") ||
-		!strings.Contains(s.Findings[0].Message, "run bootstrap migrate") {
-		t.Errorf("old-forms stage %+v", s)
-	}
-}
-
 func TestCheckUnnamedPart(t *testing.T) {
 	// D10: without BOOTSTRAP_CLONE, check skips the NN- check, and the one
 	// warning of the scripts stage says so; code 0.
-	root := checkRepo(t, repoHead+"environments = [\"dev\"]\n", "format = 3\n")
+	root := checkRepo(t, repoHead+"environments = [\"dev\"]\n", "format = 4\n")
 	p := root + "/.config/mise/tasks/code/lint/mylint"
 	writeFile(t, p, "#!/bin/bash\n")
 	if err := os.Chmod(p, 0o755); err != nil {
@@ -213,7 +195,7 @@ func partsClone(t *testing.T, keys string) string {
 func TestCheckUnnamedPartDeclared(t *testing.T) {
 	// D6 and D10: with BOOTSTRAP_CLONE, the groups and the part rule are
 	// those of the catalog, and the warning names the pattern and its tool.
-	root := checkRepo(t, repoHead+"environments = [\"dev\"]\n", "format = 3\n")
+	root := checkRepo(t, repoHead+"environments = [\"dev\"]\n", "format = 4\n")
 	for _, rel := range []string{"code/check/mycheck", "code/check/p1-ok", "code/lint/mylint"} {
 		p := root + "/.config/mise/tasks/" + rel
 		writeFile(t, p, "#!/bin/bash\n")
@@ -238,34 +220,5 @@ func TestCheckUnnamedPartDeclared(t *testing.T) {
 	}
 	if sc := stageOf(t, stages, "scripts"); sc.Status != StageFail || !strings.Contains(errText, "part_pattern '(' is not a regular expression") {
 		t.Errorf("a bad catalog: scripts stage %+v, stderr %q", sc, errText)
-	}
-}
-
-func TestCheckOldWorktreeCmd(t *testing.T) {
-	// D20: the old command of the worktree setup in .config/wt.toml and in a
-	// member's worktree_install gives code 2 in the stage old-forms, with the
-	// fix of init; after the rename of init, the check passes.
-	repo := repoHead + "environments = [\"dev\"]\n\n[members.api]\ntype = \"folder\"\nworktree_install = \"mise run setup:worktree\"\n"
-	root := checkRepo(t, repo, "format = 3\n")
-	writeFile(t, root+"/"+oldform.WtFile, "[[pre-start]]\nsetup = \"mise run setup:worktree\"\n")
-	writeFile(t, root+"/api/x", "")
-	stages, _, code, errText := runCheck(t)
-	if code != fail.Usage {
-		t.Fatalf("code %d, stderr %q", code, errText)
-	}
-	s := stageOf(t, stages, "old-forms")
-	if s.Status != StageFail || len(s.Findings) != 2 ||
-		!strings.Contains(s.Findings[0].Message, "/.config/wt.toml runs mise run setup:worktree") ||
-		!strings.Contains(s.Findings[1].Message, "members.api.worktree_install in ") ||
-		!strings.Contains(s.Findings[1].Message, "run bootstrap migrate") {
-		t.Errorf("old-forms stage %+v", s)
-	}
-	if !strings.Contains(errText, "Run bootstrap migrate") {
-		t.Errorf("stderr %q", errText)
-	}
-	writeFile(t, values.RepoFile(values.FolderOf(root)), oldform.RenameCmd(repo))
-	writeFile(t, root+"/"+oldform.WtFile, "[[pre-start]]\nsetup = \""+oldform.NewWorktreeCmd+"\"\n")
-	if _, _, code, errText := runCheck(t); code != fail.OK {
-		t.Fatalf("after the rename: code %d, stderr %q", code, errText)
 	}
 }

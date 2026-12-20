@@ -7,9 +7,10 @@ root_only = false
 summary = "The Google Cloud CLI"
 
 # The mise config, generated into .config/mise/conf.d/gcloud/mise.<env>.toml.
-[mise.tools.gcloud]
+[install.gcloud]
 envs = [ "dev", "ci" ]
 version = "latest"
+via = "mise"
 
 [mise.env]
 # gcloud runs on the Python of the python tool: the pin of the repository,

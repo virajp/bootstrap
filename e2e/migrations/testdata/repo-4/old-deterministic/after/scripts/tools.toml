@@ -1,0 +1,5 @@
+[tools]
+"github:virajp/bootstrap" = { version = "latest" }
+
+[tools.other]
+version = "1"

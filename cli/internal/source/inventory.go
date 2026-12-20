@@ -28,6 +28,18 @@ const (
 // question-<name> that the detect of a question runs.
 var ScriptNames = []string{"derive", "check", "after", "detect"}
 
+// MigrationsDir holds the migration steps of a tool: <N>.py, the step to
+// version <N>, and remove.py, the step of a removal. The engine runs them
+// from the clone and never copies them.
+const MigrationsDir = "migrations"
+
+// RemoveScript is the file name of the removal step in MigrationsDir.
+const RemoveScript = "remove.py"
+
+// BeforeScript is the name of the before script of a Mac tool: the first
+// setup runs it before [runner] bootstrap (D25). The repo side refuses it.
+const BeforeScript = "before"
+
 // InventoryScript is the name of the inventory script of a Mac tool: mac
 // detect runs it to list the installed package keys. The repo side refuses
 // it.
@@ -466,13 +478,25 @@ func (s Source) entries(shown, dir string, raw *Obj) ([]FileEntry, []*fail.Error
 			name := strings.TrimPrefix(f, ScriptsDir+"/")
 			names := ScriptNames
 			if s.Side == Macos {
-				names = append(append([]string(nil), ScriptNames...), InventoryScript)
+				names = append(append([]string(nil), ScriptNames...), InventoryScript, BeforeScript)
 			}
+			mac := name == InventoryScript || name == BeforeScript
 			switch {
-			case name == InventoryScript && s.Side != Macos:
+			case mac && s.Side != Macos:
 				add("%s is for Mac tools only", f)
-			case name != InventoryScript && !scriptOK(name):
+			case !mac && !scriptOK(name):
 				add("%s is not a script of a tool - the scripts are %s/%s, %s/%s<tool>, %s/%s<feature> and %s/%s<name>", f, ScriptsDir, strings.Join(names, ", "+ScriptsDir+"/"), ScriptsDir, MigratePrefix, ScriptsDir, DefaultPrefix, ScriptsDir, QuestionPrefix)
+			}
+		case top == MigrationsDir:
+			// A name that starts with _ (a library file, __pycache__/) or
+			// with . is not a step: the runtime skips it (D51).
+			name := strings.TrimPrefix(f, MigrationsDir+"/")
+			first, _, _ := strings.Cut(name, "/")
+			if strings.HasPrefix(first, "_") || strings.HasPrefix(first, ".") {
+				break
+			}
+			if name != RemoveScript && migrationStep(name) == 0 {
+				add("%s is not a migration of a tool - the migrations are %s/<N>.py, with an integer N of 2 or more, and %s/%s; a library file starts with _", f, MigrationsDir, MigrationsDir, RemoveScript)
 			}
 		case top == FilesDir || top == TasksDir:
 			if !covered[f] {
@@ -487,4 +511,40 @@ func (s Source) entries(shown, dir string, raw *Obj) ([]FileEntry, []*fail.Error
 		}
 	}
 	return out, probs
+}
+
+// migrationStep gives the <N> of the file name <name> of a step,
+// <N>.py with N an integer of 2 or more and no leading zero, or 0.
+func migrationStep(name string) int64 {
+	n, ok := strings.CutSuffix(name, ".py")
+	if !ok || n == "" || n[0] == '0' || len(n) > 9 {
+		return 0
+	}
+	var v int64
+	for _, r := range n {
+		if r < '0' || r > '9' {
+			return 0
+		}
+		v = v*10 + int64(r-'0')
+	}
+	if v < 2 {
+		return 0
+	}
+	return v
+}
+
+// migrationsRule examines the migrations of the tool folder <dir> against the
+// version <version> of the tool (D30): its highest step <N>.py must be its
+// version.
+func (s Source) migrationsRule(shown, dir string, version int64) []*fail.Error {
+	var high int64
+	for _, f := range regularFiles(filepath.Join(dir, MigrationsDir)) {
+		if n := migrationStep(f); n > high {
+			high = n
+		}
+	}
+	if high == 0 || high == version {
+		return nil
+	}
+	return []*fail.Error{fail.New(fail.Usage, "%s: the highest migration is %s/%d.py, but the version of the tool is %d - write version = %d", shown, MigrationsDir, high, version, high)}
 }

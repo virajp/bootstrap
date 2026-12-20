@@ -353,6 +353,12 @@ func (a *app) run(args []string) fail.Code {
 	}
 	mac := false
 	cmd, rest := args[0], args[1:]
+	if cmd == "toml" {
+		// The TOML writer of the migration scripts: a hidden command, not in
+		// the help, the commands of contract or the list of an error.
+		a.command = cmd
+		return a.tomlCmd(rest)
+	}
 	if cmd == "--version" {
 		cmd = "version"
 	}
@@ -856,11 +862,13 @@ func (a *app) openClone(hold, line bool) (*core.Clone, fail.Code) {
 	return c, fail.OK
 }
 
-// sync is `bootstrap [mac] sync`. When migrate has a change to make, sync
-// does the migrate first, with no consent, and its sync; else it syncs.
+// sync is `bootstrap [mac] sync`. A step of migrate that did not run stops
+// it with code 2 (D29). When migrate has another change to make (a missing
+// file of the values folder, or a question in a terminal), sync does the
+// migrate first, with no consent, and its sync; else it syncs.
 func (a *app) sync(mac bool, o opts) fail.Code {
-	// On the repo side, an old form of the values does not stop the
-	// preflight: the migrate of sync migrates it.
+	// On the repo side, the old values file does not stop the preflight:
+	// the stop of D29 names it.
 	w, code := a.prepare(mac, !mac)
 	if code != fail.OK {
 		return code
@@ -875,6 +883,9 @@ func (a *app) sync(mac bool, o opts) fail.Code {
 		return code
 	}
 	w.Clone = c.Dir
+	if err := core.PendingProblem(w); err != nil {
+		return a.logErr(err)
+	}
 	// A question without an answer is a change of migrate only in a
 	// terminal, where sync can ask it; else the sync names it.
 	need, err := core.MigrateNeeded(w, a.interactive())

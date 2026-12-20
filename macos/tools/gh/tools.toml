@@ -1,5 +1,5 @@
 # The gh tool: the GitHub CLI and its config file. The editor that gh runs is
-# a question. The [mise.*] tables become ~/.config/mise/conf.d/gh/mise.toml.
+# a question. Homebrew installs the formula of [install].
 
 category = "dev"
 depends = [ "git" ]
@@ -20,8 +20,9 @@ gh = "GitHub: never run `gh auth token` or `gh auth status --show-token`."
 
 # gh config set rewrites the file, so it is a shared file: the spec adds only
 # the keys of bootstrap; gh owns every other key.
-[mise.bootstrap.packages]
-"brew:gh" = "latest" # GitHub CLI tool
+# GitHub CLI tool
+[install."gh"]
+via = "formula"
 
 # The files of the tool, below files/.
 [files.".config/gh/config.yml"]

@@ -292,5 +292,5 @@ No questions. The keys of the values file are in
   it with the part, and delete it when the part does its job, else both run.
 - If the Gradle build uses the Groovy DSL (`*.gradle`), do the migration of
   [`kotlin-dsl.md`](../kotlin-dsl.md) when the user agrees.
-- See M75 of [`migrate.md`](../migrate.md) for the new gate
-  `code:check:10-android`.
+- `code:check:10-android` is a new gate. The tool step of `mise` asks about
+  an own `code:check` task.

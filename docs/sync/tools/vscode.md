@@ -119,12 +119,15 @@ None.
 
 ## Migration
 
-- Remove a `[tools.vscode]` table without values from the values file (M20 of
-  `migrate.md`).
-- Delete `.config/vscode.d/`. Remove the `// >>> vscode.d` blocks from
-  `.vscode/settings.json` and `.config/pre-commit-config.yaml`.
-- In a submodule, delete `.vscode/` and the task `setup:vscode`
-  (`.config/mise/tasks/setup/vscode.py`, or `setup/vscode` before M48) (M4 of
-  `migrate.md`).
-- M34 of `migrate.md`: `bootstrap migrate` moves the old top-level `extensions`
-  list into `.vscode/extensions.json`.
+The format step 4 of `bootstrap migrate` (`repo/migrations/4.py`) does these
+items. When `bootstrap migrate` exits 6, paste its prompt into an AI app. See
+[The migration scripts](../../design/cli.md#the-migration-scripts).
+
+- It removes a `[tools.vscode]` table without values from the values file of
+  a submodule, and asks about a table with values.
+- It deletes `.config/vscode.d/` and the `// >>> vscode.d` blocks of
+  `.vscode/settings.json` and `.config/pre-commit-config.yaml`, or asks.
+- In a submodule, it asks about `.vscode/` and the task `setup:vscode`
+  (`.config/mise/tasks/setup/vscode.py`, or the old `setup/vscode`).
+- The format step 2 moves the old top-level `extensions` list into
+  `.vscode/extensions.json`.

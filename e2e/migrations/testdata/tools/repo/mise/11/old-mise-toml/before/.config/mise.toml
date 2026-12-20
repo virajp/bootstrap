@@ -1,0 +1,10 @@
+# The mise config of this repository.
+
+[env]
+CLOUDSDK_PYTHON = "python3"
+MERGE_MODEL = "direct"
+REPO_NAME = "app"
+
+[settings]
+experimental = true
+lockfile = true

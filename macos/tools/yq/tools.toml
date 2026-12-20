@@ -4,5 +4,6 @@ category = "cli"
 description = "yq, the YAML processor"
 summary = "yq, the YAML processor"
 
-[mise.bootstrap.packages]
-"brew:yq" = "latest" # YAML processor
+# YAML processor
+[install."yq"]
+via = "formula"

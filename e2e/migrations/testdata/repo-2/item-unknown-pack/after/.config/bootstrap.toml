@@ -1,0 +1,24 @@
+environments = [ "dev" ]
+
+[packs.nope]
+
+[tools.dprint]
+
+[tools.git]
+commit_scopes = [ "api" ]
+
+[tools.linter]
+
+[tools.mise]
+
+[tools.gitleaks]
+
+[tools.grype]
+
+[tools.osv-scanner]
+
+[tools.pre-commit]
+
+[tools.node]
+
+[tools.python]

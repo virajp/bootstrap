@@ -4,12 +4,16 @@ category = "dev"
 description = "uv through mise, with uv as the pipx backend"
 summary = "uv, the Python package manager"
 
+# The version of this tool: migrations/2.py brings an older form to it.
+version = 2
+
 [mise.settings]
 # every pipx: tool installs through uv
 pipx.uvx = true
 
-[mise.tools.uv]
+[install.uv]
 version = "latest"
+via = "mise"
 
 [mise.env]
 # uv
