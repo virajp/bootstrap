@@ -444,23 +444,50 @@ def leaves(d, prefix=()):
       yield prefix + (k,)
 
 
-def m76_keys():
-  """The [env] and [settings] keys of zz-repo that a selected tool ships, REPO_NAME and MEMBERS, and the six settings of a root mise.toml."""
-  shipped = {"env": {}, "settings": {}}
+def tool_envs(c):
+  """The envs of the [mise] table of the catalog tool <c>, as the check script of mise reads them: the envs of its [install] entries with via = "mise" (an entry with no envs: the main env), else its default_envs, else the main env."""
+  inst = c.get("install") if isinstance(c.get("install"), dict) else {}
+  own = [e.get("envs") or [MAIN] for e in inst.values() if isinstance(e, dict) and e.get("via") == "mise"]
+  return {x for e in own for x in e} if own else set(c.get("default_envs") or [MAIN])
+
+
+def shipped_tables(env, kind):
+  """The [env] or [settings] tables (<kind>) that the selected tools ship for <env>: [mise.<kind>] when <env> is an env of the tool, and [mise_env.<env>.<kind>]."""
+  out = []
   for name in sorted(SEL):
-    m = catalog(name).get("mise") or {}
-    for k in (m.get("env") or {}) if isinstance(m.get("env"), dict) else {}:
-      if k != "_":
-        shipped["env"].setdefault(k, name)
-    if isinstance(m.get("settings"), dict):
-      for leaf in leaves(m["settings"]):
-        shipped["settings"].setdefault(".".join(leaf), name)
+    c = catalog(name)
+    if env in tool_envs(c):
+      out.append(get(c, "mise", kind))
+    out.append(get(c, "mise_env", env, kind))
+  return [t for t in out if isinstance(t, dict)]
+
+
+def shipped_settings(env):
+  """The [settings] keys that a selected tool ships for <env>."""
+  return {".".join(leaf) for t in shipped_tables(env, "settings") for leaf in leaves(t)}
+
+
+def opts(v):
+  """The option paths of an [env] value: each leaf path of a table, none for a string."""
+  return {leaf for leaf in leaves(v)} if isinstance(v, dict) else set()
+
+
+def shipped_env(env, k, v):
+  """The value that a selected tool ships for the [env] key <k> in <env>, when the zz-repo value <v> sets no option that the tool value lacks (the keys that the check script refuses), else None."""
+  for t in shipped_tables(env, "env"):
+    if k in t and k != "_" and opts(v) <= opts(t[k]) | {("value",)}:
+      return t[k]
+  return None
+
+
+def m76_keys():
+  """REPO_NAME and MEMBERS of zz-repo and the six settings of a root mise.toml as items; an [env] or [settings] key of zz-repo that a selected tool ships moves to [overrides.mise_env.<env>] (D70, D72)."""
   for rel, env in zz_files():
     if not env:
       continue
     data = _migrate.read_toml(rel) or {}
     envt = data.get("env") if isinstance(data.get("env"), dict) else {}
-    for k in envt:
+    for k, v in envt.items():
       if k in ("REPO_NAME", "MEMBERS"):
         _migrate.item(
           "M76-repo-name",
@@ -469,25 +496,21 @@ def m76_keys():
           key=kp(["env", k]),
           instruction=f"Remove {k} from {rel}; when the value differs, change repo_name or the [members.*] tables of {REPO_SHOWN}.",
         )
-      elif k in shipped["env"]:
-        _migrate.item(
-          "M76-shipped-key",
-          rel,
-          f"{rel} sets [env] {k}, which the selected tool {shipped['env'][k]} ships: does the repository need another value than the tool?",
-          key=kp(["env", k]),
-          instruction=f"Remove {k} from {rel}; for another value write it in [overrides.mise_env.{env}.env] of {TOOLS_SHOWN}.",
-        )
+      elif k != "_" and shipped_env(env, k, v) is not None:
+        # D72: the value moves to the override, which wins over the value of the tool.
+        if isinstance(shipped_env(env, k, v), dict):
+          v = v if isinstance(v, dict) else {"value": v}
+        elif isinstance(v, dict):
+          v = v["value"]
+        _migrate.toml_set(TOOLS, ["overrides", "mise_env", env, "env", k], v)
+        _migrate.toml_delete(rel, ["env", k])
     sett = data.get("settings") if isinstance(data.get("settings"), dict) else {}
     for leaf in leaves(sett):
       k = ".".join(leaf)
-      if k in shipped["settings"] and k != "minimum_release_age_excludes":
-        _migrate.item(
-          "M76-shipped-key",
-          rel,
-          f"{rel} sets [settings] {k}, which the selected tool {shipped['settings'][k]} ships: does the repository need another value than the tool?",
-          key=kp(["settings", *leaf]),
-          instruction=f"Remove {k} from {rel}; for another value write it in [overrides.mise_env.{env}.settings] of {TOOLS_SHOWN}.",
-        )
+      if k != "minimum_release_age_excludes" and k in shipped_settings(env):
+        # D70: the value moves to the override, which wins over the value of the tool.
+        _migrate.toml_set(TOOLS, ["overrides", "mise_env", env, "settings", *leaf], get(sett, *leaf))
+        _migrate.toml_delete(rel, ["settings", *leaf])
   if is_file("mise.toml") and not synced("mise.toml"):
     data = _migrate.read_toml("mise.toml") or {}
     sett = data.get("settings") if isinstance(data.get("settings"), dict) else {}

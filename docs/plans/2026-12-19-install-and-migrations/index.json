@@ -1192,6 +1192,43 @@
         "U8",
         "U10"
       ]
+    },
+    {
+      "id": "D69",
+      "decision": "Q19 (keep K3 F2): the keep answer written with bootstrap toml makes the next migrate --yes refuse on the clean-target rule.",
+      "ruling": "migrate accepts uncommitted changes in the values files when they are only [migrations].keep lines; the answer rides the migrate result. U8 changes the rule with a test; the docs say so.",
+      "rejected": "The prompt tells the AI to commit the answers before it runs migrate again",
+      "units": [
+        "U8",
+        "U10"
+      ]
+    },
+    {
+      "id": "D70",
+      "decision": "Q20 (keep K3 F4): item M76-shipped-key offers keep, but a kept zz-repo [settings] key that a tool also ships fails the mise check script.",
+      "ruling": "Step 4 always moves such a key to [overrides.mise_env.<env>.settings] of tools.toml (the effective value stays) and prints no decision item for it. U6 changes repo/migrations/4.py and its cases.",
+      "rejected": "The check script accepts a kept key whose item id is in [migrations].keep",
+      "units": [
+        "U6",
+        "U10"
+      ]
+    },
+    {
+      "id": "D71",
+      "decision": "Q21 (keeps K1/K2): run bootstrap mac sync once in the scratch HOME, which the auto-mode check blocked?",
+      "ruling": "Run it once with the scratch HOME, all XDG_* in the scratch folder, mise auto-install off and HOMEBREW_NO_AUTO_UPDATE=1; real files keep their checksums. The json-c autoremove line of the K1 dry cleanup is a false positive (brew bundle install marks each listed formula installed on request, install.rb:91-93; cleanup --force marks them again, cleanup.rb:164-165), so upgrade-brew.py does not change.",
+      "rejected": "Skip it and leave K1/K2 open",
+      "units": []
+    },
+    {
+      "id": "D72",
+      "decision": "Q22: must the [env] branch of M76-shipped-key move too, as D70 moves [settings]?",
+      "ruling": "Yes. Step 4 moves a zz-repo [env] key that a selected tool ships for that env to [overrides.mise_env.<env>.env] of tools.toml (a string as K = v; when the tool ships a table, as K.value = v), with no item, so the effective value stays and the mise check passes. U6 changes 4.py and its cases.",
+      "rejected": "Keep the [env] item and have the prompt move it by hand",
+      "units": [
+        "U6",
+        "U10"
+      ]
     }
   ],
   "stages": {

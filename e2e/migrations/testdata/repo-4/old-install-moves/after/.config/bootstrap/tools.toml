@@ -35,3 +35,12 @@ via = "mise"
 
 [overrides.install.go]
 version = "1.22"
+
+[overrides.mise_env.ci.env]
+GOTOOLCHAIN = "go1.22.5"
+
+[overrides.mise_env.dev.env]
+GOTOOLCHAIN = "auto"
+
+[overrides.mise_env.dev.settings.npm]
+package_manager = "pnpm"

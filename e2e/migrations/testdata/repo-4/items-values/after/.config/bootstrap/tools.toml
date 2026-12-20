@@ -25,3 +25,6 @@ version = "1"
 
 [overrides.mise_env.ci.tools.node]
 version = "22"
+
+[overrides.mise_env.dev.env]
+GOTOOLCHAIN = "auto"
