@@ -322,8 +322,9 @@ syncs. The migration steps are scripts in the clone (see
 
 `bootstrap migrate` runs the steps in a scratch copy, and shows the change
 list first. When a step needs a decision of the user, `bootstrap migrate`
-applies the steps before it (after the consent), exits 6 and prints a prompt
-in one block. Paste the prompt into an AI app, or do its steps: ask the user
+writes nothing (the stop discards the work of all steps), exits 6 and prints a
+prompt in one block. Paste the prompt into an AI app, or do its steps: ask the
+user
 each question, write each answer with `bootstrap toml`, then run
 `bootstrap migrate` again. When the user keeps a file as it is, the prompt
 writes the id of the question into `keep` of `[migrations]` in `repo.toml`, so

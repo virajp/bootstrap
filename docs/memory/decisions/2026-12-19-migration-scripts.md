@@ -14,7 +14,8 @@ tomlkit, exit code 3 or 2 for the hand-over
 
 The user settled this in the interview of
 `docs/plans/2026-12-19-install-and-migrations` (D7 to D21, D29 to D32, D34 to
-D37, D40 to D42, D44, D48) and in its run (D50 to D62, D64, D69, D70, D72). The
+D37, D40 to D42, D44, D48) and in its run (D50 to D62, D64, D69, D70, D72, D73,
+D75, D76). The
 install table
 of the same plan has its own record:
 `docs/memory/decisions/2026-12-19-install-table.md`.
@@ -102,6 +103,17 @@ scripts [...] We will use AI only for non-deterministic migrations".
   `[env]` key to `[overrides.mise_env.<env>.env]`, with no item: a string as
   `K = v`, and as `K.value = v` when the tool ships a table. The item of a
   shipped zz-repo key is gone.
+- **D73, an exit-6 round writes nothing.** A round of `migrate`, `mac migrate`,
+  `remove tool` or `replace tool` that stops with exit 6 writes nothing: the
+  repo side discards the scratch copy, and the Mac side puts each saved path
+  back. It shows no change list, and `data.plan` has no changes. Only a round
+  that exits 0 writes the changes of all steps and the version records.
+- **D75, keep answers of a removal script.** `remove tool` and `replace tool`
+  accept a keep-only change of the values file, as `migrate` does (D69).
+- **D76, the clean-target stop stays.** It is not a warning. It counts only the
+  target files of a run, and git is the only undo of an uncommitted edit that
+  a run overwrites. D69, D73 and D75 remove the stops that the engine itself
+  caused.
 
 ## Rejected
 
@@ -135,3 +147,8 @@ scripts [...] We will use AI only for non-deterministic migrations".
 - D70: the check script accepts a kept key whose item id is in
   `[migrations].keep`.
 - D72: keep the `[env]` item and have the prompt move it by hand.
+- D73: record the own output of migrate by hash and skip the clean rule for
+  it; the prompt tells the AI to commit after each round.
+- D75: migrate only; the AI commits the keep answer before it runs remove
+  again.
+- D76: a warning in place of the stop; an `--allow-dirty` flag.

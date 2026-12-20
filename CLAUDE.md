@@ -744,14 +744,17 @@ the module of the test (see "The test cache" below).
   folder (`format = 4`), on an old values file and on its migration to
   `.config/bootstrap/`, a file at `format = 2` with a `[packs.*]` table (the
   step 2 runs again), a step that needs a decision (code 6 and the prompt,
-  the changes of the steps before it after the consent, and a dry run that
-  writes nothing), the tool steps (a catch-up step runs once and writes its
+  the stop writes nothing, and a dry run that writes nothing), the decision
+  loop with no commit (code 6 with a clean tree, the keep answer, code 0, then
+  "Nothing to change"), the tool steps (a catch-up step runs once and writes its
   version row; a new tool runs no step), the stop of a sync with a pending
   step (code 2), a failed step (the repository stays), and an error after the
   steps that names the real values file, not its scratch copy;
   the selection cases run `bootstrap add tool <tool…>`,
   `bootstrap add pack <pack…>`, `bootstrap remove tool <tool…>` (also with
-  the `migrations/remove.py` of the tool),
+  the `migrations/remove.py` of the tool, and the decision loop of a removal
+  script with no commit, a case of `e2e/repo/detect`: code 6, the keep answer,
+  then code 0),
   `bootstrap replace tool <old> <new>` and `bootstrap detect --add`; the
   config verb cases run `bootstrap config get|set|unset|show`; the settings
   cases point `BOOTSTRAP_CONFIG` or `--config` at a file of the case; the JSON
@@ -902,7 +905,9 @@ the module of the test (see "The test cache" below).
   `[overrides.install]` of the entry. The stop cases: a pending format step
   stops `mac sync` and `mac check` with code 2 and the hint (D29). The
   migrate cases: a new `macos.toml` has `format = 3`; a step that needs a
-  decision stops `mac migrate` with code 6 and the prompt; the package scan
+  decision stops `mac migrate` with code 6 and the prompt; a stop after a
+  finished step writes nothing; the keep loop of `mac remove tool` (code 6,
+  the keep answer with no commit, then code 0); the package scan
   of `mac migrate` (with `--yes`, on a terminal with a declined tool, a dry
   run with no scan, and an inventory script that fails: code 2 and no
   `macos.toml`). The before cases: the first setup runs the `before` script
