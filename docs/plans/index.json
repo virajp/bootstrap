@@ -1,23 +1,4 @@
 {
   "format": 1,
-  "plans": [
-    {
-      "id": "2026-12-19-install-and-migrations",
-      "folder": "docs/plans/2026-12-19-install-and-migrations",
-      "kind": "change",
-      "title": "One [install] table, Homebrew packages, and migration scripts for bootstrap and each tool",
-      "target_repo": null,
-      "priority": 10,
-      "status": "RUNNING",
-      "started": "2026-12-19T10:09:46.774Z",
-      "ended": "",
-      "gaps": null,
-      "requires": [],
-      "backlog": [
-        "B34",
-        "B32"
-      ],
-      "backlog_pieces": []
-    }
-  ]
+  "plans": []
 }
