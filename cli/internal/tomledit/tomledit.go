@@ -17,6 +17,7 @@ package tomledit
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"math"
 	"regexp"
 	"sort"
@@ -909,12 +910,16 @@ func headerPath(path []string) string {
 }
 
 // Decode reads the JSON text <text> as a value for Set, with json.Number
-// for a number.
+// for a number. A text with more than one JSON value, or with other text
+// after the value, does not decode.
 func Decode(text string) (any, bool) {
 	dec := json.NewDecoder(strings.NewReader(text))
 	dec.UseNumber()
 	var v any
 	if err := dec.Decode(&v); err != nil {
+		return nil, false
+	}
+	if _, err := dec.Token(); err != io.EOF {
 		return nil, false
 	}
 	return v, true

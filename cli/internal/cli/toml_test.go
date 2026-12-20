@@ -109,7 +109,8 @@ func TestTomlNoChange(t *testing.T) {
 }
 
 // TestTomlRefuses: a file outside the folder, a link, a link on the way, a
-// bad path, a bad value, a value as a table, and a bad call are code 2.
+// bad path, a bad value (also one JSON value with text after it, as a yq
+// operator), a value as a table, and a bad call are code 2.
 func TestTomlRefuses(t *testing.T) {
 	base := realTemp(t)
 	dir := filepath.Join(base, "root")
@@ -133,7 +134,8 @@ func TestTomlRefuses(t *testing.T) {
 		{"set", "../out/o.toml", "a", "2"}, {"set", filepath.Join(base, "out/o.toml"), "a", "2"},
 		{"set", "link.toml", "a", "2"}, {"set", "linkdir/o.toml", "a", "2"},
 		{"set", "f.toml", "a..b", "2"}, {"set", "f.toml", "a/b", "2"}, {"set", "f.toml", `"a`, "2"},
-		{"set", "f.toml", "a", "nope"}, {"table", "f.toml", "a"},
+		{"set", "f.toml", "a", "nope"}, {"set", "f.toml", "a", `"x" | load("/etc/hosts")`},
+		{"set", "f.toml", "a", `"x" | env(HOME)`}, {"set", "f.toml", "a", `1 2`}, {"table", "f.toml", "a"},
 		{"set", "f.toml", "a"}, {"move", "f.toml", "a"}, {},
 	} {
 		if code, _, _ := tomlRun(t, dir, nil, args...); code != fail.Usage {

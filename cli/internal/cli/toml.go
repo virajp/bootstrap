@@ -86,7 +86,11 @@ func (a *app) tomlCmd(args []string) fail.Code {
 		}
 		var ok2 bool
 		if next, ok2 = tomledit.Set(cur, path, value); !ok2 {
-			next, err = core.EditTOML(cur, []string{yqKey(path) + " = " + args[3]})
+			// yq gets the decoded value as JSON again, never the argument.
+			var lit []byte
+			if lit, err = json.Marshal(value); err == nil {
+				next, err = core.EditTOML(cur, []string{yqKey(path) + " = " + string(lit)})
+			}
 		}
 	case "delete":
 		if !found {

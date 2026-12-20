@@ -213,3 +213,18 @@ func replace(s, old, new string) string {
 	}
 	panic("no " + old)
 }
+
+// TestDecodeTrailing: a text with other text after its one JSON value does
+// not decode; space after the value does.
+func TestDecodeTrailing(t *testing.T) {
+	for _, text := range []string{`"x" | load("/etc/hosts")`, `"x" | env(HOME)`, `1 2`, `{"a":1}}`, `[1] x`} {
+		if v, ok := Decode(text); ok {
+			t.Errorf("%s: decoded as %v", text, v)
+		}
+	}
+	for _, text := range []string{`"x"`, " [1, 2] \n", `{"a":1}`} {
+		if _, ok := Decode(text); !ok {
+			t.Errorf("%q: does not decode", text)
+		}
+	}
+}
