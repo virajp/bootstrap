@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"sort"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -906,4 +907,71 @@ func TestMacSignal(t *testing.T) {
 			emptyCache(t, f.cache)
 		})
 	}
+}
+
+// TestMacSignalChild: a forced stop ends the whole process group of the
+// step, so a child that ignores the signal and keeps writing to HOME is gone
+// before the put back, and HOME stays as it was before the run.
+func TestMacSignalChild(t *testing.T) {
+	old := stopGrace
+	stopGrace = time.Minute
+	t.Cleanup(func() { stopGrace = old })
+	f := newMac(t, false, map[string]string{
+		"macos/migrations/2.py": macStep("2", `trap '' INT TERM HUP
+sh -c 'trap "" INT TERM HUP; echo $$ > "$CACHE/child"; while :; do echo late > .zshrc; sleep 0.01; done' &
+while [ ! -s "$CACHE/child" ]; do sleep 0.01; done
+touch "$CACHE/started"; exec sleep 30`),
+	})
+	f.o.Environ = append(f.o.Environ, "CACHE="+f.cache)
+	before := hashTree(t, f.root)
+	done := make(chan error, 1)
+	go func() {
+		_, err := Run(f.o)
+		done <- err
+	}()
+	for i := 0; ; i++ {
+		if _, err := os.Stat(filepath.Join(f.cache, "started")); err == nil {
+			break
+		}
+		if i == 1000 {
+			t.Fatal("the step did not start")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	for range 2 {
+		if err := syscall.Kill(os.Getpid(), syscall.SIGINT); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	select {
+	case err := <-done:
+		if want := "the run stopped on the signal interrupt"; err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("error %v, want %q", err, want)
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("the run did not stop on the signal")
+	}
+	raw, err := os.ReadFile(filepath.Join(f.cache, "child"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(string(raw)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
+	if err := syscall.Kill(pid, 0); err != syscall.ESRCH {
+		t.Errorf("the child %d of the step still runs (%v)", pid, err)
+	}
+	time.Sleep(100 * time.Millisecond)
+	if after := hashTree(t, f.root); !reflect.DeepEqual(before, after) {
+		t.Errorf("HOME is not back:\nbefore %v\nafter  %v", before, after)
+	}
+	for _, n := range []string{"child", "started"} {
+		if err := os.Remove(filepath.Join(f.cache, n)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	emptyCache(t, f.cache)
 }

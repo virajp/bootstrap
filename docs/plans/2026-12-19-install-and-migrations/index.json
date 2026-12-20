@@ -330,7 +330,7 @@
       "status": "green",
       "started": "2026-12-19T19:16:07.411Z",
       "ended": "2026-12-20T06:02:35.029Z",
-      "commit": "f15b1ca",
+      "commit": "2344bfc",
       "rounds": 4
     },
     {
@@ -356,10 +356,10 @@
       "started": "2026-12-20T06:40:20.723Z",
       "ended": "",
       "commit": "",
-      "rounds": 2,
+      "rounds": 3,
       "range": {
-        "from": "eca7262",
-        "to": "f15b1ca"
+        "from": "f15b1ca",
+        "to": "2344bfc"
       }
     },
     {
@@ -1143,6 +1143,15 @@
       "rejected": "An engine check of the mas key in the [install] validation (the engine would name a tool)",
       "units": [
         "U3"
+      ]
+    },
+    {
+      "id": "D64",
+      "decision": "Q14 (H7): the U9 security loop did not converge on the forced stop of a Mac step. Fix again or accept?",
+      "ruling": "Fix with a process group: each Mac step starts in its own process group; the forwarded signal and the Kill go to the group; the put-back runs only after the group is gone. One more review round over that fix.",
+      "rejected": "Accept the finding as contested",
+      "units": [
+        "U8"
       ]
     }
   ],

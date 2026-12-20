@@ -625,9 +625,12 @@ func (r *runner) exec(s Step, selection string) ([]Item, error) {
 	return nil, errors.Join(errs...)
 }
 
-// wait runs <cmd>. On the Mac side, a stop signal during the run goes on to
-// the step, and the run then stops, so the put back runs. A step that has not
-// ended after stopGrace, or after a second signal, is killed.
+// wait runs <cmd>. On the Mac side, the step runs in its own process group,
+// and a stop signal during the run goes on to that group, so the run then
+// stops and the put back runs. A step that has not ended after stopGrace, or
+// after a second signal, is killed with its group. After a signal, wait
+// returns only when each process of the group is gone, so no child of the
+// step writes to HOME during the put back.
 func (r *runner) wait(cmd *exec.Cmd) error {
 	if r.sig == nil {
 		return cmd.Run()
@@ -635,28 +638,40 @@ func (r *runner) wait(cmd *exec.Cmd) error {
 	if err := r.interrupted(); err != nil {
 		return err
 	}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.WaitDelay = stopGrace
 	if err := cmd.Start(); err != nil {
 		return err
 	}
+	pgid := cmd.Process.Pid
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }()
 	select {
 	case err := <-done:
 		return err
 	case r.got = <-r.sig:
-		_ = cmd.Process.Signal(r.got)
+		if s, ok := r.got.(syscall.Signal); ok {
+			_ = syscall.Kill(-pgid, s)
+		}
 	}
 	timer := time.NewTimer(stopGrace)
 	defer timer.Stop()
+	var err error
+	ended := false
 	select {
-	case err := <-done:
-		return err
+	case err = <-done:
+		ended = true
 	case <-timer.C:
 	case <-r.sig:
 	}
-	_ = cmd.Process.Kill()
-	return <-done
+	if !ended {
+		_ = syscall.Kill(-pgid, syscall.SIGKILL)
+		err = <-done
+	}
+	for syscall.Kill(-pgid, syscall.SIGKILL) == nil {
+		time.Sleep(10 * time.Millisecond)
+	}
+	return err
 }
 
 // parseItem reads one item line: a JSON object with the strings id, file
