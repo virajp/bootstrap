@@ -260,6 +260,21 @@ func aiRecord(c *rc.Case, record string) bool {
 	return c.TomlQ(`((.tools.claude.plugins.installed // []) | join(",")) == "`+record+`"`, "")
 }
 
+// isRegular: <path> is a regular file, not a link to one.
+func isRegular(path string) bool {
+	fi, err := os.Lstat(path)
+	return err == nil && fi.Mode().IsRegular()
+}
+
+// onlyEntry: <name> is the one entry of the folder <dir>.
+func onlyEntry(c *rc.Case, dir, name string) bool {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		c.T.Fatal(err)
+	}
+	return len(entries) == 1 && entries[0].Name() == name
+}
+
 // setup:ai (D2 to D5, D13, D18, D19, D25 to D27, D29, D34): the case runs the
 // synced task file, with the real engine in BOOTSTRAP_BIN and the
 // clone of the case in BOOTSTRAP_CLONE (D27). No case uses the network or a
@@ -543,9 +558,45 @@ func TestSetupAI(t *testing.T) {
 		Message: "Writing " + aiPlugin,
 		Check: func(c *rc.Case) {
 			c.CheckThat("setup:ai, a folder at the path: the folder stays, with no new file beside it",
-				isDir(c.Path(aiPlugin)) && !isFile(c.Path(aiPlugin+".new")))
+				isDir(c.Path(aiPlugin)) && onlyEntry(c, filepath.Dir(c.Path(aiPlugin)), "plugin.json"))
 			c.CheckThat("setup:ai, a folder at the path: the plugin steps run",
 				aiCalled(c, 1, "plugin install --scope user vwf@virajp-plugins"))
+		}})
+
+	// Links in the folder of the plugin: 1. a link at the old temporary name is
+	// not followed; 2. a link at plugin.json becomes a real file, also when its
+	// target has the same content.
+	var outside string
+	var first bool
+	rc.Run(t, rc.Spec{Name: "setup:ai: links in the folder of the LSP plugin", Values: aiLspValues, Change: aiGoMod,
+		Call: func(c *rc.Case) int {
+			if code := aiSetup(c); code != 0 {
+				return code
+			}
+			outside = filepath.Join(c.Dir, "outside")
+			harness.WriteFile(c.T, outside, "own")
+			plugin := c.Path(aiPlugin)
+			mkdir(c, filepath.Dir(plugin))
+			if err := os.Symlink(outside, plugin+".new"); err != nil {
+				c.T.Fatal(err)
+			}
+			if code := aiRun(c, 1, false); code != 0 {
+				return code
+			}
+			first = isRegular(plugin) && aiPluginOK(c)
+			if err := os.Rename(plugin, outside+".json"); err != nil {
+				c.T.Fatal(err)
+			}
+			if err := os.Symlink(outside+".json", plugin); err != nil {
+				c.T.Fatal(err)
+			}
+			return aiRun(c, 2, false)
+		},
+		Check: func(c *rc.Case) {
+			c.CheckThat("setup:ai, links: the target of plugin.json.new is unchanged", harness.ReadFile(outside) == "own")
+			c.CheckThat("setup:ai, links: plugin.json is a real file", first)
+			c.CheckThat("setup:ai, links: a link at plugin.json becomes a real file",
+				isRegular(c.Path(aiPlugin)) && aiPluginOK(c))
 		}})
 
 	// No claude: the file is written. No claude and no bootstrap, as in CI: a

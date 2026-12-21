@@ -14,6 +14,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, f"{os.environ['MISE_PROJECT_ROOT']}/.config/mise/tasks/_scripts")
@@ -139,14 +140,17 @@ def lsp_servers():
 
 
 def write_plugin(content):
-  """Writes the LSP plugin in one step, so a failed write keeps the old file."""
-  os.makedirs(os.path.dirname(LSP_PLUGIN), exist_ok=True)
-  new = f"{LSP_PLUGIN}.new"
+  """Writes the LSP plugin in one step, so a failed write keeps the old file.
+  The temporary file has a new name, so the write never follows a link."""
+  folder = os.path.dirname(LSP_PLUGIN)
+  os.makedirs(folder, exist_ok=True)
+  fd, new = tempfile.mkstemp(dir=folder, prefix=".plugin-")
   try:
-    with open(new, "wb") as file:
+    with os.fdopen(fd, "wb") as file:
       file.write(content)
+    os.chmod(new, 0o644)
     os.replace(new, LSP_PLUGIN)
-  except OSError:
+  except BaseException:
     if os.path.lexists(new):
       os.unlink(new)
     raise
@@ -185,7 +189,8 @@ def lsp_plugin():
     content = f"{json.dumps(plugin, indent=2, ensure_ascii=False)}\n".encode()
     try:
       with open(LSP_PLUGIN, "rb") as file:
-        if file.read() == content:
+        # A link is replaced with a real file, also with the same content.
+        if file.read() == content and not os.path.islink(LSP_PLUGIN):
           return True
     except OSError:
       # No file, or no file that can be read: the write below gives the error.
