@@ -9,8 +9,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "APPROVED",
-    "detail": "APPROVED 2026-12-22 by the user"
+    "state": "RUNNING",
+    "detail": "RUNNING since 2026-12-22 02:25 in /Users/virajpatel/Projects/github.com/virajp/bootstrap/.worktrees/claude-lsp-plugin"
   },
   "consent": {
     "merge": true,
@@ -82,11 +82,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-21T20:56:25.236Z",
+      "ended": "2026-12-21T21:05:01.072Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U2",
@@ -158,9 +158,9 @@
   "waves": [
     {
       "id": "W1",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-21T20:56:25.201Z",
+      "ended": "2026-12-21T21:07:13.164Z"
     },
     {
       "id": "W2",
