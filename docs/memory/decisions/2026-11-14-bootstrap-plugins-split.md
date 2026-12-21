@@ -322,3 +322,13 @@ docs/memory/gaps/2026-11-15-r5-stack-without-packs-resolved.md`.
 The three test tasks of the stackgen packs (android `test/e2e`, compose
 `test/golden`, swiftui `test/golden`) move to the `android` and `swift` tools
 in `docs/plans/2026-11-15-test-parts` (R2e; claude-plugins R5a D8).
+
+## Amendment 2026-12-22 (the Claude LSP entries)
+
+`docs/memory/decisions/2026-12-22-claude-lsp-plugin-in-repo.md` of bootstrap
+reverses the LSP lines of this record: D6 and LS1 of the Ownership section
+("stackgen writes the Claude LSP entries in `vwf-tools`"), B6, and the copy by
+stackgen in D4 of the R2b planning. bootstrap writes the entries, in each
+repository, and stackgen writes no LSP entry. The user amends the copy of this
+record in `claude-plugins`, together with the removal of the LSP servers from
+vwf. Until then, the two copies differ.

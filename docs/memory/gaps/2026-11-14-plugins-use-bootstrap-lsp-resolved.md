@@ -1,6 +1,6 @@
 GAP 2026-11-14 ★3 | plan:2026-11-14-lsp, plugin:stackgen, skill:doctor,
 skill:execute | the plugins still keep their own LSP data and park their LSP
-check | parked: R3 or R5 in claude-plugins
+check | resolved 2026-12-22 by docs/plans/2026-12-22-claude-lsp-plugin
 
 **Source** The R2b interview of `docs/plans/2026-11-14-lsp/`.
 
@@ -20,3 +20,14 @@ without packs):
   check (claude-plugins
   `docs/memory/gaps/2026-11-13-execute-lsp-check-parked.md`,
   doctor's `checks.mjs`).
+
+**Resolution** (2026-12-22, `docs/plans/2026-12-22-claude-lsp-plugin`, D9 and
+D16)
+
+- The first item is reversed: bootstrap writes the Claude LSP entries, in each
+  repository, and stackgen writes no LSP entry into `vwf-tools`. The user
+  removes the LSP servers from vwf by hand. See
+  `docs/memory/decisions/2026-12-22-claude-lsp-plugin-in-repo.md`.
+- The second item is done in claude-plugins:
+  `skills/doctor/scripts/lib/lsp.mjs` of vwf runs `code:lsp:check`, and its gap
+  `2026-11-13-execute-lsp-check` is resolved.

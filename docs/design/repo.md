@@ -681,6 +681,40 @@ The migration steps delete the old copies of a consumer: see
 
 ## The Claude plugins
 
+### The LSP plugin
+
+`setup:ai` of the `claude` tool writes the language servers of the repository
+into the Claude Code plugin `bootstrap-lsp`, the file
+`.claude/skills/bootstrap-lsp/.claude-plugin/plugin.json`. Claude Code loads it
+as `bootstrap-lsp@skills-dir`, with no install step. The `lspServers` of the
+file are the `data.servers` of `bootstrap lsp --json` (see
+[cli.md](cli.md#lsp)). The sync does not write the file, and the manifest has no
+row for it. Git tracks it: the user commits a changed file after `setup:ai`.
+
+The step runs in each run of `setup:ai`, after its header and before the search
+for `claude`, so it also runs when `claude` is not on PATH:
+
+- With a server, `setup:ai` writes the file only when its content differs. It
+  owns the whole file, and replaces each other content. It writes a new
+  temporary file in the folder of the plugin and moves it to the path, so a
+  failed write keeps the old file. A link at the path becomes a real file.
+- With no server, it deletes the file, then `.claude-plugin/` and
+  `bootstrap-lsp/` when they are empty. Without a file, it prints no line.
+- With no `bootstrap` (no `BOOTSTRAP_BIN`, and mise does not find it), for
+  example in CI, it prints one warning and skips the plugin. The old file stays,
+  and the skip is not a failure.
+- When `bootstrap lsp` fails, its answer has no object `data.servers`, or the
+  write or the deletion fails, it prints the error. The other steps of
+  `setup:ai` run, and the task exits 1 at its end. When `bootstrap lsp` or the
+  write fails, the old file stays. A later stop with its own code, for example
+  code 2 of a failed config read, keeps that code.
+
+In a git submodule, `setup:ai` does nothing, so a submodule gets no plugin. The
+removal script of the `claude` tool deletes the file: see
+[the `claude` tool](../sync/tools/claude-tool.md#scripts).
+
+### The listed plugins
+
 The sync does not read `[tools.claude.plugins.user]`,
 `[tools.claude.plugins.project]` and `tools.claude.plugins.installed` of
 `tools.toml`. `setup:ai` of the `claude` tool reads them with
@@ -690,9 +724,10 @@ it gets the entries that other selected tools contribute in
 `virajp-plugins`. A failed read, for example with no catalog (code 2), stops
 it. The three are `[defaults]` of the tool, empty by default. Each key of a
 plugin table is `"<plugin>@<marketplace>" = "<source>"`. `setup:ai` names no
-plugin.
+listed plugin.
 
-`setup:ai` reads the installed plugins once, then:
+Without `claude` on PATH, `setup:ai` skips these steps. Else it reads the
+installed plugins once, then:
 
 1. It drops from the record `plugins.installed` each plugin that is no longer
    installed at project scope.

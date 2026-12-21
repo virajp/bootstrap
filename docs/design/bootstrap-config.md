@@ -707,7 +707,8 @@ entry of a tool, for example `.claude/skills/kotlin/SKILL.md` of `kotlin`, has
 `when = "claude.skills"`: with `true`, the sync writes the skills of the
 selected tools to `.claude/skills/`; with `false`, or without the `claude`
 tool, it writes none, and the stale rule removes the synced copies. The value
-does not stop the bootstrap section of `CLAUDE.md`. The `claude` tool also has
+does not stop the bootstrap section of `CLAUDE.md` or the LSP plugin of
+`setup:ai`. The `claude` tool also has
 the tables `claude_md.deps` and `claude_md.gates`, empty by default: the other
 tools fill them in `[contributes.claude.claude_md]`, and a user does not write
 them. See [tools.md](tools.md#skills).

@@ -815,7 +815,11 @@ the module of the test (see "The test cache" below).
   and examine the shell quoting of each command and fix of the JSON Lines and,
   with a fake git, the one `for-each-ref` call of the branch facts and the 30 s
   timeout of a git call; the LSP cases run `code:lsp:check`, the setup:ai cases
-  `setup:ai`, the setup case `setup`, the scan cases (`TestSetupScan`) `setup`
+  `setup:ai` (the listed plugins and their record, and the LSP plugin
+  `.claude/skills/bootstrap-lsp/`: the write, a second run with no write, no
+  server, a failed `bootstrap lsp`, a folder or a link at the path, no `claude`,
+  no `bootstrap`, and a git submodule), the setup case `setup`, the scan cases
+  (`TestSetupScan`) `setup`
   with a mise shim that logs each `mise run` (`setup:ai` in each run, with
   `--upgrade` only when `setup` has it, `code:sec` last, and a failed `code:sec`
   that still runs the member, then exits with its code) and `git:worktree:setup`
