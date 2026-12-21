@@ -1,0 +1,32 @@
+# Security review: claude-lsp-plugin, round 2
+
+Scope: the branch delta from ee38e79ade2bbc65154a1835362bd985caa79474 (commits 7f8bbf5, 87d3f78 and 0dcafcf), with the focus on 0dcafcf, "fix: write the LSP plugin through a new temporary file".
+
+**No HIGH or MEDIUM vulnerabilities found.** The review read the code only and ran nothing. There was no finding to pass to the false-positive filter.
+
+## The newest commit
+
+`write_plugin` in `repo/tools/claude/tasks/setup-ai.py` now writes through `tempfile.mkstemp(dir=folder, prefix=".plugin-")`.
+
+- The temporary file has an unpredictable name and is created exclusively, with mode 0600. A link committed at the old name `plugin.json.new` is no longer followed. This closes the hardening note of round 1.
+- `os.replace` replaces a link at `plugin.json` and does not write through it. `lsp_plugin` also replaces a link whose target has the same content.
+- Mode 0644 fits a git-tracked file with no secrets. The cleanup removes only the temporary file of the task.
+
+## Candidate paths examined and dismissed
+
+1. **A linked parent folder** (`.claude/skills/bootstrap-lsp` or its `.claude-plugin` committed as a link). `makedirs`, `mkstemp`, `replace` and `delete_plugin` follow it, so a write or a delete can reach a file named `plugin.json` in another folder that the user can write. Not reportable: the content comes from the catalog, and `setup:ai` runs Python files of the same checkout, so whoever commits the link already has code execution. It is missing hardening only. The docstring "the write never follows a link" is true for the file, not for its parent folders.
+2. **Command injection into `lspServers`.** `lspOf` in `cli/internal/cli/lsp.go` builds the command, arguments and options only from the catalog and the `[runner]` exec prefix. The consumer's values select tools only. No path from a repository value into a command was found.
+3. **Subprocess calls.** All use argument lists with no shell. `BOOTSTRAP_BIN` is a trusted environment variable.
+4. **Deserialization.** `json.loads` and `json.dumps` only, and `data.servers` must be an object.
+5. **Trust bypass through the tracked plugin.** The consent code of `git:worktree:create` is not in the delta, and `setup-worktree.py.tmpl` has a comment change only. A hostile branch could already commit its own plugin; the control is the folder trust of Claude Code.
+6. **The new order in `main()`.** The LSP step runs before the search for `claude`. The submodule check still comes first.
+7. **`repo/tools/claude/migrations/remove.py`.** One constant path through the guarded `_migrate.delete`, which deletes only a file with the bootstrap header or a manifest row. `# PATHS` names only `.claude/skills/bootstrap-lsp`.
+8. **Data exposure.** `plugin.json` holds catalog data only. The stderr of the engine goes to the same user.
+9. **`repo/tools/claude/tools.toml`.** Text changes only.
+
+## Not checked
+
+- How Claude Code trusts and loads a plugin of the skills folder. The review relied on the facts that the plan cites.
+- The engine's fetch of the bootstrap clone and the scratch copy of `cli/internal/migrate`, which this delta does not change.
+- The tests, fixtures and golden file were not reviewed for security, because they are not shipped code.
+- The supply chain of the language server packages.

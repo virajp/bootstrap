@@ -85,7 +85,7 @@
       "status": "green",
       "started": "2026-12-21T20:56:25.236Z",
       "ended": "2026-12-21T21:12:41.342Z",
-      "commit": "7f8bbf5",
+      "commit": "0dcafcf",
       "rounds": 2
     },
     {
@@ -100,14 +100,14 @@
         "U1"
       ],
       "waits": "",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-21T21:07:42.053Z",
-      "ended": "",
+      "ended": "2026-12-21T21:14:30.811Z",
       "commit": "",
-      "rounds": 1,
+      "rounds": 2,
       "range": {
-        "from": "ee38e79ade2bbc65154a1835362bd985caa79474",
-        "to": "87d3f7828bdab5d3a39ec4aa9e3a26785009b27e"
+        "from": "87d3f7828bdab5d3a39ec4aa9e3a26785009b27e",
+        "to": "0dcafcf4f12873f0f0f090b851c1c9bc1794b2d0"
       }
     },
     {
@@ -164,9 +164,9 @@
     },
     {
       "id": "W2",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-21T21:07:42.013Z",
-      "ended": ""
+      "ended": "2026-12-21T21:15:09.005Z"
     },
     {
       "id": "W3",
@@ -370,28 +370,28 @@
   ],
   "stages": {
     "renders": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "the plan has no covers",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-21T21:15:09.044Z"
     },
     "acceptance": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "the plan has no covers",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-21T21:15:09.154Z"
     },
     "ux": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "the plan has no covers",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-21T21:15:09.262Z"
     },
     "reconcile": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "the plan has no covers and no code unit; nothing to reconcile or persist",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-21T21:15:09.439Z"
     }
   },
   "gaps": [],
