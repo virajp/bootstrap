@@ -1,11 +1,12 @@
 # AI tools: the bootstrap section of CLAUDE.md, the skills of the selected
-# tools and setup:ai. In a git submodule, setup:ai skips itself.
+# tools and setup:ai, which also writes the LSP plugin
+# .claude/skills/bootstrap-lsp/. In a git submodule, setup:ai skips itself.
 category = "editor-ai"
 default_envs = [ "dev" ]
 depends = []
-description = "The bootstrap section at the top of CLAUDE.md (tasks, dependencies and gates of the selected tools), the Claude Code skills of the selected tools in .claude/skills/, and the setup:ai task, which installs the listed Claude Code plugins of the repository, uninstalls the project plugins that it installed and that left the list, and updates the plugins only with --upgrade. In a git submodule, setup:ai does nothing."
+description = "The bootstrap section at the top of CLAUDE.md (tasks, dependencies and gates of the selected tools), the Claude Code skills of the selected tools in .claude/skills/, and the setup:ai task, which writes the LSP servers of the selected tools into the Claude Code plugin .claude/skills/bootstrap-lsp/, installs the listed Claude Code plugins of the repository, uninstalls the project plugins that it installed and that left the list, and updates the plugins only with --upgrade. In a git submodule, setup:ai does nothing."
 root_only = false
-summary = "CLAUDE.md, tool skills and Claude Code plugins"
+summary = "CLAUDE.md, tool skills, LSP and Claude plugins"
 
 # The version of this tool: migrations/2.py brings an older form to it.
 version = 2

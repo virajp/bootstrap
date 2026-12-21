@@ -932,8 +932,11 @@ executable file named `NN-<name>` or `NN-<name>.py`, for example
 | `test:golden`        | `test:golden:*` (with each argument, unchanged)                  | None                                                                                                                                                         |
 
 `setup` runs `setup:ai` in each run, with `--upgrade` only when it has it:
-`setup:ai` installs in each run and updates the plugins only with
-`--upgrade`. `setup` and `git:worktree:setup` run `code:sec` in each run,
+`setup:ai` writes the LSP plugin of the repository (see
+[repo.md](repo.md#the-lsp-plugin)) and installs the listed plugins in each run,
+and updates the plugins only with `--upgrade`. `git:worktree:setup` does not run
+`setup:ai`: git tracks the LSP plugin, so a new worktree has it. `setup` and
+`git:worktree:setup` run `code:sec` in each run,
 also without `--upgrade`, so a vulnerable package or a secret shows right
 after the install. A failure of `code:sec` or of a member does not stop the
 next step: at the end, the task prints one `print_error` line that names each

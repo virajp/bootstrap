@@ -1,7 +1,9 @@
 # The `claude` tool
 
 The AI tools: the bootstrap section at the top of `CLAUDE.md`, the Claude Code
-skills of the selected tools in `.claude/skills/`, and `setup:ai`, which
+skills of the selected tools in `.claude/skills/`, and `setup:ai`, which writes
+the language servers of the selected tools into the Claude Code plugin
+`bootstrap-lsp` of the repository,
 installs the listed Claude Code plugins, uninstalls the project plugins that it
 installed and that left the list, and updates the plugins with `--upgrade`. No
 pack has this tool: select it with `[tools.claude]`.
@@ -26,10 +28,11 @@ finds `CLAUDE.md` and `.claude/` at the root.
 
 ## What the tool ships
 
-| Path in the repository           | Kind   | Use                                                      |
-| -------------------------------- | ------ | -------------------------------------------------------- |
-| `CLAUDE.md`                      | Shared | The bootstrap section at the top of the file. See below. |
-| `.config/mise/tasks/setup/ai.py` | Synced | The task `setup:ai`.                                     |
+| Path in the repository                                    | Kind                  | Use                                                                                                 |
+| --------------------------------------------------------- | --------------------- | --------------------------------------------------------------------------------------------------- |
+| `CLAUDE.md`                                               | Shared                | The bootstrap section at the top of the file. See below.                                            |
+| `.config/mise/tasks/setup/ai.py`                          | Synced                | The task `setup:ai`.                                                                                |
+| `.claude/skills/bootstrap-lsp/.claude-plugin/plugin.json` | Written by `setup:ai` | The Claude Code plugin with the language servers. The sync does not write it. Commit it. See below. |
 
 ### The bootstrap section of `CLAUDE.md`
 
@@ -78,18 +81,68 @@ When a tool leaves the selection, or after `skills = false`, the sync removes
 the synced files of its skill. The seed `references/local.md` stays, in a
 folder with no `SKILL.md`. You can delete that folder.
 
+### The LSP plugin
+
+`setup:ai` writes the language servers of the selected tools into
+`.claude/skills/bootstrap-lsp/.claude-plugin/plugin.json`. Claude Code loads
+that folder as the plugin `bootstrap-lsp@skills-dir`, with no install step. The
+servers are the `data.servers` of `bootstrap lsp --json`. The folder is a
+plugin, not a skill.
+
+- Git tracks the file. After `setup:ai` writes or deletes it, commit the change.
+- `setup:ai` owns the whole file: a change by hand is lost at its next run.
+- When the selected tools have no server, `setup:ai` deletes the file, and its
+  two folders when they are empty.
+- `skills = false` does not stop the plugin, and `[tools.claude]` has no value
+  for it. To stop it, set the plugin to `false` in the settings of Claude Code,
+  for example in `.claude/settings.json`:
+
+  ```json
+  {
+    "enabledPlugins": {
+      "bootstrap-lsp@skills-dir": false
+    }
+  }
+  ```
+
+- When two plugins claim one file extension, Claude Code uses only the first
+  one. Thus a repository needs no second plugin for the same language.
+
+The plugin has these limits, which come from Claude Code:
+
+- The user must trust the folder of the repository.
+- The session must start in the folder that holds `.claude/skills/`.
+- The desktop app in a worktree loads the plugin of the main checkout.
+- A cloud session starts no language server.
+
+`bootstrap remove tool claude` deletes the plugin: see "Scripts".
+
 ## mise tools
 
 None.
 
 ## Tasks
 
-| Task       | Use                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `setup:ai` | Install the listed plugins that are missing, then uninstall the project-scope plugins that it installed and that left the list. With `--upgrade`, also update the marketplaces and the listed plugins. `setup` runs it in each run, and passes `--upgrade` only with `setup --upgrade`. It skips if `claude` is not installed, and in a git submodule. A failed step fails the task, and the other steps still run. See below. |
+| Task       | Use                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `setup:ai` | Write the LSP plugin of the repository. Install the listed plugins that are missing, then uninstall the project-scope plugins that it installed and that left the list. With `--upgrade`, also update the marketplaces and the listed plugins. `setup` runs it in each run, and passes `--upgrade` only with `setup --upgrade`. If `claude` is not installed, it writes only the LSP plugin. It skips in a git submodule. A failed step fails the task, and the other steps still run. See below. |
 
-`setup:ai` names no plugin. It reads the installed plugins once, at the start,
-then does these steps in this sequence:
+First, `setup:ai` writes the LSP plugin (see "The LSP plugin"), also when
+`claude` is not installed:
+
+- It writes the file only when its content differs, and prints a line only when
+  it writes or deletes the file.
+- With no `bootstrap` (no `BOOTSTRAP_BIN`, and mise does not find it), for
+  example in CI, it prints one warning and skips the plugin. The old file stays,
+  and the skip is not a failure.
+- When `bootstrap lsp --json` fails or gives an answer that is not valid, or
+  when the write fails, the old file stays. After such a failure, or a failed
+  deletion, the next steps still run, and the task exits 1 at its end. A later
+  stop with its own code keeps that code.
+
+Then, without `claude`, the task prints a warning and stops. With `claude`, it
+installs the listed plugins. `setup:ai` names no listed plugin. It reads the
+installed plugins once, at the start, then does these steps in this sequence:
 
 1. It reads `[tools.claude.plugins.user]`, `[tools.claude.plugins.project]` and
    the record `tools.claude.plugins.installed` with `bootstrap config get`:
@@ -133,9 +186,18 @@ repository.
 
 The sync runs the scripts of the tool from the clone, and never copies them.
 
-| Script           | Kind   | Use                                                      |
-| ---------------- | ------ | -------------------------------------------------------- |
-| `scripts/detect` | detect | `match` with a `CLAUDE.md` or a `.claude/`, else `none`. |
+| Script                 | Kind    | Use                                                             |
+| ---------------------- | ------- | --------------------------------------------------------------- |
+| `scripts/detect`       | detect  | `match` with a `CLAUDE.md` or a `.claude/`, else `none`.        |
+| `migrations/remove.py` | removal | Delete the LSP plugin when a removal drops the tool. See below. |
+
+The removal script deletes only
+`.claude/skills/bootstrap-lsp/.claude-plugin/plugin.json`, with no question,
+also when git ignores `.claude/`. Each other file of the folder stays. It finds
+the file by the text `Synced from bootstrap` in its description. A `plugin.json`
+without that text is a file of the user: `bootstrap remove tool claude` exits 6
+with the item `claude-lsp-plugin`. The TUI does not show that item. See
+[The migration scripts](../../design/cli.md#the-migration-scripts).
 
 ## Contributions
 
@@ -151,15 +213,15 @@ tool file lists them:
 
 The keys of `[tools.claude]` in `.config/bootstrap/tools.toml`:
 
-| Key                              | Use                                                                                                                  |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `env`                            | The environments of the tool.                                                                                        |
-| `skills`                         | `true` (the default) ships the skills of the selected tools. `false` stops all of them, not the `CLAUDE.md` section. |
-| `[tools.claude.claude_md.deps]`  | The dependency lines of the `CLAUDE.md` section. Empty by default; the selected tools contribute them.               |
-| `[tools.claude.claude_md.gates]` | The gate lines of the `CLAUDE.md` section. Empty by default; the selected tools contribute them.                     |
-| `[tools.claude.plugins.user]`    | The plugins that `setup:ai` installs at user scope.                                                                  |
-| `[tools.claude.plugins.project]` | The plugins that `setup:ai` installs at project scope.                                                               |
-| `plugins.installed`              | The record of `setup:ai`: the project plugins that it installed. Not by hand.                                        |
+| Key                              | Use                                                                                                                                    |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `env`                            | The environments of the tool.                                                                                                          |
+| `skills`                         | `true` (the default) ships the skills of the selected tools. `false` stops all of them, not the `CLAUDE.md` section or the LSP plugin. |
+| `[tools.claude.claude_md.deps]`  | The dependency lines of the `CLAUDE.md` section. Empty by default; the selected tools contribute them.                                 |
+| `[tools.claude.claude_md.gates]` | The gate lines of the `CLAUDE.md` section. Empty by default; the selected tools contribute them.                                       |
+| `[tools.claude.plugins.user]`    | The plugins that `setup:ai` installs at user scope.                                                                                    |
+| `[tools.claude.plugins.project]` | The plugins that `setup:ai` installs at project scope.                                                                                 |
+| `plugins.installed`              | The record of `setup:ai`: the project plugins that it installed. Not by hand.                                                          |
 
 Each key of the two plugin tables is a plugin, `<name>@<marketplace>`. Its value
 is the source of the

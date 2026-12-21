@@ -440,7 +440,8 @@ migrations/<N>.py, but the version of the tool is <version> - write version =
 <N>`.
 
 `migrations/remove.py` is the optional removal step of a tool: the engine runs
-it when a removal drops the tool. No tool ships one today.
+it when a removal drops the tool. The `claude` tool ships one: it deletes the
+LSP plugin that `setup:ai` wrote.
 
 The engine runs each step from the clone and never copies it. A step is a
 Python uv script with the standard library only, the `Synced from bootstrap`
@@ -791,7 +792,9 @@ configs = [ "dprint.json", "dprint.jsonc", ".config/dprint.jsonc" ]
 
 A repo tool can have `[lsp.<server>]` tables: each is a language server that
 the tool provides for an editor. `bootstrap lsp`, the `lsp` field of
-`describe` and the task `code:lsp:check` read them. See
+`describe` and the task `code:lsp:check` read them. `setup:ai` of the `claude`
+tool also reads them, through `bootstrap lsp`, and writes them into the Claude
+Code plugin `bootstrap-lsp` (see [repo.md](repo.md#the-lsp-plugin)). See
 [cli.md](cli.md#lsp).
 
 | Key                      | Meaning                                                                                                                                          |
@@ -1114,6 +1117,11 @@ Each skill entry has `when = "claude.skills"`. The `claude` tool of each side
 has `[defaults] skills = true`, so a consumer without `claude`, or with
 `skills = false`, gets no skill. On the repo side, `skills` does not stop the
 bootstrap section of `CLAUDE.md`.
+
+The folder `.claude/skills/bootstrap-lsp/` of a repository is a Claude Code
+plugin, not a skill: it has a `.claude-plugin/plugin.json` and no `SKILL.md`.
+`setup:ai` of the `claude` tool writes it, and `skills = false` does not stop
+it. See [repo.md](repo.md#the-lsp-plugin).
 
 | Side | Skill          | Owner    | Contributors                                  | Target                               |
 | ---- | -------------- | -------- | --------------------------------------------- | ------------------------------------ |

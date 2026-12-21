@@ -745,8 +745,9 @@ Before the sync deletes the files of the removed tools, `remove tool` (also
 `mac remove tool`) runs the removal script `migrations/remove.py` of each
 removed tool that has one, in name order, with the protocol of a migration
 step (see [The migration scripts](#the-migration-scripts)). A script that
-exits 6 stops the command with code 6 and the prompt. No tool of the catalog
-ships a removal script today. The command also removes the version record of
+exits 6 stops the command with code 6 and the prompt. Of the catalog, the
+`claude` tool ships a removal script. The command also removes the version
+record of
 each removed tool, and each `[overrides.install."<key>"]` and
 `[overrides.install_env.<env>."<key>"]` of a key that no selected tool ships
 after the removal.
@@ -834,7 +835,9 @@ extensions. The last line counts the servers. With `--json`, `data` is
   those of the server. `extensionToLanguage` is the
   `extensions` table, `startupTimeout` is `startup_timeout`, and
   `initializationOptions` is the `initialization_options` table. Each of the
-  two is left out when it is not set.
+  two is left out when it is not set. The task `setup:ai` of the `claude` tool
+  copies `servers` into the Claude Code plugin `bootstrap-lsp` of the repository
+  (see [repo.md](repo.md#the-lsp-plugin)).
 - `checks` maps each server to `{"command", "source"}`: the command of its
   `[lsp]` table and its source. The task `code:lsp:check` reads it.
 
@@ -1699,8 +1702,9 @@ and no old key: it reads the scripts of the clone (`internal/migrate`).
 - A removal script `<side>/tools/<tool>/migrations/remove.py` is optional. It
   runs when `remove tool`, `replace tool` or their `mac` commands drop the
   tool, also for each dependency that the removal drops, in name order,
-  before the sync deletes the files of the tool. No tool of the catalog ships
-  one today.
+  before the sync deletes the files of the tool. The `claude` tool ships one,
+  `repo/tools/claude/migrations/remove.py`: it deletes the LSP plugin that
+  `setup:ai` wrote, because the manifest has no row for that file.
 
 A file `_<name>.py` of a `migrations/` folder is a helper library of the
 steps of that folder. The engine skips it, and skips `__pycache__/` and each

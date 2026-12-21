@@ -1,0 +1,6 @@
+{
+  "name": "bootstrap-lsp",
+  "description": "The LSP servers of this repository.",
+  "version": "1.0.0",
+  "lspServers": {}
+}

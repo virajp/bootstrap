@@ -51,7 +51,8 @@ of `errors` and `warnings` is `{"code", "message", "path"}`. A write command
 with `--json` never prompts: without `--yes` or `--dry-run` it stops with code
 2, and with `--yes` a question without an answer stops it with code 2 and lists
 the question in `data.plan.pending`. `bootstrap migrate --json` exits 6 when
-a migration step needs a decision: `data.prompt` holds the prompt, and
+a migration step needs a decision, and `bootstrap remove` or `replace` with
+`--json` when a removal script needs one: `data.prompt` holds the prompt, and
 `data.items` the items, each `{"step", "id", "file", "key", "question",
 "instruction"}`. `config get --format json` still prints
 the bare `{"key", "value", "source"}`, with `contributed_by` when it has one,
@@ -113,6 +114,15 @@ block). It adds the vwf lines to `.gitignore`, and the plugin
 `vwf@virajp-plugins` to `[tools.claude.plugins.user]`, which `setup:ai`
 installs. Only the root repository can select it. See
 `docs/sync/tools/virajp-plugins.md` of the clone.
+
+`bootstrap` registers the language servers in Claude Code: `setup:ai` of the
+`claude` tool writes the plugin `bootstrap-lsp@skills-dir` at
+`.claude/skills/bootstrap-lsp/.claude-plugin/plugin.json`. A plugin writes no
+LSP entry, because Claude Code uses only the first plugin that claims a file
+extension. A plugin reads the servers with `bootstrap lsp --json` and tests them
+with `mise run code:lsp:check`, never from `plugin.json`. The user commits a
+changed `plugin.json` after `setup:ai`. See `docs/sync/tools/claude-tool.md` of
+the clone.
 
 An instruction adopts `bootstrap` in a product (`init`), adds tools (`add`)
 or removes tools (`remove`), or adds or removes Claude Code plugins. In a
@@ -289,7 +299,9 @@ is `run bootstrap migrate, then bootstrap sync`: run `bootstrap migrate`. When
 `bootstrap migrate` exits 6, a migration step needs a decision. Ask the user
 each item of `data.items`, write each answer with `bootstrap toml`, do each
 instruction, as `data.prompt` says, then run `bootstrap migrate` again. See
-"A repository that already has its values" of `index.md`.
+"A repository that already has its values" of `index.md`. When
+`bootstrap remove tool` or `bootstrap replace tool` exits 6, a removal script
+needs a decision: do the same, then run that command again.
 
 A command that writes can bring a shipped task with the name of an own task of
 the repository, for example `code:check`. Before an `init` or an `add`, do the
@@ -354,6 +366,13 @@ files of these tools that the manifest `.config/bootstrap/repo-generated.tsv`
 lists, and their items in
 the shared files. A seed of a removed tool stays:
 `bootstrap remove tool <tool…>` lists it. Ask the user whether to delete it.
+
+The removal script of a tool runs before the sync. The script of `claude`
+deletes the LSP plugin,
+`.claude/skills/bootstrap-lsp/.claude-plugin/plugin.json`,
+which the manifest does not list. For a `plugin.json` that the user wrote, the
+command exits 6 with the item `claude-lsp-plugin`: see "Before a command that
+writes".
 
 `bootstrap remove tool <tool…>` refuses a `required` tool and a tool that
 another selected tool needs. Give its message to the caller. To remove a tool
