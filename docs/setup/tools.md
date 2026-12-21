@@ -1745,10 +1745,12 @@ the Tailscale SSH server, so the tool uses the formula. `updateall` runs
 `tailscale:daemon`, which starts the daemon with
 `sudo brew services start tailscale` only when tailscaled does not run,
 because a start of a running daemon restarts it and drops the tunnel.
-`upgrade:brew` runs `upgrade:tailscale` first. It stops the service, gives the
+`upgrade:brew` runs `upgrade:tailscale` first. It stops the service, gives each
 root-owned keg back to the user, so that `brew cleanup` can remove it,
-upgrades the formula with `brew upgrade --formula tailscale` and starts the
-service again.
+upgrades the formula with `brew upgrade --formula tailscale`, runs
+`brew cleanup tailscale` as the user and starts the service again. With no
+upgrade available, it gives back and removes only the old kegs, and the daemon
+continues to run.
 
 - **Packs:** `essentials`
 - **Files:** none
