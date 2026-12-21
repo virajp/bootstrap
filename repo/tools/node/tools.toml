@@ -108,19 +108,24 @@ source = "npm:typescript-language-server"
 startup_timeout = 60000
 
 # The files of the tool, below files/.
-# The typescript skill, only with the claude tool and its skills = true.
+# The typescript skill, only with the claude tool and its skills = true, and
+# only with a tsconfig.json, as code:check:80-tsc: node is active in each
+# repository as a dependency of linter, also with no TypeScript.
 [files.".claude/skills/typescript/SKILL.md"]
 mode = "template"
+requires_found = [ "tsconfig.json" ]
 source = ".claude/skills/typescript/SKILL.md.tmpl"
 when = "claude.skills"
 
 [files.".claude/skills/typescript/references/conventions.md"]
+requires_found = [ "tsconfig.json" ]
 source = ".claude/skills/typescript/references/conventions.md"
 when = "claude.skills"
 
 # A seed: the repository writes its own rules here.
 [files.".claude/skills/typescript/references/local.md"]
 mode = "seed"
+requires_found = [ "tsconfig.json" ]
 source = ".claude/skills/typescript/references/local.md"
 when = "claude.skills"
 
