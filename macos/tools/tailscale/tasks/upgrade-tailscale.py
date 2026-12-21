@@ -15,9 +15,7 @@
 # has no privileged services on macOS. The App Store build is sandboxed and
 # cannot run the Tailscale SSH server, which is why the formula's daemon is used.
 
-import fnmatch
 import os
-import shutil
 import subprocess
 import sys
 
@@ -48,6 +46,38 @@ def quiet(*cmd):
     return 127
 
 
+def output(*cmd):
+  """Return the output of the command, with no newline at the end."""
+  sys.stdout.flush()
+  return subprocess.run(cmd, check=False, stdout=subprocess.PIPE, text=True).stdout.rstrip("\n")
+
+
+def installed_kegs():
+  """Return the current keg, and the list of the old kegs. A keg is the folder
+  of one version, for example /opt/homebrew/Cellar/tailscale/1.102.4."""
+  current = os.path.realpath(output("brew", "--prefix", "tailscale"))
+  rack = os.path.realpath(output("brew", "--cellar", "tailscale"))
+  if os.path.basename(rack) != "tailscale" or os.path.dirname(current) != rack:
+    helpers.print_warn("Cannot find the Tailscale kegs: skipping the ownership step")
+    return None, []
+  kegs = [entry.path for entry in os.scandir(rack) if entry.is_dir(follow_symlinks=False)]
+  return current, sorted(keg for keg in kegs if keg != current)
+
+
+def restore_owner(kegs):
+  """Give the kegs back to the user. `sudo brew services start` gives the bin
+  folder of a keg to root, and then `brew cleanup` cannot remove the keg."""
+  helpers.print_subheader("Restoring the ownership of the Tailscale kegs ...")
+  run("sudo", "chown", "-R", str(os.getuid()), *kegs)
+
+
+def cleanup():
+  """Remove the old kegs, without sudo: Homebrew refuses to run as root, except
+  for `brew services`."""
+  helpers.print_subheader("Cleaning up old Tailscale versions ...")
+  run("brew", "cleanup", "tailscale")
+
+
 def main():
   helpers.print_header("Tailscale ...")
 
@@ -56,14 +86,16 @@ def main():
     helpers.print_error("Tailscale formula is not installed. Skipping.")
     sys.exit(0)
 
-  # No upgrade available: just make sure the service is running. Checked via the
-  # process, not `brew services start` — under sudo that re-bootstraps the daemon
-  # every time, which drops the tunnel for nothing.
-  sys.stdout.flush()
-  outdated = subprocess.run(
-    ["brew", "outdated", "--formulae", "tailscale"], check=False, stdout=subprocess.PIPE, text=True
-  ).stdout
-  if not outdated.rstrip("\n"):
+  current, old = installed_kegs()
+
+  # No upgrade available: remove the old kegs that an earlier upgrade left, and
+  # make sure the service is running. Checked via the process, not
+  # `brew services start` — under sudo that re-bootstraps the daemon every time,
+  # which drops the tunnel for nothing.
+  if not output("brew", "outdated", "--formulae", "tailscale"):
+    if old:
+      restore_owner(old)
+      cleanup()
     if quiet("pgrep", "-x", "tailscaled") == 0:
       helpers.print_subheader("Tailscale is up to date and running.")
     else:
@@ -74,23 +106,14 @@ def main():
   helpers.print_subheader("Stopping Tailscale service ...")
   run("sudo", "brew", "services", "stop", "tailscale")
 
-  # The service runs as root, so its keg ends up root-owned and `brew cleanup`
-  # cannot remove it. Hand the keg back to the user before upgrading.
-  # Resolve the versioned keg from the binary symlink, e.g.
-  # /opt/homebrew/Cellar/tailscale/1.102.4/bin/tailscale -> .../tailscale/1.102.4
-  binary = shutil.which("tailscale")
-  keg = os.path.dirname(os.path.dirname(os.path.realpath(binary))) if binary else "."
-  if fnmatch.fnmatchcase(keg, "*/Cellar/tailscale/*"):
-    helpers.print_subheader(f"Restoring ownership of {keg} ...")
-    run("sudo", "chown", "-R", f"{os.environ.get('USER', '')}:staff", keg)
-  else:
-    helpers.print_warn("Cannot find the Tailscale keg: skipping the ownership step")
+  # The current keg is an old keg after the upgrade, so give it back also.
+  if current:
+    restore_owner([*old, current])
 
   helpers.print_subheader("Upgrading Tailscale ...")
   run("brew", "upgrade", "--formula", "tailscale")
 
-  helpers.print_subheader("Cleaning up old Tailscale versions ...")
-  run("sudo", "brew", "cleanup", "tailscale")
+  cleanup()
 
   helpers.print_subheader("Starting Tailscale service ...")
   run("sudo", "brew", "services", "start", "tailscale")
