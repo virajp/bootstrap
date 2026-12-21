@@ -396,5 +396,8 @@
   },
   "gaps": [],
   "overrides": [],
-  "run": {}
+  "run": {
+    "worktree": ".worktrees/claude-lsp-plugin",
+    "log": "~/Library/Caches/vwf/bootstrap/2026-12-22-claude-lsp-plugin.jsonl"
+  }
 }
