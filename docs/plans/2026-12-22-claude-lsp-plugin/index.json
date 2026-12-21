@@ -1,0 +1,400 @@
+{
+  "format": 1,
+  "type": "vwf-change-plan",
+  "title": "The bootstrap-lsp plugin gives Claude the LSP servers of a repository",
+  "requires": [],
+  "source": [],
+  "backlog": [],
+  "backlog_pieces": [],
+  "gaps_of": [],
+  "execution": "teams",
+  "status": {
+    "state": "APPROVED",
+    "detail": "APPROVED 2026-12-22 by the user"
+  },
+  "consent": {
+    "merge": true,
+    "end_all_run": false
+  },
+  "gates": {
+    "unit": [
+      "mise x -- mise run code:format --all"
+    ],
+    "wave": [
+      "mise x -- mise run code:lint --all"
+    ],
+    "plan": [
+      "mise x -- mise run code:precommit --all",
+      "mise x -- mise run test"
+    ],
+    "keeps": [
+      {
+        "id": "K1",
+        "check": "Run setup:ai of the finished tree in a scratch consumer that selects claude and go, then run `claude plugin validate .claude/skills/bootstrap-lsp` there",
+        "pass": "Exit 0, and the output names gopls below lspServers. Warnings are accepted."
+      }
+    ]
+  },
+  "after_landing": [
+    {
+      "id": "A1",
+      "step": "mise run setup:configs",
+      "mode": "run",
+      "notes": "In the main checkout of bootstrap, on main with a clean tree: syncs the new setup:ai into this repository and lands it."
+    },
+    {
+      "id": "A2",
+      "step": "mise run setup:ai, then commit .claude/skills/bootstrap-lsp/ on a local branch with the message `ops: add the bootstrap-lsp plugin` and land it with `mise run git:merge:main <branch>`",
+      "mode": "run",
+      "notes": "Writes the plugin of this repository, with gopls. The commit holds only that folder."
+    },
+    {
+      "id": "A3",
+      "step": "claude plugin list",
+      "mode": "run",
+      "notes": "In the main checkout. Pass: the output has a block for bootstrap-lsp@skills-dir with a status line that has the mark ✔ (loaded or enabled). Each other result, also the warning that the workspace is not trusted, is reported to the user with the output, and changes nothing. An open session gets the plugin only after /reload-plugins or a restart."
+    }
+  ],
+  "release_levels": [
+    {
+      "id": "bootstrap",
+      "level": "NONE",
+      "reason": "No engine change: cli/ gets only golden files. Consumers get the catalog from the clone, with no engine release."
+    }
+  ],
+  "dependencies": [],
+  "units": [
+    {
+      "id": "U1",
+      "title": "The writer of the plugin and its removal script",
+      "wave": 1,
+      "file": "01-writer.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "repo/tools/claude/tasks/setup-ai.py",
+        "repo/tools/claude/tools.toml",
+        "repo/tools/claude/migrations/remove.py",
+        "e2e/repo/commands/tasks_test.go",
+        "e2e/migrations/testdata/tools/repo/claude/remove/**",
+        "cli/internal/**/testdata/**",
+        "repo/tools/mise/tasks/setup-worktree.py.tmpl"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U2",
+      "title": "Review: the writer and its removal script",
+      "wave": 2,
+      "file": "02-review.md",
+      "kind": "review",
+      "model": "opus",
+      "owns": [],
+      "depends_on": [
+        "U1"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0,
+      "range": {
+        "from": "",
+        "to": ""
+      }
+    },
+    {
+      "id": "U3",
+      "title": "Docs",
+      "wave": 3,
+      "file": "03-docs.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "docs/design/**",
+        "docs/sync/**",
+        "docs/memory/decisions/**",
+        "docs/memory/gaps/**",
+        "CLAUDE.md",
+        "README.md"
+      ],
+      "depends_on": [
+        "U1",
+        "U2"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U4",
+      "title": "Gates",
+      "wave": 4,
+      "file": "04-gates.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [],
+      "depends_on": [
+        "U3"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    }
+  ],
+  "waves": [
+    {
+      "id": "W1",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W2",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W3",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W4",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    }
+  ],
+  "shared_files": [
+    {
+      "id": "S1",
+      "file": "docs/**, CLAUDE.md, README.md",
+      "why": "Docs ship in one unit",
+      "owner": "U3"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "decision": "What writes the plugin?",
+      "ruling": "setup:ai of the claude tool writes .claude/skills/bootstrap-lsp/.claude-plugin/plugin.json from data.servers of `bootstrap lsp --json`. The engine does not change.",
+      "rejected": "A file that the sync renders: it needs the server data a second time in the catalog. The official LSP plugins: they expect the binary on PATH.",
+      "units": [
+        "U1",
+        "U3"
+      ]
+    },
+    {
+      "id": "D2",
+      "decision": "Does git track the file?",
+      "ruling": "Git tracks the file. No .gitignore line is added. The user commits a changed file after setup:ai. (user, 2026-12-22)",
+      "rejected": "An ignored file: each clone must run setup first, and a new worktree does not have it.",
+      "units": [
+        "U1",
+        "U3"
+      ]
+    },
+    {
+      "id": "D3",
+      "decision": "When does setup:ai write?",
+      "ruling": "In each run, right after its header and before the search for claude, so also when claude is not on PATH. It writes only when the content differs from the file. It owns the whole file and replaces any other content.",
+      "rejected": "A write only when claude is installed.",
+      "units": [
+        "U1",
+        "U3"
+      ]
+    },
+    {
+      "id": "D4",
+      "decision": "What happens with no server?",
+      "ruling": "setup:ai deletes plugin.json, then .claude-plugin/ and bootstrap-lsp/ when they are empty. It prints no line when there was no file.",
+      "rejected": "A plugin with an empty lspServers.",
+      "units": [
+        "U1",
+        "U3"
+      ]
+    },
+    {
+      "id": "D5",
+      "decision": "What happens when `bootstrap lsp` fails, its answer is not valid, or the file change fails?",
+      "ruling": "The old file stays, the error is printed, the other steps of setup:ai run, and the task exits 1 at its end. The same is true for a write or a deletion that fails with an OSError, for example a folder at the path of the file. A later stop with its own code, for example code 2 of a failed config read, keeps that code.",
+      "rejected": "A deleted file, or a stop before the plugin steps.",
+      "units": [
+        "U1",
+        "U3"
+      ]
+    },
+    {
+      "id": "D6",
+      "decision": "How does the removal of the claude tool delete the plugin?",
+      "ruling": "The description of the plugin starts with `Synced from bootstrap` and is in the first 5 lines of the file. A new repo/tools/claude/migrations/remove.py deletes the file plugin.json (not the folder) with _migrate.delete, with no question. A `# PATHS` line of the script names .claude/skills/bootstrap-lsp, so it also works when git ignores .claude/. Another file in the folder stays. Only a plugin.json without that text, which the user wrote, gives the item claude-lsp-plugin. The TUI does not show an item of a removal script (D62 of 2026-12-19-migration-scripts): accepted for this case. The version of the tool stays 2.",
+      "rejected": "A deletion by hand; a manifest row, which needs an engine change.",
+      "units": [
+        "U1",
+        "U3"
+      ]
+    },
+    {
+      "id": "D7",
+      "decision": "Is there a value to stop the plugin?",
+      "ruling": "No new value. A user sets \"bootstrap-lsp@skills-dir\": false in enabledPlugins of Claude. skills = false does not stop the plugin.",
+      "rejected": "A new key in tools.toml.",
+      "units": [
+        "U1",
+        "U3"
+      ]
+    },
+    {
+      "id": "D8",
+      "decision": "Does a submodule get a plugin?",
+      "ruling": "No. setup:ai still does nothing in a git submodule.",
+      "rejected": "A plugin for each submodule.",
+      "units": [
+        "U1",
+        "U3"
+      ]
+    },
+    {
+      "id": "D9",
+      "decision": "Who writes the Claude LSP entries? A reversal of 2026-11-14 (D6, LS1, B6).",
+      "ruling": "bootstrap does, in each repository. stackgen writes no LSP entry into vwf-tools. The user removes the LSP servers from vwf by hand. (user, 2026-12-22)",
+      "rejected": "vwf-tools at user scope, with claims for each repository.",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D10",
+      "decision": "Review unit?",
+      "ruling": "One review unit after U1, because U1 lands code that runs: a synced task and a removal script.",
+      "rejected": "The wave review only.",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D11",
+      "decision": "Execution mode?",
+      "ruling": "teams, the default of the planner.",
+      "rejected": "solo: no reason for it.",
+      "units": []
+    },
+    {
+      "id": "D12",
+      "decision": "Which release level?",
+      "ruling": "NONE: cli/ gets only a new golden file. Consumers get the catalog from the clone, with no engine release, as in 2026-12-15-code-check-group.",
+      "rejected": "MINOR, for the new capability.",
+      "units": []
+    },
+    {
+      "id": "D13",
+      "decision": "Who writes the golden files of cli/ that hold a hash or a text of tools.toml?",
+      "ruling": "U1, with the update flag of the test, for example `UPDATE_GOLDEN=1 go test ./internal/source` in cli/. No other file of cli/ changes.",
+      "rejected": "A stale hash in toml-yq.golden.",
+      "units": [
+        "U1",
+        "U4"
+      ]
+    },
+    {
+      "id": "D14",
+      "decision": "Do the documents that say that no tool ships a removal script change?",
+      "ruling": "The design documents change. The decision record 2026-12-19-migration-scripts stays as history.",
+      "rejected": "An amendment of the record.",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D15",
+      "decision": "What does setup:ai do when no bootstrap command is available (no BOOTSTRAP_BIN, and helpers.has_tool finds no bootstrap), for example in CI?",
+      "ruling": "It prints one print_warn line and skips the plugin. The old file stays, and the skip is not a failure: without claude, the task exits 0, as today.",
+      "rejected": "A failure as in D5: setup stops in CI, where bootstrap is off on purpose.",
+      "units": [
+        "U1",
+        "U3"
+      ]
+    },
+    {
+      "id": "D16",
+      "decision": "Is the second item of the parked LSP gap (vwf doctor and /vwf:execute run code:lsp:check) still open?",
+      "ruling": "No. claude-plugins does it: skills/doctor/scripts/lib/lsp.mjs of vwf runs code:lsp:check, and its gap 2026-11-13-execute-lsp-check is resolved. The bootstrap gap closes with D9 and this fact.",
+      "rejected": "A gap that stays parked.",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D17",
+      "decision": "What does docs/sync/vwf.md tell the vwf and stackgen plugins?",
+      "ruling": "bootstrap registers the servers in Claude: setup:ai writes the plugin bootstrap-lsp@skills-dir at .claude/skills/bootstrap-lsp/.claude-plugin/plugin.json. A plugin writes no LSP entry. It reads the servers with `bootstrap lsp --json` and tests them with code:lsp:check, never from plugin.json.",
+      "rejected": "No text: stackgen would write a second entry for the same extension.",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D18",
+      "decision": "Who amends the copy of the 2026-11-14 record in claude-plugins?",
+      "ruling": "The user, together with the removal of the LSP servers from vwf. Until then the two copies differ, which is accepted.",
+      "rejected": "An edit of claude-plugins in this plan.",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D19",
+      "decision": "Does the comment of setup-worktree.py.tmpl change, which says that setup:ai configures the machine?",
+      "ruling": "Yes, the comment only: setup:ai configures the machine, and its one file of the checkout, the LSP plugin, is tracked by git, so a new worktree has it. The task still does not run setup:ai.",
+      "rejected": "A comment that is no longer true.",
+      "units": [
+        "U1"
+      ]
+    }
+  ],
+  "stages": {
+    "renders": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "acceptance": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "ux": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "reconcile": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    }
+  },
+  "gaps": [],
+  "overrides": [],
+  "run": {}
+}
