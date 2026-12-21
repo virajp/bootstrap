@@ -45,6 +45,13 @@ skills = false
 // ownClaude: a CLAUDE.md of the consumer with own text.
 func ownClaude(c *rc.Case) { harness.WriteFile(c.T, c.Path("CLAUDE.md"), ownClaudeMd) }
 
+// ownClaudeTs: ownClaude and a tsconfig.json, the requires_found of the
+// typescript skill.
+func ownClaudeTs(c *rc.Case) {
+	ownClaude(c)
+	harness.WriteFile(c.T, c.Path("tsconfig.json"), "{}\n")
+}
+
 // lineAt gives the line <n> (from 1) of the file, or "".
 func lineAt(path string, n int) string {
 	lines := strings.Split(harness.ReadFile(path), "\n")
@@ -94,7 +101,7 @@ func checkSection(c *rc.Case, name string) {
 // which the claude tool ships (D2, D3 of plan 2026-11-27-tool-skills).
 func TestClaudeFiles(t *testing.T) {
 	rc.Run(t, rc.Spec{Name: "claude: node, the section and the typescript skill", Values: claudeNodeValues, Args: realRun,
-		Change: ownClaude,
+		Change: ownClaudeTs,
 		Check: func(c *rc.Case) {
 			checkSection(c, "claude node")
 			c.CheckThat("claude node: no pnpm dependency line", notGrep(`^`+pnpmDepLine, c.Path("CLAUDE.md")))
@@ -103,8 +110,14 @@ func TestClaudeFiles(t *testing.T) {
 				notEmpty(c.Path(tsLocal)))
 			c.CheckThat("claude node: no pnpm skill", !exists(c.Path(".claude/skills/pnpm")))
 		}})
+	rc.Run(t, rc.Spec{Name: "claude: node with no tsconfig.json, no typescript skill", Values: claudeNodeValues,
+		Args: realRun, Change: ownClaude,
+		Check: func(c *rc.Case) {
+			checkSection(c, "claude node no tsconfig")
+			c.CheckThat("claude node no tsconfig: no typescript skill", !exists(c.Path(".claude/skills/typescript")))
+		}})
 	rc.Run(t, rc.Spec{Name: "claude: pnpm, its dependency line and its skill", Values: claudePnpmValues, Args: realRun,
-		Change: ownClaude,
+		Change: ownClaudeTs,
 		Check: func(c *rc.Case) {
 			checkSection(c, "claude pnpm")
 			c.CheckThat("claude pnpm: the pnpm dependency line", !notGrep(`^`+pnpmDepLine, c.Path("CLAUDE.md")))
@@ -124,7 +137,7 @@ func TestClaudeFiles(t *testing.T) {
 			c.CheckThat("no claude: no skill", !exists(c.Path(".claude")))
 		}})
 	rc.Run(t, rc.Spec{Name: "claude: a second sync keeps the own text and local.md", Values: claudePnpmValues, Args: realRun,
-		Change: ownClaude,
+		Change: ownClaudeTs,
 		Check: func(c *rc.Case) {
 			harness.AppendFile(c.T, c.Path("CLAUDE.md"), "A rule of the user.\n")
 			harness.WriteFile(c.T, c.Path(tsLocal), "# Local rules\n\nMy own typescript rule.\n")

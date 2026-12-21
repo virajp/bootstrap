@@ -20,7 +20,7 @@ shells = []
 
 # The line of the homebrew tool in the Claude skill of mise.
 [contributes.mise.skill.lines]
-homebrew = "Homebrew: a formula is `[install.\"<name>\"]` with `via = \"formula\"`, a cask has `via = \"cask\"`. Homebrew installs each from the Brewfile, and `upgrade:brew` uninstalls each formula, cask and tap that the Brewfile does not list."
+homebrew = "Homebrew: a formula is `[install.\"<name>\"]` with `via = \"formula\"`, a cask has\n  `via = \"cask\"`. Homebrew installs each from the Brewfile, and `upgrade:brew`\n  uninstalls each formula, cask and tap that the Brewfile does not list."
 
 # The installers of the Homebrew entries, for detect and the TUI.
 [installers.formula]

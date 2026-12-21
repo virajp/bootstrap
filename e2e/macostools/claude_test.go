@@ -2,6 +2,7 @@ package macostools
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -106,8 +107,34 @@ func testClaudeBackup(t *testing.T) {
 	c.checkFile("the foreign item of ~/.claude/skills/ stays a real folder", isRealDir(foreign) &&
 		isRegular(filepath.Join(foreign, "SKILL.md")))
 	c.checkFile("the foreign item is not moved into the clone", !statOK(filepath.Join(clone, "dotfiles/.claude/skills/foreign")))
+	wide := wideListLines(c.home, clone)
+	c.check(len(wide) == 0, "each list line of a rendered SKILL.md is at most 80 characters wide",
+		"a list line of a rendered SKILL.md is wider than 80 characters, and dprint wraps it:\n"+strings.Join(wide, "\n"))
 	c.runReal()
 	c.checkSyncExit()
+}
+
+// wideListLines gives each list line, "- " or a two-space continuation, of a
+// SKILL.md below <roots> that is wider than 80 characters. The Mac sync has
+// no formatter, so a skill line of a tool must have the wrap of dprint
+// (lineWidth 80), else the synced file fails code:format of the backup clone.
+func wideListLines(roots ...string) []string {
+	var wide []string
+	for _, root := range roots {
+		_ = filepath.WalkDir(root, func(p string, e os.DirEntry, err error) error {
+			if err != nil || e.Name() != "SKILL.md" || !e.Type().IsRegular() {
+				return nil
+			}
+			for i, line := range strings.Split(harness.ReadFile(p), "\n") {
+				list := strings.HasPrefix(line, "- ") || strings.HasPrefix(line, "  ")
+				if list && len([]rune(line)) > 80 {
+					wide = append(wide, fmt.Sprintf("%s:%d: %s", strings.TrimPrefix(p, root+"/"), i+1, line))
+				}
+			}
+			return nil
+		})
+	}
+	return wide
 }
 
 // testClaudeNoBackup: without backup, the two backup skills are skipped.

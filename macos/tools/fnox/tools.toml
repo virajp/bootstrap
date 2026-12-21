@@ -8,7 +8,9 @@ summary = "fnox, Keychain secrets and the secrets skill"
 
 # The lines of the skill secrets. Another tool adds one line with
 # [contributes.fnox.skill.lines] <tool> = "<line>", and SKILL.md shows one
-# bullet for each key, in key order.
+# bullet for each key, in key order. The Mac sync has no formatter, so a
+# line that is wider than 80 characters has the wrap of dprint: \n and two
+# spaces where dprint breaks it.
 [defaults.skill.lines]
 # Secret management tool
 [install."fnox"]
