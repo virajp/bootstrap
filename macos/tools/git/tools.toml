@@ -21,7 +21,9 @@ gitlab_match = "both" # remote (the hasconfig includes), folder (the gitdir incl
 
 # The lines of the skill git-identity. Another tool adds one line with
 # [contributes.git.skill.lines] <tool> = "<line>", and SKILL.md shows one
-# bullet for each key, in key order.
+# bullet for each key, in key order. The Mac sync has no formatter, so a
+# line that is wider than 80 characters has the wrap of dprint: \n and two
+# spaces where dprint breaks it.
 [defaults.skill.lines]
 
 [choices]

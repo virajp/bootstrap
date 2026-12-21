@@ -32,7 +32,7 @@ socket = "<% if eq .config.build `app-store` %>~/Library/Containers/com.bitwarde
 
 # The line of the bitwarden tool in the Claude skill of git.
 [contributes.git.skill.lines]
-bitwarden = "Bitwarden: its SSH agent holds the keys, and ~/.local/bin/bitwarden-ssh-sign signs."
+bitwarden = "Bitwarden: its SSH agent holds the keys, and ~/.local/bin/bitwarden-ssh-sign\n  signs."
 
 # The files of the tool, below files/.
 [files.".local/bin/bitwarden-ssh-sign"]

@@ -37,7 +37,9 @@ ssh-agent = "" # The SSH agent: its socket and its signing program
 
 # The lines of the skill mac-setup. Another tool adds one line with
 # [contributes.mise.skill.lines] <tool> = "<line>", and SKILL.md shows one
-# bullet for each key, in key order.
+# bullet for each key, in key order. The Mac sync has no formatter, so a
+# line that is wider than 80 characters has the wrap of dprint: \n and two
+# spaces where dprint breaks it.
 [defaults.skill.lines]
 # The VS Code extensions of the tool, when visual-studio-code is selected.
 [contributes.visual-studio-code]
