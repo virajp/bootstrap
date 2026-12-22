@@ -355,3 +355,4 @@ sbom.*
 docs/prompts/
 docs/plans/archived/
 .impeccable/
+**/brag-output*/
