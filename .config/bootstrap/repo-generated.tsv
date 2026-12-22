@@ -118,6 +118,7 @@ git	.config/mise/tasks/git/worktree/delete.py
 git	.config/mise/tasks/release/bootstrap/local.py
 git	.config/mise/tasks/release/bootstrap/prod.py
 git	.gitattributes
+git	.gitignore	{"kind":"item","path":[],"value":"**/brag-output*/"}
 git	.gitignore	{"kind":"item","path":[],"value":".impeccable/"}
 gitleaks	.config/mise/conf.d/gitleaks/mise.dev.toml
 gitleaks	.config/mise/tasks/code/sec/10-gitleaks.py
