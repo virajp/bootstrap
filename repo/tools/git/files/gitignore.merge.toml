@@ -611,9 +611,10 @@ value = '**/.pulumi/history/'
 value = '/entities.json'
 
 # ==== brag ====
-# The video renders its frames here; the sources stay tracked.
+# The /brag plugin writes each run here: the plan, the sources and the video.
+# The plugin owns the folder, so git tracks no part of it.
 [[item]]
-value = 'brag-output/work/frames/'
+value = '**/brag-output*/'
 
 # ==== Reports ====
 [[item]]
