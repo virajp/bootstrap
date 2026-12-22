@@ -16,7 +16,9 @@ fnox.toml there, and adds root = true, so a submodule does not get the
 secrets of its root. A root fnox.toml next to .config/fnox.toml, and a
 keychain service that is not the product_name of a product with members,
 are decisions: items. An fnox exec call of an own file needs the profile
-(-P), which only the user knows: an item.
+(-P), which only the user knows: an item. The profile can be a shell word or a
+quoted list item ("-P", "<profile>"), and a Markdown file is documentation, not
+a call.
 
 M25: a repository keeps its secrets only in named profiles. The step deletes
 an empty top-level [secrets] table, moves the secrets of a non-empty one to
@@ -78,7 +80,7 @@ def values_rel(name):
 ROOT_CONFIG = "fnox.toml"
 CONFIG = ".config/fnox.toml"
 EXEC = re.compile(r"\bfnox\b.*\bexec\b")
-PROFILE = re.compile(r"\s(-P|--profile)(\s|=)")
+PROFILE = re.compile(r"(^|[\s\"'\[,])(-P|--profile)([\"'\s=,]|$)")
 
 repo = _migrate.read_toml(values_rel("repo.toml")) or {}
 repo_name = repo.get("repo_name")
@@ -115,7 +117,7 @@ if config is not None:
       ".config/bootstrap/repo.toml.",
     )
 for rel, content in own_files(EXEC.pattern):
-  if rel == CONFIG:
+  if rel == CONFIG or rel.endswith(".md"):
     continue
   if any(EXEC.search(line) and not PROFILE.search(line) for line in content.split("\n")):
     _migrate.item(
