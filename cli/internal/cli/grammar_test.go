@@ -285,7 +285,7 @@ func TestMacDetectAdd(t *testing.T) {
 	b, _ := os.ReadFile(values)
 	for _, line := range []string{
 		"[tools.pkgtool]", "[tools.appcmd]", "[tools.fmlaback]",
-		"[install.loosetool]\nvia = \"mise\"\nversion = \"latest\"",
+		"[install.loosetool]\nversion = \"latest\"\nvia = \"mise\"",
 		"[install.loosefmla]\nvia = \"fmla\"", "[install.loosecask]\nvia = \"fcask\"", "[install.123]\nvia = \"app\"",
 	} {
 		if !strings.Contains(string(b), line+"\n") {

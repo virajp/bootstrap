@@ -24,7 +24,6 @@ import (
 	"github.com/virajp/bootstrap/cli/internal/selection"
 	"github.com/virajp/bootstrap/cli/internal/source"
 	"github.com/virajp/bootstrap/cli/internal/target"
-	"github.com/virajp/bootstrap/cli/internal/tomledit"
 	"github.com/virajp/bootstrap/cli/internal/values"
 )
 
@@ -159,8 +158,6 @@ type PlanResult struct {
 	Next    []byte // The edited file after the command, with the answers.
 	// RepoNew is the new repo.toml of init, or nil when it exists.
 	RepoNew []byte
-	// keepLines: the plan adds items to a list of the values file (edit).
-	keepLines bool
 	// Migrated: migrate ran the steps of a migration (D7).
 	Migrated bool
 	Notes    []string
@@ -377,22 +374,26 @@ func Plan(sd Side, l List, o Options) (_ *PlanResult, planErr error) {
 		}
 	}
 	if len(l.Links) > 0 && st != nil {
-		var exprs []string
+		var edits []edit
 		for _, ln := range l.Links {
-			list := projects.Links(st.Raw, ln.Tool)
+			have := projects.Links(st.Raw, ln.Tool)
+			var news []any
 			for _, n := range ln.Projects {
-				if !slices.Contains(list, n) {
-					list = append(list, n)
+				if !slices.Contains(have, n) && !slices.Contains(news, any(n)) {
+					news = append(news, n)
 				}
 			}
-			exprs = append(exprs, YQPath("tools", ln.Tool, "projects")+" = "+YQ(list))
+			switch {
+			case len(have) == 0:
+				edits = append(edits, setEdit(news, "tools", ln.Tool, "projects"))
+			case len(news) > 0:
+				edits = append(edits, addEdit(news, "tools", ln.Tool, "projects"))
+			}
 			p.Notes = append(p.Notes, "link "+ln.Tool+" to "+strings.Join(ln.Projects, ", "))
 		}
-		next, err := EditTOML(p.Next, exprs)
-		if err != nil {
+		if err := p.edit(edits); err != nil {
 			return p, err
 		}
-		p.Next = next
 		if err := write(); err != nil {
 			return p, err
 		}
@@ -423,7 +424,7 @@ func Plan(sd Side, l List, o Options) (_ *PlanResult, planErr error) {
 	}
 	p.Pending = Pending(sel, given, p.AskOnly)
 	if sd.Mac && l.Backup != "" {
-		if p.Next, err = EditTOML(p.Next, []string{".backup = " + YQ(l.Backup)}); err != nil {
+		if err := p.edit([]edit{setEdit(l.Backup, "backup")}); err != nil {
 			return p, err
 		}
 		p.Notes = append(p.Notes, "set backup")
@@ -724,8 +725,7 @@ func without(o *source.Obj, path []string) *source.Obj {
 }
 
 // addProjects adds the change of repo.toml that adds the [projects.<name>]
-// tables <ps> (detect --add). It changes through EditTOML, so the comments
-// stay, and a failed sync puts the file back.
+// tables <ps> (detect --add). A failed sync puts the file back.
 func (p *PlanResult) addProjects(ps []projects.Project) error {
 	if len(ps) == 0 || p.Mac {
 		return nil
@@ -735,12 +735,13 @@ func (p *PlanResult) addProjects(ps []projects.Project) error {
 	if err != nil {
 		return problem(fail.Usage, "cannot read "+p.Show(repoFile), "run bootstrap migrate")
 	}
-	var exprs, names []string
+	var edits []edit
+	var names []string
 	for _, pr := range ps {
-		exprs = append(exprs, YQPath("projects", pr.Name, "folder")+" = "+YQ(pr.Folder))
+		edits = append(edits, setEdit(pr.Folder, "projects", pr.Name, "folder"))
 		names = append(names, pr.Name)
 	}
-	next, err := EditTOML(cur, exprs)
+	next, err := applyEdits(cur, edits)
 	if err != nil {
 		return err
 	}
@@ -769,10 +770,7 @@ func (p *PlanResult) requiredTables(sel *Selected, write func() error) error {
 	var edits []edit
 	for _, n := range names {
 		// An answer can have given the table already: keep its keys.
-		path := []string{"tools", n}
-		edits = append(edits, edit{YQPath(path...) + " = (" + YQPath(path...) + " // {})", func(in []byte) ([]byte, bool) {
-			return tomledit.EnsureTable(in, path)
-		}})
+		edits = append(edits, tableEdit("tools", n))
 		p.Notes = append(p.Notes, "add [tools."+n+"] (required by the base pack)")
 	}
 	if err := p.edit(edits); err != nil {
@@ -1165,7 +1163,8 @@ func (pl *planner) item(it Item) error {
 		if !st.Mac {
 			return problem(fail.Usage, "a package of macos.toml is only for the Mac side", "")
 		}
-		pl.note(edit{expr: it.Package.expr()}, "add "+it.Package.Key+" to "+it.Package.Table())
+		pl.edits = append(pl.edits, it.Package.edits()...)
+		pl.p.Notes = append(pl.p.Notes, "add "+it.Package.Key+" to "+it.Package.Table())
 	case SetValue:
 		if len(it.Names) != 1 {
 			return problem(fail.Other, "a SetValue item names one tool", "")
@@ -1210,7 +1209,7 @@ func (pl *planner) add(names []string, reason bool) {
 		if pl.p.AskOnly != nil {
 			pl.p.AskOnly[t] = true
 		}
-		pl.note(setEdit(map[string]any{}, "tools", t), "select "+t)
+		pl.note(tableEdit("tools", t), "select "+t)
 	}
 }
 
@@ -1444,8 +1443,6 @@ func (pl *planner) giveValue(v packValue) error {
 		if isList {
 			// The items go into the list of the file, so its comments stay.
 			e = addEdit(items, "tools", v.tool, v.key)
-			_, inFile := keyOf(pl.st.Raw.Get("tools"), v.tool, v.key).([]any)
-			p.keepLines = p.keepLines || (inFile && !pl.removed[v.tool])
 		}
 	} else {
 		switch {
@@ -1659,7 +1656,7 @@ func (pl *planner) replace(oldT, newT string) error {
 	pl.add([]string{newT}, true)
 	if t, ok := st.Raw.Get("tools").(*source.Obj); ok {
 		if e, ok := t.Get(oldT).(*source.Obj); ok && e.Has("env") {
-			pl.edits = append(pl.edits, edit{expr: YQPath("tools", newT, "env") + " = " + YQ(e.Get("env"))})
+			pl.edits = append(pl.edits, setEdit(e.Get("env"), "tools", newT, "env"))
 		}
 	}
 	pl.p.Before = &Script{Runner: r, Job: scripts.Job{Tool: newT, Name: name, Input: st.Input(newT, oldT)}, Note: "move the files of " + oldT + " to " + newT}

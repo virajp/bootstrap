@@ -215,8 +215,8 @@ func TestTomlText(t *testing.T) {
 func TestConfigPacksComment(t *testing.T) {
 	dir, run := valuesRepo(t)
 	file := filepath.Join(dir, "packs.toml")
-	const next = "\n# The API.\n[pack.z]\na = {}\n"
-	writeFile(t, file, "# Mine.\n[pack.p]\na = {}\n"+next, 0o644)
+	const next = "# The API.\n[pack.z]\na = {}\n"
+	writeFile(t, file, "# Mine.\n[pack.p]\na = {}\n\n"+next, 0o644)
 	if code, _, errs := run("config", "set", "packs.p", `{"b":{}}`); code != fail.OK {
 		t.Fatalf("code %d, %s", code, errs)
 	}

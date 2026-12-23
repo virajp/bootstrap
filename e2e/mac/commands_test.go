@@ -287,7 +287,7 @@ func caseMacDetectYes(c *mcase) {
 	c.check("macos.toml has the formula", hasStr(c.values, "[install.loosefmla]\nvia = \"fmla\"\n"))
 	c.check("macos.toml has the cask", hasStr(c.values, "[install.loosecask]\nvia = \"fcask\"\n"))
 	c.check("macos.toml has the app", hasStr(c.values, "[install.123]\nvia = \"app\"\n"))
-	c.check("macos.toml has the mise tool", hasStr(c.values, "[install.loosetool]\nvia = \"mise\"\nversion = \"latest\"\n"))
+	c.check("macos.toml has the mise tool", hasStr(c.values, "[install.loosetool]\nversion = \"latest\"\nvia = \"mise\"\n"))
 	// Of two installed channels, the first choice of [choices] wins.
 	c.check("macos.toml selects chantool", hasLine(c.values, "[tools.chantool]"))
 	c.check("macos.toml has the channel of chantool", hasLine(c.values, `channel = "beta"`))
@@ -326,7 +326,7 @@ func caseMigrateScanYes(c *mcase) {
 	c.check("a catalog key: chantool is selected", hasLine(c.values, "[tools.chantool]"))
 	c.check("the backend fmlaback is selected", hasLine(c.values, "[tools.fmlaback]"))
 	c.check("an unknown key: the own formula", hasStr(c.values, "[install.loosefmla]\nvia = \"fmla\"\n"))
-	c.check("an unknown key: the own mise tool", hasStr(c.values, "[install.loosetool]\nvia = \"mise\"\nversion = \"latest\"\n"))
+	c.check("an unknown key: the own mise tool", hasStr(c.values, "[install.loosetool]\nversion = \"latest\"\nvia = \"mise\"\n"))
 }
 
 // caseMigrateScanDecline: on a terminal, mac migrate asks for each offered

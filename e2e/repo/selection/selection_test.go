@@ -547,7 +547,7 @@ func TestOwnPacks(t *testing.T) {
 		Change: own("[pack.mine]", `vscode = { extensions = [ 'a\(strenv(HOME))', 'b\\(strenv(HOME))' ] }`),
 		Call:   add("mine", "--yes"),
 		Check: func(c *rc.Case) {
-			c.CheckThat("add pack: each text exactly", strings.Contains(harness.ReadFile(filepath.Join(c.Values, "tools.toml")), `["a\\(strenv(HOME))", "b\\\\(strenv(HOME))"]`))
+			c.CheckThat("add pack: each text exactly", strings.Contains(harness.ReadFile(filepath.Join(c.Values, "tools.toml")), `[ "a\\(strenv(HOME))", "b\\\\(strenv(HOME))" ]`))
 		}})
 	const list = "[tools.go]\n\n[tools.vscode]\nextensions = [\n  \"a.b\", # one\n  # two\n"
 	rc.Run(t, rc.Spec{Name: "add pack that adds to a list with comments, two times", Values: devValues,

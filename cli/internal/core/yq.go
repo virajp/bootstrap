@@ -17,8 +17,7 @@ import (
 // change another key.
 
 // edit is one edit of the values file: a yq expression, and the same edit with
-// the line editor, which gives false for a form that it does not edit. Without
-// <line>, only yq does it.
+// the line editor, which gives false for a form that it does not edit.
 type edit struct {
 	expr string
 	line func([]byte) ([]byte, bool)
@@ -60,31 +59,41 @@ func pruneEdit(path ...string) edit {
 	}}
 }
 
-// edit applies <edits> to p.Next. yq writes the whole file again and does not
-// keep each comment of a list, so a plan that adds items to a list of the file
-// (keepLines) uses the line editor for each edit that it can do.
+// tableEdit adds an empty table <path>, next to the other tables of its first
+// key, when the file has no table there.
+func tableEdit(path ...string) edit {
+	at := YQPath(path...)
+	return edit{at + " = (" + at + " // {})", func(in []byte) ([]byte, bool) { return tomledit.EnsureTable(in, path) }}
+}
+
+// edit applies <edits> to p.Next.
 func (p *PlanResult) edit(edits []edit) error {
-	var exprs []string
-	flush := func() error {
-		next, err := EditTOML(p.Next, exprs)
-		if err == nil {
-			p.Next, exprs = next, nil
-		}
-		return err
+	next, err := applyEdits(p.Next, edits)
+	if err == nil {
+		p.Next = next
 	}
+	return err
+}
+
+// applyEdits applies <edits> to the TOML text <in>, one by one, with the line
+// editor. yq writes the whole file again and does not keep each comment, so it
+// does only an edit that the line editor refuses, or that gives no valid TOML.
+func applyEdits(in []byte, edits []edit) ([]byte, error) {
 	for _, e := range edits {
-		if p.keepLines && e.line != nil {
-			if err := flush(); err != nil {
-				return err
-			}
-			if next, ok := e.line(p.Next); ok {
-				p.Next = next
+		if next, ok := e.line(in); ok {
+			var raw map[string]any
+			if _, err := toml.Decode(string(next), &raw); err == nil {
+				in = next
 				continue
 			}
 		}
-		exprs = append(exprs, e.expr)
+		next, err := EditTOML(in, []string{e.expr})
+		if err != nil {
+			return nil, err
+		}
+		in = next
 	}
-	return flush()
+	return in, nil
 }
 
 // yqText gives <s> as a string literal that yq reads as <s> exactly. yq reads

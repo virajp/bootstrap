@@ -268,9 +268,38 @@ func (d *doc) regionEnd(h int) int {
 	return len(d.stmts)
 }
 
+// gap gives the index of the comment or the key that comes after the header at
+// <h> and one or more blank lines, or -1.
+func (d *doc) gap(h int) int {
+	i := h + 1
+	for i < len(d.stmts) && d.stmts[i].kind == blank {
+		i++
+	}
+	if d.stmts[h].kind != header || i == h+1 || i == len(d.stmts) || d.stmts[i].kind == header {
+		return -1
+	}
+	return i
+}
+
+// out gives the text of <lines>, the lines of <d> after an edit. dprint keeps
+// no blank line between a header and the comment or the key below it, so the
+// blank lines of a gap that the edit made go. A gap that the file had stays.
 func (d *doc) out(lines []string) []byte {
 	if len(lines) == 0 {
 		return nil
+	}
+	had := map[[2]string]bool{}
+	for h := range d.stmts {
+		if i := d.gap(h); i >= 0 {
+			had[[2]string{d.lines[d.stmts[h].first], d.lines[d.stmts[i].first]}] = true
+		}
+	}
+	if n, ok := parse([]byte(strings.Join(lines, "\n") + "\n")); ok {
+		for h := len(n.stmts) - 1; h >= 0; h-- {
+			if i := n.gap(h); i >= 0 && !had[[2]string{n.lines[n.stmts[h].first], n.lines[n.stmts[i].first]}] {
+				lines = splice(lines, n.stmts[h].last+1, n.stmts[i].first, nil)
+			}
+		}
 	}
 	return []byte(strings.Join(lines, "\n") + "\n")
 }
@@ -714,7 +743,15 @@ func (d *doc) insertKey(table []string, key, line string) []string {
 	}
 	if last < 0 {
 		if len(table) > 0 {
-			return splice(d.lines, d.stmts[start-1].last+1, d.stmts[start-1].last+1, []string{line})
+			next := start
+			for next < end && d.stmts[next].kind == comment {
+				next++
+			}
+			with := []string{line}
+			if next > start && next == end && end < len(d.stmts) {
+				with = append(with, "") // The comment is the one of the next header.
+			}
+			return splice(d.lines, d.stmts[start-1].last+1, d.stmts[start-1].last+1, with)
 		}
 		// A top level with no key: the key goes before the first table, after
 		// the comments at the top.
@@ -976,8 +1013,11 @@ func EnsureTable(src []byte, path []string) ([]byte, bool) {
 		// The comment can belong to the key above it: it does not move.
 		return d.out(d.appendBlock([]string{line})), true
 	}
-	at := d.stmts[end].first
-	return d.out(splice(d.lines, at, at, []string{line, ""})), true
+	at, with := d.stmts[end].first, []string{line, ""}
+	if d.stmts[end].kind == comment && d.stmts[end-1].kind == header {
+		with = []string{"", line}
+	}
+	return d.out(splice(d.lines, at, at, with)), true
 }
 
 // renderTable gives the lines of the table <path> with the values of <m>:

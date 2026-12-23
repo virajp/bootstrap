@@ -357,7 +357,7 @@ func TestPlanPackValues(t *testing.T) {
 		reasons     []string
 	}{
 		{name: "a new tool", item: Item{Kind: AddPack, Names: []string{"web"}},
-			has:      []string{`skills = ["x", "y", "z"]`, `kind = "web"`, `who = "pack"`, `items = ["i"]`},
+			has:      []string{`skills = [ "x", "y", "z" ]`, `kind = "web"`, `who = "pack"`, `items = [ "i" ]`},
 			notes:    []string{"select m", "select n", `set n.kind = "web"`, `add "x", "y" to n.skills`, `set n.who = "pack"`, `add "i" to m.items`, `add "z" to n.skills`},
 			warnings: []string{conflict}},
 		{name: "a selected tool with a part of the list",
@@ -379,7 +379,7 @@ func TestPlanPackValues(t *testing.T) {
 		{name: "--exclude of a member", tools: "[tools.n]\n", item: Item{Kind: AddPack, Names: []string{"web"}, Exclude: []string{"n"}},
 			lacks: []string{"skills", "kind"}, notes: []string{"select m", `add "i" to m.items`}},
 		{name: "two packs", item: Item{Kind: AddPack, Names: []string{"other", "web"}},
-			has: []string{`kind = "other"`, `skills = ["y", "x", "z"]`},
+			has: []string{`kind = "other"`, `skills = [ "y", "x", "z" ]`},
 			notes: []string{"select n", `set n.kind = "other"`, `add "y" to n.skills`, "select m", `add "x" to n.skills`, `set n.who = "pack"`,
 				`add "i" to m.items`, `add "z" to n.skills`},
 			warnings: []string{`the pack other gives "other" for n.kind and the pack web gives "web" - the value of other wins`,

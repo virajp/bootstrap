@@ -31,15 +31,14 @@ func (p Package) Table() string {
 	return "[install." + q(p.Key) + "]"
 }
 
-// expr gives the yq expression that adds <p> to the own [install] of
-// macos.toml: its via, and version = "latest" for a mise tool.
-func (p Package) expr() string {
-	at := YQPath("install", p.Key)
-	e := at + ".via = " + YQ(p.Via)
+// edits gives the edits that add <p> to the own [install] of macos.toml: its
+// via, and version = "latest" for a mise tool.
+func (p Package) edits() []edit {
+	out := []edit{setEdit(p.Via, "install", p.Key, source.ViaKey)}
 	if p.Via == source.MiseVia {
-		e += " | " + at + ".version = \"latest\""
+		out = append(out, setEdit("latest", "install", p.Key, "version"))
 	}
-	return e
+	return out
 }
 
 // packageKeys gives the [install] entries of a tools.toml or of the values

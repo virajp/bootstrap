@@ -13,6 +13,7 @@ import (
 
 	"github.com/virajp/bootstrap/cli/internal/fail"
 	"github.com/virajp/bootstrap/cli/internal/source"
+	"github.com/virajp/bootstrap/cli/internal/values"
 )
 
 // yqTexts gives texts that yq can read as an expression: one to five
@@ -210,11 +211,11 @@ func TestPlanPackListComments(t *testing.T) {
 			"format = 4\n\n[tools.a]\n\n[tools.m]\nitems = [ \"i\" ]\n\n[tools.n]\nkind = \"k\"\n# why\nskills = [\n  \"a\",\n" + added + "]\n"},
 		{"a required table before a commented header", only, l.Items,
 			"format = 4\n\n[tools.n]\nskills = [\n  \"a\",\n]\n\n# mine\n[overrides.tools.n]\nwho = \"me\"\n",
-			"format = 4\n\n[tools.n]\nskills = [\n  \"a\",\n  \"b\",\n]\n\n[tools.a]\n\n# mine\n[overrides.tools.n]\nwho = \"me\"\n"},
+			"format = 4\n\n[tools.n]\nskills = [\n  \"a\",\n  \"b\",\n]\n\n[tools.a]\n# mine\n[overrides.tools.n]\nwho = \"me\"\n"},
 		{"a removed tool before a commented header", only,
 			append([]Item{{Kind: RemoveTool, Names: []string{"m"}}}, l.Items...),
 			"format = 4\n\n[tools.a]\n\n[tools.m]\n# of m\nitems = [ \"i\" ]\n\n# why\n[tools.n]\nskills = [\n  \"a\",\n]\n",
-			"format = 4\n\n[tools.a]\n\n# why\n[tools.n]\nskills = [\n  \"a\",\n  \"b\",\n]\n"},
+			"format = 4\n\n[tools.a]\n# why\n[tools.n]\nskills = [\n  \"a\",\n  \"b\",\n]\n"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			sd, _ := setup(t, c.text)
@@ -247,5 +248,83 @@ func TestPruneEditComment(t *testing.T) {
 	out, ok := pruneEdit("tools", "n", "pick").line([]byte(in))
 	if want := "[tools.n]\nkind = \"k\"\n\n# why\n[tools.z]\n"; !ok || string(out) != want {
 		t.Errorf("ok %v, got\n%s\nwant\n%s", ok, out, want)
+	}
+}
+
+// TestPlanKeepsLines: a plan changes only the lines of its edits, on each side
+// (D16): the comments and the layout of each other table stay.
+func TestPlanKeepsLines(t *testing.T) {
+	const head = "# top\nformat = 4 # f\n\n[tools.a]\n[tools.n]\nskills = [ # s\n  # why\n  \"q\", # q\n\n]  # end\n\n"
+	const tail = "# over\n[overrides.tools.n]\nskills = [\n  \"r\", # r\n]\n"
+	item := func(k ItemKind, name string) []Item { return []Item{{Kind: k, Names: []string{name}}} }
+	for _, c := range []struct {
+		name  string
+		items []Item
+		links []Link
+		text  string
+		out   string
+	}{
+		{"add tool", item(AddTool, "m"), nil, head + tail, head + "[tools.m]\n" + tail},
+		{"remove tool", item(RemoveTool, "m"), nil, head + "[tools.m]\nitems = [\n  # i\n  \"i\",\n]\n\n" + tail, head + tail},
+		{"add pack with a new list", item(AddPack, "p"), nil, head + tail, head + "[tools.m]\nitems = [ \"i\" ]\n\n" + tail},
+		{"a new link", nil, []Link{{Tool: "m", Projects: []string{"x", "y"}}},
+			head + "[tools.m]\nprojects = [\n  \"x\", # x\n]\n\n" + tail, head + "[tools.m]\nprojects = [\n  \"x\", # x\n  \"y\",\n]\n\n" + tail},
+	} {
+		for _, side := range []source.Side{source.Repo, source.Macos} {
+			if side == source.Macos && c.links != nil {
+				continue
+			}
+			t.Run(c.name+"/"+string(side), func(t *testing.T) {
+				keys, text, want := "default_envs = [ \"dev\" ]\ndepends = []\nroot_only = false\n", c.text, c.out
+				if side == source.Macos {
+					keys = "depends = []\n"
+					// The Mac side has its own format, and no overrides here.
+					r := strings.NewReplacer("format = 4", "format = 3", tail, "# over\n[install.zz]\nvia = \"mise\" # v\nversion = \"1\"\n")
+					text, want = r.Replace(text), r.Replace(want)
+				}
+				sd := fixture(t, side, map[string]string{
+					"a": keys,
+					"n": keys + "[defaults]\nskills = []\n",
+					"m": keys + "[defaults]\nitems = []\nprojects = []\n",
+				}, "[pack.base]\na = { required = true }\n\n[pack.p]\nm = { items = [ \"i\" ] }\n", text)
+				if c.links != nil {
+					repo := "format = 4\nrepo_name = \"x\"\ncore_branches = [ \"main\" ]\n\n[projects.x]\nfolder = \"x\"\n\n[projects.y]\nfolder = \"y\"\n"
+					if err := os.WriteFile(values.RepoFile(sd.Values), []byte(repo), 0o644); err != nil {
+						t.Fatal(err)
+					}
+				}
+				(&fakeSync{}).install(t, sd)
+				p, err := Plan(sd, List{Items: c.items, Links: c.links}, Options{})
+				if err != nil {
+					t.Fatal(problems(err))
+				}
+				if string(p.Next) != want {
+					t.Errorf("got\n%s\nwant\n%s", p.Next, want)
+				}
+			})
+		}
+	}
+}
+
+// TestApplyEdits: yq does an edit that the line editor refuses, or whose
+// result is not valid TOML, and only that edit.
+func TestApplyEdits(t *testing.T) {
+	for _, c := range []struct {
+		in    string
+		edits []edit
+		want  map[string]any
+	}{
+		{"tools.a = {}\n", []edit{tableEdit("tools", "m")}, map[string]any{"tools": map[string]any{"a": map[string]any{}, "m": map[string]any{}}}},
+		{"[d.e]\na = 1\n", []edit{setEdit("x", "d")}, map[string]any{"d": "x"}},
+		{"d.e = 1\n", []edit{setEdit("x", "d"), setEdit("y", "z")}, map[string]any{"d": "x", "z": "y"}},
+	} {
+		out, err := applyEdits([]byte(c.in), c.edits)
+		if err != nil {
+			t.Errorf("%q: %v", c.in, err)
+			continue
+		}
+		if got := decode(t, out); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%q: %q", c.in, out)
+		}
 	}
 }

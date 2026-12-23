@@ -300,7 +300,7 @@ func TestDetectRootProject(t *testing.T) {
 	}
 	repoText, _ := os.ReadFile(filepath.Join(sd.Values, "repo.toml"))
 	toolsText, _ := os.ReadFile(sd.EditFile())
-	if !strings.Contains(string(repoText), "[projects.my-repo]\nfolder = \".\"") || !strings.Contains(string(toolsText), "[tools.golang]\nprojects = [\"my-repo\"]") {
+	if !strings.Contains(string(repoText), "[projects.my-repo]\nfolder = \".\"") || !strings.Contains(string(toolsText), "[tools.golang]\nprojects = [ \"my-repo\" ]") {
 		t.Errorf("repo.toml %q, tools.toml %q", repoText, toolsText)
 	}
 	d, err = Detect(sd)

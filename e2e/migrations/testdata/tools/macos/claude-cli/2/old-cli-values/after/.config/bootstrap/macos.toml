@@ -2,7 +2,6 @@
 format = 3
 
 [tools.claude]
-
 # My Claude settings.
 [tools.claude.settings]
 model = "opus"
