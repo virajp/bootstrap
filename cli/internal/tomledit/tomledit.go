@@ -21,6 +21,7 @@ import (
 	"math"
 	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -672,6 +673,24 @@ func fromTOML(v any) (any, bool) {
 	return nil, false
 }
 
+// sortParts gives the parts of a key as dprint compares them to sort the keys
+// of a group: the text of each part as the file writes it, without its quotes.
+func sortParts(keyText string) []string {
+	var parts []string
+	for rest := keyText; ; {
+		_, r, ok := readKey(rest)
+		if !ok {
+			return parts
+		}
+		part := rest[:len(rest)-len(r)]
+		if part[0] == '"' || part[0] == '\'' {
+			part = part[1 : len(part)-1]
+		}
+		parts = append(parts, part)
+		rest = strings.TrimLeft(r, " \t.")
+	}
+}
+
 // insertKey puts the new line of <key> into <table>: at its sorted place in
 // the last group of keys of the table, or after the header when the table
 // has no key. The comment directly above the key that follows stays with that
@@ -717,7 +736,7 @@ func (d *doc) insertKey(table []string, key, line string) []string {
 		first--
 	}
 	for i := first; i <= last; i++ {
-		if d.stmts[i].kind != keyval || d.stmts[i].key <= key {
+		if d.stmts[i].kind != keyval || slices.Compare(sortParts(d.stmts[i].keyText), sortParts(quoteKey(key))) <= 0 {
 			continue
 		}
 		at := i
