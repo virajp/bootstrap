@@ -209,3 +209,18 @@ func TestTomlText(t *testing.T) {
 		}
 	}
 }
+
+// TestConfigPacksComment: a new value of a pack keeps the comment above the
+// next pack.
+func TestConfigPacksComment(t *testing.T) {
+	dir, run := valuesRepo(t)
+	file := filepath.Join(dir, "packs.toml")
+	const next = "\n# The API.\n[pack.z]\na = {}\n"
+	writeFile(t, file, "# Mine.\n[pack.p]\na = {}\n"+next, 0o644)
+	if code, _, errs := run("config", "set", "packs.p", `{"b":{}}`); code != fail.OK {
+		t.Fatalf("code %d, %s", code, errs)
+	}
+	if b, _ := os.ReadFile(file); string(b) != "# Mine.\n[pack.p]\n\n[pack.p.b]\n"+next {
+		t.Errorf("packs.toml:\n%s", b)
+	}
+}

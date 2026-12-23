@@ -1,6 +1,6 @@
 # Mac.
-backup = "~/m"
 format = 2
+backup = "~/m"
 
 [tools.mise]
 

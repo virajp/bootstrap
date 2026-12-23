@@ -197,6 +197,38 @@ func TestPlanPackListComments(t *testing.T) {
 		})
 	}
 
+	// Each edit of such a plan goes through the line editor: a new key, a new
+	// table and a removed table keep the comment above the next key or table.
+	const only = "[pack.own]\nn = { skills = [ \"b\" ] }\n"
+	for _, c := range []struct {
+		name, own string
+		items     []Item
+		text, out string
+	}{
+		{"a comment above the list key", own, l.Items,
+			"format = 4\n\n[tools.a]\n\n[tools.m]\nitems = [ \"i\" ]\n\n[tools.n]\n# why\nskills = [\n  \"a\",\n]\n",
+			"format = 4\n\n[tools.a]\n\n[tools.m]\nitems = [ \"i\" ]\n\n[tools.n]\n# why\nskills = [\n  \"a\",\n" + added + "]\nkind = \"k\"\n"},
+		{"a required table before a commented header", only, l.Items,
+			"format = 4\n\n[tools.n]\nskills = [\n  \"a\",\n]\n\n# mine\n[overrides.tools.n]\nwho = \"me\"\n",
+			"format = 4\n\n[tools.n]\nskills = [\n  \"a\",\n  \"b\",\n]\n\n[tools.a]\n\n# mine\n[overrides.tools.n]\nwho = \"me\"\n"},
+		{"a removed tool before a commented header", only,
+			append([]Item{{Kind: RemoveTool, Names: []string{"m"}}}, l.Items...),
+			"format = 4\n\n[tools.a]\n\n[tools.m]\n# of m\nitems = [ \"i\" ]\n\n# why\n[tools.n]\nskills = [\n  \"a\",\n]\n",
+			"format = 4\n\n[tools.a]\n\n# why\n[tools.n]\nskills = [\n  \"a\",\n  \"b\",\n]\n"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			sd, _ := setup(t, c.text)
+			ownPacks(t, sd, c.own)
+			p, err := Plan(sd, List{Items: c.items}, Options{})
+			if err != nil {
+				t.Fatal(problems(err))
+			}
+			if string(p.Next) != c.out {
+				t.Errorf("got\n%s\nwant\n%s", p.Next, c.out)
+			}
+		})
+	}
+
 	// A form that the line editor does not edit goes through yq.
 	sd, _ := setup(t, "format = 4\n[tools]\na = {}\nn = { skills = [ \"a\" ], kind = \"k\" }\n")
 	p, err := Plan(sd, l, Options{})
@@ -206,5 +238,14 @@ func TestPlanPackListComments(t *testing.T) {
 	n := decode(t, p.Next)["tools"].(map[string]any)["n"]
 	if want := (map[string]any{"kind": "k", "skills": []any{"a", `\(strenv(CANARY))`, `\\(strenv(CANARY))`, `\\\(strenv(CANARY))`}}); !reflect.DeepEqual(n, want) {
 		t.Errorf("an inline table: %q", n)
+	}
+}
+
+// The removal of an empty table keeps the comment above the next header.
+func TestPruneEditComment(t *testing.T) {
+	in := "[tools.n]\nkind = \"k\"\n\n[tools.n.pick]\n\n# why\n[tools.z]\n"
+	out, ok := pruneEdit("tools", "n", "pick").line([]byte(in))
+	if want := "[tools.n]\nkind = \"k\"\n\n# why\n[tools.z]\n"; !ok || string(out) != want {
+		t.Errorf("ok %v, got\n%s\nwant\n%s", ok, out, want)
 	}
 }

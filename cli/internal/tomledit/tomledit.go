@@ -671,7 +671,8 @@ func fromTOML(v any) (any, bool) {
 
 // insertKey puts the new line of <key> into <table>: at its sorted place in
 // the last group of keys of the table, or after the header when the table
-// has no key. A table that is not there goes at the end of the file.
+// has no key. It never goes between a key and the comment above it. A table
+// that is not there goes at the end of the file.
 func (d *doc) insertKey(table []string, key, line string) []string {
 	start, end := 0, d.regionEnd(-1)
 	if len(table) > 0 {
@@ -711,7 +712,7 @@ func (d *doc) insertKey(table []string, key, line string) []string {
 		first--
 	}
 	for i := first; i <= last; i++ {
-		if d.stmts[i].key > key {
+		if d.stmts[i].key > key && (i == start || d.stmts[i-1].kind != comment) {
 			return splice(d.lines, d.stmts[i].first, d.stmts[i].first, []string{line})
 		}
 	}
@@ -739,7 +740,7 @@ func (d *doc) setTable(path []string, block []string) []byte {
 	for i := 0; i < len(d.stmts); i++ {
 		s := d.stmts[i]
 		if s.kind == header && hasPrefix(s.path, path) {
-			end := d.regionEnd(i)
+			end := d.dropEnd(i, path)
 			if at < 0 {
 				at = len(keep)
 				// The blank lines at the end of the old table stay after the new.
@@ -761,6 +762,22 @@ func (d *doc) setTable(path []string, block []string) []byte {
 		return d.out(d.appendBlock(block))
 	}
 	return d.out(trimEnd(keep))
+}
+
+// dropEnd gives the end of the lines that go with the header at <h> of the
+// table <path> or of its sub-table: also each sub-table that comes directly
+// after it. The comment directly above the next header stays.
+func (d *doc) dropEnd(h int, path []string) int {
+	end := d.regionEnd(h)
+	for end < len(d.stmts) && hasPrefix(d.stmts[end].path, path) {
+		end = d.regionEnd(end)
+	}
+	if end < len(d.stmts) {
+		for d.stmts[end-1].kind == comment {
+			end--
+		}
+	}
+	return end
 }
 
 func trimEnd(lines []string) []string {
@@ -855,7 +872,7 @@ func (d *doc) remove(path []string) ([]string, bool) {
 		switch {
 		case s.kind == header && hasPrefix(s.path, path):
 			found = true
-			i = d.regionEnd(i) - 1
+			i = d.dropEnd(i, path) - 1
 			continue
 		case s.kind == keyval && (equal(s.path, table) && s.key == key || hasPrefix(s.path, path)):
 			found = true
@@ -917,6 +934,11 @@ func EnsureTable(src []byte, path []string) ([]byte, bool) {
 	end := d.regionEnd(after)
 	if end == len(d.stmts) {
 		return d.out(d.appendBlock([]string{line})), true
+	}
+	// The comment directly above the next header stays there. The loop stops at
+	// the header <after>.
+	for d.stmts[end-1].kind == comment {
+		end--
 	}
 	at := d.stmts[end].first
 	return d.out(splice(d.lines, at, at, []string{line, ""})), true
