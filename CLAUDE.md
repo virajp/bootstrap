@@ -839,7 +839,7 @@ the module of the test (see "The test cache" below).
   with a `]` right after `[` or `[!` and with a pattern that does not compile
   (exit 2), and the intermixed case (`TestGateFilesIntermixed`) runs
   `gate_files.py <gate> --debug <file> <file>` with the `python3` of PATH, so
-  `test:60-python` runs it on each Python minor, and expects exit 0 and both
+  `test:60-python` runs it on Python 3.11, and expects exit 0 and both
   files (`parse_intermixed_args` reads a flag between the gate and the files);
   the `run_gate` cases run `code:lint:60-bootstrap`; the gate_tool cases run
   `helpers.gate_tool` with a found, an undeclared and a declared but missing
@@ -991,8 +991,8 @@ line `TIMING <step> <seconds>s`. The cases run in parallel (`t.Parallel`), and
 folder; `HARNESS_KEEP=1` keeps the folder of a failed case, and
 `HARNESS_KEEP=all` keeps each folder. The tests need no network when
 gomplate, jq, yq, uv and the latest Python are installed. `test:60-python`
-also needs an installed patch of each Python minor from 3.11 to the newest:
-its first run installs each missing minor with `mise install python@3.N`, and
+also needs an installed patch of Python 3.11 and of the newest minor: its
+first run installs a missing minor with `mise install python@3.N`, and
 it asks `mise latest python` for the newest minor, which needs the network
 (without it, the part prints a warning and stops at the newest installed
 minor).
@@ -1008,7 +1008,8 @@ PATH only when its version folder changes; use `--all` after such a
 change. The slots: a case runs only while it holds one of the slots that
 all test packages share (one for each CPU, `HARNESS_SLOTS` to change), so
 the packages share the CPUs and do not overload them. `go test` keeps one
-result for each package, so `test:60-python` gives each Python minor its own
+result for each package, so `test:60-python` gives each of its Python minors its
+own
 Go build cache, `<go env GOCACHE>-py3.N`, and the harness reads `UV_PYTHON`,
 so the cache key has the Python of the run.
 
@@ -1025,10 +1026,15 @@ The tasks:
 - `test:60-python` runs the packages `e2e/repo/tasks`, `e2e/repo/commands`,
   `e2e/repo/pylib`, `e2e/repo/migrate`, `e2e/repo/detect`,
   `e2e/repo/langtasks`, `e2e/mac`, `e2e/macostools` and `e2e/migrations` once
-  for each Python minor from 3.11 to the major.minor of `mise latest python`
-  (30 s timeout; on a failure, the newest installed minor and one warning),
-  each on the newest installed plain `X.Y.Z` patch of that minor. It installs
-  a missing minor with `mise install python@3.N` before any test runs. Each
+  on the lowest Python minor (3.11) and once on the newest minor, the
+  major.minor of `mise latest python` (30 s timeout; on a failure, the newest
+  installed minor and one warning), each on the newest installed plain `X.Y.Z`
+  patch of that minor. It does not test the minors between them, because a
+  break shows on the lowest or the newest minor, and each minor takes 7 to 15
+  minutes. It skips the minor of the `python3` of PATH (the pin), because
+  `test:50-local` already ran each package on it; with no other minor, it
+  prints one `print_info` line and exits 0. It installs a missing minor with
+  `mise install python@3.N` before any test runs. Each
   run sets `UV_PYTHON`, puts the bin folder of that Python first on PATH and
   sets `GOCACHE`. It writes no JSON log and prints no slowest tests; it prints
   one error line for each failed minor and exits 1 when one fails. `--all`

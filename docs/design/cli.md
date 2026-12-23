@@ -1865,7 +1865,8 @@ these rules:
   the tree `after/` byte for byte (each written and deleted file, each mode),
   the item lines of `items.jsonl` and the exit code of `code`. The second run
   must change nothing and give the same items and code.
-- S6: `test:60-python` runs the package on each Python minor from 3.11.
+- S6: `test:60-python` runs the package on Python 3.11 and on the newest
+  Python minor, except the minor of the pin, which `test:50-local` runs.
 - S8: the tests of `internal/migrate` and `internal/core`: a failure in any
   step leaves the real tree byte-identical, a dry run writes nothing, no write
   comes before the consent, the records of a step change only after exit 0

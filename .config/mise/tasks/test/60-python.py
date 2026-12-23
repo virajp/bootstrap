@@ -3,14 +3,17 @@
 # requires-python = ">=3.11"
 # dependencies = []
 # ///
-# MISE description="Run the e2e task packages on each Python minor version from 3.11"
+# MISE description="Run the e2e task packages on Python 3.11 and on the newest Python minor version"
 # MISE tools={uv="latest", gotestsum="latest", gomplate="latest"}
 # USAGE flag "--all" help="run each test again, also a test whose inputs did not change (go test -count=1)"
 
-# Runs the e2e packages that run a Python task or library file once for each
-# Python minor version from 3.11 to the newest minor (the major.minor of
+# Runs the e2e packages that run a Python task or library file on the lowest
+# Python minor version (3.11) and on the newest minor (the major.minor of
 # `mise latest python`), each on the newest installed patch of that minor.
-# A minor with no installed patch is installed first. Each run sets UV_PYTHON
+# The minors between them are not tested: a break shows on the lowest or the
+# newest minor. A minor that the python3 of PATH has is skipped, because
+# test:50-local already ran each package on it. A minor with no installed
+# patch is installed first. Each run sets UV_PYTHON
 # and puts the bin folder of that Python first on PATH, because some cases
 # run python3 from PATH. Each minor gets its own Go build cache
 # (<GOCACHE>-py3.N): `go test` keeps one input log for each package, so a
@@ -86,7 +89,7 @@ def installed():
   return {minor: path for minor, (_, path) in best.items()}
 
 
-helpers.print_header("Testing the tasks on each Python minor version ...")
+helpers.print_header("Testing the tasks on the lowest and the newest Python minor version ...")
 
 found = installed()
 newest = None
@@ -107,7 +110,16 @@ if newest is None or newest < FLOOR:
   helpers.print_error("No Python minor version from 3.11 to test on")
   sys.exit(1)
 
-minors = list(range(FLOOR, newest + 1))
+# test:50-local runs each package on the python3 of PATH (the pin of the
+# mise config), so a run on that minor here gives the same result again.
+pinned = subprocess.run(
+  ["python3", "-c", "import sys; print(sys.version_info.minor)"], capture_output=True, text=True, check=False
+)
+pinned = int(pinned.stdout.strip()) if pinned.returncode == 0 and pinned.stdout.strip().isdigit() else None
+minors = [minor for minor in sorted({FLOOR, newest}) if minor != pinned]
+if not minors:
+  helpers.print_info(f"test:50-local already tested Python 3.{pinned}")
+  sys.exit(0)
 for minor in minors:
   if minor in found:
     continue
@@ -145,4 +157,4 @@ for minor in failed:
 if failed:
   sys.exit(1)
 helpers.line_sep1()
-helpers.print_success("All tests passed on each Python minor version")
+helpers.print_success("All tests passed on " + " and ".join(f"Python 3.{minor}" for minor in minors))
