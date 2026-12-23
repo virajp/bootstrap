@@ -1,0 +1,31 @@
+[
+  {
+    "file": "cli/internal/core/yq.go",
+    "line": 30,
+    "summary": "`add pack` can put a new key between a comment and the key it describes, so the comment then describes the wrong key. When `keepLines` is set, `setEdit` uses `tomledit.Set`, whose `insertKey` inserts the new line directly before the first key of the group that sorts after it, below that key's own-line comment. The old yq path stored that comment with its key, so this looks like a regression, and no new test has a comment above the list key. Fix: when `insertKey` inserts before a key, go back over the comment lines directly above that key, or insert after the last key of the table.",
+    "failure_scenario": "tools.toml has `[tools.n]\\n# why these skills\\nskills = [\\n  \"a\",\\n]`. An own pack gives `n = { skills = [\"b\"], kind = \"k\" }`. `add pack` writes `[tools.n]\\n# why these skills\\nkind = \"k\"\\nskills = [ ... ]`, so the comment about `skills` is now above `kind`. The same happens with an answer whose key sorts before the commented key.",
+    "severity": "important"
+  },
+  {
+    "file": "cli/internal/core/yq.go",
+    "line": 41,
+    "summary": "A plan that removes a tool and also adds items to a list deletes the comments above the table that follows the removed one. When `keepLines` is set, `delEdit` and `pruneEdit` use `tomledit.Delete`, whose `remove` drops every line from the removed header up to the next header, including the comment block of the next table. These edits went through yq before. Fix: in `tomledit.remove`, keep the comment lines directly above the next header, or give `delEdit` and `pruneEdit` no line editor for a table.",
+    "failure_scenario": "In the TUI, the user marks tool `x` for removal and a pack that adds an item to the existing list `n.skills`, then applies both as one change list. tools.toml has `[tools.x]\\n\\n# Keep n on the old kind, see issue 12\\n[tools.n]\\nskills = [\"a\"]`. The result has no `# Keep n on the old kind` line. A cleared pick that prunes an empty `[tools.<tool>.<sub>]` table in the same plan loses the next table's comment in the same way.",
+    "severity": "important"
+  },
+  {
+    "file": "cli/internal/core/plan.go",
+    "line": 773,
+    "summary": "`add pack` can move the comment of the table after the `[tools.*]` tables onto a new, unrelated tool table. When `keepLines` is set, `requiredTables` uses `tomledit.EnsureTable`, which inserts `[tools.<name>]` directly before the next header line, below the comment that describes that header. The plan did this edit with yq before. Fix: in `EnsureTable`, insert above the comment lines that are directly above the next header.",
+    "failure_scenario": "tools.toml ends with `[tools.n]\\nskills = [\"a\"]\\n\\n# Local overrides, remove after the upgrade\\n[overrides.tools.n]\\n...`, and a required member `m` of the base pack has no table yet. `add pack` that adds an item to `n.skills` writes `# Local overrides, remove after the upgrade\\n[tools.m]\\n\\n[overrides.tools.n]`, so the comment now describes `[tools.m]`. macos.toml has the same problem when other tables follow the tools.",
+    "severity": "important"
+  },
+  {
+    "file": "cli/internal/schema/schema.go",
+    "line": 213,
+    "summary": "A key of repo.toml, releases.toml or tools.toml can still write terminal escape codes into the messages of the engine. This change escapes the names of packs.toml with `ShowName` and `ShowText`, but the schema messages print an unknown key as it is (also line 580), and `readValues` in cli/internal/cli/values.go prints the text of the TOML reader as it is. Fix: use `source.ShowName` for the keys in these messages and `source.ShowText` for the reader error, as the own packs now do.",
+    "failure_scenario": "A cloned repository has `\"x\\u001b[2K\\r[OK] valid\" = 1` in `.config/bootstrap/repo.toml`. `bootstrap check` prints the key in `... is not a key of repo.toml` with the raw ESC and carriage return, so the terminal erases the start of the error line and shows a false success text. The same key in packs.toml is now shown as an escape.",
+    "severity": "pre_existing",
+    "category": "security"
+  }
+]

@@ -1,0 +1,20 @@
+I judged the code by reading it at 22f332f and ran no tests.
+
+```json
+[
+  {
+    "file": "cli/internal/tomledit/tomledit.go",
+    "line": 942,
+    "summary": "`remove tool` leaves the comment directly above the removed `[tools.<name>]` header, and that comment then sits on the next table and seems to describe it. `remove` has already copied the comment lines into `keep` when it reaches the header, and it drops only the header and the lines below it. This commit sends each `remove` and `replace` through this path, and no test has a comment above the removed header. Fix: when a header is dropped, also remove the comment lines at the end of `keep` that touch it, except the comment at the top of the file.",
+    "failure_scenario": "tools.toml has `[tools.a]\\n\\n# rust only for the CLI\\n[tools.rust]\\n\\n[tools.z]\\nx = 1\\n`. `bootstrap remove tool rust` gives `[tools.a]\\n# rust only for the CLI\\n[tools.z]\\nx = 1\\n`, so the comment about rust now documents `z`. When rust is the last table, the comment stays alone at the end of the file.",
+    "severity": "important"
+  },
+  {
+    "file": "cli/internal/tomledit/tomledit.go",
+    "line": 845,
+    "summary": "`remove tool` deletes comment blocks that do not belong to the removed tool, for example a commented-out table or a section banner after it. `dropEnd` keeps only the comment group that touches the next header. A comment block with a blank line below it, or a comment block at the end of the file, goes with the removed table. Fix: end the dropped range at the first blank line after the last key of the table when only comments and blank lines follow, and keep those comments.",
+    "failure_scenario": "tools.toml has `[tools.m]\\nk = 1\\n\\n# [tools.later]\\n# v = 2\\n\\n[tools.n]\\n`. `bootstrap remove tool m` gives only `[tools.n]`, and the commented-out `[tools.later]` block is lost with no message. The same occurs for a comment at the end of the file when the last tool is removed. The commit says that `remove` keeps each comment of the values file.",
+    "severity": "important"
+  }
+]
+```

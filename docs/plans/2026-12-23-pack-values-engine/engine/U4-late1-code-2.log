@@ -1,0 +1,18 @@
+```json
+[
+  {
+    "file": "cli/internal/tomledit/tomledit.go",
+    "line": 855,
+    "summary": "A separate comment block that the first removal keeps is deleted by the next removal. It happens when the table above the removed one is empty: `d.out` drops the blank line, so the block sits directly below that header, and `dropEnd` then treats it as part of the empty table. Fix: keep the gap above a kept block, or in `dropEnd` also keep a comment block of a table with no key when a blank line separates it from the next header. Add a test that removes two adjacent tables.",
+    "failure_scenario": "tools.toml has `[tools.a]`, blank, `[tools.m]`, `items = [ \"i\" ]`, blank, `# [tools.later]`, `# v = 2`, blank, `[tools.n]`. `bootstrap remove tool m a` applies the edits one by one (the same happens with m first and a later, or when the removal of m also drops its orphan dependency a). After m, the text is `[tools.a]\\n# [tools.later]\\n# v = 2\\n\\n[tools.n]`, the form that the new test expects. The removal of a then deletes both comment lines. This is the loss that the commit is meant to stop.",
+    "severity": "important"
+  },
+  {
+    "file": "cli/internal/core/plan.go",
+    "line": 397,
+    "summary": "`detect --add` can now lose comments, or stop with code 2, for a tool whose empty `projects` list is in an inline table. The new `!inFile` test sends an empty list to `addEdit`, but `tomledit.Append` refuses a list in an inline table, so yq writes the whole file again. Before this change, `setEdit` handled this case with the line editor. Fix: use `addEdit` for an empty list only when the line editor can append and `setEdit` otherwise, or make `Append` handle an inline table.",
+    "failure_scenario": "tools.toml has `[tools]` with `go = { projects = [] }`, and comments in other lists. `bootstrap detect --add` links a project to go. `Append` finds no keyval at tools.go.projects and gives false, so `EditTOML` runs `+=` through yq, which rewrites the file and can drop comments of the other tables. If the file also has a key such as `\"*.log\"`, the new check in `EditTOML` stops the command with code 2. The old code changed only that one line.",
+    "severity": "important"
+  }
+]
+```

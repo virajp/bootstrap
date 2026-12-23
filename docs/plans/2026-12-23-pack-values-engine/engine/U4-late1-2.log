@@ -1,0 +1,46 @@
+# Security review: branch `pack-values-engine`
+
+No HIGH or MEDIUM vulnerabilities found with sufficient confidence. No
+candidate reached the false-positive filter step, so no filter sub-task ran.
+
+## Trust model
+
+- Trusted: the bootstrap clone and its catalog, CLI arguments and environment
+  variables.
+- Untrusted: `.config/bootstrap/{tools,repo,releases,packs}.toml` of a cloned
+  repository. `packs.toml` (own packs) is the only new untrusted file.
+
+## Data flows examined (by the analysis sub-task)
+
+1. Values and keys into yq expressions (`cli/internal/core/{yq,plan,migrate,packages}.go`,
+   `cli/internal/cli/{values,toml,ownpacks}.go`): the changed edits build keys
+   and values with `YQ`/`YQPath`, so they are data for yq. The earlier JSON
+   quoting let yq evaluate `\(...)`; the change closes that weakness. The
+   sub-task reports a 1,200-round randomized test against yq 4.55.1 with 0
+   refusals and 0 mismatches.
+2. TOML writes (`cli/internal/tomledit/tomledit.go`): strings and keys are
+   escaped by `quote`/`quoteKey`, so a value cannot inject a key or a table. A
+   line edit that gives invalid TOML is rejected and yq is used instead.
+3. Own packs (`cli/internal/source/packs.go`, `cli/internal/selection/`,
+   `cli/internal/cli/ownpacks.go`): members must be in the catalog index, pack
+   names are checked, and value keys are limited to the questions, defaults and
+   choices of the tool. An own pack gives no power that `tools.toml` of the same
+   repository did not already have.
+4. File paths and writes: constant file names, `MkdirTemp` folders, and a
+   temporary file with a rename for the final write.
+5. `when` conditions (`cli/internal/source/when.go`, `inventory.go`,
+   `cli/internal/repo/`): plain string comparisons with no evaluation.
+6. Exec sinks: no new exec call, and no new untrusted data in a command line.
+7. Terminal and JSON output: text of own packs is made safe for display or is
+   JSON-encoded. No secret in a new log line.
+8. Schema and values merge: stricter type and choice checks.
+
+## Coverage limits
+
+- Each non-test Go hunk of the diff was read. The test hunks (`*_test.go`,
+  `e2e/`, testdata) and the plan `index.json` were not reviewed, because
+  test-only and documentation files are excluded.
+- Code that the branch does not change was not audited: the yq expressions in
+  `format/sharedio.go` and `target/tables.go`, the catalog scripts, the template
+  rendering and the clone fetch.
+- The project test suite was not run.

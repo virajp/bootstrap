@@ -1,0 +1,24 @@
+# Security review: branch `pack-values-engine`
+
+No HIGH or MEDIUM vulnerability with a confidence of 8 or more was found in the changes of this branch.
+
+The identification sub-task returned no candidate finding, so no false-positive sub-task ran.
+
+## Scope
+
+- Read: the branch diff of the non-test Go files in `cli/`, in full.
+- Not read: the `_test.go` files, the `e2e/` changes and testdata, and the change to `docs/plans/2026-12-23-pack-values-engine/index.json`. `docs/design/cli.md` was searched for trust-related terms, not read in full.
+- Tested by the sub-task, in a scratch copy with yq v4.55.1: 1500 random cases of table names, keys and values through `tomledit.Set` and the yq path. Each result decoded to the intended document, with no evaluation and no extra key. The same run tested `tomledit.Append`, but compared only the edited list, not the whole document.
+
+## Candidates examined and rejected
+
+1. yq expression injection, including `strenv` and `load` (`cli/internal/core/yq.go:104`, `:131`, `:167`): `yqText` escapes the text for the lexer and for the interpolation, and `YQPath` refuses `*`, `?` and `<<`. Each production `EditTOML` call that was found builds its keys and values this way. This closes an interpolation path that the earlier JSON-quoted expressions left open.
+2. Raw number text in a yq expression (`cli/internal/cli/values.go:668-676`): the text comes only from the CLI argument of `config set`, which is trusted.
+3. TOML injection through the line editor (`cli/internal/tomledit/tomledit.go`): `quoteKey` and `quote` escape keys and strings, and `applyEdits` (`cli/internal/core/yq.go:81`) decodes each result before it accepts it.
+4. A break out of a string through `tomlEscapes` (`cli/internal/core/yq.go`): it rewrites only whole escape tokens to `\u00XX`.
+5. Path traversal through an own pack name or member: a pack name never becomes a path (`cli/internal/values/values.go:43`), and a member must be in the catalog index (`cli/internal/selection/selection.go:164`).
+6. Path or template injection through the `{name}` condition (`cli/internal/source/when.go`, `cli/internal/source/inventory.go`): the name is only compared with list items as a string.
+7. Privilege gain through own packs: `packs.toml` has the same trust level as `tools.toml` of the same repository, and an own pack can only select catalog tools and set checked value keys (`cli/internal/source/packs.go`, `cli/internal/selection/own.go:155`, `cli/internal/selection/selection.go:268`).
+8. Terminal escape injection from own pack text: the text goes through `ShowName`, `ShowText` or `Show` (`cli/internal/source/msg.go:68`, `:77`), and the `--json` output is JSON-encoded.
+9. Command injection or unsafe deserialization: the diff adds no shell call, and the new parsing uses only the TOML and JSON decoders into plain data.
+10. Secrets exposure: `describe --json` and `config show packs` print only values of the repository's own files to the user who runs them, and the temporary files have mode 0600.

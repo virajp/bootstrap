@@ -87,7 +87,7 @@
       "status": "green",
       "started": "2026-12-23T02:17:37.386Z",
       "ended": "2026-12-23T02:23:25.133Z",
-      "commit": "7ccdd08",
+      "commit": "31302c6",
       "rounds": 1
     },
     {
@@ -137,7 +137,11 @@
         "cli/internal/tui/",
         "e2e/repo/config/",
         "e2e/repo/selection/",
-        "e2e/repo/commands/catalog_test.go"
+        "e2e/repo/commands/catalog_test.go",
+        "cli/internal/tomledit/",
+        "e2e/mac/sync_test.go",
+        "e2e/migrations/testdata/",
+        "e2e/mac/commands_test.go"
       ],
       "depends_on": [
         "U2"
@@ -146,7 +150,7 @@
       "status": "green",
       "started": "2026-12-23T02:50:08.805Z",
       "ended": "2026-12-23T12:02:52.180Z",
-      "commit": "3c301d0",
+      "commit": "5724187",
       "rounds": 2
     },
     {
@@ -163,14 +167,14 @@
         "U3"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-23T12:14:03.806Z",
+      "ended": "2026-12-23T15:53:49.805Z",
       "commit": "",
-      "rounds": 0,
+      "rounds": 3,
       "range": {
-        "from": "",
-        "to": ""
+        "from": "1d16269",
+        "to": "3f5dcc3"
       }
     },
     {
@@ -248,9 +252,9 @@
     },
     {
       "id": "W4",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-23T12:13:46.814Z",
+      "ended": "2026-12-23T15:53:49.922Z"
     },
     {
       "id": "W5",
@@ -398,32 +402,79 @@
         "U3",
         "U5"
       ]
+    },
+    {
+      "id": "D13",
+      "decision": "Q2: Must the review row U4 also run the code review, and not only the security review of a row that covers only edit units?",
+      "ruling": "Yes, run both.",
+      "rejected": "No, security only",
+      "units": [
+        "U4"
+      ]
+    },
+    {
+      "id": "D14",
+      "decision": "Q3: add pack that adds items to a list of the user loses or moves some comments of that list, because yq writes it. Must this plan correct that?",
+      "ruling": "Correct it now: a function of cli/internal/tomledit adds the items to the list and keeps each other byte. cli/internal/tomledit/ is in the Owns of U3.",
+      "rejected": "Accept the limit in this plan and tell it in the docs",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D15",
+      "decision": "Q4: a new key can go to an unsorted place before a dotted key that has a comment above it. Must the closing pass correct this low regression?",
+      "ruling": "Correct it now.",
+      "rejected": "Accept it",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D16",
+      "decision": "Q5: add tool, and add pack that writes a new list, lose comments of other lists of the values file, because yq writes the whole file again. Must this plan correct it?",
+      "ruling": "Correct it now: each edit of the add and remove commands uses the line editor, and yq does only an edit that the line editor refuses.",
+      "rejected": "Leave it for a later change and tell the limit in the docs",
+      "units": [
+        "U3",
+        "U5"
+      ]
+    },
+    {
+      "id": "D17",
+      "decision": "Q6: When remove tool or replace tool removes a table, must the comment directly above its header stay or go?",
+      "ruling": "Keep it. The existing tests expect this.",
+      "rejected": "Remove it with the table",
+      "units": [
+        "U3",
+        "U5"
+      ]
     }
   ],
   "stages": {
     "renders": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no kept renders",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-23T19:01:55.702Z"
     },
     "acceptance": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-23T19:01:55.775Z"
     },
     "ux": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-23T19:01:55.847Z"
     },
     "reconcile": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers, only edit units",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-23T19:01:55.918Z"
     }
   },
   "gaps": [],

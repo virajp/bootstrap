@@ -1,0 +1,11 @@
+```json
+[
+  {
+    "file": "cli/internal/selection/selection.go",
+    "line": 167,
+    "summary": "`bootstrap add pack <own pack>` and the TUI crash with a nil-pointer panic when a member of an own pack resolves to a folder but is not a catalog tool. `checkMember` tests only `src.IsDir(m.Key)`, which is a plain `os.Stat`, so `Node` on a case-insensitive macOS disk, `node/files`, `.` or `..` all pass. `CheckPackValues` skips a tool with no manifest, and `planner.add` (cli/internal/core/plan.go:1206) then reads `st.Manifest(t).Depends` on nil. Fix: when an index is there, accept a member of an own pack only if `source.NameOK(m.Key)` and `idx.Manifests[m.Key] != nil`, else give the 'is not a bootstrap tool' error.",
+    "failure_scenario": "On a Mac, `bootstrap config set packs.web '{\"Node\":{}}'` exits 0 and writes the pack, and `bootstrap check` gives no warning. `bootstrap add pack web` then puts `Node` in `news`, calls `pl.add`, and panics on `st.Manifest(\"Node\").Depends`. Space on that pack in the TUI goes through `State.Effect` to the same panic. On each OS, the member `node/files` does the same. Found by reading the code, not by a run.",
+    "severity": "important"
+  }
+]
+```
