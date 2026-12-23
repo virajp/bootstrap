@@ -192,3 +192,25 @@ func TestTomlPath(t *testing.T) {
 		}
 	}
 }
+
+// TestTomlSetOnDottedTable: a value in place of a table of dotted keys goes
+// through yq, and the file is valid TOML.
+func TestTomlSetOnDottedTable(t *testing.T) {
+	for _, c := range []struct{ src, path, want string }{
+		{"# c\nd.e = 1\n", "d", "# c\nd = 5\n"},
+		{"d.a = 1\nz = 1\n", "d", "d = 5\nz = 1\n"},
+		{"[t]\nd.a = 1\n", "t.d", "[t]\nd = 5\n"},
+	} {
+		dir := realTemp(t)
+		p := filepath.Join(dir, "f.toml")
+		if err := os.WriteFile(p, []byte(c.src), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if code, _, stderr := tomlRun(t, dir, nil, "set", "f.toml", c.path, "5"); code != fail.OK {
+			t.Errorf("%q: code %d: %s", c.src, code, stderr)
+		}
+		if got, _ := os.ReadFile(p); string(got) != c.want {
+			t.Errorf("%q:\n got %q\nwant %q", c.src, got, c.want)
+		}
+	}
+}

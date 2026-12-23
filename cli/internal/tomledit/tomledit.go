@@ -336,6 +336,9 @@ func Set(src []byte, path []string, value any) ([]byte, bool) {
 	if k := d.keyAt(path); k >= 0 {
 		return d.out(d.replaceValue(k, text)), true
 	}
+	if d.dottedBelow(path) {
+		return nil, false // a table of dotted keys becomes a value: not this editor
+	}
 	if d.section(table) < 0 {
 		if j := d.dottedTable(table); j >= 0 {
 			// A table of dotted keys gets one more dotted key, after its last.
@@ -671,8 +674,10 @@ func fromTOML(v any) (any, bool) {
 
 // insertKey puts the new line of <key> into <table>: at its sorted place in
 // the last group of keys of the table, or after the header when the table
-// has no key. It never goes between a key and the comment above it. A table
-// that is not there goes at the end of the file.
+// has no key. The comment directly above the key that follows stays with that
+// key, but a comment at the top of the file is the header of the file, and the
+// new line goes below it. A table that is not there goes at the end of the
+// file.
 func (d *doc) insertKey(table []string, key, line string) []string {
 	start, end := 0, d.regionEnd(-1)
 	if len(table) > 0 {
@@ -708,13 +713,21 @@ func (d *doc) insertKey(table []string, key, line string) []string {
 		return splice(d.lines, at, at, with)
 	}
 	first := last
-	for first > start && d.stmts[first-1].kind == keyval {
+	for first > start && (d.stmts[first-1].kind == keyval || d.stmts[first-1].kind == comment) {
 		first--
 	}
 	for i := first; i <= last; i++ {
-		if d.stmts[i].key > key && (i == start || d.stmts[i-1].kind != comment) {
-			return splice(d.lines, d.stmts[i].first, d.stmts[i].first, []string{line})
+		if d.stmts[i].kind != keyval || d.stmts[i].key <= key {
+			continue
 		}
+		at := i
+		for at > start && d.stmts[at-1].kind == comment {
+			at--
+		}
+		if d.stmts[at].first == 0 {
+			at = i
+		}
+		return splice(d.lines, d.stmts[at].first, d.stmts[at].first, []string{line})
 	}
 	at := d.stmts[last].last + 1
 	return splice(d.lines, at, at, []string{line})
@@ -939,6 +952,10 @@ func EnsureTable(src []byte, path []string) ([]byte, bool) {
 	// the header <after>.
 	for d.stmts[end-1].kind == comment {
 		end--
+	}
+	if d.stmts[end].kind == comment && d.stmts[end-1].kind == keyval {
+		// The comment can belong to the key above it: it does not move.
+		return d.out(d.appendBlock([]string{line})), true
 	}
 	at := d.stmts[end].first
 	return d.out(splice(d.lines, at, at, []string{line, ""})), true

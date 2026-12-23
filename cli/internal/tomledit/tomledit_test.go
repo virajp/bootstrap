@@ -65,15 +65,21 @@ func TestSet(t *testing.T) {
 			member + "\n[worktree]\nfiles = []\n"},
 		{"a key of an empty table goes after its header", "[tools.go]\n\n[tools.rust]\n", []string{"tools", "go", "v"}, `1`,
 			"[tools.go]\nv = 1\n\n[tools.rust]\n"},
-		{"a new key does not go below the comment of the next key",
+		{"a new key goes above the comment of the next key",
 			"[t]\na = 1\n\n# of m\nm = 1\nz = 1\n", []string{"t", "k"}, `2`,
-			"[t]\na = 1\n\n# of m\nm = 1\nk = 2\nz = 1\n"},
-		{"a new key does not go below the comment of the last key",
+			"[t]\na = 1\n\nk = 2\n# of m\nm = 1\nz = 1\n"},
+		{"a new key goes above the comment of the last key",
 			"[t]\n# of m\nm = 1\n\n[z]\nb = 2\n", []string{"t", "k"}, `2`,
-			"[t]\n# of m\nm = 1\nk = 2\n\n[z]\nb = 2\n"},
-		{"a new top-level key stays below the comment of the file",
-			"# the file\nm = 1\nz = 1\n", []string{"k"}, `2`,
-			"# the file\nm = 1\nk = 2\nz = 1\n"},
+			"[t]\nk = 2\n# of m\nm = 1\n\n[z]\nb = 2\n"},
+		{"a new top-level key goes above the comment of the next key",
+			"# the file\nformat = 4\n\n# the name 1\n# the name 2\nrepo_name = \"x\"\n", []string{"default_branch"}, `"main"`,
+			"# the file\nformat = 4\n\ndefault_branch = \"main\"\n# the name 1\n# the name 2\nrepo_name = \"x\"\n"},
+		{"a comment between two keys does not end the group",
+			"b = 1\n# of m\nm = 1\n# of p\np = 1\n", []string{"c"}, `2`,
+			"b = 1\nc = 2\n# of m\nm = 1\n# of p\np = 1\n"},
+		{"a new first key goes below the comment at the top of the file",
+			"# the file 1\n# the file 2\nm = 1\nz = 1\n", []string{"k"}, `2`,
+			"# the file 1\n# the file 2\nk = 2\nm = 1\nz = 1\n"},
 		{"a new first key goes at the top of a file with no comment",
 			"m = 1\n", []string{"k"}, `2`, "k = 2\nm = 1\n"},
 		{"a quoted key and an escaped string", "", []string{"branches", "release.1", "landing"}, `"a\"b"`,
@@ -223,6 +229,8 @@ func TestEnsureTable(t *testing.T) {
 			"[tools.go]\n\n[tools.rust]\n\n# o 1\n# o 2\n[o]\ny = 2\n"},
 		{"below a comment with a blank line after it", "[tools.go]\nx = 1\n# go\n\n[o]\ny = 2\n", []string{"tools", "rust"},
 			"[tools.go]\nx = 1\n# go\n\n[tools.rust]\n\n[o]\ny = 2\n"},
+		{"at the end, for a comment directly between a key and the next header", "[tools.go]\nx = 1\n# y = 2\n[o]\nz = 3\n", []string{"tools", "rust"},
+			"[tools.go]\nx = 1\n# y = 2\n[o]\nz = 3\n\n[tools.rust]\n"},
 		{"only a comment between two headers, at the top of the file", "[tools.go]\n# o\n[o]\ny = 2\n", []string{"tools", "rust"},
 			"[tools.go]\n[tools.rust]\n\n# o\n[o]\ny = 2\n"},
 		{"a quoted key with dots and slashes", "", []string{"install", "virajp/tap/x.y"}, "[install.\"virajp/tap/x.y\"]\n"},
@@ -323,5 +331,18 @@ func TestAppendNotOk(t *testing.T) {
 	}
 	if got, ok := Append([]byte("l = []\n"), []string{"l"}, []any{nil}); ok {
 		t.Errorf("null: ok, got %q", got)
+	}
+}
+
+// A value in place of a table of dotted keys is not for this editor: the key
+// next to the dotted keys is not valid TOML.
+func TestSetOnDottedTable(t *testing.T) {
+	for _, src := range []string{"# c\nd.e = 1\n", "d.a = 1\n", "x = 1\nd.e.f = 1\n"} {
+		if out, ok := Set([]byte(src), []string{"d"}, decode(t, "5")); ok || out != nil {
+			t.Errorf("%q: ok %v, %q", src, ok, out)
+		}
+	}
+	if out, ok := Set([]byte("[t]\nd.a = 1\n"), []string{"t", "d"}, decode(t, "5")); ok || out != nil {
+		t.Errorf("in a table: ok %v, %q", ok, out)
 	}
 }

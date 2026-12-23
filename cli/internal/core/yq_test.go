@@ -207,7 +207,7 @@ func TestPlanPackListComments(t *testing.T) {
 	}{
 		{"a comment above the list key", own, l.Items,
 			"format = 4\n\n[tools.a]\n\n[tools.m]\nitems = [ \"i\" ]\n\n[tools.n]\n# why\nskills = [\n  \"a\",\n]\n",
-			"format = 4\n\n[tools.a]\n\n[tools.m]\nitems = [ \"i\" ]\n\n[tools.n]\n# why\nskills = [\n  \"a\",\n" + added + "]\nkind = \"k\"\n"},
+			"format = 4\n\n[tools.a]\n\n[tools.m]\nitems = [ \"i\" ]\n\n[tools.n]\nkind = \"k\"\n# why\nskills = [\n  \"a\",\n" + added + "]\n"},
 		{"a required table before a commented header", only, l.Items,
 			"format = 4\n\n[tools.n]\nskills = [\n  \"a\",\n]\n\n# mine\n[overrides.tools.n]\nwho = \"me\"\n",
 			"format = 4\n\n[tools.n]\nskills = [\n  \"a\",\n  \"b\",\n]\n\n[tools.a]\n\n# mine\n[overrides.tools.n]\nwho = \"me\"\n"},
