@@ -1,0 +1,473 @@
+{
+  "format": 1,
+  "type": "vwf-change-plan",
+  "title": "The skill tools and three sample skills",
+  "requires": [
+    "2026-12-23-pack-values-engine"
+  ],
+  "source": [],
+  "backlog": [],
+  "backlog_pieces": [],
+  "gaps_of": [],
+  "execution": "teams",
+  "status": {
+    "state": "APPROVED",
+    "detail": "APPROVED 2026-12-23 by the user"
+  },
+  "consent": {
+    "merge": true,
+    "end_all_run": false
+  },
+  "gates": {
+    "unit": [
+      "mise x -- mise run code:format --all"
+    ],
+    "wave": [
+      "mise x -- mise run code:lint --all"
+    ],
+    "plan": [
+      "mise x -- mise run code:precommit --all",
+      "env CLAUDE_PLUGINS_CLONE=$HOME/Projects/github.com/virajp/claude-plugins mise x -- mise run test"
+    ],
+    "keeps": [
+      {
+        "id": "K1",
+        "check": "With the released bootstrap of the mise config (not a build of the worktree) and BOOTSTRAP_CLONE at the worktree, run bootstrap check in a clean copy of this repository.",
+        "pass": "Exit 0: the released engine reads the new catalog."
+      },
+      {
+        "id": "K2",
+        "check": "In a scratch repository with the claude tool, run add pack typescript-effect, add pack cloudflare-d1 and a sync.",
+        "pass": ".claude/skills/ has effect/ and cloudflare/ with references/d1.md and no other service file."
+      }
+    ]
+  },
+  "after_landing": [
+    {
+      "id": "A1",
+      "step": "In the main checkout, on a clean main after the landing: mise run setup:configs. If the main checkout is not clean or is not on main, skip the step and report it.",
+      "mode": "run",
+      "notes": "The self-sync of CLAUDE.md step 4 (standing consent)."
+    },
+    {
+      "id": "A2",
+      "step": "Show the user the rendered skills effect, flutter and cloudflare with d1, and ask for the review of D12. When the user accepts them, write docs/memory/decisions/2026-12-23-lean-skill-samples.md and land it on main from its own branch through vwf:git-workflow.",
+      "mode": "run",
+      "notes": "Plan 3 stops without this record."
+    },
+    {
+      "id": "A3",
+      "step": "plan-management archive docs/plans/2026-12-23-skill-tools-samples, only when the gaps list of this folder has no open entry and docs/memory/decisions/2026-12-23-lean-skill-samples.md has the line Accepted: yes. Until then the folder stays",
+      "mode": "run",
+      "notes": "The standing consent to archive a finished plan."
+    }
+  ],
+  "release_levels": [
+    {
+      "id": "bootstrap",
+      "level": "NONE",
+      "reason": "Only the catalog changes. The sync reads it from main, and the engine does not change."
+    }
+  ],
+  "dependencies": [
+    {
+      "id": "DEP1",
+      "package": "npm:sharp-cli@6",
+      "purpose": "Render the PNG files of p:<project>:icons, through npx, on a developer machine only. The reputation check of 2026-12-23 gave warn: one maintainer, no provenance.",
+      "preferred_over": "png-to-ico and an own renderer: Python writes the ICO container, but cannot render an SVG",
+      "unit": "U2"
+    }
+  ],
+  "units": [
+    {
+      "id": "U1",
+      "title": "The category skills and its six tools",
+      "wave": 1,
+      "file": "01-skill-tools.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "repo/categories.toml",
+        "repo/tools/postgres/",
+        "repo/tools/oidc/",
+        "repo/tools/otel-lgtm/",
+        "repo/tools/temporal/",
+        "repo/tools/container-image/",
+        "repo/tools/audit-store/"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U2",
+      "title": "node: the skills list, the effect skill and the icons task",
+      "wave": 1,
+      "file": "02-node.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "repo/tools/node/"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U3",
+      "title": "cloudflare: the services list, the skill with d1 and the deploy task",
+      "wave": 1,
+      "file": "03-cloudflare.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "repo/tools/cloudflare/",
+        "repo/tools/mise/tools.toml"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U4",
+      "title": "flutter: the flutter skill",
+      "wave": 1,
+      "file": "04-flutter.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "repo/tools/flutter/"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U5",
+      "title": "The three sample packs and the tests",
+      "wave": 2,
+      "file": "05-packs-tests.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "repo/packs.toml",
+        "e2e/repo/files/",
+        "e2e/repo/selection/",
+        "e2e/repo/tasks/",
+        "e2e/repo/commands/",
+        "e2e/repo/detect/"
+      ],
+      "depends_on": [
+        "U1",
+        "U2",
+        "U3",
+        "U4"
+      ],
+      "waits": "The packs and the tests name the values and the files that U2, U3 and U4 add.",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U6",
+      "title": "Review: the tasks and the skill files",
+      "wave": 3,
+      "file": "06-review.md",
+      "kind": "review",
+      "model": "opus",
+      "owns": [],
+      "depends_on": [
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U5"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0,
+      "range": {
+        "from": "",
+        "to": ""
+      }
+    },
+    {
+      "id": "U7",
+      "title": "Docs",
+      "wave": 4,
+      "file": "07-docs.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "docs/design/",
+        "docs/sync/",
+        "CLAUDE.md",
+        "README.md"
+      ],
+      "depends_on": [
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U6"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U8",
+      "title": "Gates",
+      "wave": 5,
+      "file": "08-gates.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "cli/internal/source/testdata/toml-yq.golden"
+      ],
+      "depends_on": [
+        "U7"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    }
+  ],
+  "waves": [
+    {
+      "id": "W1",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W2",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W3",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W4",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W5",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    }
+  ],
+  "shared_files": [
+    {
+      "id": "S1",
+      "file": "cli/internal/source/testdata/toml-yq.golden",
+      "why": "generated: it hashes each TOML file of repo/",
+      "owner": "U8"
+    },
+    {
+      "id": "S2",
+      "file": "repo/packs.toml",
+      "why": "three samples add a pack",
+      "owner": "U5"
+    },
+    {
+      "id": "S3",
+      "file": "docs/**, CLAUDE.md, README.md",
+      "why": "each unit falsifies passages",
+      "owner": "U7"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "decision": "What can stay in a skill?",
+      "ruling": "The user ruled: \"I want only customisation to be retained in skills. For anything that can be retrieved from documentation must point to `context7` or respective documentation sites. Apply this policy across board so that we have leaner and more relevant skills\". A skill keeps only: a choice of the owner, a tie to bootstrap (a task, a value, a seed, a file location) and a trap that comes from the setup of the owner. A fact that the docs of the product give is removed, also when it is useful, and a pointer to the docs replaces it: the Context7 library id, which the unit finds with resolve-library-id, and the URL of the docs. An item with no customisation gets only its pointer. No code example stays, except the shape of an own helper that no docs can give. The full old text stays at the tag stackgen-v9.0.0 of claude-plugins. All text is ASD-STE100.",
+      "rejected": "The content rule D5 of 2026-11-28, which kept traps that the docs do not warn about.",
+      "units": [
+        "U2",
+        "U3",
+        "U4"
+      ]
+    },
+    {
+      "id": "D2",
+      "decision": "How does a repository select a skill of node?",
+      "ruling": "[tools.node] skills, a list with the default [] and the choices of the shipped skills: only effect in this plan. Each file entry of the skill has when = [\"claude.skills\", \"node.skills:effect\"]. The typescript skill keeps its test of tsconfig.json, because node is in each repository as a dependency of linter. The user approved the opt-in list.",
+      "rejected": "A file test for each skill.",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D3",
+      "decision": "How does a repository select the services of cloudflare?",
+      "ruling": "The user agreed on one skill for each product. The tool ships one skill, cloudflare, whenever claude.skills is true. [tools.cloudflare] services is a list with the default [] and the choices of all services: ai-gateway, ai-search, analytics-engine, browser-rendering, containers, d1, durable-objects, email-service, hyperdrive, images, kv, pipelines, queues, r2, realtime, secrets-store, vectorize, workers-ai, workers-ssr, workers-static-assets, workflows, zero-trust-access and agents. SKILL.md gives one line for each selected service with its pointer to the docs. A service with customisation also has references/<service>.md with when = [\"claude.skills\", \"cloudflare.services:<service>\"]. This plan ships the reference file of d1 only; plan 3 does the others.",
+      "rejected": "One skill for each service.",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D4",
+      "decision": "What does p:<project>:deploy do?",
+      "ruling": "The user keeps the names p:<project>:<task>. The entry p/{project}/deploy.py has mode = \"template\", each = \"projects.{project}\" and when = [\"cloudflare.deploy:{project}\"]; [tools.cloudflare] deploy is a list with the default []. The file calls main(project, folder) of the library _scripts/cloudflare.py. The library uses cf, not wrangler, because the tool installs npm:cf. It first stops with code 1 when the folder of the project has no cloudflare.config.ts, and names cf migrate: cf reads only cloudflare.config.ts, and the Cloudflare docs tell a user with a wrangler config to run cf migrate before cf deploy. The docs differ about what cf deploy does before that (a stop, or a new config for the wrong Worker), so the task never calls it there. Then it runs, with helpers.run_tool in the folder, env NODE_ENV=production cf deploy: mise x sets the env of the mise config again, and the global config of the owner sets development, so the value must be set inside mise x. The libraries ship with their tool in each repository, as `_scripts/release.py` does. The flags --mode <mode> and --dry-run go to cf unchanged; there is no list of modes in bootstrap. cf builds the project itself and reports a missing credential itself. No wrangler.jsonc and no cloudflare.config.ts is shipped.",
+      "rejected": "A root task deploy <project> (the user refused it). pnpm exec wrangler deploy. cf deploy with no test of cloudflare.config.ts: it can publish a wrong Worker.",
+      "units": [
+        "U3",
+        "U5"
+      ]
+    },
+    {
+      "id": "D5",
+      "decision": "What does p:<project>:icons do?",
+      "ruling": "The entry p/{project}/icons.py has the same form with [tools.node] icons, default [], and the library _scripts/icons.py. It reads public/brand/favicon.svg of the project folder and writes public/favicon.ico (16, 32 and 48 pixels), public/apple-touch-icon.png (180, with square corners: each rx and ry of a <rect> becomes 0), public/icon-192.png and public/icon-512.png, as icons.py of stackgen does. It renders with npx --yes sharp-cli@6 of the node tool, so it needs no package manager of the repository. It makes the square source with the re module and the .ico file with the struct module, so png-to-ico is not used. The reputation check of sharp-cli 6.1.2 on 2026-12-23 gave warn: one maintainer and no provenance; no advisory. The tool runs on a developer machine only, on an own SVG file.",
+      "rejected": "png-to-ico 3.0.2: warn, with an OpenSSF score of 3.3, and Python can write the container of the format.",
+      "units": [
+        "U2",
+        "U5"
+      ]
+    },
+    {
+      "id": "D6",
+      "decision": "What if a list names a project that does not exist?",
+      "ruling": "The check script of the tool (scripts/check of cloudflare and of node) stops the sync with code 2 and names the project and the names of [projects.*]. The engine only tests the names that exist, so without this check a wrong name gives no task and no message. The script also stops with code 2 when the repository has an own file at p/<project>/deploy.py or p/<project>/icons.py, or the same name without .py, or a folder p/<project>/deploy/ or p/<project>/icons/ with a _default file, with no Synced from bootstrap header: the user removes the own file or takes the project off the list. So the sync never writes over an own task. virajp.dev and claude-plugins have such own tasks, and keep them until their owner changes them. A task in a [tasks] table of the mise config is not examined.",
+      "rejected": "No check.",
+      "units": [
+        "U2",
+        "U3",
+        "U5"
+      ]
+    },
+    {
+      "id": "D7",
+      "decision": "What are the six tools of the category skills?",
+      "ruling": "The user ruled the category: \"We can add a new category called `skills` (visible in TUI) where we can add tools which are only skill.\" [category.skills] has the title Skills and is the last one. The tools are postgres, oidc, otel-lgtm, temporal, container-image and audit-store: each has only a tools.toml with category, default_envs = [\"dev\"], depends = [], description, root_only = false and summary, with no install, no task and no detect script. audit-store has the question datastore with the choices d1 and postgres. Their skills come in plan 3, after the review of the samples, so the description says that the tool gives rules, not an install.",
+      "rejected": "A text folder outside the tools.",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D8",
+      "decision": "How does the flutter skill ship?",
+      "ruling": "One skill, flutter, for each repository with a pubspec.yaml (requires_found) and claude.skills: the tool is selected only in a Flutter repository, so no list is necessary. The knowledge of flutter-ios and flutter-android of stackgen goes into this skill when it is customisation. ux-gate of the flutter pack does not come: it goes to vwf. A repository with an own copy of stackgen at the path of a new skill (95octane has cloudflare, effect and flutter) gets the skill of bootstrap at its next sync. This is accepted: git has the old text, and the migration prompt of plan 3 reads it from there and removes the old reference files.",
+      "rejected": "Three skills.",
+      "units": [
+        "U3",
+        "U4"
+      ]
+    },
+    {
+      "id": "D13",
+      "decision": "Do the skills keep the rules of golden images?",
+      "ruling": "No. The user ruled on 2026-10-08 (backlog item B94 of claude-plugins): remove the golden image process. The flutter skill has no golden rule. The dispatcher test:golden of the mise tool does not change.",
+      "rejected": "Move the golden rules to bootstrap.",
+      "units": [
+        "U4"
+      ]
+    },
+    {
+      "id": "D9",
+      "decision": "Which files does each skill have?",
+      "ruling": "The form of today (docs/design/tools.md, Skills): SKILL.md as a template with the two header lines in the frontmatter, references/conventions.md as a copy, and the seed references/local.md. conventions.md holds at most 25 lines. The source of SKILL.md has at most 60 lines, and for cloudflare also one pointer line for each service, and a reference file of a service at most 40. The frontmatter and the lines of the Synced from bootstrap header do not count.",
+      "rejected": "SKILL.md alone.",
+      "units": [
+        "U2",
+        "U3",
+        "U4"
+      ]
+    },
+    {
+      "id": "D10",
+      "decision": "Which packs show the form?",
+      "ruling": "typescript-effect (node = { skills = [\"effect\"] }, pnpm = {}), cloudflare-d1 (cloudflare = { services = [\"d1\"] }) and dart-flutter (flutter = {}). labels takes title (the name of the bundle), axis, kind, platforms, artifact, default and os from the frontmatter of the bundle file at stackgen-v9.0.0, each only when the bundle has it, unchanged. description is one sentence for a user. A pack holds no other text. A repository with aube uses add pack typescript-effect --exclude pnpm; the docs of the pack say so.",
+      "rejected": "The labels as separate reserved keys.",
+      "units": [
+        "U5"
+      ]
+    },
+    {
+      "id": "D11",
+      "decision": "Is a review unit necessary?",
+      "ruling": "Yes: the plan lands two tasks and two libraries that run in consumers.",
+      "rejected": "Only the wave review.",
+      "units": [
+        "U6"
+      ]
+    },
+    {
+      "id": "D12",
+      "decision": "When does plan 3 start?",
+      "ruling": "The user examines the three skills effect, flutter and cloudflare with d1 first. After the landing, the session shows the user the three rendered skills and corrects them until the user accepts them; each correction lands as an own change. Then the session writes docs/memory/decisions/2026-12-23-lean-skill-samples.md with the line Accepted: yes and the remarks that plan 3 must follow. Plan 3 stops without that line.",
+      "rejected": "Plan 3 at once.",
+      "units": [
+        "U7"
+      ]
+    }
+  ],
+  "stages": {
+    "renders": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "acceptance": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "ux": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "reconcile": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    }
+  },
+  "gaps": [],
+  "overrides": [],
+  "run": {}
+}

@@ -1,0 +1,562 @@
+{
+  "format": 1,
+  "type": "vwf-change-plan",
+  "title": "The stack knowledge as lean skills and packs",
+  "requires": [
+    "2026-12-23-skill-tools-samples"
+  ],
+  "source": [],
+  "backlog": [],
+  "backlog_pieces": [],
+  "gaps_of": [],
+  "execution": "teams",
+  "status": {
+    "state": "APPROVED",
+    "detail": "APPROVED 2026-12-23 by the user"
+  },
+  "consent": {
+    "merge": true,
+    "end_all_run": false
+  },
+  "gates": {
+    "unit": [
+      "mise x -- mise run code:format --all"
+    ],
+    "wave": [
+      "mise x -- mise run code:lint --all"
+    ],
+    "plan": [
+      "mise x -- mise run code:precommit --all",
+      "env CLAUDE_PLUGINS_CLONE=$HOME/Projects/github.com/virajp/claude-plugins mise x -- mise run test"
+    ],
+    "keeps": [
+      {
+        "id": "K1",
+        "check": "With the released bootstrap of the mise config and BOOTSTRAP_CLONE at the worktree, run bootstrap check in a clean copy of this repository.",
+        "pass": "Exit 0."
+      },
+      {
+        "id": "K2",
+        "check": "Run add pack for each pack of repo/packs.toml in one scratch repository, then a sync.",
+        "pass": "Each command exits 0. Each SKILL.md has a frontmatter that parses, with the name of its folder, and has at most 60 lines, not counting the lines of the services."
+      }
+    ]
+  },
+  "after_landing": [
+    {
+      "id": "A1",
+      "step": "In the main checkout, on a clean main after the landing: mise run setup:configs. If the main checkout is not clean or is not on main, skip the step and report it.",
+      "mode": "run",
+      "notes": "The self-sync of CLAUDE.md step 4 (standing consent)."
+    },
+    {
+      "id": "A2",
+      "step": "Show the user the list of the rules of the generated skills in linter, backend and devops that look like customisation (D2), and the NO SKILL lines. Both are in the files report-u<n>.md of this folder.",
+      "mode": "run",
+      "notes": "The user decides if a rule comes to a skill."
+    },
+    {
+      "id": "A3",
+      "step": "plan-management archive docs/plans/2026-12-23-stack-knowledge-content, only when the gaps list of this folder has no open entry",
+      "mode": "run",
+      "notes": "The standing consent to archive a finished plan."
+    }
+  ],
+  "release_levels": [
+    {
+      "id": "bootstrap",
+      "level": "NONE",
+      "reason": "Only the catalog and the docs change."
+    }
+  ],
+  "dependencies": [],
+  "units": [
+    {
+      "id": "U1",
+      "title": "The present skills, cut to the customisation",
+      "wave": 1,
+      "file": "01-present-skills.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "repo/tools/node/files/.claude/skills/typescript/",
+        "repo/tools/pnpm/",
+        "repo/tools/kotlin/",
+        "repo/tools/java/",
+        "macos/tools/fnox/",
+        "macos/tools/mise/",
+        "macos/tools/git/",
+        "macos/tools/{1password-cli,age,1password,bitwarden,ssh,gh,glab,homebrew,mas,setapp,macos-defaults}/tools.toml",
+        "e2e/macostools/",
+        "e2e/repo/files/",
+        "docs/plans/2026-12-23-stack-knowledge-content/report-u1.md"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U2",
+      "title": "The other skills of node",
+      "wave": 1,
+      "file": "02-node.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "repo/tools/node/tools.toml",
+        "repo/tools/node/files/.claude/skills/{effect,astro,html,tailwindcss,stylex,plain-css,hono,react,refine,turbo,npm-registry}/",
+        "docs/plans/2026-12-23-stack-knowledge-content/report-u2.md"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U3",
+      "title": "The other services of cloudflare",
+      "wave": 1,
+      "file": "03-cloudflare.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "repo/tools/cloudflare/",
+        "docs/plans/2026-12-23-stack-knowledge-content/report-u3.md"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U4",
+      "title": "gcloud and firebase",
+      "wave": 1,
+      "file": "04-gcloud-firebase.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "repo/tools/gcloud/",
+        "repo/tools/firebase/",
+        "docs/plans/2026-12-23-stack-knowledge-content/report-u4.md"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U5",
+      "title": "android and swift",
+      "wave": 1,
+      "file": "05-android-swift.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "repo/tools/android/",
+        "repo/tools/swift/",
+        "docs/plans/2026-12-23-stack-knowledge-content/report-u5.md"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U6",
+      "title": "fnox, github and pulumi",
+      "wave": 1,
+      "file": "06-fnox-github-pulumi.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "repo/tools/fnox/",
+        "repo/tools/github/",
+        "repo/tools/pulumi/",
+        "repo/tools/mise/tasks/placeholder.py",
+        "e2e/repo/pylib/",
+        "docs/plans/2026-12-23-stack-knowledge-content/report-u6.md"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U7",
+      "title": "The skills of the category skills",
+      "wave": 1,
+      "file": "07-skill-tools.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "repo/tools/postgres/",
+        "repo/tools/oidc/",
+        "repo/tools/otel-lgtm/",
+        "repo/tools/temporal/",
+        "repo/tools/container-image/",
+        "repo/tools/audit-store/",
+        "docs/plans/2026-12-23-stack-knowledge-content/report-u7.md"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U8",
+      "title": "The packs that replace the bundles",
+      "wave": 2,
+      "file": "08-packs.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "repo/packs.toml",
+        "e2e/repo/files/",
+        "e2e/repo/selection/",
+        "e2e/repo/commands/",
+        "docs/plans/2026-12-23-stack-knowledge-content/report-u8.md"
+      ],
+      "depends_on": [
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U6",
+        "U7"
+      ],
+      "waits": "A pack names the skills and the services that the units of wave 1 ship, and the catalog check refuses an unknown one.",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U9",
+      "title": "The vwf section, the migration prompt and the handoff prompt",
+      "wave": 3,
+      "file": "09-prompts.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "docs/sync/vwf.md",
+        "docs/sync/stackgen.md",
+        "docs/memory/gaps/2026-12-23-claude-plugins-retire-stackgen-parked.md"
+      ],
+      "depends_on": [
+        "U8"
+      ],
+      "waits": "The prompts name the final packs, skills and values.",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U10",
+      "title": "Docs",
+      "wave": 4,
+      "file": "10-docs.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "docs/design/",
+        "docs/sync/index.md",
+        "docs/sync/tools/",
+        "docs/sync/packs/",
+        "docs/setup/tools.md",
+        "docs/memory/gaps/2026-11-28-stackgen-tool-knowledge-moves-parked.md",
+        "docs/memory/gaps/2026-11-28-stackgen-tool-knowledge-moves-resolved.md",
+        "docs/memory/decisions/2026-11-28-tool-skills-are-bootstraps.md",
+        "CLAUDE.md",
+        "README.md"
+      ],
+      "depends_on": [
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U6",
+        "U7",
+        "U8",
+        "U9"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U11",
+      "title": "Gates",
+      "wave": 5,
+      "file": "11-gates.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "cli/internal/source/testdata/toml-yq.golden"
+      ],
+      "depends_on": [
+        "U10"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    }
+  ],
+  "waves": [
+    {
+      "id": "W1",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W2",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W3",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W4",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W5",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    }
+  ],
+  "shared_files": [
+    {
+      "id": "S1",
+      "file": "cli/internal/source/testdata/toml-yq.golden",
+      "why": "generated: it hashes each TOML file of repo/ and macos/",
+      "owner": "U11"
+    },
+    {
+      "id": "S2",
+      "file": "repo/packs.toml",
+      "why": "each product has packs",
+      "owner": "U8"
+    },
+    {
+      "id": "S3",
+      "file": "docs/design/, docs/sync/tools/, docs/sync/packs/, CLAUDE.md, README.md",
+      "why": "each unit falsifies passages",
+      "owner": "U10"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "decision": "What can stay in a skill?",
+      "ruling": "The user ruled: \"I want only customisation to be retained in skills. For anything that can be retrieved from documentation must point to `context7` or respective documentation sites. Apply this policy across board so that we have leaner and more relevant skills\". A skill keeps only: a choice of the owner, a tie to bootstrap (a task, a value, a seed, a file location) and a trap that comes from the setup of the owner. A pointer (the Context7 library id, which the unit finds with resolve-library-id, and the URL of the docs) replaces each other text. An item with no customisation gets no skill and no reference file. The size limits are 60 lines for the source of SKILL.md (the rendered file can be longer by one line for each selected service), 25 for references/conventions.md and 40 for a reference file. The three sample skills of plan 2 (effect, flutter, cloudflare with d1) and the record of their review are the model. All text is ASD-STE100.",
+      "rejected": "The full text of stackgen.",
+      "units": [
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U6",
+        "U7"
+      ]
+    },
+    {
+      "id": "D2",
+      "decision": "Which sources do the skills have?",
+      "ruling": "The packs, the conventions.md files and the text below the frontmatter of the bundles, all at stackgen-v9.0.0. Text of a bundle goes to the skill of the product that it is about. For the parts with no pack (hono, react, refine, turbo, npm-registry, pulumi and the framework temporal), the bundles are the first source. The skills that the generator wrote in the local repositories linter, backend and devops are only a second source: a unit copies nothing from them, and lists in its report each rule there that looks like customisation. The unit writes each such rule in its report file as CANDIDATE: <skill>: <rule>, and the user decides later. The report file of a unit is docs/plans/2026-12-23-stack-knowledge-content/report-<unit id>.md, for example report-u2.md; the unit owns it, it lands with the unit, and it goes to the archive with the folder. The bundles kotlin-library, pnpm-workspace and typescript-parseargs-cli belong to U1, and swift-package to U5. A rule about Effect in a bundle of U2 goes to the effect skill. The Effect rules of typescript-cloudflare-agents go to references/agents.md (U3), and those of typescript-effect-temporal to the temporal skill (U7), because they are about that product. The text of claude-code-plugin is dropped, because the docs of Claude Code give it.",
+      "rejected": "A copy of the generated skills.",
+      "units": [
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U6",
+        "U7"
+      ]
+    },
+    {
+      "id": "D3",
+      "decision": "How is each tool selected and split?",
+      "ruling": "node: more items of skills, one skill for each. cloudflare: a reference file for each service with customisation; the list services has all of them already. gcloud: one skill gcloud, with services cloud-run, cloud-sql and gke. firebase: one skill firebase, with services auth, firestore, messaging and storage. android: one skill android with a file test of the Gradle files, and compose as [tools.android] skills = [\"compose\"]. swift: swiftui as [tools.swift] skills = [\"swiftui\"]. fnox: one skill fnox. github: one skill github-actions, with the file test .github/workflows. pulumi: one skill pulumi. Each list has the default [] and [choices]. Each entry also has the condition claude.skills.",
+      "rejected": "One skill for each service.",
+      "units": [
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U6"
+      ]
+    },
+    {
+      "id": "D4",
+      "decision": "What do the six tools of the category skills ship?",
+      "ruling": "Each ships one skill with the name of the tool. audit-store ships one skill, and its template gives the part of the value datastore (d1 or postgres) only. temporal covers the framework and the local server. container-image covers the image rules.",
+      "rejected": "Two audit-store tools.",
+      "units": [
+        "U7"
+      ]
+    },
+    {
+      "id": "D5",
+      "decision": "What if a skill has no customisation after the cut?",
+      "ruling": "For a skill of its own: the tool does not ship it, its name is not a choice, and no pack names it. For a service of cloudflare, gcloud or firebase: only its reference file is absent; the choice, the pointer in SKILL.md and the pack stay. A pack that loses its one skill keeps the tool with {}, because the tool and the labels still have a use; only a pack with no member goes away. The unit writes it in its report file as NO SKILL: <name>. For a tool of the category skills, the tool folder also goes away, so its pack has no member and U8 leaves it out with a line in its report file. Each of the eight skills of today stays: the survey read them, and each has choices of the owner. So no consumer loses a skill, and no migration script changes.",
+      "rejected": "An empty skill with a pointer only.",
+      "units": [
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U5",
+        "U6",
+        "U7",
+        "U8"
+      ]
+    },
+    {
+      "id": "D6",
+      "decision": "Which packs replace the 62 bundles?",
+      "ruling": "The user agreed that bundles become packs. Each bundle becomes one pack with the same name, except the names below. labels takes title (the name of the bundle), axis, kind, platforms, artifact, default and os from the frontmatter of the bundle, each only when the bundle has it, unchanged. description is one sentence for a user, and a pack holds no other text. Renamed, because a tool has the name: fnox to secrets-fnox, postgres to datastore-postgres, oidc to identity-oidc, otel-lgtm to observability-otel-lgtm, temporal to orchestration-temporal. bun is dropped, because bootstrap has no bun tool. claude-code-plugin gets the member claude = {}. web-ui leaves each pack, because ux-gate goes to vwf. Packs with equal members (astro-csr and astro-ssg, astro-hybrid and astro-ssr, typescript-effect and typescript-effect-cli) stay, because their labels are different and a project pins one name. So the result is 61 packs with the three of plan 2, less those of D5.",
+      "rejected": "Merge the packs with equal members: vwf then loses the platforms of a pin.",
+      "units": [
+        "U8"
+      ]
+    },
+    {
+      "id": "D7",
+      "decision": "How does vwf use bootstrap?",
+      "ruling": "The user agreed that vwf reads bootstrap directly, with no payload. Menu: bootstrap catalog --json, the packs with labels, and packs of describe --json for the own packs. Compose: bootstrap config set packs.<name> '<JSON>'. Land: bootstrap add pack <name>. Conventions: .claude/skills/<skill>/SKILL.md, and for cloudflare, gcloud and firebase also references/<service>.md for each service of the pack that has the file; without it, the pointer in SKILL.md is enough. Update: mise run setup:configs. Remove: bootstrap remove tool, or config set with the shorter list. Project tasks: config set tools.cloudflare.deploy and tools.node.icons. A product that bootstrap does not know: the generator of vwf writes the skill, and the repository owns it. vwf keeps the pin of each project in its own config.",
+      "rejected": "A payload file.",
+      "units": [
+        "U9"
+      ]
+    },
+    {
+      "id": "D8",
+      "decision": "How does a repository of stackgen migrate?",
+      "ruling": "With a prompt, docs/sync/stackgen.md, that a user runs one time in each repository after the release of the new vwf. The steps, in this order: (1) Read .claude/stackgen/lock.yaml, and map each row to a tool, a skill or a service. (2) Compare each recorded file with its hash, before any sync. When a sync already wrote over a copy, compare the last version of the file before that sync, from git. Show the user each different file, and move an own rule to references/local.md only with a yes of the user. (3) Delete each recorded file below .claude/, except a row with source: generated (step 6): an unchanged one at once, and a different one after the user answered for its rules, with a yes or a no. git has the old text. A file outside .claude/, for example wrangler.jsonc, renovate.json or a task p/<project>/deploy.py, is not deleted: it stays as a file of the repository, and the report lists it. (4) Convert each own bundle of .claude/stackgen/bundles/ to an own pack when each of its parts has a row in the table, else show it to the user. (5) Select the tools and the values, commit on the work branch, then run mise run setup:configs, which needs a clean tree, and commit again. (6) A generated skill at a path that bootstrap now ships is handled as a different file: the bootstrap skill replaces it after step 2. Each other generated skill stays, and /vwf:setup of the new vwf takes over its record. (7) Remove .claude/stackgen/ last. MCP servers, settings keys and the local plugin that the lockfile names stay in place, and the report lists them. The work lands as one merge of one branch. A row whose source is not a pack or a bundle of stackgen-v9.0.0 (the retired tool/*, pack/language/* and similar sources) has no own row in the table: step 3 or the sync handles its files.",
+      "rejected": "A step of bootstrap migrate.",
+      "units": [
+        "U9"
+      ]
+    },
+    {
+      "id": "D9",
+      "decision": "What goes to claude-plugins?",
+      "ruling": "This plan does not edit claude-plugins. The file docs/memory/gaps/2026-12-23-claude-plugins-retire-stackgen-parked.md tells a session there what to do, as a parked record, because docs/prompts/ is in .gitignore and docs/memory/ is not: vwf reads bootstrap (D7); the generator, stackgen-skill-reviewer and stackgen-reputation, the ten neutral contracts, and ux-gate with web-ui and its copies for compose, swiftui and flutter go to vwf; the menu, template and sync skills, the packs and the bundles go away; the plugin stackgen retires; the open points of the parked record of 2026-11-28 are included. It gives the places outside plugins/stackgen that name these things, from the section Facts of index.md, as a start: the session there must search for each name itself. It also tells vwf that /vwf:setup must take over the record of a generated skill from .claude/stackgen/lock.yaml.",
+      "rejected": "A change in both repositories in one plan.",
+      "units": [
+        "U9"
+      ]
+    },
+    {
+      "id": "D12",
+      "decision": "Do the skills keep the rules of golden images?",
+      "ruling": "No. The user ruled on 2026-10-08 (backlog item B94 of claude-plugins): remove the golden image process from the Flutter and SwiftUI packs. On 2026-12-23 the user ruled that this also covers Compose. So flutter, swiftui and compose have no golden rule. The gates and the tasks test:golden of the tools do not change in this plan.",
+      "rejected": "Move the golden rules to bootstrap.",
+      "units": [
+        "U5"
+      ]
+    },
+    {
+      "id": "D13",
+      "decision": "Does Effect HttpApi replace Hono?",
+      "ruling": "No. Backlog item B105 of claude-plugins has a gate: it waits until the user confirms that Effect HttpApi is good enough. This plan ships the hono skill and the packs typescript-effect-hono and typescript-hono-refine, and no skill for the Effect HTTP server.",
+      "rejected": "A new Effect HTTP skill now.",
+      "units": [
+        "U2",
+        "U8"
+      ]
+    },
+    {
+      "id": "D10",
+      "decision": "Is a review unit necessary?",
+      "ruling": "No. The plan lands text and values, no runnable code. The wave review of the run examines the text against D1.",
+      "rejected": "A review unit.",
+      "units": [
+        "U10"
+      ]
+    },
+    {
+      "id": "D11",
+      "decision": "What happens to the parked record of 2026-11-28?",
+      "ruling": "The handoff prompt of D9 takes its content, so U10 moves docs/memory/gaps/2026-11-28-stackgen-tool-knowledge-moves-parked.md to the same name with -resolved.md, as the folder does for a closed record, with a line that names the prompt, and changes the path in docs/memory/decisions/2026-11-28-tool-skills-are-bootstraps.md.",
+      "rejected": "Leave it open.",
+      "units": [
+        "U10"
+      ]
+    }
+  ],
+  "stages": {
+    "renders": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "acceptance": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "ux": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "reconcile": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    }
+  },
+  "gaps": [],
+  "overrides": [],
+  "run": {}
+}
