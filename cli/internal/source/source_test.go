@@ -70,13 +70,13 @@ library = true
 	})
 	x, err := Source{Root: root, Side: Macos}.Open()
 	want := []File{
-		{"files/d/one", ".config/d/one", false, "", 0, 0, "", nil, false},
-		{"files/d/sub/two", ".config/d/sub/two", false, "", 0, 0, "", nil, false},
-		{"tasks/lib", ".config/mise/tasks/_scripts/lib", false, "", 0, 0, "", nil, false},
-		{"tasks/run-it", ".config/mise/tasks/run/it", false, "", 0, 0, "", nil, false},
-		{"files/y.json.tmpl", ".config/y.json", true, "", 0, 0, "", nil, false},
-		{"files/s.md", "s.md", true, "", 0, 0, "", nil, false},
-		{"files/x.txt", "x.txt", false, "", 0, 0, "", nil, false},
+		{"files/d/one", ".config/d/one", false, nil, 0, 0, "", nil, false},
+		{"files/d/sub/two", ".config/d/sub/two", false, nil, 0, 0, "", nil, false},
+		{"tasks/lib", ".config/mise/tasks/_scripts/lib", false, nil, 0, 0, "", nil, false},
+		{"tasks/run-it", ".config/mise/tasks/run/it", false, nil, 0, 0, "", nil, false},
+		{"files/y.json.tmpl", ".config/y.json", true, nil, 0, 0, "", nil, false},
+		{"files/s.md", "s.md", true, nil, 0, 0, "", nil, false},
+		{"files/x.txt", "x.txt", false, nil, 0, 0, "", nil, false},
 	}
 	if g := x.Files("a"); !reflect.DeepEqual(g, want) {
 		t.Errorf("files = %v, want %v", g, want)

@@ -40,6 +40,40 @@ func TestMergeChoices(t *testing.T) {
 	}
 }
 
+// Each item of a list must be one of the choices, and the value has the shape
+// of the default.
+func TestMergeChoicesList(t *testing.T) {
+	merge := func(defs, user map[string]any) error {
+		idx := &source.Index{Names: []string{"a"}, Manifests: map[string]*source.Manifest{
+			"a": {Tool: "a", Raw: obj(map[string]any{"defaults": defs,
+				"choices": map[string]any{"items": []any{"one", "two"}, "s": []any{"x", "y"}}})},
+		}}
+		_, err := Merge(Input{Index: idx, Selected: []string{"a"}, User: obj(map[string]any{"a": user}),
+			ShownRoot: "repo/tools", ShownValues: "tools.toml"})
+		return err
+	}
+	defs := map[string]any{"items": []any{"one"}, "s": "x"}
+	for _, c := range []struct {
+		defs, user map[string]any
+		want       string // Empty: no error.
+	}{
+		{defs, nil, ""},
+		{defs, map[string]any{"items": []any{"two"}}, ""},
+		{map[string]any{"items": []any{}}, nil, ""},
+		{nil, map[string]any{"items": []any{"two"}}, ""},
+		{defs, map[string]any{"items": []any{"two", "nope", 3}}, `[tools.a] of tools.toml sets items to a list with "nope", 3, not one of its choices - the choices are "one" and "two"`},
+		{nil, map[string]any{"items": []any{"nope"}}, `[tools.a] of tools.toml sets items to a list with "nope", not one of its choices - the choices are "one" and "two"`},
+		{defs, map[string]any{"items": "one"}, "[tools.a] of tools.toml sets items to a string, but it is a list in [defaults] of the tool - write a list there"},
+		{defs, map[string]any{"s": []any{"x"}}, "[tools.a] of tools.toml sets s to a list, but it is a string in [defaults] of the tool - write a string there"},
+		{map[string]any{"items": []any{"one", "bad"}}, nil, `repo/tools/a/tools.toml: [defaults] items has "bad", not one of its choices - the choices are "one" and "two"`},
+	} {
+		err := merge(c.defs, c.user)
+		if c.want == "" && err != nil || c.want != "" && (err == nil || err.Error() != c.want) {
+			t.Errorf("Merge of %v over %v = %v, want %q", c.user, c.defs, err, c.want)
+		}
+	}
+}
+
 // The shape of [choices].
 func TestChoicesMessages(t *testing.T) {
 	cases := []struct {

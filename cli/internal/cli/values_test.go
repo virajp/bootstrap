@@ -461,6 +461,9 @@ func TestConfigProjects(t *testing.T) {
 	if b, _ := os.ReadFile(filepath.Join(dir, "repo.toml")); !strings.Contains(string(b), "[projects.web]\nfolder = \"apps/web\"") || !strings.Contains(string(b), "# The landing.") {
 		t.Errorf("repo.toml:\n%s", b)
 	}
+	if code, _, errText := run("config", "set", "repo.projects.web.folder", "apps/site"); code != fail.OK || !strings.Contains(errText, "run bootstrap sync to apply it") {
+		t.Errorf("set a project folder: %d %s", code, errText)
+	}
 	if code, _, errText := run("config", "set", "repo.projects.Web", `{"folder":"w"}`); code != fail.Usage || !strings.Contains(errText, "lowercase kebab case") {
 		t.Errorf("a bad name: %d %s", code, errText)
 	}

@@ -434,12 +434,17 @@ func (s *state) sync(dryRun bool) fail.Code {
 				continue
 			}
 			// An entry with `each` gives one file for each table at its path;
-			// the stale rule removes the copy of a table that is gone.
+			// the stale rule removes the copy of a table that is gone, and of a
+			// table whose {name} condition of `when` is false.
 			v, err := s.valuesDS()
 			if err == nil {
 				var list []source.File
 				list, err = source.Expand(v, f)
-				files = append(files, list...)
+				for _, one := range list {
+					if s.when(one) {
+						files = append(files, one)
+					}
+				}
 			}
 			if code := s.logAll(err); code != fail.OK {
 				failed = append(failed, toolsShown+"/"+tool+"/"+f.Path)

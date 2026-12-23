@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 
 	"github.com/virajp/bootstrap/cli/internal/fail"
@@ -470,7 +471,7 @@ func (x *Index) macosRules(tool string) []*fail.Error {
 		case "install", "installers", "version":
 			// See installKeys and versionKey.
 		case "choices":
-			for _, text := range ChoicesMessages(v) {
+			for _, text := range append(ChoicesMessages(v), DefaultsMessages(m.Raw)...) {
 				bad("%s", text)
 			}
 		case "questions":
@@ -888,6 +889,41 @@ func ChoicesMessages(v any) []string {
 				out = append(out, fmt.Sprintf("[choices] %s has %s two times", k, JSON(s)))
 			}
 			seen[s] = true
+		}
+	}
+	return out
+}
+
+// DefaultsMessages gives a message for each list of [defaults] of the manifest
+// <raw> that has an item that is not one of the [choices] of its key.
+func DefaultsMessages(raw *Obj) []string {
+	defs, ok := raw.Get("defaults").(*Obj)
+	if !ok {
+		return nil
+	}
+	choices := Choices(raw)
+	keys := make([]string, 0, len(choices))
+	for k := range choices {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var out []string
+	for _, k := range keys {
+		l, _ := valueAt(defs, k).([]any)
+		if wrong := NotChoices(l, choices[k]); len(wrong) > 0 {
+			out = append(out, fmt.Sprintf("[defaults] %s has %s, not one of its choices - the choices are %s", k, strings.Join(wrong, ", "), ChoiceList(choices[k])))
+		}
+	}
+	return out
+}
+
+// NotChoices gives each item of <l> that is not one of the strings <choices>,
+// as a message shows it.
+func NotChoices(l []any, choices []string) []string {
+	var out []string
+	for _, e := range l {
+		if s, ok := e.(string); !ok || !oneOf(s, choices) {
+			out = append(out, JSON(e))
 		}
 	}
 	return out

@@ -9,8 +9,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "APPROVED",
-    "detail": "APPROVED 2026-12-23 by the user"
+    "state": "RUNNING",
+    "detail": "RUNNING since 2026-12-23T02:17:04Z in .worktrees/pack-values-engine"
   },
   "consent": {
     "merge": true,
@@ -84,11 +84,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-23T02:17:37.386Z",
+      "ended": "2026-12-23T02:23:25.133Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U2",
@@ -230,8 +230,8 @@
   "waves": [
     {
       "id": "W1",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-23T02:17:37.081Z",
       "ended": ""
     },
     {

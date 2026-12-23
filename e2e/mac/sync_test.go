@@ -46,6 +46,15 @@ func appendTo(tool string, ls ...string) func(c *mcase) {
 	return func(c *mcase) { c.appendLines(tool, ls...) }
 }
 
+// whenOpt: the tool opt with the file .config/opt/when.txt and the TOML
+// value <when> of when.
+func whenOpt(when string) func(c *mcase) {
+	return func(c *mcase) {
+		c.write(filepath.Join(c.work, "tools/opt/files/when.txt"), "a\n")
+		c.appendLines("opt", `[files.".config/opt/when.txt"]`, `source = "when.txt"`, "when = "+when)
+	}
+}
+
 func addBadTool(c *mcase) {
 	if err := harness.CopyTree(filepath.Join(fixtures, "repo", "tools", "bad"), filepath.Join(c.work, "tools", "bad")); err != nil {
 		c.t.Fatal(err)

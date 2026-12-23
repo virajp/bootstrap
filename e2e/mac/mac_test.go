@@ -62,6 +62,16 @@ func TestMac(t *testing.T) {
 		{"config: a tool with default_envs", expect("ok", 2, "macos/tools/opt/tools.toml: default_envs is for repo tools only", prepend("opt", `default_envs = [ "dev" ]`))},
 		{"config: a tool with [mise_env.dev.tools]", expect("ok", 2, "macos/tools/opt/tools.toml: mise_env is for repo tools only", appendTo("opt", "[mise_env.dev.tools]", `jq = "latest"`))},
 		{"config: a [files] table with requires_found", expect("ok", 2, `macos/tools/opt/tools.toml: [files.".config/opt/opt.txt"] requires_found is for repo tools only`, appendTo("opt", `[files.".config/opt/opt.txt"]`, `requires_found = [ "x" ]`))},
+		{"config: when with an item that is in the list", func(c *mcase) {
+			passTree(whenOpt(`[ "!opt.nope", "core.items:x" ]`))(c)
+			c.has(".config/opt/when.txt")
+		}},
+		{"config: when with an item that is not in the list", func(c *mcase) {
+			passTree(whenOpt(`[ "core.items:nope" ]`))(c)
+			c.lacks(".config/opt/when.txt")
+		}},
+		{"config: when with an item in the string form", expect("ok", 2, `macos/tools/opt/tools.toml: [files.".config/opt/when.txt"]: a test of a list item needs the list form of when`, whenOpt(`"core.items:x"`))},
+		{"config: when with a {name}", expect("ok", 2, `macos/tools/opt/tools.toml: [files.".config/opt/when.txt"] when: the {name} of 'core.items:{project}' is for repo tools only`, whenOpt(`[ "core.items:{project}" ]`))},
 		{"config: a tool folder zz-macos", expect("ok", 2, "tool folder macos/tools/zz-macos sorts after zz-macos or is named zz-macos", newTool("zz-macos"))},
 		{"config: a tool folder that sorts after zz-macos", expect("ok", 2, "tool folder macos/tools/zzz sorts after zz-macos or is named zz-macos", newTool("zzz"))},
 		{"config: a tool that ships a file in conf.d", expect("ok", 2, "macos/tools/core/files/.config/mise/conf.d/x.toml: the sync generates .config/mise/conf.d/ from [mise.*] of tools.toml", shipsConfD)},
