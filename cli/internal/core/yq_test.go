@@ -266,9 +266,14 @@ func TestPlanKeepsLines(t *testing.T) {
 	}{
 		{"add tool", item(AddTool, "m"), nil, head + tail, head + "[tools.m]\n" + tail},
 		{"remove tool", item(RemoveTool, "m"), nil, head + "[tools.m]\nitems = [\n  # i\n  \"i\",\n]\n\n" + tail, head + tail},
+		{"remove tool above a commented-out table", item(RemoveTool, "m"), nil,
+			"format = 4\n\n[tools.a]\n\n[tools.m]\nitems = [ \"i\" ]\n\n# [tools.later]\n# v = 2\n\n[tools.n]\nskills = [ \"q\" ]\n",
+			"format = 4\n\n[tools.a]\n# [tools.later]\n# v = 2\n\n[tools.n]\nskills = [ \"q\" ]\n"},
 		{"add pack with a new list", item(AddPack, "p"), nil, head + tail, head + "[tools.m]\nitems = [ \"i\" ]\n\n" + tail},
 		{"a new link", nil, []Link{{Tool: "m", Projects: []string{"x", "y"}}},
 			head + "[tools.m]\nprojects = [\n  \"x\", # x\n]\n\n" + tail, head + "[tools.m]\nprojects = [\n  \"x\", # x\n  \"y\",\n]\n\n" + tail},
+		{"a new link in a list with only a comment", nil, []Link{{Tool: "m", Projects: []string{"x"}}},
+			head + "[tools.m]\nprojects = [\n  # none yet\n]\n\n" + tail, head + "[tools.m]\nprojects = [\n  # none yet\n  \"x\",\n]\n\n" + tail},
 	} {
 		for _, side := range []source.Side{source.Repo, source.Macos} {
 			if side == source.Macos && c.links != nil {
@@ -326,5 +331,48 @@ func TestApplyEdits(t *testing.T) {
 		if got := decode(t, out); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%q: %q", c.in, out)
 		}
+	}
+}
+
+// TestEditTOMLPatternKey: yq reads a key of the file as a pattern or as a merge
+// key too, so a file with such a key stops an edit that needs yq.
+func TestEditTOMLPatternKey(t *testing.T) {
+	for _, in := range []string{
+		"[install.jq]\nvia = \"a\"\n\n[install.\"*\"]\nvia = \"b\"\n",
+		"[t.\"k?\"]\nx = 1\n",
+		"l = [ { \"<<\" = 1 } ]\n",
+		"[[l]]\n\"*.log\" = 1\n",
+	} {
+		// The dotted key makes the table, so the line editor refuses the value.
+		out, err := applyEdits([]byte("d.e = 1\n"+in), []edit{setEdit("x", "d")})
+		if fail.CodeOf(err) != fail.Usage || out != nil || !strings.Contains(err.Error(), "cannot change the key") {
+			t.Errorf("%q: %q %v", in, out, err)
+		}
+	}
+}
+
+// TestPlanReplaceEnv: the env of a replaced tool needs no yq, so a key that yq
+// reads as a pattern does not stop the replace.
+func TestPlanReplaceEnv(t *testing.T) {
+	const keys = "default_envs = [ \"dev\" ]\ndepends = []\nroot_only = false\n"
+	const text = "format = 4\n\n[tools.a]\n\n[tools.n]\nenv = [ \"dev\" ]\n\n# mine\n[tools.a.files.\".gitignore\"]\n\"*.log\" = { \"$mode\" = \"remove\" }\n"
+	sd := fixture(t, source.Repo, map[string]string{
+		"a": keys, "n": "parent = \"a\"\n" + keys, "m": "parent = \"a\"\n" + keys,
+	}, "[pack.base]\na = { required = true }\n", text)
+	script := filepath.Join(sd.Clone, "repo", "tools", "m", "scripts", "migrate-n")
+	if err := os.MkdirAll(filepath.Dir(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(script, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	(&fakeSync{}).install(t, sd)
+	p, err := Plan(sd, List{Items: []Item{{Kind: Replace, Old: "n", New: "m"}}}, Options{DryRun: true})
+	if err != nil {
+		t.Fatal(problems(err))
+	}
+	want := "format = 4\n\n[tools.a]\n# mine\n[tools.a.files.\".gitignore\"]\n\"*.log\" = { \"$mode\" = \"remove\" }\n\n[tools.m]\nenv = [ \"dev\" ]\n"
+	if string(p.Next) != want {
+		t.Errorf("got\n%s\nwant\n%s", p.Next, want)
 	}
 }

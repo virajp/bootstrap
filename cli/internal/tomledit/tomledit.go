@@ -835,7 +835,8 @@ func (d *doc) setTable(path []string, block []string) []byte {
 
 // dropEnd gives the end of the lines that go with the header at <h> of the
 // table <path> or of its sub-table: also each sub-table that comes directly
-// after it. The comment directly above the next header stays.
+// after it. The comment directly above the next header stays, and so does each
+// comment after the last key that a blank line separates from the table.
 func (d *doc) dropEnd(h int, path []string) int {
 	end := d.regionEnd(h)
 	for end < len(d.stmts) && hasPrefix(d.stmts[end].path, path) {
@@ -844,6 +845,15 @@ func (d *doc) dropEnd(h int, path []string) int {
 	if end < len(d.stmts) {
 		for d.stmts[end-1].kind == comment {
 			end--
+		}
+	}
+	last := end - 1
+	for d.stmts[last].kind == blank || d.stmts[last].kind == comment {
+		last--
+	}
+	for i := last + 1; i < end; i++ {
+		if d.stmts[i].kind == comment && d.stmts[i-1].kind == blank {
+			return i
 		}
 	}
 	return end

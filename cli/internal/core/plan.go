@@ -12,6 +12,8 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/BurntSushi/toml"
+
 	"github.com/virajp/bootstrap/cli/internal/fail"
 	"github.com/virajp/bootstrap/cli/internal/format"
 	"github.com/virajp/bootstrap/cli/internal/macos"
@@ -239,10 +241,17 @@ func q(s string) string {
 
 // EditTOML runs the yq expressions <exprs> on the TOML text <in>, so its
 // comments stay. Each value and each key of an expression comes from YQ or
-// YQPath.
+// YQPath. yq reads also each key of <in> as YQPath tells, so a file with such
+// a key at any depth stops the edit.
 func EditTOML(in []byte, exprs []string) ([]byte, error) {
 	if len(exprs) == 0 {
 		return in, nil
+	}
+	var raw map[string]any
+	if _, err := toml.Decode(string(in), &raw); err == nil {
+		if k, bad := badKeyIn(raw); bad {
+			return nil, fail.New(fail.Usage, "cannot change the values file: %s", badKeyText(k))
+		}
 	}
 	dir, err := os.MkdirTemp("", "bootstrap-init.")
 	if err != nil {
@@ -377,6 +386,7 @@ func Plan(sd Side, l List, o Options) (_ *PlanResult, planErr error) {
 		var edits []edit
 		for _, ln := range l.Links {
 			have := projects.Links(st.Raw, ln.Tool)
+			_, inFile := keyOf(st.Raw.Get("tools"), ln.Tool, "projects").([]any)
 			var news []any
 			for _, n := range ln.Projects {
 				if !slices.Contains(have, n) && !slices.Contains(news, any(n)) {
@@ -384,7 +394,7 @@ func Plan(sd Side, l List, o Options) (_ *PlanResult, planErr error) {
 				}
 			}
 			switch {
-			case len(have) == 0:
+			case !inFile:
 				edits = append(edits, setEdit(news, "tools", ln.Tool, "projects"))
 			case len(news) > 0:
 				edits = append(edits, addEdit(news, "tools", ln.Tool, "projects"))

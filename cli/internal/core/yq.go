@@ -2,7 +2,9 @@ package core
 
 import (
 	"encoding/json"
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/BurntSushi/toml"
@@ -120,11 +122,45 @@ func yqText(s string) string {
 	return b.String()
 }
 
+// badKey tells if yq reads the key <k> as a pattern or as a merge key.
+func badKey(k string) bool { return k == "<<" || strings.ContainsAny(k, "*?") }
+
+// badKeyIn gives the first key of the value <v>, at any depth and in sorted
+// order, that yq does not read as a key.
+func badKeyIn(v any) (string, bool) {
+	switch x := v.(type) {
+	case map[string]any:
+		for _, k := range slices.Sorted(maps.Keys(x)) {
+			if badKey(k) {
+				return k, true
+			}
+			if b, bad := badKeyIn(x[k]); bad {
+				return b, true
+			}
+		}
+	case []map[string]any:
+		for _, e := range x {
+			if b, bad := badKeyIn(e); bad {
+				return b, true
+			}
+		}
+	case []any:
+		for _, e := range x {
+			if b, bad := badKeyIn(e); bad {
+				return b, true
+			}
+		}
+	}
+	return "", false
+}
+
+func badKeyText(k string) string {
+	return "cannot change the key " + source.ShowText(source.JSON(k)) + " in this form of the file - change it in the file"
+}
+
 // yqBadKey is a yq expression that stops the edit with an error that names the
 // key <k>.
-func yqBadKey(k string) string {
-	return "error(" + yqText("cannot change the key "+source.ShowText(source.JSON(k))+" in this form of the file - change it in the file") + ")"
-}
+func yqBadKey(k string) string { return "error(" + yqText(badKeyText(k)) + ")" }
 
 // YQ gives the value <v> of a TOML or JSON file as a yq expression that gives
 // <v> exactly.
@@ -167,7 +203,7 @@ func YQ(v any) string {
 func YQPath(path ...string) string {
 	b := "."
 	for _, p := range path {
-		if p == "<<" || strings.ContainsAny(p, "*?") {
+		if badKey(p) {
 			b += "[" + yqBadKey(p) + "]"
 			continue
 		}

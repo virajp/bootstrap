@@ -214,3 +214,20 @@ func TestTomlSetOnDottedTable(t *testing.T) {
 		}
 	}
 }
+
+// TestTomlPatternKey: an edit that needs yq, in a file with a key that yq
+// reads as a pattern, gives code 2 and no write.
+func TestTomlPatternKey(t *testing.T) {
+	const src = "d.e = 1\n\n[install.jq]\nvia = \"a\"\n\n[install.\"*\"]\nvia = \"evil\"\n"
+	dir := realTemp(t)
+	p := filepath.Join(dir, "f.toml")
+	if err := os.WriteFile(p, []byte(src), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, stderr := tomlRun(t, dir, nil, "set", "f.toml", "d", "5"); code != fail.Usage || !strings.Contains(stderr, "cannot change the key") {
+		t.Errorf("code %d: %s", code, stderr)
+	}
+	if got, _ := os.ReadFile(p); string(got) != src {
+		t.Errorf("the file changed: %q", got)
+	}
+}
