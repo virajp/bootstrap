@@ -3,12 +3,18 @@
 # The Homebrew packages of the selected tools and of the own [install] of
 # macos.toml: each formula, cask and mas entry. upgrade:brew installs them, and
 # uninstalls each formula, cask and tap that this file does not list. A key
-# with two slashes names its tap.
+# with two slashes names its tap. The mas entries need an Apple ID in the App
+# Store: with signed_in = "no" of [tools.mas], this file has no mas lines.
 <%- define "rq" %>'<% . | strings.ReplaceAll "\\" "\\\\" | strings.ReplaceAll "'" "\\'" %>'<% end %>
 cask_args appdir: "~/Applications", adopt: true
 <%- $formula := index .install "formula" %>
 <%- $cask := index .install "cask" %>
 <%- $mas := index .install "mas" %>
+<%- with index .all "mas" %>
+<%- if eq (index . "signed_in" | default "") "no" %>
+<%- $mas = dict %>
+<%- end %>
+<%- end %>
 <%- $taps := dict %>
 <%- range $group := (coll.Slice $formula $cask) %>
 <%- range $key, $p := $group %>

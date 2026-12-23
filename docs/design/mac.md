@@ -278,7 +278,9 @@ and `name` as a single-quoted Ruby string, so Ruby does no interpolation. A
 `version` property has no effect on a Homebrew entry.
 
 `upgrade:brew` runs `brew update`, then `brew bundle install --upgrade` and
-`brew bundle cleanup --force --formula --cask --tap` with the Brewfile. The
+`brew bundle cleanup --force --formula --cask --tap` with the Brewfile. With
+`signed_in = "no"` of the `mas` tool (no Apple ID in the App Store), the
+Brewfile has no `mas` line, and `upgrade:brew` prints one warning line. The
 cleanup uninstalls each formula, cask and tap that the Brewfile does not list.
 It keeps each App Store app and each VS Code extension that the Brewfile does
 not list. The cleanup also resets the trust store of Homebrew to the trust that

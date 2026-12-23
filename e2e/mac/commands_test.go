@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -1022,4 +1023,68 @@ func caseDownloadRosettaFails(c *mcase) {
 	log := c.downloadRun(1, 1)
 	c.exit(1)
 	c.check("only the install of Rosetta runs", catT(log) == callRosetta)
+}
+
+// The answer signed_in of the mas tool reaches the tasks as
+// BOOTSTRAP_MAS_SIGNED_IN, which the mise env of the tool sets.
+const masSkipped = `Skipping mas upgrade: no Apple ID is signed in (signed_in = "no" of [tools.mas])`
+
+func caseDownloadSignedIn(c *mcase) {
+	c.setEnv("BOOTSTRAP_MAS_SIGNED_IN=yes")
+	log := c.downloadRun(0, 0)
+	c.exit(0)
+	c.lacks("no Apple ID is signed in")
+	c.check("the update of Rosetta, the downloads and mas upgrade run",
+		catT(log) == strings.Join([]string{callRosetta, callDownload, callMas}, "\n"))
+}
+
+func caseDownloadNotSignedIn(c *mcase) {
+	c.setEnv("BOOTSTRAP_MAS_SIGNED_IN=no")
+	log := c.downloadRun(0, 0)
+	c.exit(0)
+	c.has(masSkipped)
+	c.check("mas upgrade does not run", catT(log) == strings.Join([]string{callRosetta, callDownload}, "\n"))
+}
+
+// ---- the task upgrade:brew ------------------------------------------------
+
+// brewRun runs the task upgrade:brew of homebrew directly, with the Mac
+// library in $HOME/.config/mise/tasks/_scripts/ and a fake brew first on
+// PATH. Each call of brew goes to calls.log. It returns the path of the log.
+func (c *mcase) brewRun(signedIn string) string {
+	tasks := filepath.Join(harness.Root, "macos", "tools", "mise", "tasks")
+	if err := copyFile(filepath.Join(tasks, "helpers.py"),
+		filepath.Join(c.home, ".config", "mise", "tasks", "_scripts", "helpers.py")); err != nil {
+		c.t.Fatal(err)
+	}
+	bin := filepath.Join(c.dir, "fake", "bin")
+	log := filepath.Join(c.dir, "calls.log")
+	c.write(bin+"/brew", harness.Lines("#!/bin/sh", `echo "brew $*" >> "$CALLS_LOG"`))
+	c.chmod(filepath.Join(bin, "brew"), 0o755)
+	c.prependPath(bin)
+	c.setEnv("CALLS_LOG="+log, "BOOTSTRAP_MAS_SIGNED_IN="+signedIn)
+	c.execIn(c.dir, c.env, "mise", "x", "uv@latest", "python@latest", "--",
+		filepath.Join(harness.Root, "macos", "tools", "homebrew", "tasks", "upgrade-brew.py"))
+	return log
+}
+
+// The bundle install of upgrade:brew, which installs the Brewfile.
+func (c *mcase) brewInstalls(log string) {
+	c.t.Helper()
+	brewfile := filepath.Join(c.home, ".config", "brewfile")
+	c.check("brew bundle install runs", slices.Contains(lines(log), "brew bundle install --upgrade --file "+brewfile))
+}
+
+func caseBrewSignedIn(c *mcase) {
+	log := c.brewRun("yes")
+	c.exit(0)
+	c.lacks("no Apple ID is signed in")
+	c.brewInstalls(log)
+}
+
+func caseBrewNotSignedIn(c *mcase) {
+	log := c.brewRun("no")
+	c.exit(0)
+	c.has(`Skipping the App Store apps: no Apple ID is signed in (signed_in = "no" of [tools.mas])`)
+	c.brewInstalls(log)
 }

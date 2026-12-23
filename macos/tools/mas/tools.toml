@@ -1,13 +1,29 @@
 # The mas tool: the Mac App Store command-line interface, a Homebrew formula.
 # It declares the via mas: Homebrew installs each mas entry of the Brewfile
-# with it.
+# with it. The question signed_in tells whether an Apple ID is signed in to the
+# App Store: no command shows it on a recent macOS (mas has no `account`
+# command). With "no", the Brewfile has no mas lines, and upgrade:brew and
+# upgrade:macos:download skip the App Store apps with a warning. The [mise.env]
+# table becomes ~/.config/mise/conf.d/mas/mise.toml.
 category = "system"
 description = "Mac App Store command-line interface"
 summary = "mas, the Mac App Store CLI"
 
+[questions.signed_in]
+detect = "printf 'yes\\tYes: install and upgrade the App Store apps\\nno\\tNo: skip the App Store apps\\n'" # two candidates, a list
+example = "yes"
+question = "Is an Apple ID signed in to the App Store on this Mac?"
+
+[choices]
+signed_in = [ "yes", "no" ]
+
+[mise.env]
+# The answer signed_in, for upgrade:brew and upgrade:macos:download.
+BOOTSTRAP_MAS_SIGNED_IN = "<% index .config `signed_in` | required `mas: set signed_in in [tools.mas] of macos.toml` %>"
+
 # The line of the mas tool in the Claude skill of mise.
 [contributes.mise.skill.lines]
-mas = "Mac App Store: an app is `[install.\"<id>\"]` with `via = \"mas\"` and `name`, for\n  example `[install.\"361285480\"]`. `upgrade:brew` installs each `mas` entry from\n  the Brewfile and never uninstalls one."
+mas = "Mac App Store: an app is `[install.\"<id>\"]` with `via = \"mas\"` and `name`, for\n  example `[install.\"361285480\"]`. `upgrade:brew` installs each `mas` entry from\n  the Brewfile and never uninstalls one. With `signed_in = \"no\"` of\n  `[tools.mas]` (no Apple ID in the App Store), the Brewfile has no `mas` lines."
 
 # The installer of the App Store entries, for detect and the TUI.
 [installers.mas]

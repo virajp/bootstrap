@@ -154,7 +154,7 @@ messages. The engine names no task and no branch: it reads these keys.
   line is `open a new terminal`.
 - `dispatches`, on a `[tasks]` entry: the groups whose parts the task runs,
   for example `dispatches = ["code/lint"]` on `code/lint/_default.py`, and
-  `dispatches = ["setup/deps", "setup/secrets"]` on `setup/_default.py`. A
+  `dispatches = ["setup/deps"]` on `setup/deps/_default.py`. A
   group is a folder relative to the task root, of segments
   `[a-z0-9][a-z0-9-]*` joined by `/`. Two entries can name the same group.
 

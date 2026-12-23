@@ -6,9 +6,9 @@
 **Tasks**
 
 - Run a task with `mise run <task>`, and list the tasks with `mise tasks`.
-- The aggregate tasks are `setup`, `code`, `code:format`, `code:check`,
-  `code:lint`, `code:sec`, `code:precommit`, `test`, `test:e2e` and
-  `test:golden`.
+- The aggregate tasks are `setup`, `setup:deps`, `setup:secrets`, `code`,
+  `code:format`, `code:check`, `code:lint`, `code:sec`, `code:precommit`,
+  `test`, `test:e2e` and `test:golden`.
 - A part of an aggregate has a number prefix for its run order, for example
   `code:lint:NN-<name>` or `setup:deps:NN-<name>`.
 - To add a tool, run `bootstrap add tool <tool>`. Do not run a bare
@@ -308,9 +308,12 @@ starts with `_`. Each task file is a Python uv script with the `.py` extension,
 and a template is `<name>.py.tmpl`. mise removes `.py` from the task name when
 no file without the extension has that name, so the part `70-ruff.py` is the
 task `code:lint:70-ruff`, and `_default.py` is the task for the directory name.
-The `mise` tool ships `test`, `test:e2e` and `test:golden` as dispatchers: each
-passes its arguments unchanged to each part, and with no part it prints one line
-and exits 0. See `docs/design/tools.md` ("The `[tasks]` table").
+The `mise` tool ships `test`, `test:e2e`, `test:golden`, `setup:deps` and
+`setup:secrets` as dispatchers: each passes its arguments unchanged to each
+part. With no part, a test dispatcher prints one line and a setup dispatcher
+prints nothing; both exit 0. `setup` and `git:worktree:setup` run
+`setup:secrets` and `setup:deps`, not their parts. See `docs/design/tools.md`
+("The `[tasks]` table").
 
 The rules of this section are for the tasks of `repo/tools/`, of
 `macos/tools/<tool>/tasks/` and the own tasks of this repository. A Mac task
@@ -845,7 +848,7 @@ the module of the test (see "The test cache" below).
   with a `]` right after `[` or `[!` and with a pattern that does not compile
   (exit 2), and the intermixed case (`TestGateFilesIntermixed`) runs
   `gate_files.py <gate> --debug <file> <file>` with the `python3` of PATH, so
-  `test:60-python` runs it on each Python minor, and expects exit 0 and both
+  `test:60-python` runs it on Python 3.11, and expects exit 0 and both
   files (`parse_intermixed_args` reads a flag between the gate and the files);
   the `run_gate` cases run `code:lint:60-bootstrap`; the gate_tool cases run
   `helpers.gate_tool` with a found, an undeclared and a declared but missing
@@ -905,7 +908,10 @@ the module of the test (see "The test cache" below).
   with the exit code, the output and the files of each case. The entry cases
   run the task `updateall:configs` of `macos/tools/mise/` against a local bare
   origin. The download cases run `upgrade:macos:download` with fake `arch`,
-  `softwareupdate` and `mas` commands. The pick cases run the `{ from }` pick
+  `softwareupdate` and `mas` commands, also with `BOOTSTRAP_MAS_SIGNED_IN`
+  `yes` (mas upgrade runs) and `no` (a warning and no mas upgrade). The brew
+  cases run `upgrade:brew` with a fake `brew` and `BOOTSTRAP_MAS_SIGNED_IN`
+  `yes` and `no` (one warning line). The pick cases run the `{ from }` pick
   rule with 1 and 2 candidates and a wrong pick, a plan and a terminal answer
   of `mac add tool`, `mac remove tool` with a wrong pick of the values file,
   of a default and of the overrides file, and `mac detect --add` with no tool
@@ -939,7 +945,11 @@ the module of the test (see "The test cache" below).
   copy of `macos/examples/macos.toml`, in a temporary `HOME`. No `[files]`
   table gives `mode = "seed"` to a JSON, YAML or TOML target; the example
   selects each tool and each rendered file parses; an example without the
-  answer `ssh_vault` of `1password` stops the sync with code 2; a mise tool on
+  answer `ssh_vault` of `1password` stops the sync with code 2; the mas cases
+  (`TestMasSignedIn`): `signed_in = "no"` gives a Brewfile with no `mas` line
+  and `BOOTSTRAP_MAS_SIGNED_IN = "no"` in the mise env of `mas`, `"yes"` gives
+  the `mas` lines, and a missing answer and a value that is not a choice stop
+  the sync with code 2; a mise tool on
   both sides of `repo/tools/` and `macos/tools/` has one version and one
   `depends`, and a mise setting on both sides has one value (an intended
   difference goes in `driftAllowed`, with a reason); the git cases: a forge
@@ -1000,8 +1010,8 @@ line `TIMING <step> <seconds>s`. The cases run in parallel (`t.Parallel`), and
 folder; `HARNESS_KEEP=1` keeps the folder of a failed case, and
 `HARNESS_KEEP=all` keeps each folder. The tests need no network when
 gomplate, jq, yq, uv and the latest Python are installed. `test:60-python`
-also needs an installed patch of each Python minor from 3.11 to the newest:
-its first run installs each missing minor with `mise install python@3.N`, and
+also needs an installed patch of Python 3.11 and of the newest minor: its
+first run installs a missing minor with `mise install python@3.N`, and
 it asks `mise latest python` for the newest minor, which needs the network
 (without it, the part prints a warning and stops at the newest installed
 minor).
@@ -1017,7 +1027,8 @@ PATH only when its version folder changes; use `--all` after such a
 change. The slots: a case runs only while it holds one of the slots that
 all test packages share (one for each CPU, `HARNESS_SLOTS` to change), so
 the packages share the CPUs and do not overload them. `go test` keeps one
-result for each package, so `test:60-python` gives each Python minor its own
+result for each package, so `test:60-python` gives each of its Python minors its
+own
 Go build cache, `<go env GOCACHE>-py3.N`, and the harness reads `UV_PYTHON`,
 so the cache key has the Python of the run.
 
@@ -1034,10 +1045,15 @@ The tasks:
 - `test:60-python` runs the packages `e2e/repo/tasks`, `e2e/repo/commands`,
   `e2e/repo/pylib`, `e2e/repo/migrate`, `e2e/repo/detect`,
   `e2e/repo/langtasks`, `e2e/mac`, `e2e/macostools` and `e2e/migrations` once
-  for each Python minor from 3.11 to the major.minor of `mise latest python`
-  (30 s timeout; on a failure, the newest installed minor and one warning),
-  each on the newest installed plain `X.Y.Z` patch of that minor. It installs
-  a missing minor with `mise install python@3.N` before any test runs. Each
+  on the lowest Python minor (3.11) and once on the newest minor, the
+  major.minor of `mise latest python` (30 s timeout; on a failure, the newest
+  installed minor and one warning), each on the newest installed plain `X.Y.Z`
+  patch of that minor. It does not test the minors between them, because a
+  break shows on the lowest or the newest minor, and each minor takes 7 to 15
+  minutes. It skips the minor of the `python3` of PATH (the pin), because
+  `test:50-local` already ran each package on it; with no other minor, it
+  prints one `print_info` line and exits 0. It installs a missing minor with
+  `mise install python@3.N` before any test runs. Each
   run sets `UV_PYTHON`, puts the bin folder of that Python first on PATH and
   sets `GOCACHE`. It writes no JSON log and prints no slowest tests; it prints
   one error line for each failed minor and exits 1 when one fails. `--all`

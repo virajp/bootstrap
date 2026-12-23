@@ -228,12 +228,10 @@ source = "code-sec.py"
 source = "code-worktrees.py"
 
 [tasks."git/worktree/setup.py"]
-dispatches = [ "setup/deps", "setup/secrets" ]
 mode = "template"
 source = "setup-worktree.py.tmpl"
 
 [tasks."setup/_default.py"]
-dispatches = [ "setup/deps", "setup/secrets" ]
 mode = "template"
 source = "setup.py.tmpl"
 
@@ -241,8 +239,16 @@ source = "setup.py.tmpl"
 mode = "template"
 source = "setup-configs.py.tmpl"
 
+[tasks."setup/deps/_default.py"]
+dispatches = [ "setup/deps" ]
+source = "setup-deps.py"
+
 [tasks."setup/mise.py"]
 source = "setup-mise.py"
+
+[tasks."setup/secrets/_default.py"]
+dispatches = [ "setup/secrets" ]
+source = "setup-secrets.py"
 
 [tasks."test/_default.py"]
 dispatches = [ "test" ]

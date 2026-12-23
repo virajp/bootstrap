@@ -918,18 +918,20 @@ executable file named `NN-<name>` or `NN-<name>.py`, for example
 `NN-<name>.py` as the task `NN-<name>` when no `NN-<name>` exists.
 `has_own_task` reads `<file>` when it exists, else `<file>.py`.
 
-| Orchestrator         | Groups that it runs                                              | Other steps                                                                                                                                                  |
-| -------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `setup`              | `setup:secrets:*`, then `setup:deps:*` (with `--upgrade`)        | `setup:mise`, `setup:precommit`; with `--upgrade`: `setup:external:update`, `setup:dprint`; `setup:ai` (with `--upgrade`); `code:sec` last; then each member |
-| `git:worktree:setup` | `setup:secrets:*`, then `setup:deps:*`                           | `setup:mise`, `setup:precommit`; then each member; `code:sec` last                                                                                           |
-| `code`               | None                                                             | `code:format`, `code:check` and `code:lint` (with `--all`), then `code:sec`. The first failure stops it                                                      |
-| `code:format`        | `code:format:*` (with `--all`, `--fix`, `--debug` and the files) | Each selected member                                                                                                                                         |
-| `code:check`         | `code:check:*` (with `--all`, `--debug` and the files)           | None                                                                                                                                                         |
-| `code:lint`          | `code:lint:*` (with `--all`, `--fix`, `--debug` and the files)   | Each selected member                                                                                                                                         |
-| `code:sec`           | `code:sec:*` (with `--staged` and `--debug`)                     | First, it stops if `code:sec:10-gitleaks`, `code:sec:20-grype` or `code:sec:30-osv-scanner` is missing or not executable                                     |
-| `test`               | `test:*` (with each argument, unchanged)                         | None. It does not run `test:e2e` or `test:golden`                                                                                                            |
-| `test:e2e`           | `test:e2e:*` (with each argument, unchanged)                     | None                                                                                                                                                         |
-| `test:golden`        | `test:golden:*` (with each argument, unchanged)                  | None                                                                                                                                                         |
+| Orchestrator         | Groups that it runs                                                       | Other steps                                                                                                                                                                                                         |
+| -------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `setup`              | None                                                                      | `setup:mise`, `setup:secrets`, then `setup:deps` (with `--upgrade`), `setup:precommit`; with `--upgrade`: `setup:external:update`, `setup:dprint`; `setup:ai` (with `--upgrade`); `code:sec` last; then each member |
+| `git:worktree:setup` | None                                                                      | `setup:mise`, `setup:secrets`, then `setup:deps`, `setup:precommit`; then each member; `code:sec` last                                                                                                              |
+| `setup:secrets`      | `setup:secrets:*` (with each argument, unchanged)                         | None                                                                                                                                                                                                                |
+| `setup:deps`         | `setup:deps:*` (with each argument, unchanged: `setup` gives `--upgrade`) | None                                                                                                                                                                                                                |
+| `code`               | None                                                                      | `code:format`, `code:check` and `code:lint` (with `--all`), then `code:sec`. The first failure stops it                                                                                                             |
+| `code:format`        | `code:format:*` (with `--all`, `--fix`, `--debug` and the files)          | Each selected member                                                                                                                                                                                                |
+| `code:check`         | `code:check:*` (with `--all`, `--debug` and the files)                    | None                                                                                                                                                                                                                |
+| `code:lint`          | `code:lint:*` (with `--all`, `--fix`, `--debug` and the files)            | Each selected member                                                                                                                                                                                                |
+| `code:sec`           | `code:sec:*` (with `--staged` and `--debug`)                              | First, it stops if `code:sec:10-gitleaks`, `code:sec:20-grype` or `code:sec:30-osv-scanner` is missing or not executable                                                                                            |
+| `test`               | `test:*` (with each argument, unchanged)                                  | None. It does not run `test:e2e` or `test:golden`                                                                                                                                                                   |
+| `test:e2e`           | `test:e2e:*` (with each argument, unchanged)                              | None                                                                                                                                                                                                                |
+| `test:golden`        | `test:golden:*` (with each argument, unchanged)                           | None                                                                                                                                                                                                                |
 
 `setup` runs `setup:ai` in each run, with `--upgrade` only when it has it:
 `setup:ai` writes the LSP plugin of the repository (see
@@ -946,8 +948,9 @@ when each step passed.
 The engine names no group. The task entry of each orchestrator in
 `repo/tools/mise/tools.toml` declares its groups with `dispatches`, for
 example `dispatches = ["code/lint"]` on `code/lint/_default.py`, and
-`dispatches = ["setup/deps", "setup/secrets"]` on `setup/_default.py` and
-`git/worktree/setup.py`. The `mise` tool also declares `tasks_root =
+`dispatches = ["setup/deps"]` on `setup/deps/_default.py`. `setup` and
+`git:worktree:setup` run no part of a group: they run the dispatchers
+`setup:secrets` and `setup:deps`. The `mise` tool also declares `tasks_root =
 ".config/mise/tasks"` and the rule of a part, `part_pattern =
 "^[0-9][0-9]-."`, the rule of `own_tasks`. `bootstrap check` warns about a
 file of a group folder that does not match the rule and whose name does not
@@ -1081,6 +1084,12 @@ flag of a part (`mise run test:golden --update`) needs no `--`. With no part, a
 dispatcher prints one line and exits 0. To test a member, run
 `mise run --cd <member> test`.
 
+The setup dispatchers `setup:secrets` and `setup:deps` work in the same way:
+each part gets the arguments unchanged, in the order of its number, and the
+first failed part stops the dispatcher with its exit code. They print nothing,
+because each part prints its own header: with no part, a setup dispatcher
+prints nothing and exits 0.
+
 ### The tasks of each tool
 
 | Tool          | Tasks                                                                                                                                                                                                                          |
@@ -1172,7 +1181,8 @@ Each library is a Python module.
 - `# MISE` and `# USAGE` header comments give the metadata and the flags
   (mise also reads `#MISE` and `#USAGE`).
 - A task that does not apply prints nothing and exits 0. A test dispatcher with
-  no part prints one line and exits 0. `code:format`, `code:lint` and
+  no part prints one line and exits 0, and a setup dispatcher with no part
+  prints nothing. `code:format`, `code:lint` and
   `code:check` print one warning and exit 0 when no gate had a file.
 - The output rules are in "Task output: headers and subheaders" of
   `CLAUDE.md`.

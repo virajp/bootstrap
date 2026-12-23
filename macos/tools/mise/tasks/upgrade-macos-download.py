@@ -48,7 +48,11 @@ def main():
   run("softwareupdate", "--download", "--all")
 
   helpers.print_header("Upgrades from AppStore ...")
-  if shutil.which("mas"):
+  # mas upgrade needs an Apple ID in the App Store. No command shows the
+  # sign-in, so the answer signed_in of the mas tool tells it.
+  if os.environ.get("BOOTSTRAP_MAS_SIGNED_IN") == "no":
+    helpers.print_warn('Skipping mas upgrade: no Apple ID is signed in (signed_in = "no" of [tools.mas])')
+  elif shutil.which("mas"):
     run("mas", "upgrade")
   else:
     helpers.print_warn("Skipping mas upgrade: mas is not on PATH (its tool is not selected)")
