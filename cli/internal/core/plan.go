@@ -240,18 +240,14 @@ func q(s string) string {
 }
 
 // EditTOML runs the yq expressions <exprs> on the TOML text <in>, so its
-// comments stay. Each value and each key of an expression comes from YQ or
-// YQPath. yq reads also each key of <in> as YQPath tells, so a file with such
-// a key at any depth stops the edit.
-func EditTOML(in []byte, exprs []string) ([]byte, error) {
-	if len(exprs) == 0 {
-		return in, nil
-	}
-	var raw map[string]any
-	if _, err := toml.Decode(string(in), &raw); err == nil {
-		if k, bad := badKeyIn(raw); bad {
-			return nil, fail.New(fail.Usage, "cannot change the values file: %s", badKeyText(k))
-		}
+// comments stay. Together they are one edit of the kind <kind> at <path>. Each
+// value and each key of an expression comes from YQ or YQPath. yq reads some
+// keys of <in> as a pattern or as a merge key, and drops others, so a result
+// that changes a value outside the edit stops with code 2.
+func EditTOML(in []byte, kind EditKind, path []string, exprs ...string) ([]byte, error) {
+	before := map[string]any{}
+	if _, err := toml.Decode(string(in), &before); err != nil {
+		return nil, fail.New(fail.Usage, "cannot change %s: the file is not valid TOML: %s - edit the file by hand", showPath(path), err)
 	}
 	dir, err := os.MkdirTemp("", "bootstrap-init.")
 	if err != nil {
@@ -278,6 +274,13 @@ func EditTOML(in []byte, exprs []string) ([]byte, error) {
 	}
 	if h := head.String(); h != "" && !strings.HasPrefix(out, h) {
 		out = h + "\n" + out
+	}
+	after := map[string]any{}
+	if _, err := toml.Decode(out, &after); err != nil {
+		return nil, fail.New(fail.Usage, "cannot change %s in this form of the file: the result is not valid TOML - edit the file by hand", showPath(path))
+	}
+	if !onlyEdit(before, after, kind, path) {
+		return nil, fail.New(fail.Usage, "cannot change %s in this form of the file: another value would also change - edit the file by hand", showPath(path))
 	}
 	return []byte(out), nil
 }

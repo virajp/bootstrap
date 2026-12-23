@@ -87,7 +87,7 @@ func (a *app) tomlCmd(args []string) fail.Code {
 		var ok2 bool
 		if next, ok2 = tomledit.Set(cur, path, value); !ok2 {
 			// yq gets the decoded value, never the argument.
-			next, err = core.EditTOML(cur, []string{core.YQPath(path...) + " = " + core.YQ(value)})
+			next, err = core.EditTOML(cur, core.EditSet, path, core.YQPath(path...)+" = "+core.YQ(value))
 		}
 	case "delete":
 		if !found {
@@ -99,7 +99,7 @@ func (a *app) tomlCmd(args []string) fail.Code {
 			for n := len(path) - 1; n > 0; n-- {
 				exprs = append(exprs, "del("+core.YQPath(path[:n]...)+" | select(length == 0))")
 			}
-			next, err = core.EditTOML(cur, exprs)
+			next, err = core.EditTOML(cur, core.EditPrune, path, exprs...)
 		}
 	default:
 		if found {
@@ -111,7 +111,7 @@ func (a *app) tomlCmd(args []string) fail.Code {
 		}
 		var ok bool
 		if next, ok = tomledit.EnsureTable(cur, path); !ok {
-			next, err = core.EditTOML(cur, []string{core.YQPath(path...) + " = (" + core.YQPath(path...) + " // {})"})
+			next, err = core.EditTOML(cur, core.EditTable, path, core.YQPath(path...)+" = ("+core.YQPath(path...)+" // {})")
 		}
 	}
 	if err != nil {

@@ -673,7 +673,7 @@ func (a *app) configSet(sd core.Side, text, v string) fail.Code {
 	}
 	if !ok {
 		var err error
-		if next, err = core.EditTOML(cur, []string{k.yqPath() + " = " + core.YQ(val)}); err != nil {
+		if next, err = core.EditTOML(cur, core.EditSet, k.docPath(), k.yqPath()+" = "+core.YQ(val)); err != nil {
 			return a.logErr(err)
 		}
 	}
@@ -763,10 +763,11 @@ func (a *app) configUnset(sd core.Side, text string) fail.Code {
 		a.fail("cannot read "+k.shown, "")
 		return fail.Other
 	}
-	exprs := []string{"del(" + k.yqPath() + ")"}
+	kind, exprs := core.EditDelete, []string{"del(" + k.yqPath() + ")"}
 	if k.file != fileTools {
 		// A table that the unset leaves empty goes too. In tools.toml, an
 		// empty [tools.<name>] table selects the tool, so it stays.
+		kind = core.EditPrune
 		for n := len(k.path) - 1; n > 0; n-- {
 			p := (&valuesKey{file: k.file, path: k.path[:n]}).yqPath()
 			exprs = append(exprs, "del("+p+" | select(length == 0))")
@@ -775,7 +776,7 @@ func (a *app) configUnset(sd core.Side, text string) fail.Code {
 	next, ok := tomledit.Delete(cur, k.docPath(), k.file != fileTools)
 	if !ok {
 		var err error
-		if next, err = core.EditTOML(cur, exprs); err != nil {
+		if next, err = core.EditTOML(cur, kind, k.docPath(), exprs...); err != nil {
 			return a.logErr(err)
 		}
 	}

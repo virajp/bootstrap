@@ -225,6 +225,12 @@ func TestDelete(t *testing.T) {
 			"a = 1\n\n# end\n"},
 		{"the last table of the file, with the comment below its last key", "a = 1\n\n[p]\nx = 1\n# own\n", []string{"p"}, false,
 			"a = 1\n"},
+		{"a comment block below a table with no key stays", "[p]\n\n# [q]\n# y = 1\n\n[z]\nb = 1\n", []string{"p"}, false,
+			"# [q]\n# y = 1\n\n[z]\nb = 1\n"},
+		{"a comment block directly below a table with no key stays", "[p]\n# [q]\n# y = 1\n\n[z]\nb = 1\n", []string{"p"}, false,
+			"# [q]\n# y = 1\n\n[z]\nb = 1\n"},
+		{"a comment block stays separate from the table above", "[a]\nk = 1\n[p]\nx = 1\n\n# [q]\n\n[z]\nb = 1\n", []string{"p"}, false,
+			"[a]\nk = 1\n\n# [q]\n\n[z]\nb = 1\n"},
 		{"a separate comment block stays", "[p]\nx = 1\n# own\n\n# [q]\n# y = 1\n\n# z\n[z]\nb = 1\n", []string{"p"}, false,
 			"# [q]\n# y = 1\n\n# z\n[z]\nb = 1\n"},
 		{"no blank line between an empty table and the comment below it", "[a]\n\n[p]\nx = 1\n\n# z\n[z]\nb = 1\n", []string{"p"}, false,
@@ -355,6 +361,28 @@ func TestAppend(t *testing.T) {
 }
 
 // TestAppendNotOk: a form that Append does not edit exactly.
+func TestAppendInline(t *testing.T) {
+	for _, c := range []struct{ src, want string }{
+		{"t = { l = [] } # c\n# d\n", "t = { l = [ \"x\" ] } # c\n# d\n"},
+		{"t = { b = 1, l = [ 1 ] } # c\n", "t = { b = 1, l = [ 1, \"x\" ] } # c\n"},
+	} {
+		for _, at := range []struct {
+			pre  string
+			path []string
+		}{{"", []string{"t", "l"}}, {"# é\n[p]\n", []string{"p", "t", "l"}}} {
+			if got, ok := Append([]byte(at.pre+c.src), at.path, []any{"x"}); !ok || string(got) != at.pre+c.want {
+				t.Errorf("%q: ok %v, got %q", at.pre+c.src, ok, got)
+			}
+			if got, ok := Append([]byte(at.pre+c.src), at.path, nil); !ok || string(got) != at.pre+c.src {
+				t.Errorf("%q, no item: ok %v, got %q", at.pre+c.src, ok, got)
+			}
+		}
+	}
+	if got, ok := Append([]byte("t = { u = { l = [] } }\n"), []string{"t", "u", "l"}, []any{"x"}); !ok || string(got) != "t = { u = { l = [ \"x\" ] } }\n" {
+		t.Errorf("two levels: ok %v, got %q", ok, got)
+	}
+}
+
 func TestAppendNotOk(t *testing.T) {
 	for _, src := range []string{
 		"x = 1\n", "l = 1\n", "l = \"[ ]\"\n", "l = { a = [ 1 ] }\n", "[l]\na = 1\n", "[[l]]\na = 1\n", "[[x]]\n[t]\nl = []\n",
@@ -364,8 +392,10 @@ func TestAppendNotOk(t *testing.T) {
 			t.Errorf("%q: ok, got %q", src, got)
 		}
 	}
-	if got, ok := Append([]byte("t = { l = [ 1 ] }\n"), []string{"t", "l"}, []any{"x"}); ok {
-		t.Errorf("an inline table: ok, got %q", got)
+	for _, src := range []string{"t = { l = 1 }\n", "t = { k = [ 1 ] }\n", "t = { l = { a = 1 } }\n", "t = [ { l = [] } ]\n"} {
+		if got, ok := Append([]byte(src), []string{"t", "l"}, []any{"x"}); ok {
+			t.Errorf("%q: ok, got %q", src, got)
+		}
 	}
 	if got, ok := Append([]byte("l = []\n"), []string{"l"}, []any{nil}); ok {
 		t.Errorf("null: ok, got %q", got)

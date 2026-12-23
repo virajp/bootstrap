@@ -76,7 +76,7 @@ func (a *app) setPack(sd core.Side, k *valuesKey, v string) fail.Code {
 	}
 	next, ok := tomledit.Set(cur, k.docPath(), obj)
 	if !ok {
-		if next, err = core.EditTOML(cur, []string{k.yqPath() + " = " + core.YQ(obj)}); err != nil {
+		if next, err = core.EditTOML(cur, core.EditSet, k.docPath(), k.yqPath()+" = "+core.YQ(obj)); err != nil {
 			return a.logErr(err)
 		}
 	}
@@ -140,7 +140,7 @@ func (a *app) unsetPack(sd core.Side, k *valuesKey) fail.Code {
 		}
 		next, ok := tomledit.Delete(cur, k.docPath(), true)
 		if !ok {
-			if next, err = core.EditTOML(cur, []string{"del(" + k.yqPath() + ")", "del(.pack | select(length == 0))"}); err != nil {
+			if next, err = core.EditTOML(cur, core.EditPrune, k.docPath(), "del("+k.yqPath()+")", "del(.pack | select(length == 0))"); err != nil {
 				return a.logErr(err)
 			}
 		}

@@ -382,13 +382,29 @@ func Set(src []byte, path []string, value any) ([]byte, bool) {
 
 // Append adds <items>, values as Set takes them, at the end of the list at
 // <path>, and keeps each other byte. In a list on more lines, each item gets
-// its own line before the "]". ok is false when the file has no list at the
-// path, for a list in an inline table, for a form that the editor does not
-// edit, and when the result does not read as the old values and the items.
+// its own line before the "]". An inline table that holds the list is written
+// again, on one line. ok is false when the file has no list at the path, for a
+// form that the editor does not edit, and when the result does not read as the
+// old values and the items.
 func Append(src []byte, path []string, items []any) ([]byte, bool) {
 	d, ok := parse(src)
 	if !ok {
 		return nil, false
+	}
+	if i := d.inlineAt(path); i >= 0 {
+		return d.editInline(src, i, path, func(m map[string]any, sub []string) (bool, bool) {
+			for ; len(sub) > 1; sub = sub[1:] {
+				if m, ok = m[sub[0]].(map[string]any); !ok {
+					return false, false
+				}
+			}
+			l, ok := m[sub[0]].([]any)
+			if !ok {
+				return false, false
+			}
+			m[sub[0]] = append(l, items...)
+			return len(items) > 0, true
+		})
 	}
 	k := d.keyAt(path)
 	if k < 0 {
@@ -836,7 +852,8 @@ func (d *doc) setTable(path []string, block []string) []byte {
 // dropEnd gives the end of the lines that go with the header at <h> of the
 // table <path> or of its sub-table: also each sub-table that comes directly
 // after it. The comment directly above the next header stays, and so does each
-// comment after the last key that a blank line separates from the table.
+// comment after the last key that a blank line separates from the table. In a
+// table with no key, each comment stays.
 func (d *doc) dropEnd(h int, path []string) int {
 	end := d.regionEnd(h)
 	for end < len(d.stmts) && hasPrefix(d.stmts[end].path, path) {
@@ -852,7 +869,7 @@ func (d *doc) dropEnd(h int, path []string) int {
 		last--
 	}
 	for i := last + 1; i < end; i++ {
-		if d.stmts[i].kind == comment && d.stmts[i-1].kind == blank {
+		if d.stmts[i].kind == comment && (d.stmts[i-1].kind == blank || d.stmts[last].kind == header) {
 			return i
 		}
 	}
@@ -952,6 +969,11 @@ func (d *doc) remove(path []string) ([]string, bool) {
 		case s.kind == header && hasPrefix(s.path, path):
 			found = true
 			i = d.dropEnd(i, path) - 1
+			// A comment that stays does not join the lines above it: a later
+			// remove of that table would take it.
+			if len(keep) > 0 && strings.TrimSpace(keep[len(keep)-1]) != "" && i+1 < len(d.stmts) && d.stmts[i+1].kind == comment {
+				keep = append(keep, "")
+			}
 			continue
 		case s.kind == keyval && (equal(s.path, table) && s.key == key || hasPrefix(s.path, path)):
 			found = true

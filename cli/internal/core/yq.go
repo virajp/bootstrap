@@ -2,9 +2,7 @@ package core
 
 import (
 	"encoding/json"
-	"maps"
 	"regexp"
-	"slices"
 	"strings"
 
 	"github.com/BurntSushi/toml"
@@ -21,6 +19,8 @@ import (
 // edit is one edit of the values file: a yq expression, and the same edit with
 // the line editor, which gives false for a form that it does not edit.
 type edit struct {
+	kind EditKind
+	path []string
 	expr string
 	line func([]byte) ([]byte, bool)
 }
@@ -28,23 +28,23 @@ type edit struct {
 // setEdit sets the key at <path> to <v>.
 func setEdit(v any, path ...string) edit {
 	expr := YQPath(path...) + " = " + YQ(v)
-	return edit{expr, func(in []byte) ([]byte, bool) { return tomledit.Set(in, path, v) }}
+	return edit{EditSet, path, expr, func(in []byte) ([]byte, bool) { return tomledit.Set(in, path, v) }}
 }
 
 // addEdit adds <items> at the end of the list at <path>.
 func addEdit(items []any, path ...string) edit {
 	expr := YQPath(path...) + " += " + YQ(items)
-	return edit{expr, func(in []byte) ([]byte, bool) { return tomledit.Append(in, path, items) }}
+	return edit{EditAdd, path, expr, func(in []byte) ([]byte, bool) { return tomledit.Append(in, path, items) }}
 }
 
 // delEdit removes the key at <path>.
 func delEdit(path ...string) edit {
-	return edit{"del(" + YQPath(path...) + ")", func(in []byte) ([]byte, bool) { return tomledit.Delete(in, path, false) }}
+	return edit{EditDelete, path, "del(" + YQPath(path...) + ")", func(in []byte) ([]byte, bool) { return tomledit.Delete(in, path, false) }}
 }
 
 // pruneEdit removes the table at <path> when it is empty.
 func pruneEdit(path ...string) edit {
-	return edit{"del(" + YQPath(path...) + " | select(length == 0))", func(in []byte) ([]byte, bool) {
+	return edit{EditDelete, path, "del(" + YQPath(path...) + " | select(length == 0))", func(in []byte) ([]byte, bool) {
 		raw := map[string]any{}
 		if _, err := toml.Decode(string(in), &raw); err != nil {
 			return nil, false
@@ -65,7 +65,7 @@ func pruneEdit(path ...string) edit {
 // key, when the file has no table there.
 func tableEdit(path ...string) edit {
 	at := YQPath(path...)
-	return edit{at + " = (" + at + " // {})", func(in []byte) ([]byte, bool) { return tomledit.EnsureTable(in, path) }}
+	return edit{EditTable, path, at + " = (" + at + " // {})", func(in []byte) ([]byte, bool) { return tomledit.EnsureTable(in, path) }}
 }
 
 // edit applies <edits> to p.Next.
@@ -89,7 +89,7 @@ func applyEdits(in []byte, edits []edit) ([]byte, error) {
 				continue
 			}
 		}
-		next, err := EditTOML(in, []string{e.expr})
+		next, err := EditTOML(in, e.kind, e.path, e.expr)
 		if err != nil {
 			return nil, err
 		}
@@ -124,35 +124,6 @@ func yqText(s string) string {
 
 // badKey tells if yq reads the key <k> as a pattern or as a merge key.
 func badKey(k string) bool { return k == "<<" || strings.ContainsAny(k, "*?") }
-
-// badKeyIn gives the first key of the value <v>, at any depth and in sorted
-// order, that yq does not read as a key.
-func badKeyIn(v any) (string, bool) {
-	switch x := v.(type) {
-	case map[string]any:
-		for _, k := range slices.Sorted(maps.Keys(x)) {
-			if badKey(k) {
-				return k, true
-			}
-			if b, bad := badKeyIn(x[k]); bad {
-				return b, true
-			}
-		}
-	case []map[string]any:
-		for _, e := range x {
-			if b, bad := badKeyIn(e); bad {
-				return b, true
-			}
-		}
-	case []any:
-		for _, e := range x {
-			if b, bad := badKeyIn(e); bad {
-				return b, true
-			}
-		}
-	}
-	return "", false
-}
 
 func badKeyText(k string) string {
 	return "cannot change the key " + source.ShowText(source.JSON(k)) + " in this form of the file - change it in the file"

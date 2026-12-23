@@ -43,18 +43,26 @@ func decode(t *testing.T, text []byte) map[string]any {
 	return m
 }
 
+// yqEdit does the edit <e> with yq, not with the line editor.
+func yqEdit(in []byte, e edit) ([]byte, error) { return EditTOML(in, e.kind, e.path, e.expr) }
+
 // TestYQ: yq reads each text exactly, as a value, in a list, as a key of a
 // path and as a key of a table, and evaluates no part of it.
 func TestYQ(t *testing.T) {
 	for _, s := range yqTexts(t) {
 		k := "k" + strings.ReplaceAll(s, "*", "")
-		out, err := EditTOML([]byte("x = \"old\"\n"), []string{
-			YQPath("v") + " = " + YQ(s),
-			YQPath("l") + " = " + YQ([]any{"a", s}),
-			YQPath("l") + " += " + YQ([]string{s}),
-			YQPath("t", k, "n") + " = " + YQ(json.Number("1")),
-			YQPath("o") + " = " + YQ(map[string]any{k: s, "b": true}),
-		})
+		out, err := []byte("x = \"old\"\n"), error(nil)
+		for _, e := range []edit{
+			setEdit(s, "v"),
+			setEdit([]any{"a", s}, "l"),
+			addEdit([]any{s}, "l"),
+			setEdit(json.Number("1"), "t", k, "n"),
+			setEdit(map[string]any{k: s, "b": true}, "o"),
+		} {
+			if err == nil {
+				out, err = yqEdit(out, e)
+			}
+		}
 		if err != nil {
 			t.Errorf("%q: %v", s, err)
 			continue
@@ -64,7 +72,7 @@ func TestYQ(t *testing.T) {
 		if got := decode(t, out); !reflect.DeepEqual(got, want) {
 			t.Errorf("%q: got %q\nwant %q", s, got, want)
 		}
-		if out, err = EditTOML(out, []string{"del(" + YQPath("t", k) + ")"}); err != nil || len(decode(t, out)["t"].(map[string]any)) != 0 {
+		if out, err = yqEdit(out, delEdit("t", k)); err != nil || len(decode(t, out)["t"].(map[string]any)) != 0 {
 			t.Errorf("%q: del: %v\n%s", s, err, out)
 		}
 	}
@@ -75,13 +83,13 @@ func TestYQ(t *testing.T) {
 func TestYQPathPattern(t *testing.T) {
 	const in = "[t]\nab = 1\nac = 2\n"
 	for _, k := range []string{"a*", "a?", "*", "<<"} {
-		for _, e := range []string{YQPath("t", k) + " = 9", "del(" + YQPath("t", k) + ")", YQPath("new", k, "x") + " = 9"} {
-			if out, err := EditTOML([]byte(in), []string{e}); fail.CodeOf(err) != fail.Usage || !strings.Contains(err.Error(), "cannot change the key") {
-				t.Errorf("%s: %v\n%s", e, err, out)
+		for _, e := range []edit{setEdit(9, "t", k), delEdit("t", k), setEdit(9, "new", k, "x")} {
+			if out, err := yqEdit([]byte(in), e); fail.CodeOf(err) != fail.Usage || !strings.Contains(err.Error(), "cannot change the key") {
+				t.Errorf("%s: %v\n%s", e.expr, err, out)
 			}
 		}
 	}
-	if out, err := EditTOML([]byte(in), []string{".v = " + YQ(map[string]any{"<<": "x"})}); fail.CodeOf(err) != fail.Usage {
+	if out, err := yqEdit([]byte(in), setEdit(map[string]any{"<<": "x"}, "v")); fail.CodeOf(err) != fail.Usage {
 		t.Errorf("a table with <<: %v\n%s", err, out)
 	}
 }
@@ -90,7 +98,7 @@ func TestYQPathPattern(t *testing.T) {
 // comment stays.
 func TestEditTOMLControl(t *testing.T) {
 	const s = "\x00\x07\x0b\x1b\x7f\u009b\\x1b\\a"
-	out, err := EditTOML([]byte("x = 1 # C:\\a \"\\x1b\"\n"), []string{YQPath("v") + " = " + YQ(s)})
+	out, err := yqEdit([]byte("x = 1 # C:\\a \"\\x1b\"\n"), setEdit(s, "v"))
 	want := "x = 1  # C:\\a \"\\x1b\"\nv = \"\\u0000\\u0007\\u000b\\u001b\\u007f\\u009b\\\\x1b\\\\a\"\n"
 	if err != nil || string(out) != want || decode(t, out)["v"] != s {
 		t.Errorf("%v\n%s\nwant\n%s", err, out, want)
@@ -230,15 +238,17 @@ func TestPlanPackListComments(t *testing.T) {
 		})
 	}
 
-	// A form that the line editor does not edit goes through yq.
-	sd, _ := setup(t, "format = 4\n[tools]\na = {}\nn = { skills = [ \"a\" ], kind = \"k\" }\n")
-	p, err := Plan(sd, l, Options{})
-	if err != nil {
-		t.Fatal(problems(err))
-	}
-	n := decode(t, p.Next)["tools"].(map[string]any)["n"]
-	if want := (map[string]any{"kind": "k", "skills": []any{"a", `\(strenv(CANARY))`, `\\(strenv(CANARY))`, `\\\(strenv(CANARY))`}}); !reflect.DeepEqual(n, want) {
-		t.Errorf("an inline table: %q", n)
+	// A list in an inline table goes through the line editor too.
+	for _, c := range []struct{ old, want string }{{"[]", ""}, {"[ \"a\" ]", "\"a\", "}} {
+		sd, _ := setup(t, "format = 4\n[tools]\na = {} # a\nn = { skills = "+c.old+", kind = \"k\" } # n\n\n[overrides.tools.n]\nskills = [\n  \"r\", # r\n]\n")
+		p, err := Plan(sd, l, Options{})
+		if err != nil {
+			t.Fatal(problems(err))
+		}
+		want := "a = {} # a\nn = { kind = \"k\", skills = [ " + c.want + texts + " ] } # n\n"
+		if !strings.Contains(string(p.Next), want) || !strings.Contains(string(p.Next), "  \"r\", # r\n]\n") {
+			t.Errorf("an inline table: got\n%s\nwant\n%s", p.Next, want)
+		}
 	}
 }
 
@@ -269,9 +279,19 @@ func TestPlanKeepsLines(t *testing.T) {
 		{"remove tool above a commented-out table", item(RemoveTool, "m"), nil,
 			"format = 4\n\n[tools.a]\n\n[tools.m]\nitems = [ \"i\" ]\n\n# [tools.later]\n# v = 2\n\n[tools.n]\nskills = [ \"q\" ]\n",
 			"format = 4\n\n[tools.a]\n# [tools.later]\n# v = 2\n\n[tools.n]\nskills = [ \"q\" ]\n"},
+		{"remove two tools, empty one first", []Item{{Kind: RemoveTool, Names: []string{"n", "m"}}}, nil,
+			"format = 4\n\n[tools.a]\n\n[tools.m]\n\n[tools.n]\nskills = [ \"q\" ]\n\n# [tools.later]\n# v = 2\n\n" + tail,
+			"format = 4\n\n[tools.a]\n# [tools.later]\n# v = 2\n\n" + tail},
+		{"remove two tools, empty one last", []Item{{Kind: RemoveTool, Names: []string{"m", "n"}}}, nil,
+			"format = 4\n\n[tools.a]\n\n[tools.m]\n\n[tools.n]\nskills = [ \"q\" ]\n\n# [tools.later]\n# v = 2\n\n" + tail,
+			"format = 4\n\n[tools.a]\n# [tools.later]\n# v = 2\n\n" + tail},
 		{"add pack with a new list", item(AddPack, "p"), nil, head + tail, head + "[tools.m]\nitems = [ \"i\" ]\n\n" + tail},
 		{"a new link", nil, []Link{{Tool: "m", Projects: []string{"x", "y"}}},
 			head + "[tools.m]\nprojects = [\n  \"x\", # x\n]\n\n" + tail, head + "[tools.m]\nprojects = [\n  \"x\", # x\n  \"y\",\n]\n\n" + tail},
+		{"a new link in an empty inline list", nil, []Link{{Tool: "m", Projects: []string{"x"}}},
+			"format = 4 # f\n\n[tools]\na = {} # a\nm = { projects = [] } # m\n\n" + tail, "format = 4 # f\n\n[tools]\na = {} # a\nm = { projects = [ \"x\" ] } # m\n\n" + tail},
+		{"a new link in an inline list", nil, []Link{{Tool: "m", Projects: []string{"x", "y"}}},
+			"format = 4 # f\n\n[tools]\na = {} # a\nm = { projects = [ \"x\" ] } # m\n\n" + tail, "format = 4 # f\n\n[tools]\na = {} # a\nm = { projects = [ \"x\", \"y\" ] } # m\n\n" + tail},
 		{"a new link in a list with only a comment", nil, []Link{{Tool: "m", Projects: []string{"x"}}},
 			head + "[tools.m]\nprojects = [\n  # none yet\n]\n\n" + tail, head + "[tools.m]\nprojects = [\n  # none yet\n  \"x\",\n]\n\n" + tail},
 	} {
@@ -334,19 +354,110 @@ func TestApplyEdits(t *testing.T) {
 	}
 }
 
-// TestEditTOMLPatternKey: yq reads a key of the file as a pattern or as a merge
-// key too, so a file with such a key stops an edit that needs yq.
-func TestEditTOMLPatternKey(t *testing.T) {
-	for _, in := range []string{
-		"[install.jq]\nvia = \"a\"\n\n[install.\"*\"]\nvia = \"b\"\n",
-		"[t.\"k?\"]\nx = 1\n",
-		"l = [ { \"<<\" = 1 } ]\n",
-		"[[l]]\n\"*.log\" = 1\n",
+// TestRemoveKeepsBlock: a separate comment block stays when the table above it
+// goes, also below an explicit [tools] header that goes too.
+func TestRemoveKeepsBlock(t *testing.T) {
+	const block = "# [tools.later]\n# v = 2\n\n[z]\nx = 1\n"
+	for _, c := range []struct {
+		in    string
+		tools []string
+	}{
+		{"[tools]\n\n[tools.go]\n\n" + block, []string{"go"}},
+		{"[tools]\n[tools.go]\nenv = [ \"dev\" ]\n\n" + block, []string{"go"}},
+		{"[tools.go]\n\n[tools.fnox]\nenv = [ \"dev\" ]\n\n" + block, []string{"fnox", "go"}},
+		{"[tools.go]\n\n[tools.fnox]\nenv = [ \"dev\" ]\n\n" + block, []string{"go", "fnox"}},
 	} {
-		// The dotted key makes the table, so the line editor refuses the value.
-		out, err := applyEdits([]byte("d.e = 1\n"+in), []edit{setEdit("x", "d")})
-		if fail.CodeOf(err) != fail.Usage || out != nil || !strings.Contains(err.Error(), "cannot change the key") {
-			t.Errorf("%q: %q %v", in, out, err)
+		var edits []edit
+		for _, n := range c.tools {
+			edits = append(edits, delEdit("tools", n))
+		}
+		out, err := applyEdits([]byte(c.in), append(edits, pruneEdit("tools")))
+		if err != nil || string(out) != block {
+			t.Errorf("%q, remove %q: %v, got %q", c.in, c.tools, err, out)
+		}
+	}
+}
+
+// TestEditTOMLKeepsOther: yq reads some keys of the file as a pattern or as a
+// merge key, drops others, and reads some files that are not valid TOML. An
+// edit that would change another value stops, and each other edit passes.
+func TestEditTOMLKeepsOther(t *testing.T) {
+	const jq = "[install.jq]\nvia = \"a\"\n\n[install.\"*\"]\nvia = \"b\"\n"
+	const all = "a = 1.0\nb = 1e3\nc = 2024-01-01T00:00:00Z\nf = nan\n\n[g]\n\n[h]\ne = [ { x = {} }, {} ]\n\n[tools.git.files.\".gitignore\"]\n\"*.log\" = true\n\"a?\" = { \"$mode\" = \"remove\" }\n\n[[l]]\n[[l]]\n\"*\" = []\n"
+	for _, c := range []struct {
+		name, in string
+		e        edit
+		ok       bool
+	}{
+		{"pattern keys at another path", "d.e = 1\n" + all, setEdit("x", "d"), true},
+		{"a new key next to them", all, setEdit("x", "tools", "git", "files", ".gitignore", "z"), true},
+		{"a new table above", all, setEdit("x", "new", "t", "z"), true},
+		{"a removed key, its table stays", "[t]\nx = 1\n" + all, delEdit("t", "x"), true},
+		{"an item", "[t]\nx = [ { y = 1 } ]\n" + all, addEdit([]any{"i"}, "t", "x"), true},
+		{"a table that is there", "[t]\nx = 1\n" + all, tableEdit("t"), true},
+		{"a pattern key that changes the table before it", jq, setEdit("c", "install", "jq", "via"), false},
+		{"a list of tables before another key", "e = [ {} ]\nf = 1\n", setEdit("x", "d"), false},
+		{"a value above the path", "a = 1\n", setEdit("x", "a", "b"), false},
+		{"<<", "d.e = 1\n[t.\"<<\"]\na = 1\n", setEdit("x", "d"), false},
+		{"[] as a table", "d.e = 1\n[t.\"[]\"]\na = 1\n", setEdit("x", "d"), false},
+		{"[] in a dotted key", "d.e = 1\nt.\"[]\" = 1\n", setEdit("x", "d"), false},
+		{"[] in an inline table", "d.e = 1\nt = { k.\"[]\" = 1 }\n", setEdit("x", "d"), false},
+		{"[] in an array of tables", "d.e = 1\n[[l]]\nt.\"[]\" = 1\n", setEdit("x", "d"), false},
+		{"[] in the table of the call", "[t]\nk.\"[]\" = 1\n", tableEdit("t"), false},
+		{"[] in the list of the call", "l = [ { k.\"[]\" = 1 } ]\n", addEdit([]any{"i"}, "l"), false},
+		{"a key two times", "d.e = 1\na = 1\na = 2\n", setEdit("x", "d"), false},
+		{"a table two times", "d.e = 1\n[t]\na = 1\n[t]\nb = 1\n", setEdit("x", "d"), false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			out, err := yqEdit([]byte(c.in), c.e)
+			if !c.ok {
+				if fail.CodeOf(err) != fail.Usage || out != nil || !strings.Contains(err.Error(), "cannot change "+showPath(c.e.path)) || !strings.Contains(err.Error(), "edit the file by hand") {
+					t.Errorf("%q %v", out, err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !onlyEdit(decode(t, []byte(c.in)), decode(t, out), c.e.kind, c.e.path) {
+				t.Errorf("got\n%s", out)
+			}
+		})
+	}
+}
+
+// TestOnlyEdit: only the edit itself, and an empty table above its key, can
+// differ.
+func TestOnlyEdit(t *testing.T) {
+	for _, c := range []struct {
+		name, before, after string
+		kind                EditKind
+		path                string
+		want                bool
+	}{
+		{"a set", "a = 1\nb = 1\n", "a = 2\nb = 1\n", EditSet, "a", true},
+		{"a set that did nothing", "b = 1\n", "b = 1\n", EditSet, "a", false},
+		{"a new table", "b = 1\n", "b = 1\n[t.u]\na = 1\n", EditSet, "t.u.a", true},
+		{"a new table with another key", "b = 1\n", "b = 1\n[t]\na = 1\nc = 1\n", EditSet, "t.a", false},
+		{"another value", "a = 1\nb = 1\n", "a = 2\nb = 2\n", EditSet, "a", false},
+		{"an integer and a float", "a = 1\nb = 1\n", "a = 2\nb = 1.0\n", EditSet, "a", false},
+		{"a date and a text", "a = 1\nb = 2024-01-01\n", "a = 2\nb = \"2024-01-01\"\n", EditSet, "a", false},
+		{"a date and a date with a time", "a = 1\nb = 2024-01-01\n", "a = 2\nb = 2024-01-01T00:00:00Z\n", EditSet, "a", false},
+		{"a lost empty table", "a = 1\n[t]\n", "a = 2\n", EditSet, "a", false},
+		{"a new empty table", "a = 1\n", "a = 2\n[t]\n", EditSet, "a", false},
+		{"an array of tables as a list", "a = 1\n[[l]]\nx = 1\n", "a = 2\nl = [ { x = 1 } ]\n", EditSet, "a", true},
+		{"a delete that keeps the table", "[t]\na = 1\n", "[t]\n", EditDelete, "t.a", true},
+		{"a delete that loses the table", "[t]\na = 1\n", "", EditDelete, "t.a", false},
+		{"a delete that did nothing", "a = 1\n", "a = 1\n", EditDelete, "a", false},
+		{"a prune", "b = 1\n[t.u]\na = 1\n", "b = 1\n", EditPrune, "t.u.a", true},
+		{"a prune that stops at a full table", "[t]\nb = 1\n[t.u]\na = 1\n", "[t]\nb = 1\n", EditPrune, "t.u.a", true},
+		{"a prune that loses a key", "[t]\nb = 1\n[t.u]\na = 1\n", "", EditPrune, "t.u.a", false},
+		{"items", "l = [ 1 ]\n", "l = [ 1, 2 ]\n", EditAdd, "l", true},
+		{"items and a lost item", "l = [ 1, 2 ]\n", "l = [ 1, 3 ]\n", EditAdd, "l", false},
+		{"a table that lost a key", "[t]\na = 1\n", "[t]\n", EditTable, "t", false},
+	} {
+		if got := onlyEdit(decode(t, []byte(c.before)), decode(t, []byte(c.after)), c.kind, strings.Split(c.path, ".")); got != c.want {
+			t.Errorf("%s: %v", c.name, got)
 		}
 	}
 }
