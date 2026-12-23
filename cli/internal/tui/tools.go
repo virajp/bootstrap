@@ -689,7 +689,7 @@ func (m *Model) push(items ...core.Item) bool {
 
 // setItems sets the items of the change list, after core accepts them.
 func (m *Model) setItems(items []core.Item) bool {
-	eff, err := m.state.Effect(items)
+	eff, err := m.state.Effect(items, m.list.Answers...)
 	if err != nil {
 		m.modal = errModal(err)
 		return false

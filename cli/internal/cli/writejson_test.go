@@ -102,7 +102,7 @@ func readWrite(t *testing.T, e envelope) writeJSON {
 	if err := json.Unmarshal(e.Data, &d); err != nil {
 		t.Fatalf("data %s: %v", e.Data, err)
 	}
-	for _, list := range []string{`"changes":null`, `"files":null`, `"skipped":null`, `"pending":null`, `"notes":null`, `"outcomes":null`} {
+	for _, list := range []string{`"changes":null`, `"files":null`, `"skipped":null`, `"pending":null`, `"notes":null`, `"values":null`, `"outcomes":null`} {
 		if strings.Contains(string(e.Data), list) {
 			t.Errorf("data %s has %s", e.Data, list)
 		}

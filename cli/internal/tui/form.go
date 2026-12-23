@@ -387,6 +387,9 @@ func (m *Model) answerOf(q questions.Question) (string, bool) {
 			return a.Value, true
 		}
 	}
+	if v, ok := packAnswer(m.effect(), q.Name()); ok {
+		return v, true
+	}
 	v, ok := questions.Answer(m.state.Sel.User, m.state.Sel.Over, q)
 	if !ok {
 		return "", false
@@ -395,6 +398,21 @@ func (m *Model) answerOf(q questions.Question) (string, bool) {
 		return s, true
 	}
 	return fmt.Sprint(v), true
+}
+
+// packAnswer gives the value that a pack of the effect <eff> writes for the
+// question <name>.
+func packAnswer(eff *core.Effect, name string) (string, bool) {
+	for _, v := range eff.Values {
+		if v.Tool+"."+v.Key != name {
+			continue
+		}
+		if s, isText := v.Value.(string); isText {
+			return s, true
+		}
+		return fmt.Sprint(v.Value), true
+	}
+	return "", false
 }
 
 // given gives the answers of the change list by the name of their question.
@@ -413,6 +431,10 @@ func (m *Model) setAnswers(answers []core.Answer) {
 		m.list.Answers = slices.DeleteFunc(m.list.Answers, func(o core.Answer) bool { return o.Name == a.Name })
 		m.list.Answers = append(m.list.Answers, a)
 	}
+	// An answer wins over the value of a pack.
+	if eff, err := m.state.Effect(m.list.Items, m.list.Answers...); err == nil {
+		m.eff = eff
+	}
 }
 
 // answerTool gives the tool of the answer <a>.
@@ -429,12 +451,18 @@ func (m *Model) pruneAnswers() {
 }
 
 // pendingOf gives the questions of the tools <tools> with no answer in the
-// files and on the change list, one list for each tool, in the order of the
-// tools.
-func (m *Model) pendingOf(tools []string) [][]questions.Question {
+// files, on the change list and in the values of the packs of <eff>, one list
+// for each tool, in the order of the tools.
+func (m *Model) pendingOf(tools []string, eff *core.Effect) [][]questions.Question {
 	sel := *m.state.Sel
 	sel.Tools = tools
-	return byTool(core.Pending(&sel, m.given(), nil))
+	given := m.given()
+	for _, q := range questions.Of(sel.Idx, tools) {
+		if v, ok := packAnswer(eff, q.Name()); ok {
+			given[q.Name()] = v
+		}
+	}
+	return byTool(core.Pending(&sel, given, nil))
 }
 
 // byTool gives the questions <qs> in one list for each tool, in their order.
@@ -475,7 +503,7 @@ func (m *Model) askEach(groups [][]questions.Question, title func(tool string, n
 // questions with no answer, a form for each such tool asks them first.
 // Cancel in a form cancels the select: no change goes on the list (D6).
 func (m *Model) selectHook(items ...core.Item) tea.Cmd {
-	eff, err := m.state.Effect(append(slices.Clone(m.list.Items), items...))
+	eff, err := m.state.Effect(append(slices.Clone(m.list.Items), items...), m.list.Answers...)
 	if err != nil {
 		m.modal = errModal(err)
 		return nil
@@ -486,7 +514,7 @@ func (m *Model) selectHook(items ...core.Item) tea.Cmd {
 			tools = append(tools, n)
 		}
 	}
-	groups := m.pendingOf(tools)
+	groups := m.pendingOf(tools, eff)
 	if len(groups) == 0 {
 		m.push(items...)
 		return nil

@@ -87,6 +87,7 @@ type State struct {
 	Res   *selection.Resolved
 	Named map[string]bool // The [tools.<name>] tables of the values file.
 	Packs *source.Packs
+	sub   *bool // The result of submodule, after its first call.
 }
 
 // Open reads the values of <sd> and its selection. The values must exist and
@@ -158,6 +159,16 @@ func stateOf(sd Side, file string, cur []byte, raw *source.Obj) (*State, error) 
 		return nil, err
 	}
 	return s, nil
+}
+
+// submodule tells if the repository leaves out its root_only tools
+// (values.SubmoduleMember). It runs git one time.
+func (s *State) submodule() bool {
+	if s.sub == nil {
+		sub := !s.Mac && values.SubmoduleMember(s.Raw, func() bool { return InSubmodule(s.Root) })
+		s.sub = &sub
+	}
+	return *s.sub
 }
 
 // Manifest gives the manifest of <tool>, or nil.

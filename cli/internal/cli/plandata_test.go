@@ -12,7 +12,7 @@ import (
 // outcomes, the prompt and the items with their step; no item is [].
 func TestDecisionData(t *testing.T) {
 	d := decisionDataOf(writeData{Plan: planData{Changes: []changeData{}, Files: []fileData{}, Skipped: []skipData{},
-		Pending: []pendingData{}, Notes: []string{}}, Outcomes: []outcomeData{}}, "p", []migrate.Item{
+		Pending: []pendingData{}, Notes: []string{}, Values: []valueData{}}, Outcomes: []outcomeData{}}, "p", []migrate.Item{
 		{Step: "repo/migrations/4.py", ID: "a", File: "x", Question: "q"},
 		{Step: "repo/tools/t/migrations/2.py", ID: "b", File: "y", Key: "k", Question: "q2", Instruction: "i"},
 	})
@@ -20,7 +20,7 @@ func TestDecisionData(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `{"plan":{"changes":[],"files":[],"skipped":[],"pending":[],"notes":[]},"outcomes":[],"prompt":"p","items":[` +
+	want := `{"plan":{"changes":[],"files":[],"skipped":[],"pending":[],"notes":[],"values":[]},"outcomes":[],"prompt":"p","items":[` +
 		`{"step":"repo/migrations/4.py","id":"a","file":"x","question":"q"},` +
 		`{"step":"repo/tools/t/migrations/2.py","id":"b","file":"y","key":"k","question":"q2","instruction":"i"}]}`
 	if string(b) != want {

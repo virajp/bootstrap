@@ -5,6 +5,7 @@
 package selection
 
 import (
+	"fmt"
 	"os"
 	"strings"
 
@@ -34,12 +35,16 @@ func missing(format string, args ...any) *fail.Error {
 // A packs file without the pack <base> selects no pack member: it is no
 // error. No packs file stops it with code 3. The error is one message, with
 // code 2 or 3.
-func Select(src source.Source, base string, sel []values.Item) ([]Entry, error) {
+func Select(idx *source.Index, base string, sel []values.Item) ([]Entry, error) {
+	src := idx.Source
 	packs, err := src.ReadPacks()
 	if err != nil {
 		return nil, err
 	}
 	if err := CheckPacks(src, packs); err != nil {
+		return nil, err
+	}
+	if err := CheckPackValues(idx, packs); err != nil {
 		return nil, err
 	}
 	if st, err := os.Stat(src.PacksFile()); err != nil || !st.Mode().IsRegular() {
@@ -129,6 +134,9 @@ func CheckPacks(src source.Source, p *source.Packs) error {
 	}
 	if len(p.Bad) > 0 {
 		b := p.Bad[0]
+		if b.Key == source.LabelsKey {
+			return usage("%s: [pack.%s] labels must be a table", shown, b.Pack)
+		}
 		switch b.Key + ":" + b.Kind {
 		case "depends:slice", "required:slice", "tools:slice", "default:slice":
 			return usage("%s: [pack.%s] %s is the old format - write each member as <tool> = {}", shown, b.Pack, b.Key)
@@ -145,6 +153,9 @@ func CheckPacks(src source.Source, p *source.Packs) error {
 			if v == "default" {
 				return usage("%s: [pack.%s] %s has the entry key 'default', the old form - each member is a default: write %s = {}", shown, m.Pack, m.Key, m.Key)
 			}
+			if m.Pack != BasePack && !strings.HasPrefix(m.Key, "pack:") {
+				return usage("%s: [pack.%s] %s: %s is not a value that a pack can give", shown, m.Pack, m.Key, v)
+			}
 			return usage("%s: [pack.%s] %s has the entry key '%s' - a member is {}, or { required = true } in pack %s", shown, m.Pack, m.Key, v, BasePack)
 		}
 		if v, ok := strings.CutPrefix(m.State, "bad:required "); ok {
@@ -152,6 +163,13 @@ func CheckPacks(src source.Source, p *source.Packs) error {
 		}
 		if p.Required[m.Pack+"/"+m.Key] && (m.Pack != BasePack || strings.HasPrefix(m.Key, "pack:")) {
 			return usage("%s: [pack.%s] %s: required = true is only for a tool of pack %s", shown, m.Pack, m.Key, BasePack)
+		}
+		if m.Values != nil {
+			for _, k := range m.Values.Keys() {
+				if !packValueOK(m.Values.Get(k)) {
+					return usage("%s: [pack.%s] %s: %s must be a string, a boolean, an integer or a list of strings", shown, m.Pack, m.Key, k)
+				}
+			}
 		}
 	}
 	for _, m := range p.Members {
@@ -179,6 +197,90 @@ func CheckPacks(src source.Source, p *source.Packs) error {
 		}
 	}
 	return nil
+}
+
+// packValueOK tells if <v> has a type that a member of a pack can give: a
+// string, a boolean, an integer or a list of strings.
+func packValueOK(v any) bool {
+	switch x := v.(type) {
+	case string, bool, int64:
+		return true
+	case []any:
+		for _, e := range x {
+			if _, ok := e.(string); !ok {
+				return false
+			}
+		}
+		return true
+	}
+	return false
+}
+
+// CheckPackValues examines each value that a pack gives to a member against
+// the manifest of the tool in the catalog <idx>, after CheckPacks: the key is
+// a default, a question or a { from } choice of the tool and has no dot (a
+// { from } choice can have a path as its key, which is no key of
+// [tools.<tool>]), the type is the one
+// of [defaults] (a string with no default), and each value is one of the
+// [choices]. The error is the first problem, with code 2.
+func CheckPackValues(idx *source.Index, p *source.Packs) error {
+	for _, m := range p.Members {
+		man := idx.Manifests[m.Key]
+		if m.Values == nil || man == nil || man.Raw == nil {
+			continue
+		}
+		defs, ok := man.Raw.Get("defaults").(*source.Obj)
+		if !ok {
+			defs = source.NewObj()
+		}
+		asks, ok := man.Raw.Get("questions").(*source.Obj)
+		if !ok {
+			asks = source.NewObj()
+		}
+		from, choices := source.ChoicesFrom(man.Raw), source.Choices(man.Raw)
+		for _, k := range m.Values.Keys() {
+			at := fmt.Sprintf("%s: [pack.%s] %s: ", p.Shown, m.Pack, m.Key)
+			v := m.Values.Get(k)
+			def, hasDef := defs.Lookup(k)
+			_, isFrom := from[k]
+			if strings.Contains(k, ".") || (!hasDef && !asks.Has(k) && !isFrom) {
+				return usage("%s%s is not a value key of the tool %s - its value keys are its questions and defaults", at, k, m.Key)
+			}
+			if !hasDef {
+				def = ""
+			}
+			if source.Kind(v) != source.Kind(def) {
+				if !hasDef {
+					return usage("%s%s must be a string - the tool has no default for it", at, k)
+				}
+				return usage("%s%s is a %s, but it is a %s in [defaults] of the tool", at, k, kindWord(v), kindWord(def))
+			}
+			vs, has := choices[k]
+			if !has {
+				continue
+			}
+			l, isList := v.([]any)
+			if !isList {
+				l = []any{v}
+			}
+			if wrong := source.NotChoices(l, vs); len(wrong) > 0 {
+				return usage("%s%s has %s, not one of its choices - the choices are %s", at, k, strings.Join(wrong, ", "), source.ChoiceList(vs))
+			}
+		}
+	}
+	return nil
+}
+
+// kindWord gives the TOML word of the type of <v> for a message.
+func kindWord(v any) string {
+	switch k := source.Kind(v); k {
+	case "array":
+		return "list"
+	case "object":
+		return "table"
+	default:
+		return k
+	}
 }
 
 // DepRow is a tool and its dependencies, as a line of `_SE_WALK_DEPS`.

@@ -204,3 +204,33 @@ func TestPackDescription(t *testing.T) {
 		t.Errorf("order = %v", p.Order)
 	}
 }
+
+// labels is a table that the engine passes on, and never a member; the other
+// keys of a member are its values.
+func TestPackLabelsAndValues(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, map[string]string{
+		"repo/packs.toml": "[pack.base]\na = { required = true }\n[pack.p]\nlabels = { one = \"x\", two = [ \"y\" ], three = { z = 1 } }\n" +
+			"b = { l = [ \"i\" ], s = \"t\" }\n\"pack:q\" = {}\n[pack.q]\nlabels.x = {}\nc = {}\n[pack.r]\n\"pack:p\" = {}\n",
+	})
+	p, err := Source{Root: root, Side: Repo}.ReadPacks()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{"base": "{}", "p": `{"one":"x","three":{"z":1},"two":["y"]}`, "q": `{"x":{}}`} {
+		if got := JSON(p.Labels[name]); got != want {
+			t.Errorf("labels of %s = %s, want %s", name, got, want)
+		}
+	}
+	if got := JSON(p.MemberValues("p", "b")); got != `{"l":["i"],"s":"t"}` || p.MemberValues("base", "a") != nil {
+		t.Errorf("values of b = %s", got)
+	}
+	if want := []Order{{"base", "a"}, {"p", "b"}, {"p", "pack:q"}, {"q", "c"}, {"r", "pack:p"}}; !reflect.DeepEqual(p.Order, want) || len(p.Members) != 5 {
+		t.Errorf("order = %v, members = %v", p.Order, p.Members)
+	}
+	for name, want := range map[string]bool{"base": false, "p": true, "q": false, "r": true} {
+		if p.GivesValues(name) != want {
+			t.Errorf("GivesValues(%s) = %v", name, !want)
+		}
+	}
+}

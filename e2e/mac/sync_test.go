@@ -175,6 +175,19 @@ func caseAddPack(c *mcase) {
 	c.check("merger is rendered", isFile(c.home+"/.config/merger/plain.txt"))
 }
 
+func caseAddPackValues(c *mcase) {
+	c.useConfig("ok")
+	c.caseTree(func(c *mcase) {
+		c.appendPacks("[pack.vals]", `core = { items = [ "x", "from-pack" ], name = "pack-name" }`)
+	})
+	c.mac("add", "pack", "--yes", "--no-bootstrap", "vals")
+	c.exit(0)
+	c.has(`add "from-pack" to core.items`)
+	c.has(`but the pack vals gives "pack-name" - the value of the file stays`)
+	c.check("the item is at the end of the list", hasLine(c.values, `items = ["x", "from-pack"]`))
+	c.check("the name of the file stays", hasLine(c.values, `name = "override-name"`))
+}
+
 func caseAddPackExclude(c *mcase) {
 	c.useConfig("mise-user")
 	c.mac("add", "pack", "--yes", "--no-bootstrap", "extra", "--exclude", "merger")

@@ -15,7 +15,7 @@ func ResolveMacos(idx *source.Index, v *values.Macos) (*Resolved, error) {
 	if _, err := src.ReadPacks(); err != nil {
 		return nil, err
 	}
-	sel, err := Select(src, BasePack, v.Sel)
+	sel, err := Select(idx, BasePack, v.Sel)
 	if err != nil {
 		return nil, err
 	}

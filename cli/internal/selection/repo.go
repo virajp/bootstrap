@@ -43,7 +43,7 @@ func (r *Resolved) Stage(tool string) string {
 // code 2 or 3.
 func ResolveRepo(idx *source.Index, v *values.Repo, inSubmodule bool) (*Resolved, error) {
 	src := idx.Source
-	sel, err := Select(src, BasePack, v.Sel)
+	sel, err := Select(idx, BasePack, v.Sel)
 	if err != nil {
 		return nil, err
 	}

@@ -73,6 +73,23 @@ func TestCategories(t *testing.T) {
 		Message: "repo/packs.toml: [pack.odd] description must be a string"})
 }
 
+// catalog --json gives the labels of each pack and the values of each member.
+func TestCatalogPackValues(t *testing.T) {
+	rc.Run(t, rc.Spec{Name: "catalog --json: labels and values", Values: vtestValues,
+		Change: func(c *rc.Case) {
+			catTool(c, "vtest", "", "[defaults]", "items = []")
+			appendClone(c, "repo/packs.toml", "[pack.odd]", `labels = { one = "x", two = [ "y" ], three = { four = 1 } }`,
+				`vtest = { items = [ "i" ] }`, "go = {}")
+		},
+		Call:    engine("catalog", "--json"),
+		Message: `"odd":{"one":"x","three":{"four":1},"two":["y"]}`,
+		Check: func(c *rc.Case) {
+			c.CheckThat("catalog --json: no label", c.LogHas(`"labels":{"base":{}`))
+			c.CheckThat("catalog --json: the values", c.LogHas(`"key":"vtest","state":"","values":{"items":["i"]}`))
+			c.CheckThat("catalog --json: no value", c.LogHas(`{"pack":"odd","key":"go","state":"","values":{}}`))
+		}})
+}
+
 // The scratch tools and the calls of the hosts and selectable cases.
 func packVtest(c *rc.Case) {
 	appendClone(c, "repo/packs.toml", "[pack.extra]", "vtest = {}", "go = {}")

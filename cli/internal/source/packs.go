@@ -10,9 +10,11 @@ import (
 )
 
 // Member is one key of a `[pack.<name>]` table. State is empty for a valid
-// member table, or `bad:key <key>` or `bad:required <kind>`.
+// member table, or `bad:key <key>` or `bad:required <kind>`. Values holds the
+// value keys of the member, or is nil with no value.
 type Member struct {
 	Pack, Key, State string
+	Values           *Obj
 }
 
 // BadValue is a key of a pack table whose value is not a table. Kind is the
@@ -41,11 +43,32 @@ type Packs struct {
 	// BadDescriptions holds the packs whose `description` is not a string,
 	// sorted.
 	BadDescriptions []string
+	// Labels holds the `labels` table of each pack, empty with none. The
+	// engine only passes it on.
+	Labels map[string]*Obj
 }
 
 // DescriptionKey is the reserved key of a `[pack.<name>]` table: the text of
 // the pack, not a member.
 const DescriptionKey = "description"
+
+// LabelsKey is the reserved key of a `[pack.<name>]` table: a table of labels
+// of the pack, not a member.
+const LabelsKey = "labels"
+
+// packPrefix is the prefix of a member that is a nested pack.
+const packPrefix = "pack:"
+
+// valueOK tells if a pack can give a value at the key <key> of the member
+// <member> of <pack>: a member of the pack base and a nested pack have no
+// value, and default is the old form of a member.
+func valueOK(pack, member, key string) bool {
+	switch key {
+	case "env", "files", "projects", "default":
+		return false
+	}
+	return pack != BasePack && !strings.HasPrefix(member, packPrefix)
+}
 
 // HasPack tells if the packs file has the pack <name>.
 func (p *Packs) HasPack(name string) bool {
@@ -65,6 +88,40 @@ func (p *Packs) HasMember(pack, key string) bool {
 		}
 	}
 	return false
+}
+
+// GivesValues tells if a member of the pack <name>, or of a pack that it
+// includes, has a value.
+func (p *Packs) GivesValues(name string) bool {
+	seen := map[string]bool{}
+	var gives func(string) bool
+	gives = func(n string) bool {
+		if seen[n] {
+			return false
+		}
+		seen[n] = true
+		for _, m := range p.Members {
+			if m.Pack != n {
+				continue
+			}
+			rest, nested := strings.CutPrefix(m.Key, packPrefix)
+			if m.Values != nil || (nested && gives(rest)) {
+				return true
+			}
+		}
+		return false
+	}
+	return gives(name)
+}
+
+// MemberValues gives the values of the member <key> of <pack>, or nil.
+func (p *Packs) MemberValues(pack, key string) *Obj {
+	for _, m := range p.Members {
+		if m.Pack == pack && m.Key == key {
+			return m.Values
+		}
+	}
+	return nil
 }
 
 // HasOrder tells if the line scan found the member on one line.
@@ -101,7 +158,7 @@ func kindOf(v any) string {
 // ReadPacks reads the packs file. A missing file gives no pack. It returns the
 // message `cannot read <shown>` (code 2) when the file does not parse.
 func (s Source) ReadPacks() (*Packs, error) {
-	p := &Packs{Shown: s.PacksShown(), Required: map[string]bool{}, Descriptions: map[string]string{}}
+	p := &Packs{Shown: s.PacksShown(), Required: map[string]bool{}, Descriptions: map[string]string{}, Labels: map[string]*Obj{}}
 	file := s.PacksFile()
 	st, err := os.Stat(file)
 	if err != nil || !st.Mode().IsRegular() {
@@ -123,6 +180,7 @@ func (s Source) ReadPacks() (*Packs, error) {
 			if !ok {
 				return nil, bad
 			}
+			p.Labels[name] = NewObj()
 			for _, key := range table.Keys() {
 				v := table.Get(key)
 				if key == DescriptionKey {
@@ -138,9 +196,14 @@ func (s Source) ReadPacks() (*Packs, error) {
 					p.Bad = append(p.Bad, BadValue{name, key, kindOf(v)})
 					continue
 				}
-				// Each member is a default: its table is {}, or
-				// { required = true } in the pack base.
+				if key == LabelsKey {
+					p.Labels[name] = e
+					continue
+				}
+				// Each member is a default: its table is {}, the values of
+				// the tool, or { required = true } in the pack base.
 				state := ""
+				var vals *Obj
 				if e.Has("required") {
 					r := e.Get("required")
 					if b, ok := r.(bool); ok {
@@ -150,11 +213,18 @@ func (s Source) ReadPacks() (*Packs, error) {
 					}
 				}
 				for _, ek := range e.Keys() {
-					if ek != "required" {
+					switch {
+					case ek == "required":
+					case !valueOK(name, key, ek):
 						state = "bad:key " + ek
+					default:
+						if vals == nil {
+							vals = NewObj()
+						}
+						vals.Set(ek, e.Get(ek))
 					}
 				}
-				p.Members = append(p.Members, Member{name, key, state})
+				p.Members = append(p.Members, Member{name, key, state, vals})
 			}
 		}
 	}
@@ -162,7 +232,12 @@ func (s Source) ReadPacks() (*Packs, error) {
 	if err != nil {
 		return nil, bad
 	}
-	p.Order = order
+	for _, o := range order {
+		// The labels are not a member, also in the form labels.<key> = {}.
+		if o.Key != LabelsKey && !strings.HasPrefix(o.Key, LabelsKey+".") {
+			p.Order = append(p.Order, o)
+		}
+	}
 	sort.Strings(p.Names)
 	return p, nil
 }

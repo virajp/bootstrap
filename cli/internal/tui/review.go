@@ -373,6 +373,18 @@ func (m *Model) reviewBody() []line {
 			out = append(out, changeLine("~", stLock, t, "answers: "+strings.Join(m.answerKeys(t), ", ")))
 		}
 	}
+	if len(r.plan.Warnings) > 0 {
+		out = append(out, line{styled(" Warnings", stHead)})
+		for _, w := range r.plan.Warnings {
+			for i, l := range wrap(w, m.lay.w-7) {
+				mark := "   ! "
+				if i > 0 {
+					mark = "     "
+				}
+				out = append(out, line{styled(mark, stLock), text(l)})
+			}
+		}
+	}
 	out = append(out, line{})
 	if len(r.dirty) > 0 {
 		out = append(out, line{styled(" Not committed", stHead)})
@@ -396,13 +408,13 @@ func changeLine(sign string, st lipgloss.Style, name, note string) line {
 }
 
 // changeLines gives the lines of the items of the change list: a pack is
-// one line, a tool has its new dependencies under it, and an own package
-// is one line.
+// one line with the values that it writes under it, a tool has its new
+// dependencies under it, and an own package is one line.
 func (m *Model) changeLines() (packs, tools, pkgs []line) {
 	items := m.list.Items
 	prev := &core.Effect{Added: map[string]bool{}, Removed: map[string]bool{}}
 	for i, it := range items {
-		eff, err := m.state.Effect(items[:i+1])
+		eff, err := m.state.Effect(items[:i+1], m.list.Answers...)
 		if err != nil {
 			eff = prev
 		}
@@ -415,10 +427,21 @@ func (m *Model) changeLines() (packs, tools, pkgs []line) {
 				removed = append(removed, n)
 			}
 		}
+		var vals []core.ValueChange
+		if it.Kind == core.AddPack {
+			vals = eff.Values[len(prev.Values):]
+		}
 		prev = eff
 		switch {
 		case it.Kind == core.AddPack:
-			packs = append(packs, changeLine("+", stAdd, strings.Join(it.Names, ", "), "adds "+listOr(added)))
+			note := "adds " + listOr(added)
+			if len(added) == 0 && len(vals) > 0 {
+				note = "gives values"
+			}
+			packs = append(packs, changeLine("+", stAdd, strings.Join(it.Names, ", "), note))
+			for _, v := range vals {
+				packs = append(packs, line{styled("     └─ ", stDim), styled(v.String(), stAdd)})
+			}
 		case it.Kind == core.RemoveTool && it.Pack != "":
 			packs = append(packs, changeLine("-", stRemove, it.Pack, "removes "+listOr(removed)))
 			packs = append(packs, m.uninstallNotes(removed)...)

@@ -28,6 +28,16 @@ func packsOuter(c *rc.Case) {
 	packsLines("[pack.outer]", "go = {}", `"pack:extra" = {}`)(c)
 }
 
+// packsValues gives a change: the pack vals with labels, which gives the
+// skills <items> and the kind "k" to the tool fixture.
+func packsValues(items string) func(c *rc.Case) {
+	return func(c *rc.Case) {
+		fixtureTool(c)
+		fixtureToml(c, "[defaults]", `kind = ""`, "skills = []", "", "[choices]", `skills = [ "one", "two", "three" ]`)
+		packsLines("[pack.vals]", `labels = { x = "a", y = [ "b" ] }`, "fixture = { kind = \"k\", skills = [ "+items+" ] }")(c)
+	}
+}
+
 // addPack syncs and commits the consumer, then runs
 // `bootstrap add pack --yes <args>`.
 func addPack(args ...string) func(c *rc.Case) int {
@@ -58,9 +68,20 @@ func TestPackRules(t *testing.T) {
 		Change: packsLines("[pack.odd]", `default = [ "node" ]`), Message: "repo/packs.toml: [pack.odd] default " + oldFormat})
 	rc.Run(t, rc.Spec{Name: "[pack.*], a key with the old prefix p:", Code: 2, Values: noToolValues,
 		Change: packsLines("[pack.odd]", `"p:x" = {}`), Message: `repo/packs.toml: [pack.odd] "p:x" is the old form - write "pack:x" = {}`})
-	rc.Run(t, rc.Spec{Name: "[pack.*], an entry key other than required", Code: 2, Values: noToolValues,
+	rc.Run(t, rc.Spec{Name: "[pack.*], a value key that the tool does not have", Code: 2, Values: noToolValues,
 		Change:  packsLines("[pack.odd]", `node = { version = "1" }`),
-		Message: "repo/packs.toml: [pack.odd] node has the entry key 'version' - a member is {}, or { required = true } in pack base"})
+		Message: "repo/packs.toml: [pack.odd] node: version is not a value key of the tool node - its value keys are its questions and defaults"})
+	rc.Run(t, rc.Spec{Name: "[pack.*], the key env of a member", Code: 2, Values: noToolValues,
+		Change:  packsLines("[pack.odd]", `node = { env = [ "dev" ] }`),
+		Message: "repo/packs.toml: [pack.odd] node: env is not a value that a pack can give"})
+	rc.Run(t, rc.Spec{Name: "[pack.*], a value of a nested pack", Code: 2, Values: noToolValues,
+		Change:  packsLines("[pack.odd]", `"pack:base" = { x = "1" }`),
+		Message: "repo/packs.toml: [pack.odd] pack:base has the entry key 'x' - a member is {}"})
+	rc.Run(t, rc.Spec{Name: "[pack.*], a value that is not one of the choices", Code: 2, Values: noToolValues, Change: packsValues(`"nope"`),
+		Message: `repo/packs.toml: [pack.vals] fixture: skills has "nope", not one of its choices - the choices are "one", "two" and "three"`})
+	rc.Run(t, rc.Spec{Name: "[pack.*], labels and values", Values: noToolValues, Change: packsValues(`"one"`), Message: "Dry run: "})
+	rc.Run(t, rc.Spec{Name: "[pack.*], labels that are not a table", Code: 2, Values: noToolValues,
+		Change: packsLines("[pack.odd]", `labels = "x"`, "node = {}"), Message: "repo/packs.toml: [pack.odd] labels must be a table"})
 	rc.Run(t, rc.Spec{Name: "[pack.*], the key default", Code: 2, Values: noToolValues,
 		Change:  packsLines("[pack.odd]", `node = { default = true }`),
 		Message: "repo/packs.toml: [pack.odd] node has the entry key 'default', the old form - each member is a default: write node = {}"})
@@ -128,6 +149,36 @@ env = [ "dev" ]`, Change: packsExtra, Call: addPack("extra"), Message: "Synced: 
 			c.CheckThat("add pack --exclude of a member of a nested pack: no table of java", notGrep("java", c.ToolsValues))
 			c.CheckThat("add pack --exclude of a member of a nested pack: the table of pulumi", hasTool(c, "pulumi"))
 		}})
+	// The values of the members (D5).
+	rc.Run(t, rc.Spec{Name: "add pack: the values of a new tool", Values: devValues, Change: packsValues(`"one", "two"`),
+		Call: addPack("vals"), Message: "Synced: ",
+		Check: func(c *rc.Case) {
+			c.CheckThat("add pack vals: the list", c.TomlQ(`.tools.fixture.skills | join(",") == "one,two"`, ""))
+			c.CheckThat("add pack vals: the string", c.TomlQ(`.tools.fixture.kind == "k"`, ""))
+			c.CheckThat("add pack vals: the plan shows each value", c.LogHas(`set fixture.kind = "k"; add "one", "two" to fixture.skills`))
+		}})
+	rc.Run(t, rc.Spec{Name: "add pack: the values of a selected tool", Values: fixtureValues + `
+kind = "own"
+# my skills
+skills = [ "three", "two" ]`, Change: packsValues(`"one", "two"`),
+		Call: addPack("vals"), Message: "Synced: ",
+		Check: func(c *rc.Case) {
+			c.CheckThat("add pack vals: only the missing item, at the end", c.TomlQ(`.tools.fixture.skills | join(",") == "three,two,one"`, ""))
+			c.CheckThat("add pack vals: the string of the file stays", c.TomlQ(`.tools.fixture.kind == "own"`, ""))
+			c.CheckThat("add pack vals: the comment stays", countLine(c.ToolsValues, "# my skills") == 1)
+			c.CheckThat("add pack vals: the warning", c.LogHas(`but the pack vals gives "k" - the value of the file stays`))
+			c.CheckThat("add pack vals: not already selected", c.LogLacks("vals is already selected"))
+		}})
+	rc.Run(t, rc.Spec{Name: "add pack: no new value", Values: fixtureValues + `
+kind = "k"
+skills = [ "two", "one" ]`, Change: packsValues(`"one", "two"`), Call: addPack("vals"), Message: "vals is already selected"})
+	rc.Run(t, rc.Spec{Name: "add pack: a value that is not a list", Code: 2, Values: fixtureValues + `
+skills = "one"`, Change: func(c *rc.Case) {
+		fixtureTool(c)
+		fixtureToml(c, "[defaults]", "skills = []")
+		packsLines("[pack.vals]", `fixture = { skills = [ "two" ] }`)(c)
+	}, Call: func(c *rc.Case) int { return c.Engine("add", "pack", "--yes", "vals") },
+		Message: "but the pack vals gives a list - make it a list there"})
 	rc.Run(t, rc.Spec{Name: "add pack --exclude of a name that is not a member", Code: 2, Values: devValues, Change: packsExtra,
 		Call: addPack("extra", "--exclude", "nope"), Message: "nope is not a member of the pack extra", Check: checkAddPackKept})
 	rc.Run(t, rc.Spec{Name: "add pack --exclude of a required member", Code: 2, Values: devValues,

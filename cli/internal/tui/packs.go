@@ -16,8 +16,9 @@ import (
 // left pane, the members of the pack under the cursor in the right pane,
 // read-only, and the details of the item under the cursor in the bottom
 // pane. A pack is a shortcut: select is one AddPack item, and deselect is
-// one RemoveTool item of its members. Each text of a pack comes from the
-// data.
+// one RemoveTool item of its members. A pack that gives values has no
+// deselect: the values file can have them from another source. Each text of a
+// pack comes from the data.
 
 // packsTab is the index of the Packs tab.
 const packsTab = 1
@@ -32,8 +33,8 @@ const (
 
 // The marks of a pack row (ruling 47).
 const (
-	packOn      = "[x]" // Each member is selected.
-	packSome    = "[~]" // Some members are selected.
+	packOn      = "[x]" // Each member is selected, and add pack writes no value.
+	packSome    = "[~]" // Some members are selected, or a value is not set.
 	packOff     = "[ ]" // No member is selected.
 	packAdd     = "[+]" // The change list adds the pack.
 	packRemove  = "[-]" // The change list removes the pack.
@@ -179,12 +180,23 @@ func (m *Model) packMark(name string) (string, string) {
 		return packRemove, count
 	}
 	switch {
-	case all > 0 && now == all:
+	case all > 0 && now == all && !m.packOpen(name):
 		return packOn, count
 	case now > 0:
 		return packSome, count
 	}
 	return packOff, count
+}
+
+// packOpen tells if add pack of <name> writes a value into the values file
+// after the change list, or stops on one.
+func (m *Model) packOpen(name string) bool {
+	if !m.state.Packs.GivesValues(name) {
+		return false
+	}
+	items := append(slices.Clone(m.list.Items), core.Item{Kind: core.AddPack, Names: []string{name}})
+	eff, err := m.state.Effect(items, m.list.Answers...)
+	return err != nil || len(eff.Values) > len(m.effect().Values)
 }
 
 // memberStatus gives the status of the member <t> of a pack.
@@ -300,14 +312,27 @@ func (m *Model) packsBottom() []line {
 // packStatus gives the status of the pack <name> with the mark <mk>.
 func (m *Model) packStatus(name, mk string) string {
 	e := m.effect()
-	n := 0
-	for _, t := range m.packMembers(name) {
+	members := m.packMembers(name)
+	n, off := 0, 0
+	for _, t := range members {
+		if m.usable(t) && !m.selected(t) {
+			off++
+		}
 		if (mk == packAdd && e.Added[t]) || (mk == packRemove && e.Removed[t] && m.state.Selected(t)) {
 			n++
 		}
 	}
 	switch mk {
 	case packAdd:
+		vals := 0
+		for _, v := range e.Values {
+			if slices.Contains(members, v.Tool) {
+				vals++
+			}
+		}
+		if vals > 0 {
+			return "will add " + plural(n, "tool") + ", " + plural(vals, "value")
+		}
 		return "will add " + plural(n, "tool")
 	case packRemove:
 		return "will remove " + plural(n, "tool")
@@ -316,6 +341,9 @@ func (m *Model) packStatus(name, mk string) string {
 	case packOn:
 		return "installed"
 	case packSome:
+		if off == 0 {
+			return "some values are not set"
+		}
 		return "some members are selected"
 	}
 	return "not selected"
@@ -355,7 +383,9 @@ func (m *Model) afterPacksKey(msg tea.KeyPressMsg) {
 }
 
 // packSpace selects or deselects the pack under the cursor. [=] does
-// nothing; [+] and [-] take the change of the pack off the list.
+// nothing; [+] and [-] take the change of the pack off the list. [x] of a
+// pack that gives values does nothing: the values file had its tools and its
+// values before.
 func (m *Model) packSpace() tea.Cmd {
 	p, ok := m.curPack()
 	if !ok {
@@ -368,6 +398,9 @@ func (m *Model) packSpace() tea.Cmd {
 		m.setItems(slices.Delete(slices.Clone(m.list.Items), m.packItem(p.name), m.packItem(p.name)+1))
 		return nil
 	case packOn:
+		if m.state.Packs.GivesValues(p.name) {
+			return nil
+		}
 		return m.packDeselect(p.name)
 	}
 	return m.selectHook(core.Item{Kind: core.AddPack, Names: []string{p.name}})

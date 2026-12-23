@@ -68,13 +68,17 @@ type packsData struct {
 	Required        map[string]bool   `json:"required"`
 	Descriptions    map[string]string `json:"descriptions"`
 	BadDescriptions []string          `json:"bad_descriptions"`
+	// Labels holds the labels table of each pack, {} with none.
+	Labels map[string]json.RawMessage `json:"labels"`
 }
 
-// memberEntry is a source.Member.
+// memberEntry is a source.Member. Values holds the values that the pack
+// gives to the tool, {} with none.
 type memberEntry struct {
-	Pack  string `json:"pack"`
-	Key   string `json:"key"`
-	State string `json:"state"`
+	Pack   string          `json:"pack"`
+	Key    string          `json:"key"`
+	State  string          `json:"state"`
+	Values json.RawMessage `json:"values"`
 }
 
 // badEntry is a source.BadValue.
@@ -122,14 +126,21 @@ func (a *app) catalogCmd(o opts) fail.Code {
 		Packs: packsData{
 			Shown: packs.Shown, Names: orEmpty(packs.Names), Members: []memberEntry{}, Bad: []badEntry{},
 			Order: []orderEntry{}, Required: packs.Required, Descriptions: packs.Descriptions,
-			BadDescriptions: orEmpty(packs.BadDescriptions),
+			BadDescriptions: orEmpty(packs.BadDescriptions), Labels: map[string]json.RawMessage{},
 		},
+	}
+	for name, l := range packs.Labels {
+		d.Packs.Labels[name] = json.RawMessage(source.JSON(l))
 	}
 	if !c.Fetched.IsZero() {
 		d.FetchedAt = c.Fetched.UTC().Format(time.RFC3339)
 	}
 	for _, m := range packs.Members {
-		d.Packs.Members = append(d.Packs.Members, memberEntry{m.Pack, m.Key, m.State})
+		vals := json.RawMessage("{}")
+		if m.Values != nil {
+			vals = json.RawMessage(source.JSON(m.Values))
+		}
+		d.Packs.Members = append(d.Packs.Members, memberEntry{m.Pack, m.Key, m.State, vals})
 	}
 	for _, b := range packs.Bad {
 		d.Packs.Bad = append(d.Packs.Bad, badEntry{b.Pack, b.Key, b.Kind})
