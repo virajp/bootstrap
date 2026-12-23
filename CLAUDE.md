@@ -899,7 +899,10 @@ the module of the test (see "The test cache" below).
   with the exit code, the output and the files of each case. The entry cases
   run the task `updateall:configs` of `macos/tools/mise/` against a local bare
   origin. The download cases run `upgrade:macos:download` with fake `arch`,
-  `softwareupdate` and `mas` commands. The pick cases run the `{ from }` pick
+  `softwareupdate` and `mas` commands, also with `BOOTSTRAP_MAS_SIGNED_IN`
+  `yes` (mas upgrade runs) and `no` (a warning and no mas upgrade). The brew
+  cases run `upgrade:brew` with a fake `brew` and `BOOTSTRAP_MAS_SIGNED_IN`
+  `yes` and `no` (one warning line). The pick cases run the `{ from }` pick
   rule with 1 and 2 candidates and a wrong pick, a plan and a terminal answer
   of `mac add tool`, `mac remove tool` with a wrong pick of the values file,
   of a default and of the overrides file, and `mac detect --add` with no tool
@@ -930,7 +933,11 @@ the module of the test (see "The test cache" below).
   copy of `macos/examples/macos.toml`, in a temporary `HOME`. No `[files]`
   table gives `mode = "seed"` to a JSON, YAML or TOML target; the example
   selects each tool and each rendered file parses; an example without the
-  answer `ssh_vault` of `1password` stops the sync with code 2; a mise tool on
+  answer `ssh_vault` of `1password` stops the sync with code 2; the mas cases
+  (`TestMasSignedIn`): `signed_in = "no"` gives a Brewfile with no `mas` line
+  and `BOOTSTRAP_MAS_SIGNED_IN = "no"` in the mise env of `mas`, `"yes"` gives
+  the `mas` lines, and a missing answer and a value that is not a choice stop
+  the sync with code 2; a mise tool on
   both sides of `repo/tools/` and `macos/tools/` has one version and one
   `depends`, and a mise setting on both sides has one value (an intended
   difference goes in `driftAllowed`, with a reason); the git cases: a forge

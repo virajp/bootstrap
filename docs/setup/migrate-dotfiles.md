@@ -199,6 +199,9 @@ values of `[vars]` of
   `root = "backup"` entries as real files at the root of the clone.
 - `dock_orientation` of `[tools.macos-defaults]`. The pack `base` always adds
   that tool, so this answer is always necessary. Ask the owner.
+- `signed_in` of `[tools.mas]`: `"yes"` when an Apple ID is signed in to the
+  App Store, else `"no"`. The pack `base` always adds that tool, so this
+  answer is always necessary. Ask the owner.
 
 Do not commit or push `macos.toml` before step 5 passes. It holds personal
 values.

@@ -157,6 +157,9 @@ dock_orientation = "right"
 [tools.magnet]
 
 [tools.mas]
+# The answer to the question signed_in of mas: an Apple ID is signed in to the
+# App Store.
+signed_in = "yes"
 
 [tools.microsoft-edge]
 

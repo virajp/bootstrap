@@ -1036,7 +1036,8 @@ It has these lines, each group sorted by key:
 4. One `cask '<key>'` line for each cask, with `, args: { appdir: '<appdir>' }`
    when the entry has `appdir`.
 5. One `mas '<name>', id: <key>` line for each `mas` entry (`name`, else the
-   key). A `mas` key that is not all digits stops the render.
+   key). A `mas` key that is not all digits stops the render. With
+   `signed_in = "no"` of `[tools.mas]`, the Brewfile has no `mas` line.
 6. The VS Code extensions of `visual-studio-code`, only when the cask
    `visual-studio-code` is selected.
 
@@ -1054,7 +1055,10 @@ cleanup uninstalls each formula, cask and tap that the Brewfile does not list.
 Thus a removed tool loses its formulas and casks at the next `upgrade:brew`.
 An App Store app or a VS Code extension that the Brewfile does not list stays.
 With `--no-cleanup`, the task installs and upgrades, prints one warning line,
-and uninstalls nothing. `updateall` gives `--no-cleanup` when
+and uninstalls nothing. When `BOOTSTRAP_MAS_SIGNED_IN` is `no` (the answer
+`signed_in` of `mas`), the task prints one warning line before the install:
+the Brewfile has no `mas` line, so no App Store app installs or upgrades.
+`updateall` gives `--no-cleanup` when
 `updateall:configs` exits 1, because the Brewfile of a sync with errors can
 miss packages. `updateall` runs `upgrade:brew` under
 `fnox exec --profile brew` when fnox is on `PATH`, else without the token, with
@@ -1207,10 +1211,24 @@ Magnet, from the Mac App Store.
 
 ### `mas`
 
-Mac App Store command-line interface.
+Mac App Store command-line interface. `mas` installs and upgrades an App
+Store app only when an Apple ID is signed in to the App Store. No command shows
+the sign-in on a recent macOS: mas 7 has no `account` command, and the mas
+docs say that `account` stopped on macOS 12. Thus the question `signed_in`
+asks it, with the choices `yes` and `no`. The question has no default: a sync
+in a terminal asks it, and writes the answer to `[tools.mas]` of
+`macos.toml`. Without a terminal, the sync stops with code 2 and the hint
+`run bootstrap mac migrate`. The tool sets `BOOTSTRAP_MAS_SIGNED_IN` to the
+answer in its mise env. With `no`, the Brewfile has no `mas` line, and
+`upgrade:brew` and `upgrade:macos:download` each print one warning line and
+skip the App Store apps. An App Store app that is already installed stays.
+After a sign-in to the App Store, set `signed_in = "yes"`.
 
 - **Packs:** `base` (required)
 - **Files:** none
+- **Question `signed_in`:**
+  [`macos/tools/mas/tools.toml`](../../macos/tools/mas/tools.toml), with the
+  choices `yes` and `no`
 - **Scripts:** `inventory`. `bootstrap mac detect` runs it, also when the tool
   is not selected. The leading number of each line of `mas list`, after its
   leading white space, gives a `mas` entry with that id as installed. A line
@@ -1413,7 +1431,9 @@ pick exists. The place of `macos.toml` is fixed, at
   failure gives a warning only, because `softwareupdate` exits 1 also when no
   update is available. Else it is the install of Rosetta 2, and a failure
   stops the task. Then the task downloads the macOS updates and runs
-  `mas upgrade`. The aliases are `updateall`, `osx-upgrade`,
+  `mas upgrade`. When `BOOTSTRAP_MAS_SIGNED_IN` is `no` (the answer
+  `signed_in` of `mas`), it skips `mas upgrade` with one warning line. The
+  aliases are `updateall`, `osx-upgrade`,
   `cancelPrintJobs` and `listServices`.
 - **CLI:** the `mise` entry `github:virajp/bootstrap` installs the CLI
   `bootstrap`. mise reads the release tags `bootstrap@X.Y.Z` as the
