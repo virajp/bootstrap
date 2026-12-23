@@ -231,6 +231,10 @@ func TestDelete(t *testing.T) {
 			"# [q]\n# y = 1\n\n[z]\nb = 1\n"},
 		{"a comment block stays separate from the table above", "[a]\nk = 1\n[p]\nx = 1\n\n# [q]\n\n[z]\nb = 1\n", []string{"p"}, false,
 			"[a]\nk = 1\n\n# [q]\n\n[z]\nb = 1\n"},
+		{"the comment above the last table stays separate from the table above", "[a]\nx = 1\n# b 1\n# b 2\n[b]\ny = 1\n", []string{"b"}, false,
+			"[a]\nx = 1\n\n# b 1\n# b 2\n"},
+		{"the comment above a table stays separate from the table above", "[a]\nx = 1\n# b\n[b]\ny = 1\n# z\n[z]\nb = 1\n", []string{"b"}, false,
+			"[a]\nx = 1\n\n# b\n\n# z\n[z]\nb = 1\n"},
 		{"a separate comment block stays", "[p]\nx = 1\n# own\n\n# [q]\n# y = 1\n\n# z\n[z]\nb = 1\n", []string{"p"}, false,
 			"# [q]\n# y = 1\n\n# z\n[z]\nb = 1\n"},
 		{"no blank line between an empty table and the comment below it", "[a]\n\n[p]\nx = 1\n\n# z\n[z]\nb = 1\n", []string{"p"}, false,
@@ -248,6 +252,31 @@ func TestDelete(t *testing.T) {
 		}
 		if string(got) != c.out {
 			t.Errorf("%s:\n got %q\nwant %q", c.name, got, c.out)
+		}
+	}
+}
+
+// TestDeleteTwo: the comment directly above a removed table stays, in each
+// order of two removes, with no blank line between the tables.
+func TestDeleteTwo(t *testing.T) {
+	const two = "[t.a]\nx = 1\n# for b\n[t.b]\ny = 1\n"
+	for _, c := range []struct{ src, out string }{
+		{two, "# for b\n"},
+		{two + "[z]\nq = 1\n", "# for b\n[z]\nq = 1\n"},
+		{two + "# for z\n[z]\nq = 1\n", "# for b\n\n# for z\n[z]\nq = 1\n"},
+		{"k = 1\n" + two, "k = 1\n\n# for b\n"},
+		{"[t.a]\n# for b\n[t.b]\ny = 1\n", "# for b\n"},
+	} {
+		for _, order := range [][]string{{"a", "b"}, {"b", "a"}} {
+			got, ok := []byte(c.src), true
+			for _, n := range order {
+				if ok {
+					got, ok = Delete(got, []string{"t", n}, false)
+				}
+			}
+			if !ok || string(got) != c.out {
+				t.Errorf("%q, %v: ok %v\n got %q\nwant %q", c.src, order, ok, got, c.out)
+			}
 		}
 	}
 }

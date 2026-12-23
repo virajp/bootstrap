@@ -968,9 +968,16 @@ func (d *doc) remove(path []string) ([]string, bool) {
 		switch {
 		case s.kind == header && hasPrefix(s.path, path):
 			found = true
+			// A comment that stays, above or below the table, does not join the
+			// lines above it: a later remove of that table would take it.
+			above := len(keep)
+			for j := i - 1; j >= 0 && d.stmts[j].kind == comment; j-- {
+				above--
+			}
+			if above > 0 && above < len(keep) && strings.TrimSpace(keep[above-1]) != "" {
+				keep = splice(keep, above, above, []string{""})
+			}
 			i = d.dropEnd(i, path) - 1
-			// A comment that stays does not join the lines above it: a later
-			// remove of that table would take it.
 			if len(keep) > 0 && strings.TrimSpace(keep[len(keep)-1]) != "" && i+1 < len(d.stmts) && d.stmts[i+1].kind == comment {
 				keep = append(keep, "")
 			}
