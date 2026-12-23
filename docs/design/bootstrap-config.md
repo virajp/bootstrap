@@ -21,6 +21,7 @@ The exit code of each rule that stops the sync or the render is in
 | `repo.toml`          | The facts of the repository: names, branches, commits, members, environments                                                                    | `bootstrap migrate`, `bootstrap config`, the sync |
 | `tools.toml`         | The tool selection, the values of each tool, and the overrides                                                                                  | `bootstrap migrate`, `add`, `remove`, `config`    |
 | `releases.toml`      | The release level of each project. Optional: only `bootstrap config set` makes it                                                               | `bootstrap config set releases.<project> <level>` |
+| `packs.toml`         | The own packs of the repository. Optional: only `bootstrap config set` makes it. See [packs.md](packs.md#the-own-packs-of-a-repository)         | `bootstrap config set packs.<name> <pack>`        |
 | `repo-generated.tsv` | The manifest of the sync. See [repo.md](repo.md#the-manifest)                                                                                   | The sync                                          |
 | `config-files.toml`  | The file lists of the gates, global and for each group, from `code_files` of the `mise` tool. See [mise.md](mise.md#the-file-sets-of-the-gates) | The sync (a template file of the `mise` tool)     |
 
@@ -28,9 +29,9 @@ The three TOML files `repo.toml`, `tools.toml` and `releases.toml` carry
 `format = 4`. The engine writes `format` first, after the header comments, in
 a block of its own: a blank line follows it, because the dprint `sortKeys` of a
 consumer sorts only the keys of one block. `bootstrap_commit` goes in the next
-block. The manifest and `config-files.toml` have no format line. The
-engine reads only these three, so it never reads `config-files.toml` as a
-values file.
+block. `packs.toml`, the manifest and
+`config-files.toml` have no format line. The engine never reads
+`config-files.toml` as a values file, and a sync does not read `packs.toml`.
 
 ## Example
 
@@ -115,36 +116,36 @@ web = "PATCH"
 
 `repo.toml`:
 
-| Key                                 | Type            | Necessary | Read by                                                                       |
-| ----------------------------------- | --------------- | --------- | ----------------------------------------------------------------------------- |
-| `format`                            | Integer         | Yes       | The engine: `4`, the form of the file                                         |
-| `repo_name`                         | String          | Yes       | `mise.toml`, `gitleaks.toml`, `fnox.toml`                                     |
-| `product_name`                      | String          | No        | `fnox.toml`                                                                   |
-| `repo_url`                          | String          | No        | `github` tool, `[home].url` of a member                                       |
-| `core_branches`                     | List of strings | Yes       | The scripts of `git`                                                          |
-| `default_branch`                    | String          | No        | `setup:configs`, `git:pull`, `git:worktree:create`                            |
-| `[branches.<branch>].landing`       | String          | No        | `git:merge:<branch>`, the scripts of `git`                                    |
-| `[branches.<branch>].merge_from`    | List of strings | No        | `git:merge:<branch>`                                                          |
-| `[branches.<branch>].merge_never`   | List of strings | No        | `git:merge:<branch>`                                                          |
-| `[commits].style`                   | String          | No        | Nothing yet                                                                   |
-| `[commits].scopes`                  | List of strings | No        | `git-conventional-commits.yaml`                                               |
-| `environments`                      | List of strings | No        | The sync                                                                      |
-| `bootstrap_commit`                  | String          | No        | The sync writes it                                                            |
-| `[worktree].files`                  | List of strings | No        | `git:worktree:setup`                                                          |
-| `topology`                          | String          | No        | Nothing in bootstrap                                                          |
-| `topology_reason`                   | String          | No        | Nothing in bootstrap                                                          |
-| `[members.<name>]`                  | Table           | No        | The sync, `setup`, `setup:configs`, `git:worktree:setup`, `git:worktree:list` |
-| `[members.<name>].folder`           | String          | No        | The sync, `setup`, `setup:configs`, `git:worktree:setup`, `git:worktree:list` |
-| `[members.<name>].type`             | String          | Yes       | The sync, `setup`, `setup:configs`, `git:worktree:list`                       |
-| `[members.<name>].url`              | String          | No        | `git:worktree:list`, the sync of a missing sibling                            |
-| `[members.<name>].label`            | String          | No        | `setup`, `setup:configs`, `git:worktree:setup`                                |
-| `[members.<name>].worktree_install` | String          | No        | `git:worktree:setup`                                                          |
-| `[home]`                            | Table           | No        | The sync writes it; `git:worktree:list`                                       |
-| `[projects.<name>]`                 | Table           | No        | `detect`, `check`, `describe`; vwf through `bootstrap config`                 |
-| `[projects.<name>].folder`          | String          | Yes       | `detect`, `check`                                                             |
-| `[release.<project>.<kind>]`        | Table           | No        | The sync: one `release:<project>:<kind>` task for each table                  |
-| `[release.<project>.<kind>].<key>`  | See below       | No        | `release:<project>:<kind>`                                                    |
-| `[migrations].keep`                 | List of strings | No        | The migration steps; the AI writes it                                         |
+| Key                                 | Type            | Necessary | Read by                                                                                                                      |
+| ----------------------------------- | --------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `format`                            | Integer         | Yes       | The engine: `4`, the form of the file                                                                                        |
+| `repo_name`                         | String          | Yes       | `mise.toml`, `gitleaks.toml`, `fnox.toml`                                                                                    |
+| `product_name`                      | String          | No        | `fnox.toml`                                                                                                                  |
+| `repo_url`                          | String          | No        | `github` tool, `[home].url` of a member                                                                                      |
+| `core_branches`                     | List of strings | Yes       | The scripts of `git`                                                                                                         |
+| `default_branch`                    | String          | No        | `setup:configs`, `git:pull`, `git:worktree:create`                                                                           |
+| `[branches.<branch>].landing`       | String          | No        | `git:merge:<branch>`, the scripts of `git`                                                                                   |
+| `[branches.<branch>].merge_from`    | List of strings | No        | `git:merge:<branch>`                                                                                                         |
+| `[branches.<branch>].merge_never`   | List of strings | No        | `git:merge:<branch>`                                                                                                         |
+| `[commits].style`                   | String          | No        | Nothing yet                                                                                                                  |
+| `[commits].scopes`                  | List of strings | No        | `git-conventional-commits.yaml`                                                                                              |
+| `environments`                      | List of strings | No        | The sync                                                                                                                     |
+| `bootstrap_commit`                  | String          | No        | The sync writes it                                                                                                           |
+| `[worktree].files`                  | List of strings | No        | `git:worktree:setup`                                                                                                         |
+| `topology`                          | String          | No        | Nothing in bootstrap                                                                                                         |
+| `topology_reason`                   | String          | No        | Nothing in bootstrap                                                                                                         |
+| `[members.<name>]`                  | Table           | No        | The sync, `setup`, `setup:configs`, `git:worktree:setup`, `git:worktree:list`                                                |
+| `[members.<name>].folder`           | String          | No        | The sync, `setup`, `setup:configs`, `git:worktree:setup`, `git:worktree:list`                                                |
+| `[members.<name>].type`             | String          | Yes       | The sync, `setup`, `setup:configs`, `git:worktree:list`                                                                      |
+| `[members.<name>].url`              | String          | No        | `git:worktree:list`, the sync of a missing sibling                                                                           |
+| `[members.<name>].label`            | String          | No        | `setup`, `setup:configs`, `git:worktree:setup`                                                                               |
+| `[members.<name>].worktree_install` | String          | No        | `git:worktree:setup`                                                                                                         |
+| `[home]`                            | Table           | No        | The sync writes it; `git:worktree:list`                                                                                      |
+| `[projects.<name>]`                 | Table           | No        | `detect`, `check`, `describe`; the sync, for a task entry with `each = "projects.{project}"`; vwf through `bootstrap config` |
+| `[projects.<name>].folder`          | String          | Yes       | `detect`, `check`; the sync, as `[projects.<name>]`                                                                          |
+| `[release.<project>.<kind>]`        | Table           | No        | The sync: one `release:<project>:<kind>` task for each table                                                                 |
+| `[release.<project>.<kind>].<key>`  | See below       | No        | `release:<project>:<kind>`                                                                                                   |
+| `[migrations].keep`                 | List of strings | No        | The migration steps; the AI writes it                                                                                        |
 
 `tools.toml`:
 
@@ -795,6 +796,18 @@ clears it. The task `release:<project>:<kind>` of a tag kind reads the level,
 and its release commit clears it. The release tasks of the plugins still read
 `.config/releases.yaml` until they move to `[release.<project>.<kind>]`;
 `migrate` does not move that file.
+
+## The keys of `packs.toml`
+
+### `[pack.<name>]`
+
+An own pack of the repository. The form and the rules are in
+[packs.md](packs.md#the-own-packs-of-a-repository). `[pack.<name>]` is the only
+key: another top-level key gets a warning and has no effect.
+
+`bootstrap config` names a pack `packs.<name>`, and reads and writes it as a
+whole. `config set` makes the file, and `config unset` of the last pack removes
+it.
 
 ## Reserved names
 

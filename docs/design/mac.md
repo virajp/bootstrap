@@ -296,7 +296,9 @@ official installer of Homebrew, and a `before` script for the first setup (see
 
 The selected tools are the required members of the pack `base`, each
 `[tools.<name>]`, then the `depends` of each, transitively. The values file
-keeps no record of a pack: `mac add pack` writes the tables of its members.
+keeps no record of a pack: `mac add pack` writes the tables of its members
+and the values that the pack gives (see
+[packs.md](packs.md#the-values-of-a-member)).
 
 - The pack `base` is fixed by name. Its member `mise` has
   `required = true`, because each Mac needs the entry tasks. The sync writes

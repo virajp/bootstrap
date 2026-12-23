@@ -105,7 +105,9 @@ This file holds the instructions. Each rule of the sync has one place in
 - The values are in the folder `.config/bootstrap/`: `repo.toml` holds the
   facts of the repository (names, branches, commits, members), and
   `tools.toml` has one `[tools.<name>]` table for each tool of the repository,
-  and no pack. Read and write a value with `bootstrap config get|set|unset`.
+  and no pack. An optional `packs.toml` holds the own packs of the repository,
+  which a sync does not read. Read and write a value with `bootstrap config
+  get|set|unset`.
   `bootstrap sync` always adds the
   required tools of the `base` pack, and it syncs all the files of these
   tools.

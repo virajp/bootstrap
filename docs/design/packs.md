@@ -8,21 +8,23 @@ See also: [tools.md](tools.md), [repo.md](repo.md), [mac.md](mac.md) and
 rule that stops the sync is in
 [cli.md](cli.md#the-exit-codes).
 
-A pack is a named group of members, and a shortcut of `add pack`. It is only
-a pointer: each key of its table is a member. The config, the tasks and the
-files are in the tools that the pack adds. A tool adds only the tools that it
+A pack is a named group of members, and a shortcut of `add pack`. It names its
+members, and it can give them values. The config, the tasks and
+the files are in the tools that the pack adds. A tool adds only the tools that
+it
 needs, with its `depends`. If several packs share config, tasks or files, they
 are in one tool that each of these packs names as a member, or in a common
 tool `_<name>`.
 
 The values file keeps no record of a pack. `bootstrap add pack <pack>` (or
 `bootstrap mac add pack <pack>`) writes a `[tools.<name>]` table for each
-member, and the sync reads only these tables. Thus a later change of a pack
-other than `base` reaches no values file.
+member and the values of the pack, and the sync reads only these tables. Thus a
+later change of a pack other than `base` reaches no values file.
 
 ## The packs files
 
-Each side has one file. It is not in a tool folder, so the sync does not copy
+Each side has one packs file. It is not in a tool folder, so the sync does not
+copy
 it. The file must exist. Else the sync stops with code 3:
 `base is not a bootstrap pack (named in <side>/packs.toml)`. A file with no
 `[pack.base]` is no error: see [The `base` pack](#the-base-pack).
@@ -43,20 +45,27 @@ numbers = {}
 pages = {}
 ```
 
-- Each key of the table is a member, and each member is a default: `add pack`
-  adds it. The member form is `<tool> = {}`. In `[pack.base]` only, a tool can
+- Each key of the table is a member, except the reserved keys `description` and
+  `labels`. Each member is a default: `add pack` adds it. The member form is
+  `<tool> = {}`, or a table with values: see
+  [The values of a member](#the-values-of-a-member). In `[pack.base]` only, a
+  tool can
   also be `<tool> = { required = true }`.
 - A member is a tool folder, or a nested pack with the prefix `pack:`, in
   quotes, for example `"pack:iwork" = {}`. `add pack` expands it in turn.
 - A tool can be in several packs, or in no pack.
-- `description` is the one reserved key of a `[pack.<name>]` table: a string
-  value at the key `description` is the text of the pack, not a member, for
-  example `description = "The AI tools."`. A `description` that is not a
-  string stops the sync with code 2. A string at another key also stops the
-  sync. A pack has no `summary`. The one key of a member is `required`, a
-  boolean. Each member is on one line.
-- `required = true` marks a tool that each consumer must have. It is valid only
-  for a tool of `base`, not for a nested pack. Else the sync stops.
+- `description` is the text of the pack, a string, for example
+  `description = "The AI tools."`. A string at another key stops the sync. A
+  pack has no `summary`.
+- `labels` is a table of facts about the pack for a reader of the catalog. The
+  engine does not interpret it: it gives the table as it is in `catalog` and
+  `describe`.
+- A `description` that is not a string, and a `labels` that is not a table, stop
+  the sync with code 2.
+- Each member is on one line.
+- `required = true` marks a tool that each consumer must have. `required` is a
+  boolean: another type stops the sync with code 2. `required = true` is valid
+  only for a tool of `base`, not for a nested pack. Else the sync stops.
   `bootstrap remove tool <tool…>` refuses a required tool.
 - The repo sync order is the required members of `base` in the order of the
   packs file, then the tools of the `[tools.*]` tables in name order, each
@@ -67,8 +76,7 @@ pages = {}
 - The old keys stop the sync: `depends`, `required`, `tools` or `default` with
   a list as a pack key (not as a member key), and a member with the prefix
   `p:`. The key `default` in a member is the old form, and it stops the sync. A
-  member that is not a table or is not on one line, and another key in a
-  member, also stop the sync.
+  member that is not a table or is not on one line also stops the sync.
 - A member that is not a tool folder or a pack stops the sync. The
   message names the pack.
 - A pack name must not be the name of a tool folder. The sync stops for a
@@ -78,6 +86,75 @@ pages = {}
   `a -> b -> a`.
 - Each sync examines every `[pack.*]` table. Thus a problem shows before a
   consumer adds that pack.
+
+## The values of a member
+
+A member can give values to its tool:
+
+```toml
+[pack.site]
+labels = { kind = "web" }
+x = { parts = [ "web" ] }
+```
+
+- A value is a string, a boolean, an integer or a list of strings.
+- The key is a key of `[defaults]`, a question or a `{ from }` choice of the
+  tool, and it has no dot. The value has the type of the default, or it is a
+  string when the key has no default. It obeys the `[choices]` of the tool.
+- `env`, `files` and `projects` are not values that a pack can give.
+- A member of `base` and a nested pack take no value.
+
+Each other form stops the sync with code 2.
+
+`add pack` writes the values of each member that it selects, and of each member
+that is already selected. A member that it leaves out gets no value. A nested
+pack gives its values too, after the pack that names it.
+
+- **A list:** `add pack` adds each missing item at the end of the list of the
+  values file, and removes no item. A value of the file that is not a list stops
+  the command with code 2.
+- **Another value:** `add pack` writes it only when the file has no value for
+  the key. A different value of the file stays, with a warning.
+- **Two packs with different values for one key:** the first pack wins, with a
+  warning. Lists have no such conflict.
+- **An `--answer` for the key** wins, and the pack gives no value.
+- **An override of the key** (`[overrides.tools.<tool>]`, or the overrides file
+  of the Mac) stays: `add pack` writes the value, and warns that the override
+  wins.
+
+## The own packs of a repository
+
+A repository can have its own packs in `.config/bootstrap/packs.toml`, in the
+same `[pack.<name>]` form. The Mac has no own packs. The commands
+`bootstrap config set|unset packs.<name>` write the file (see
+[cli.md](cli.md#config)).
+
+These rules differ from the packs file of a side:
+
+- The name `base` and the key `required` are not permitted.
+- A name is one word with no control character, no space and no `/`, and with no
+  `.` at its start. It is not the name of a tool.
+- A member can be on more than one line.
+- `pack:<name>` names an own pack first, then a pack of the catalog. Inside an
+  own pack of the same name, it names the pack of the catalog. A pack of the
+  catalog never names an own pack.
+
+An own pack with the name of a pack of the catalog wins, with a warning.
+`config set` refuses such a name, so only an edit by hand or a new pack of the
+catalog makes one.
+
+A sync and `migrate` never read the file. `add pack`, `config`, `describe`,
+`check` and the TUI read it:
+
+- An own pack that is not valid is left out with a warning, and so is an own
+  pack that names it. `add pack` of such a pack stops with code 2.
+- For `check`, a loop of own packs is an error (code 2), and each other problem
+  is a warning. With no clone, `check` examines only the form, the names and the
+  loops.
+- `config set` and `add pack` refuse a loop with code 2.
+- With a file that is not valid TOML, `config` stops with code 2 for a key of
+  the own packs, and so does `add pack` for a name that is not in the catalog.
+  Each other reader gives a warning and continues without the own packs.
 
 ## The questions
 

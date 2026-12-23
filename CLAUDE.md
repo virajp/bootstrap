@@ -160,7 +160,8 @@ files are for this repository only:
   `github.com/virajp/bootstrap/cli` (`go.mod`, `cmd/bootstrap/` and
   `internal/`), the CLI `bootstrap` with the commands `migrate`, `tui`, `check`,
   `sync`, `questions`, `detect`, `add`, `remove`, `replace`, `list`, `config`
-  (`get`, `set`, `unset` and `show` of a value of `.config/bootstrap/`),
+  (`get`, `set`, `unset` and `show` of a value or an own pack of
+  `.config/bootstrap/`),
   `settings`, `contract`, `catalog`, `describe`, `lsp` and the group `mac`,
   and the hidden command `toml` (the TOML writer of the migration scripts, not
   for users). A
@@ -759,7 +760,15 @@ the module of the test (see "The test cache" below).
   the `migrations/remove.py` of the tool, and the decision loop of a removal
   script with no commit, a case of `e2e/repo/detect`: code 6, the keep answer,
   then code 0),
-  `bootstrap replace tool <old> <new>` and `bootstrap detect --add`; the
+  `bootstrap replace tool <old> <new>` and `bootstrap detect --add`; the `when`
+  cases (`TestWhenList`) sync entries with a list of conditions: an item of a
+  list value, a `{name}` item with `each`, an item that leaves the list (the
+  sync removes the file), a string with a `:` (code 2) and the `[choices]` of a
+  list value; the pack cases (`TestPackRules`, `TestCatalogPackValues`) examine
+  the rules, the labels and the member values of a pack, and `add pack` with
+  values; the own pack cases (`TestOwnPacks`, `TestDescribeOwnPacks`) run
+  `config`, `add pack`, `describe` and `check` with
+  `.config/bootstrap/packs.toml`; the
   config verb cases run `bootstrap config get|set|unset|show`; the settings
   cases point `BOOTSTRAP_CONFIG` or `--config` at a file of the case; the JSON
   cases run `--json` on `contract`, `catalog`, `describe`, `lsp`,
@@ -906,7 +915,10 @@ the module of the test (see "The test cache" below).
   commands `fmlalist` and `applist`: the offers and the auto-add of the
   backend tool, a note when a fake command is missing, and code 2 for a script
   that fails or prints no JSON object. The override table case merges an
-  `[overrides.install."<key>"]` table into the entry of a tool. The feature
+  `[overrides.install."<key>"]` table into the entry of a tool. The `when`
+  cases run a list of conditions, and a string with a `:` and a `{name}` (code 2
+  each). The add pack case gives the values of a pack to a tool of the file. The
+  feature
   script cases run `default-<feature>` with a warning, an error, an exit code,
   a restart (exit 4 wins) and a dry run (no script). The contribution render
   cases render a contribution template with `.install`, with and without an

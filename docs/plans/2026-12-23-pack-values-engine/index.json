@@ -204,11 +204,11 @@
         "U4"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-23T19:02:33.216Z",
+      "ended": "2026-12-23T19:10:37.719Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U6",
@@ -258,8 +258,8 @@
     },
     {
       "id": "W5",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-23T19:02:33.172Z",
       "ended": ""
     },
     {

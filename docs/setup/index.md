@@ -63,14 +63,14 @@ hides the release, use the version of `cli/VERSION` in place of `latest`.
 In this file, `bootstrap` is short for this command. The CLI gets its own clone
 of `bootstrap` in `~/.cache/bootstrap/`. This file uses these commands:
 
-| Command                                         | Use                                                                                                                                                                           |
-| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bootstrap mac questions [tool…] --json`        | Prints a JSON envelope whose `data` lists the questions of the tools, with the proposal and the answer of each. Without a tool, it uses the selected tools.                   |
-| `bootstrap mac migrate`                         | Writes `~/.config/bootstrap/macos.toml` with the members of `base`, or runs the migration steps of an old form, asks the questions. `--backup <clone>` sets the backup clone. |
-| `bootstrap mac add pack <pack> [--exclude <m>]` | Writes a `[tools.<name>]` table for each member of the pack that is not selected, and for each new dependency, then syncs.                                                    |
-| `bootstrap mac add tool <tool…>`                | Writes a `[tools.<name>]` table for each tool and each new dependency, then syncs.                                                                                            |
-| `bootstrap mac remove tool <tool…>`             | Removes the tables of the tools, and of each dependency that no other tool needs, then syncs.                                                                                 |
-| `bootstrap mac sync`                            | Syncs the Mac. The task `updateall:configs` runs it.                                                                                                                          |
+| Command                                         | Use                                                                                                                                                                                                      |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bootstrap mac questions [tool…] --json`        | Prints a JSON envelope whose `data` lists the questions of the tools, with the proposal and the answer of each. Without a tool, it uses the selected tools.                                              |
+| `bootstrap mac migrate`                         | Writes `~/.config/bootstrap/macos.toml` with the members of `base`, or runs the migration steps of an old form, asks the questions. `--backup <clone>` sets the backup clone.                            |
+| `bootstrap mac add pack <pack> [--exclude <m>]` | Writes a `[tools.<name>]` table for each member of the pack that is not selected, and for each new dependency, and the values that the pack gives, also into the table of a selected member, then syncs. |
+| `bootstrap mac add tool <tool…>`                | Writes a `[tools.<name>]` table for each tool and each new dependency, then syncs.                                                                                                                       |
+| `bootstrap mac remove tool <tool…>`             | Removes the tables of the tools, and of each dependency that no other tool needs, then syncs.                                                                                                            |
+| `bootstrap mac sync`                            | Syncs the Mac. The task `updateall:configs` runs it.                                                                                                                                                     |
 
 `bootstrap mac migrate` takes no tool names. Each `mac` command uses the fixed
 file `~/.config/bootstrap/macos.toml` (below `$XDG_CONFIG_HOME` when it is
