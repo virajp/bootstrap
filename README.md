@@ -12,27 +12,27 @@ mise installs the CLI from the GitHub releases of this repository:
 mise use -g github:virajp/bootstrap
 ```
 
-| Command                                      | Job                                                                                                                                          |
-| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bootstrap migrate`                          | Migrate or create the values, ask, sync. It never opens the TUI.                                                                             |
-| `bootstrap tui`                              | Open the TUI: select tools and packs, review the changes, then sync. Stop when `migrate` has a change to make.                               |
-| `bootstrap sync`                             | Sync the repository of the current folder. Stop with code 2 when a migration step is pending. `setup:configs` runs it.                       |
-| `bootstrap check`                            | Examine the values against their schema, run the check scripts, and test the projects of each tool.                                          |
-| `bootstrap questions [tool…]`                | List the questions, their proposals and their answers.                                                                                       |
-| `bootstrap detect [--add]`                   | Run the detect scripts, and list each tool that matches and the projects. `--add` adds them.                                                 |
-| `bootstrap add tool <tool…>`                 | Add the tools and their dependencies, then sync.                                                                                             |
-| `bootstrap add pack <pack…> [--exclude <m>]` | Add each member of the packs that is not selected, then sync.                                                                                |
-| `bootstrap remove tool <tool…>`              | Remove the tools and the dependencies that no tool needs, then sync.                                                                         |
-| `bootstrap replace tool <old> <new>`         | Move from one tool to another with the same parent, then sync.                                                                               |
-| `bootstrap list`, `bootstrap ls`             | List the selected tools as a tree of tools and dependencies.                                                                                 |
-| `bootstrap config get\|set\|unset\|show`     | Read and write a value of `.config/bootstrap/`. `--format json\|yaml\|toml`.                                                                 |
-| `bootstrap settings`                         | Print the config file and each setting, with its value and its source.                                                                       |
-| `bootstrap contract`                         | Print the versions of the JSON contract, its commands and the task ports.                                                                    |
-| `bootstrap catalog`                          | Print the tools of the clone by category, with the categories and the packs.                                                                 |
-| `bootstrap describe`                         | Print the values, the selected tools, the members and the task ports; `--json` also gives the language servers (`lsp`).                      |
-| `bootstrap lsp`                              | Print the language servers of the selected tools; `--json` gives Claude's `lspServers` entries.                                              |
-| `bootstrap --version`                        | Print the version.                                                                                                                           |
-| `bootstrap mac <command>`                    | The same commands for the Mac, with `macos.toml`. No `mac config`, `mac settings`, `mac contract`, `mac catalog`, `mac describe`, `mac lsp`. |
+| Command                                      | Job                                                                                                                                                 |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bootstrap migrate`                          | Migrate or create the values, ask, sync. It never opens the TUI.                                                                                    |
+| `bootstrap tui`                              | Open the TUI: select tools and packs, review the changes, then sync. Stop when `migrate` has a change to make.                                      |
+| `bootstrap sync`                             | Sync the repository of the current folder. Stop with code 2 when a migration step is pending. `setup:configs` runs it.                              |
+| `bootstrap check`                            | Examine the values against their schema, run the check scripts, and test the projects of each tool.                                                 |
+| `bootstrap questions [tool…]`                | List the questions, their proposals and their answers.                                                                                              |
+| `bootstrap detect [--add]`                   | Run the detect scripts, and list each tool that matches and the projects. `--add` adds them.                                                        |
+| `bootstrap add tool <tool…>`                 | Add the tools and their dependencies, then sync.                                                                                                    |
+| `bootstrap add pack <pack…> [--exclude <m>]` | Add each member of the packs that is not selected, and the values of the packs, then sync.                                                          |
+| `bootstrap remove tool <tool…>`              | Remove the tools and the dependencies that no tool needs, then sync.                                                                                |
+| `bootstrap replace tool <old> <new>`         | Move from one tool to another with the same parent, then sync.                                                                                      |
+| `bootstrap list`, `bootstrap ls`             | List the selected tools as a tree of tools and dependencies.                                                                                        |
+| `bootstrap config get\|set\|unset\|show`     | Read and write a value or an own pack of `.config/bootstrap/`. `--format json\|yaml\|toml`.                                                         |
+| `bootstrap settings`                         | Print the config file and each setting, with its value and its source.                                                                              |
+| `bootstrap contract`                         | Print the versions of the JSON contract, its commands and the task ports.                                                                           |
+| `bootstrap catalog`                          | Print the tools of the clone by category, with the categories and the packs.                                                                        |
+| `bootstrap describe`                         | Print the values, the selected tools, the members and the task ports; `--json` also gives the language servers (`lsp`) and the own packs (`packs`). |
+| `bootstrap lsp`                              | Print the language servers of the selected tools; `--json` gives Claude's `lspServers` entries.                                                     |
+| `bootstrap --version`                        | Print the version.                                                                                                                                  |
+| `bootstrap mac <command>`                    | The same commands for the Mac, with `macos.toml`. No `mac config`, `mac settings`, `mac contract`, `mac catalog`, `mac describe`, `mac lsp`.        |
 
 Each writing command shows its change list first. `--dry-run` writes nothing,
 and `--yes` writes without a prompt. For an agent, `--json` prints one JSON
@@ -99,8 +99,9 @@ The code of the CLI is in `cli/`: the Go module (`cmd/` and
 `internal/`) and `VERSION`, the minimum version of the CLI that a clone needs.
 This folder is not a tool, so the sync does not copy it to a repository.
 
-A pack is a named group of tools in `repo/packs.toml`. It has no files of its
-own, and it is a shortcut of `bootstrap add pack <pack…>`: the values file keeps
+A pack is a named group of tools in `repo/packs.toml`, or an own pack of a
+repository in its `.config/bootstrap/packs.toml`. It has no files of its own,
+and it is a shortcut of `bootstrap add pack <pack…>`: the values file keeps
 no record of it. `bootstrap migrate` adds the `base` pack to a new values file:
 
 <!-- dprint-ignore -->
@@ -120,7 +121,8 @@ vscode = {}
 ```
 
 Each member is a default: `bootstrap add pack <pack…>` writes a `[tools.<name>]`
-table for each one. A key with the prefix `pack:` is a nested pack. In `base`
+table for each one. A member can also give values to its tool, which the command
+writes too. A key with the prefix `pack:` is a nested pack. In `base`
 only, `required = true` marks a tool that `bootstrap remove tool <tool…>`
 refuses, and that the sync always adds.
 [`docs/design/packs.md`](docs/design/packs.md) has the rules.
@@ -326,18 +328,19 @@ end-to-end tests are in `e2e/`, a Go module at the root of the repository. The
 end-to-end tests run `bootstrap`, built from the working tree's `cli/`, with
 the working tree's `repo/` and `macos/`, against scratch consumers and
 scratch homes, in parallel. They need no network when gomplate, jq, yq, uv and
-the latest Python are installed, except the runs on each Python minor: they
-ask `mise latest python` for the newest minor, and the first run installs each
-missing minor from 3.11.
+the latest Python are installed, except `test:60-python`: it asks
+`mise latest python` for the newest Python minor, and its first run installs
+Python 3.11 or that minor when one is missing.
 
 `mise run test` runs `go vet`, a `gofmt` check and all the tests, with
 gotestsum. `go test` runs a package again only when its code or one of the
 files that it reads changed, so a run after a small change takes seconds.
 `mise run test --all` runs each test again. Each run writes its JSON log to
 `~/.local/state/bootstrap/test-runs/` and prints the slowest tests. Then
-`test:60-python` runs the end-to-end packages that run a Python task once for
-each Python minor from 3.11 to the newest, each with its own Go build cache;
-it writes no log and prints no slowest tests. No hook
+`test:60-python` runs the end-to-end packages that run a Python task on Python
+3.11 and on the newest minor, each with its own Go build cache. It skips the
+minor of the `python3` of PATH, which the run before it used. It writes no log
+and prints no slowest tests. No hook
 runs a test: run `mise run test` by hand before you commit.
 
 ## Change a shared file

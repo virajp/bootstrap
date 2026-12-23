@@ -316,6 +316,170 @@ func TestPlanAddPack(t *testing.T) {
 	}
 }
 
+// valueFixture is a repo side with the tool n, whose values the packs web,
+// outer and other set.
+func valueFixture(t *testing.T, tools string) Side {
+	t.Helper()
+	const keys = "default_envs = [ \"dev\" ]\ndepends = []\nroot_only = false\n"
+	return fixture(t, source.Repo, map[string]string{
+		"a": keys,
+		"n": keys + "[defaults]\nskills = []\nkind = \"\"\n\n[questions.who]\nquestion = \"Who?\"\noptional = true\n",
+		"m": keys + "[defaults]\nitems = []\n",
+	}, `
+[pack.base]
+a = { required = true }
+
+[pack.web]
+"pack:inner" = {}
+n = { skills = [ "x", "y" ], kind = "web", who = "pack" }
+
+[pack.inner]
+m = { items = [ "i" ] }
+n = { skills = [ "z" ], kind = "inner" }
+
+[pack.other]
+n = { skills = [ "y" ], kind = "other" }
+`, "format = 4\n[tools.a]\n"+tools)
+}
+
+// A pack gives values to its members (D5).
+func TestPlanPackValues(t *testing.T) {
+	conflict := `the pack web gives "web" for n.kind and the pack inner gives "inner" - the value of web wins`
+	stays := `kind is "own" in [tools.n] of .config/bootstrap/tools.toml, but the pack web gives "web" - the value of the file stays`
+	otherStays := `kind is "own" in [tools.n] of .config/bootstrap/tools.toml, but the pack other gives "other" - the value of the file stays`
+	for _, c := range []struct {
+		name, tools string
+		item        Item
+		answers     []Answer
+		has, lacks  []string // Parts of the new tools.toml.
+		notes       []string
+		warnings    []string
+		reasons     []string
+	}{
+		{name: "a new tool", item: Item{Kind: AddPack, Names: []string{"web"}},
+			has:      []string{`skills = [ "x", "y", "z" ]`, `kind = "web"`, `who = "pack"`, `items = [ "i" ]`},
+			notes:    []string{"select m", "select n", `set n.kind = "web"`, `add "x", "y" to n.skills`, `set n.who = "pack"`, `add "i" to m.items`, `add "z" to n.skills`},
+			warnings: []string{conflict}},
+		{name: "a selected tool with a part of the list",
+			tools: "[tools.m]\nitems = [ \"i\" ]\n# why\n[tools.n]\nskills = [\"own\", \"y\"] # mine\nenv = [ \"dev\" ]\nkind = \"own\"\nwho = \"me\"\n",
+			item:  Item{Kind: AddPack, Names: []string{"web"}},
+			has:   []string{`skills = ["own", "y", "x", "z"] # mine`, "# why\n[tools.n]", `env = [ "dev" ]`, `kind = "own"`, `who = "me"`},
+			notes: []string{`add "x" to n.skills`, `add "z" to n.skills`},
+			warnings: []string{stays,
+				`who is "me" in [tools.n] of .config/bootstrap/tools.toml, but the pack web gives "pack" - the value of the file stays`}},
+		{name: "a pack that changes nothing", tools: "[tools.n]\nskills = [\"z\", \"y\"]\nkind = \"own\"\n",
+			item: Item{Kind: AddPack, Names: []string{"other"}}, warnings: []string{otherStays}, reasons: []string{"other is already selected"}},
+		{name: "only new values", tools: "[tools.n]\n", item: Item{Kind: AddPack, Names: []string{"other"}},
+			notes: []string{`set n.kind = "other"`, `add "y" to n.skills`}},
+		{name: "an answer", item: Item{Kind: AddPack, Names: []string{"web"}, Exclude: []string{"m"}},
+			answers:  []Answer{FlagAnswer("n.who=me")},
+			has:      []string{`who = "me"`},
+			notes:    []string{"select n", `set n.kind = "web"`, `add "x", "y" to n.skills`, `add "z" to n.skills`, "answer n.who"},
+			warnings: []string{conflict}},
+		{name: "--exclude of a member", tools: "[tools.n]\n", item: Item{Kind: AddPack, Names: []string{"web"}, Exclude: []string{"n"}},
+			lacks: []string{"skills", "kind"}, notes: []string{"select m", `add "i" to m.items`}},
+		{name: "two packs", item: Item{Kind: AddPack, Names: []string{"other", "web"}},
+			has: []string{`kind = "other"`, `skills = [ "y", "x", "z" ]`},
+			notes: []string{"select n", `set n.kind = "other"`, `add "y" to n.skills`, "select m", `add "x" to n.skills`, `set n.who = "pack"`,
+				`add "i" to m.items`, `add "z" to n.skills`},
+			warnings: []string{`the pack other gives "other" for n.kind and the pack web gives "web" - the value of other wins`,
+				`the pack other gives "other" for n.kind and the pack inner gives "inner" - the value of other wins`}},
+		{name: "an override", tools: "[overrides.tools.n]\nkind = \"over\"\n", item: Item{Kind: AddPack, Names: []string{"other"}},
+			has:      []string{`kind = "other"`},
+			notes:    []string{"select n", `set n.kind = "other"`, `add "y" to n.skills`},
+			warnings: []string{"kind of n is set in [overrides.tools] of .config/bootstrap/tools.toml, which wins over the value of the pack other"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			sd := valueFixture(t, c.tools)
+			(&fakeSync{}).install(t, sd)
+			p, err := Plan(sd, List{Items: []Item{c.item}, Answers: c.answers}, Options{})
+			if err != nil {
+				t.Fatal(problems(err))
+			}
+			for _, s := range c.has {
+				if !strings.Contains(string(p.Next), s) {
+					t.Errorf("no %q in:\n%s", s, p.Next)
+				}
+			}
+			for _, s := range c.lacks {
+				if strings.Contains(string(p.Next), s) {
+					t.Errorf("%q in:\n%s", s, p.Next)
+				}
+			}
+			if !slices.Equal(p.Notes, c.notes) {
+				t.Errorf("notes = %q\nwant    %q", p.Notes, c.notes)
+			}
+			if !slices.Equal(p.Warnings, c.warnings) {
+				t.Errorf("warnings = %q\nwant       %q", p.Warnings, c.warnings)
+			}
+			if !slices.Equal(p.Reasons, c.reasons) {
+				t.Errorf("reasons = %q, want %q", p.Reasons, c.reasons)
+			}
+		})
+	}
+
+	// A value of the file that is not a list, where the pack gives one.
+	sd := valueFixture(t, "[tools.n]\nskills = \"x\"\n")
+	(&fakeSync{}).install(t, sd)
+	_, err := Plan(sd, List{Items: []Item{{Kind: AddPack, Names: []string{"other"}}}}, Options{})
+	want := []string{`skills is "x" in [tools.n] of .config/bootstrap/tools.toml, but the pack other gives a list - make it a list there`}
+	if got := problems(err); fail.CodeOf(err) != fail.Usage || !slices.Equal(got, want) {
+		t.Errorf("problems %q, want %q", got, want)
+	}
+}
+
+// A member that its hosts, selectable = false or root_only skips gets no value
+// of the pack (D5).
+func TestPlanPackValuesSkipped(t *testing.T) {
+	const keys = "default_envs = [ \"dev\" ]\ndepends = []\n"
+	const all = keys + "root_only = false\n"
+	for _, c := range []struct {
+		name, tool, home, skip string
+	}{
+		{name: "hosts", tool: all + "hosts = [ \"windows\" ]\n", skip: "hosts"},
+		{name: "selectable", tool: all + "selectable = false\n", skip: "selectable"},
+		{name: "root_only in a submodule", tool: keys + "root_only = true\n", home: "submodule", skip: "root_only"},
+		{name: "root_only in a sibling", tool: keys + "root_only = true\n", home: "sibling"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			sd := fixture(t, source.Repo, map[string]string{
+				"a": all,
+				"n": c.tool + "[defaults]\nkind = \"\"\nskills = []\n",
+				"m": all + "[defaults]\nitems = []\n",
+			}, "[pack.base]\na = { required = true }\n[pack.web]\nm = { items = [ \"i\" ] }\nn = { kind = \"web\", skills = [ \"x\" ] }\n",
+				"format = 4\n[tools.a]\n")
+			if c.home != "" {
+				repo := filepath.Join(sd.Values, "repo.toml")
+				b, err := os.ReadFile(repo)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(repo, append(b, "[home]\nfolder = \"..\"\nurl = \"https://example.com/root.git\"\ntype = \""+c.home+"\"\n"...), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			(&fakeSync{}).install(t, sd)
+			p, err := Plan(sd, List{Items: []Item{{Kind: AddPack, Names: []string{"web"}}}}, Options{})
+			if err != nil {
+				t.Fatal(problems(err))
+			}
+			notes := []string{"select m", `add "i" to m.items`}
+			var skipped []Skip
+			if c.skip != "" {
+				skipped = []Skip{{"n", c.skip}}
+			} else {
+				notes = []string{"select m", "select n", `add "i" to m.items`, `set n.kind = "web"`, `add "x" to n.skills`}
+			}
+			if !slices.Equal(p.Notes, notes) || !slices.Equal(p.Skipped, skipped) {
+				t.Errorf("notes %q skipped %v\nwant  %q skipped %v", p.Notes, p.Skipped, notes, skipped)
+			}
+			if got := strings.Contains(string(p.Next), "[tools.n]"); got != (c.skip == "") {
+				t.Errorf("[tools.n] = %v in:\n%s", got, p.Next)
+			}
+		})
+	}
+}
+
 func TestPlanQuestions(t *testing.T) {
 	sd := macFixture(t, "format = 3\n[tools.a]\n")
 	f := &fakeSync{}
@@ -746,5 +910,104 @@ func TestPlanInitCandidates(t *testing.T) {
 	}
 	if got := initCandidates(rd.Clone); got != nil {
 		t.Errorf("initCandidates of an index with a problem = %v", got)
+	}
+}
+
+// ownPacks writes <text> to the packs.toml of the values folder of <sd>.
+func ownPacks(t *testing.T, sd Side, text string) {
+	t.Helper()
+	if err := os.WriteFile(values.PacksFile(sd.Values), []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestPlanOwnPacks: add pack finds an own pack, and gives one warning for each
+// problem of the file.
+func TestPlanOwnPacks(t *testing.T) {
+	const at = ".config/bootstrap/packs.toml"
+	const wins = at + ": the own pack inner has the name of a catalog pack - the own pack wins"
+	const bad = at + ": nope is not a bootstrap tool (named in pack bad) - the own pack bad is left out"
+	for _, c := range []struct {
+		name, own string
+		packs     []string
+		notes     []string
+		warnings  []string
+	}{
+		{name: "an own pack", own: "[pack.own.n]\nskills = [\n  \"o\",\n]\n[pack.own.m]\n", packs: []string{"own"},
+			notes: []string{"select m", "select n", `add "o" to n.skills`}},
+		{name: "a catalog pack and an own pack in an own pack", own: "[pack.own]\n\"pack:other\" = {}\n\"pack:mine\" = {}\n[pack.mine]\nm = { items = [ \"o\" ] }\n", packs: []string{"own"},
+			notes: []string{"select m", "select n", `add "o" to m.items`, `set n.kind = "other"`, `add "y" to n.skills`}},
+		{name: "a name that both have", own: "[pack.inner]\nm = { items = [ \"o\" ] }\n", packs: []string{"inner"},
+			notes: []string{"select m", `add "o" to m.items`}, warnings: []string{wins}},
+		{name: "an own pack over the catalog pack of its name", own: "[pack.inner]\n\"pack:inner\" = {}\nm = { items = [ \"o\" ] }\n", packs: []string{"inner"},
+			notes: []string{"select m", "select n", `add "o" to m.items`, `add "i" to m.items`, `set n.kind = "inner"`, `add "z" to n.skills`}, warnings: []string{wins}},
+		{name: "a catalog pack that names a name that both have", own: "[pack.inner]\nm = { items = [ \"o\" ] }\n", packs: []string{"web"},
+			notes:    []string{"select m", "select n", `set n.kind = "web"`, `add "x", "y" to n.skills`, `set n.who = "pack"`, `add "i" to m.items`, `add "z" to n.skills`},
+			warnings: []string{wins, `the pack web gives "web" for n.kind and the pack inner gives "inner" - the value of web wins`}},
+		{name: "an own pack and the catalog pack of its name give a value", own: "[pack.inner]\n\"pack:inner\" = {}\nn = { kind = \"mine\" }\n", packs: []string{"inner"},
+			notes:    []string{"select n", "select m", `set n.kind = "mine"`, `add "i" to m.items`, `add "z" to n.skills`},
+			warnings: []string{wins, `the own pack inner gives "mine" for n.kind and the catalog pack inner gives "inner" - the value of the own pack inner wins`}},
+		{name: "a control character in a value", own: "[pack.own]\nn = { kind = \"a\\u001b\\u009b\" }\n", packs: []string{"own"},
+			notes: []string{"select n", `set n.kind = "a\u001b\u009b"`}},
+		{name: "a pack that is not valid is left out", own: "[pack.bad]\nnope = {}\n[pack.own]\nm = {}\n", packs: []string{"own"},
+			notes: []string{"select m"}, warnings: []string{bad}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			sd := valueFixture(t, "")
+			ownPacks(t, sd, c.own)
+			(&fakeSync{}).install(t, sd)
+			for _, dry := range []bool{true, false} {
+				p, err := Plan(sd, List{Items: []Item{{Kind: AddPack, Names: c.packs}}}, Options{DryRun: dry})
+				if err != nil {
+					t.Fatal(problems(err))
+				}
+				if !slices.Equal(p.Notes, c.notes) || !slices.Equal(p.Warnings, c.warnings) {
+					t.Errorf("notes = %q\nwant    %q\nwarnings = %q\nwant       %q", p.Notes, c.notes, p.Warnings, c.warnings)
+				}
+			}
+		})
+	}
+}
+
+// TestPlanOwnPacksStops: add pack of an own pack that is not valid, and of an
+// unknown name with a file that does not parse, is code 2. Another item, and
+// migrate, do not read the file.
+func TestPlanOwnPacksStops(t *testing.T) {
+	sd := valueFixture(t, "")
+	(&fakeSync{}).install(t, sd)
+	add := func(names ...string) (*PlanResult, error) {
+		return Plan(sd, List{Items: []Item{{Kind: AddPack, Names: names}}}, Options{})
+	}
+	stops := func(where, name, want string, code fail.Code) {
+		t.Helper()
+		if _, err := add(name); fail.CodeOf(err) != code || !strings.Contains(strings.Join(problems(err), "|"), want) {
+			t.Errorf("%s: code %d, %q", where, fail.CodeOf(err), problems(err))
+		}
+	}
+	stops("no file", "own", "own is not a bootstrap pack", fail.Missing)
+	ownPacks(t, sd, "[pack.own]\nnope = {}\n[pack.inner]\nnope = {}\n")
+	stops("not valid", "own", "nope is not a bootstrap tool (named in pack own)", fail.Usage)
+	stops("not valid, with the name of a catalog pack", "inner", "nope is not a bootstrap tool (named in pack inner)", fail.Usage)
+	stops("an unknown name", "other2", "other2 is not a bootstrap pack", fail.Missing)
+
+	ownPacks(t, sd, "[pack.own\n")
+	stops("broken", "own", "cannot read .config/bootstrap/packs.toml: ", fail.Usage)
+	p, err := add("other")
+	if err != nil || len(p.Warnings) != 1 || !strings.HasPrefix(p.Warnings[0], "cannot read .config/bootstrap/packs.toml: ") {
+		t.Errorf("broken, a catalog pack: %v %q", problems(err), p.Warnings)
+	}
+	if p, err = Plan(sd, List{Items: []Item{{Kind: AddTool, Names: []string{"m"}}}}, Options{}); err != nil || len(p.Warnings) != 0 {
+		t.Errorf("broken, add tool: %v %q", problems(err), p.Warnings)
+	}
+
+	rd := fixture(t, source.Repo, map[string]string{"a": "default_envs = [ \"dev\" ]\ndepends = []\nroot_only = false\n"},
+		"[pack.base]\na = { required = true }\n", "")
+	(&fakeSync{}).install(t, rd)
+	if err := os.MkdirAll(rd.Values, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ownPacks(t, rd, "[pack.own\n")
+	if p, err := Plan(rd, List{Init: true}, Options{}); strings.Contains(strings.Join(append(problems(err), p.Warnings...), "|"), "packs.toml") {
+		t.Errorf("migrate: %v %q", problems(err), p.Warnings)
 	}
 }

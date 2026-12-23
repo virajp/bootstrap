@@ -19,10 +19,13 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/BurntSushi/toml"
 )
@@ -265,9 +268,38 @@ func (d *doc) regionEnd(h int) int {
 	return len(d.stmts)
 }
 
+// gap gives the index of the comment or the key that comes after the header at
+// <h> and one or more blank lines, or -1.
+func (d *doc) gap(h int) int {
+	i := h + 1
+	for i < len(d.stmts) && d.stmts[i].kind == blank {
+		i++
+	}
+	if d.stmts[h].kind != header || i == h+1 || i == len(d.stmts) || d.stmts[i].kind == header {
+		return -1
+	}
+	return i
+}
+
+// out gives the text of <lines>, the lines of <d> after an edit. dprint keeps
+// no blank line between a header and the comment or the key below it, so the
+// blank lines of a gap that the edit made go. A gap that the file had stays.
 func (d *doc) out(lines []string) []byte {
 	if len(lines) == 0 {
 		return nil
+	}
+	had := map[[2]string]bool{}
+	for h := range d.stmts {
+		if i := d.gap(h); i >= 0 {
+			had[[2]string{d.lines[d.stmts[h].first], d.lines[d.stmts[i].first]}] = true
+		}
+	}
+	if n, ok := parse([]byte(strings.Join(lines, "\n") + "\n")); ok {
+		for h := len(n.stmts) - 1; h >= 0; h-- {
+			if i := n.gap(h); i >= 0 && !had[[2]string{n.lines[n.stmts[h].first], n.lines[n.stmts[i].first]}] {
+				lines = splice(lines, n.stmts[h].last+1, n.stmts[i].first, nil)
+			}
+		}
 	}
 	return []byte(strings.Join(lines, "\n") + "\n")
 }
@@ -334,6 +366,9 @@ func Set(src []byte, path []string, value any) ([]byte, bool) {
 	if k := d.keyAt(path); k >= 0 {
 		return d.out(d.replaceValue(k, text)), true
 	}
+	if d.dottedBelow(path) {
+		return nil, false // a table of dotted keys becomes a value: not this editor
+	}
 	if d.section(table) < 0 {
 		if j := d.dottedTable(table); j >= 0 {
 			// A table of dotted keys gets one more dotted key, after its last.
@@ -343,6 +378,165 @@ func Set(src []byte, path []string, value any) ([]byte, bool) {
 		}
 	}
 	return d.out(d.insertKey(table, key, quoteKey(key)+" = "+text)), true
+}
+
+// Append adds <items>, values as Set takes them, at the end of the list at
+// <path>, and keeps each other byte. In a list on more lines, each item gets
+// its own line before the "]". An inline table that holds the list is written
+// again, on one line. ok is false when the file has no list at the path, for a
+// form that the editor does not edit, and when the result does not read as the
+// old values and the items.
+func Append(src []byte, path []string, items []any) ([]byte, bool) {
+	d, ok := parse(src)
+	if !ok {
+		return nil, false
+	}
+	if i := d.inlineAt(path); i >= 0 {
+		return d.editInline(src, i, path, func(m map[string]any, sub []string) (bool, bool) {
+			for ; len(sub) > 1; sub = sub[1:] {
+				if m, ok = m[sub[0]].(map[string]any); !ok {
+					return false, false
+				}
+			}
+			l, ok := m[sub[0]].([]any)
+			if !ok {
+				return false, false
+			}
+			m[sub[0]] = append(l, items...)
+			return len(items) > 0, true
+		})
+	}
+	k := d.keyAt(path)
+	if k < 0 {
+		return nil, false
+	}
+	texts := make([]string, len(items))
+	for i, e := range items {
+		if texts[i], ok = render(e); !ok {
+			return nil, false
+		}
+	}
+	if len(items) == 0 {
+		return src, true
+	}
+	start := 0
+	for _, l := range d.lines[:d.stmts[k].first] {
+		start += len(l) + 1
+	}
+	// The value ends the text of its lines, without the spaces of the first.
+	start += len(strings.TrimRightFunc(d.lines[d.stmts[k].first], unicode.IsSpace))
+	_, _, rest, _ := parseKeyPath(strings.TrimSpace(d.lines[d.stmts[k].first]))
+	start -= len(rest)
+	text := string(src[start:])
+	last, end, ok := listEnd(text)
+	if !ok {
+		return nil, false
+	}
+	empty, comma := text[last-1] == '[' && strings.TrimSpace(text[:last]) == "[", text[last-1] == ','
+	first, tail := ",", "" // The text after the last item, and after the last new item.
+	if empty || comma {
+		first = ""
+	}
+	if comma {
+		tail = ","
+	}
+	between, add := text[last:end], ""
+	if n := strings.LastIndex(between, "\n"); n < 0 {
+		add = first + " " + strings.Join(texts, ", ") + tail
+		if empty && between == "" {
+			add += " "
+		}
+		add += between
+	} else {
+		nl := "\n"
+		if strings.HasSuffix(between[:n], "\r") {
+			nl = "\r\n"
+		}
+		if empty {
+			tail = ","
+		}
+		// The indent of the first line below the "[" that is not blank.
+		indent := between[n+1:] + "  "
+		for _, l := range strings.Split(text[:last+n], "\n")[1:] {
+			if strings.TrimSpace(l) != "" {
+				indent = indentOf(l)
+				break
+			}
+		}
+		add = first + between[:n+1] + indent + strings.Join(texts, ","+nl+indent) + tail + nl + between[n+1:]
+	}
+	out := []byte(string(src[:start]) + text[:last] + add + text[end:])
+	return out, appended(src, out, path, texts)
+}
+
+// listEnd reads the list at the start of <text>. It gives the offset after its
+// last item or comma, or after its "[", and the offset of its "]".
+func listEnd(text string) (last, end int, ok bool) {
+	depth, inStr := 0, ""
+	for j := 0; j < len(text); j++ {
+		c := text[j]
+		if inStr != "" {
+			switch {
+			case inStr[0] == '"' && c == '\\':
+				j++
+			case strings.HasPrefix(text[j:], inStr):
+				j += len(inStr) - 1
+				inStr = ""
+			}
+			last = j + 1
+			continue
+		}
+		switch {
+		case c == '#':
+			n := strings.IndexByte(text[j:], '\n')
+			if n < 0 {
+				return 0, 0, false
+			}
+			j += n
+			continue
+		case c == ' ' || c == '\t' || c == '\r' || c == '\n':
+			continue
+		case depth == 0 && c != '[':
+			return 0, 0, false // not a list
+		case strings.HasPrefix(text[j:], `"""`), strings.HasPrefix(text[j:], `'''`):
+			inStr = text[j : j+3]
+			j += 2
+		case c == '"' || c == '\'':
+			inStr = string(c)
+		case c == '[' || c == '{':
+			depth++
+		case c == ']' || c == '}':
+			if depth--; depth == 0 {
+				return last, j, true
+			}
+		}
+		last = j + 1
+	}
+	return 0, 0, false
+}
+
+// appended tells if the TOML text <out> reads as <src> with the values <texts>
+// at the end of the list at <path>.
+func appended(src, out []byte, path, texts []string) bool {
+	var want, got, add map[string]any
+	for text, to := range map[string]*map[string]any{
+		string(src): &want, string(out): &got, "v = [" + strings.Join(texts, ", ") + "]": &add,
+	} {
+		if _, err := toml.Decode(text, to); err != nil {
+			return false
+		}
+	}
+	m := want
+	for _, k := range path[:len(path)-1] {
+		m, _ = m[k].(map[string]any)
+	}
+	old, isList := m[path[len(path)-1]].([]any)
+	more, isMore := add["v"].([]any)
+	if !isList || !isMore {
+		return false
+	}
+	m[path[len(path)-1]] = append(old, more...)
+	return reflect.DeepEqual(want, got)
 }
 
 // keyAt gives the index of the keyval at <path>, or -1.
@@ -524,9 +718,30 @@ func fromTOML(v any) (any, bool) {
 	return nil, false
 }
 
+// sortParts gives the parts of a key as dprint compares them to sort the keys
+// of a group: the text of each part as the file writes it, without its quotes.
+func sortParts(keyText string) []string {
+	var parts []string
+	for rest := keyText; ; {
+		_, r, ok := readKey(rest)
+		if !ok {
+			return parts
+		}
+		part := rest[:len(rest)-len(r)]
+		if part[0] == '"' || part[0] == '\'' {
+			part = part[1 : len(part)-1]
+		}
+		parts = append(parts, part)
+		rest = strings.TrimLeft(r, " \t.")
+	}
+}
+
 // insertKey puts the new line of <key> into <table>: at its sorted place in
 // the last group of keys of the table, or after the header when the table
-// has no key. A table that is not there goes at the end of the file.
+// has no key. The comment directly above the key that follows stays with that
+// key, but a comment at the top of the file is the header of the file, and the
+// new line goes below it. A table that is not there goes at the end of the
+// file.
 func (d *doc) insertKey(table []string, key, line string) []string {
 	start, end := 0, d.regionEnd(-1)
 	if len(table) > 0 {
@@ -544,7 +759,15 @@ func (d *doc) insertKey(table []string, key, line string) []string {
 	}
 	if last < 0 {
 		if len(table) > 0 {
-			return splice(d.lines, d.stmts[start-1].last+1, d.stmts[start-1].last+1, []string{line})
+			next := start
+			for next < end && d.stmts[next].kind == comment {
+				next++
+			}
+			with := []string{line}
+			if next > start && next == end && end < len(d.stmts) {
+				with = append(with, "") // The comment is the one of the next header.
+			}
+			return splice(d.lines, d.stmts[start-1].last+1, d.stmts[start-1].last+1, with)
 		}
 		// A top level with no key: the key goes before the first table, after
 		// the comments at the top.
@@ -562,13 +785,21 @@ func (d *doc) insertKey(table []string, key, line string) []string {
 		return splice(d.lines, at, at, with)
 	}
 	first := last
-	for first > start && d.stmts[first-1].kind == keyval {
+	for first > start && (d.stmts[first-1].kind == keyval || d.stmts[first-1].kind == comment) {
 		first--
 	}
 	for i := first; i <= last; i++ {
-		if d.stmts[i].key > key {
-			return splice(d.lines, d.stmts[i].first, d.stmts[i].first, []string{line})
+		if d.stmts[i].kind != keyval || slices.Compare(sortParts(d.stmts[i].keyText), sortParts(quoteKey(key))) <= 0 {
+			continue
 		}
+		at := i
+		for at > start && d.stmts[at-1].kind == comment {
+			at--
+		}
+		if d.stmts[at].first == 0 {
+			at = i
+		}
+		return splice(d.lines, d.stmts[at].first, d.stmts[at].first, []string{line})
 	}
 	at := d.stmts[last].last + 1
 	return splice(d.lines, at, at, []string{line})
@@ -594,7 +825,7 @@ func (d *doc) setTable(path []string, block []string) []byte {
 	for i := 0; i < len(d.stmts); i++ {
 		s := d.stmts[i]
 		if s.kind == header && hasPrefix(s.path, path) {
-			end := d.regionEnd(i)
+			end := d.dropEnd(i, path)
 			if at < 0 {
 				at = len(keep)
 				// The blank lines at the end of the old table stay after the new.
@@ -616,6 +847,33 @@ func (d *doc) setTable(path []string, block []string) []byte {
 		return d.out(d.appendBlock(block))
 	}
 	return d.out(trimEnd(keep))
+}
+
+// dropEnd gives the end of the lines that go with the header at <h> of the
+// table <path> or of its sub-table: also each sub-table that comes directly
+// after it. The comment directly above the next header stays, and so does each
+// comment after the last key that a blank line separates from the table. In a
+// table with no key, each comment stays.
+func (d *doc) dropEnd(h int, path []string) int {
+	end := d.regionEnd(h)
+	for end < len(d.stmts) && hasPrefix(d.stmts[end].path, path) {
+		end = d.regionEnd(end)
+	}
+	if end < len(d.stmts) {
+		for d.stmts[end-1].kind == comment {
+			end--
+		}
+	}
+	last := end - 1
+	for d.stmts[last].kind == blank || d.stmts[last].kind == comment {
+		last--
+	}
+	for i := last + 1; i < end; i++ {
+		if d.stmts[i].kind == comment && (d.stmts[i-1].kind == blank || d.stmts[last].kind == header) {
+			return i
+		}
+	}
+	return end
 }
 
 func trimEnd(lines []string) []string {
@@ -710,7 +968,19 @@ func (d *doc) remove(path []string) ([]string, bool) {
 		switch {
 		case s.kind == header && hasPrefix(s.path, path):
 			found = true
-			i = d.regionEnd(i) - 1
+			// A comment that stays, above or below the table, does not join the
+			// lines above it: a later remove of that table would take it.
+			above := len(keep)
+			for j := i - 1; j >= 0 && d.stmts[j].kind == comment; j-- {
+				above--
+			}
+			if above > 0 && above < len(keep) && strings.TrimSpace(keep[above-1]) != "" {
+				keep = splice(keep, above, above, []string{""})
+			}
+			i = d.dropEnd(i, path) - 1
+			if len(keep) > 0 && strings.TrimSpace(keep[len(keep)-1]) != "" && i+1 < len(d.stmts) && d.stmts[i+1].kind == comment {
+				keep = append(keep, "")
+			}
 			continue
 		case s.kind == keyval && (equal(s.path, table) && s.key == key || hasPrefix(s.path, path)):
 			found = true
@@ -773,8 +1043,20 @@ func EnsureTable(src []byte, path []string) ([]byte, bool) {
 	if end == len(d.stmts) {
 		return d.out(d.appendBlock([]string{line})), true
 	}
-	at := d.stmts[end].first
-	return d.out(splice(d.lines, at, at, []string{line, ""})), true
+	// The comment directly above the next header stays there. The loop stops at
+	// the header <after>.
+	for d.stmts[end-1].kind == comment {
+		end--
+	}
+	if d.stmts[end].kind == comment && d.stmts[end-1].kind == keyval {
+		// The comment can belong to the key above it: it does not move.
+		return d.out(d.appendBlock([]string{line})), true
+	}
+	at, with := d.stmts[end].first, []string{line, ""}
+	if d.stmts[end].kind == comment && d.stmts[end-1].kind == header {
+		with = []string{"", line}
+	}
+	return d.out(splice(d.lines, at, at, with)), true
 }
 
 // renderTable gives the lines of the table <path> with the values of <m>:

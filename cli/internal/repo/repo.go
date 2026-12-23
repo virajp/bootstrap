@@ -434,12 +434,17 @@ func (s *state) sync(dryRun bool) fail.Code {
 				continue
 			}
 			// An entry with `each` gives one file for each table at its path;
-			// the stale rule removes the copy of a table that is gone.
+			// the stale rule removes the copy of a table that is gone, and of a
+			// table whose {name} condition of `when` is false.
 			v, err := s.valuesDS()
 			if err == nil {
 				var list []source.File
 				list, err = source.Expand(v, f)
-				files = append(files, list...)
+				for _, one := range list {
+					if s.when(one) {
+						files = append(files, one)
+					}
+				}
 			}
 			if code := s.logAll(err); code != fail.OK {
 				failed = append(failed, toolsShown+"/"+tool+"/"+f.Path)
@@ -711,7 +716,7 @@ func (s *state) findingPath(msg string) string {
 		return ""
 	}
 	best, at := "", -1
-	for _, f := range []string{values.RepoFile(s.values), values.ToolsFile(s.values), values.ReleasesFile(s.values)} {
+	for _, f := range []string{values.RepoFile(s.values), values.ToolsFile(s.values), values.ReleasesFile(s.values), values.PacksFile(s.values)} {
 		if i := strings.Index(msg, s.path(f)); i >= 0 && (at < 0 || i < at) {
 			best, at = f, i
 		}
@@ -841,6 +846,7 @@ func (s *state) check() fail.Code {
 		return code
 	}))
 	add(s.checkStage("releases", true, s.releases))
+	add(s.checkStage("packs", true, func() fail.Code { return s.ownPacks(idx) }))
 	add(s.checkStage("projects", selOK, s.projectFolders))
 	valid := rc == fail.OK
 	if valid {

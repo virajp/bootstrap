@@ -2,7 +2,6 @@ package tui
 
 import (
 	"slices"
-	"strings"
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
@@ -10,14 +9,16 @@ import (
 
 	"github.com/virajp/bootstrap/cli/internal/core"
 	"github.com/virajp/bootstrap/cli/internal/selection"
+	"github.com/virajp/bootstrap/cli/internal/source"
 )
 
 // The Packs tab (screen 2 of the design): the packs with their marks in the
 // left pane, the members of the pack under the cursor in the right pane,
 // read-only, and the details of the item under the cursor in the bottom
 // pane. A pack is a shortcut: select is one AddPack item, and deselect is
-// one RemoveTool item of its members. Each text of a pack comes from the
-// data.
+// one RemoveTool item of its members. A pack that gives values has no
+// deselect: the values file can have them from another source. Each text of a
+// pack comes from the data.
 
 // packsTab is the index of the Packs tab.
 const packsTab = 1
@@ -32,8 +33,8 @@ const (
 
 // The marks of a pack row (ruling 47).
 const (
-	packOn      = "[x]" // Each member is selected.
-	packSome    = "[~]" // Some members are selected.
+	packOn      = "[x]" // Each member is selected, and add pack writes no value.
+	packSome    = "[~]" // Some members are selected, or a value is not set.
 	packOff     = "[ ]" // No member is selected.
 	packAdd     = "[+]" // The change list adds the pack.
 	packRemove  = "[-]" // The change list removes the pack.
@@ -88,41 +89,52 @@ func (r memberRow) render(w int, _ bool, tick int) line {
 
 // The packs of the data.
 
-// packNames gives the packs in the order of the packs file, then each pack
-// with no member line.
+// packNames gives the packs of the catalog in the order of the packs file,
+// then each pack with no member line, then the own packs. A catalog pack with
+// the name of an own pack is not in the list: the own pack wins.
 func (m *Model) packNames() []string {
-	p := m.state.Packs
+	p, own := m.state.Packs, m.state.Own().Packs
 	var out []string
 	for _, o := range p.Order {
-		if !slices.Contains(out, o.Pack) && p.HasPack(o.Pack) {
+		if !slices.Contains(out, o.Pack) && p.HasPack(o.Pack) && !own.HasPack(o.Pack) {
 			out = append(out, o.Pack)
 		}
 	}
 	for _, n := range p.Names {
-		if !slices.Contains(out, n) {
+		if !slices.Contains(out, n) && !own.HasPack(n) {
 			out = append(out, n)
 		}
 	}
-	return out
+	return append(out, own.Names...)
+}
+
+// packSet gives the packs that have the pack <name> of the list: the own packs
+// or the packs of the catalog.
+func (m *Model) packSet(name string) *source.Packs {
+	if own := m.state.Own().Packs; own.HasPack(name) {
+		return own
+	}
+	return m.state.Packs
 }
 
 // packMembers gives the tools of the pack <name> in file order, a nested
 // pack "pack:<x>" expanded in turn.
 func (m *Model) packMembers(name string) []string {
 	var out []string
-	var walk func(n string, seen map[string]bool)
-	walk = func(n string, seen map[string]bool) {
-		if seen[n] {
+	seen := map[source.Ref]bool{}
+	var walk func(at source.Ref)
+	walk = func(at source.Ref) {
+		if seen[at] {
 			return
 		}
-		seen[n] = true
-		p := m.state.Packs
+		seen[at] = true
+		p, n := at.Set, at.Name
 		for _, o := range p.Order {
 			if o.Pack != n || !p.HasMember(n, o.Key) {
 				continue
 			}
-			if rest, ok := strings.CutPrefix(o.Key, "pack:"); ok {
-				walk(rest, seen)
+			if set, rest, ok := p.Nested(n, o.Key); ok {
+				walk(source.Ref{Set: set, Name: rest})
 				continue
 			}
 			if m.manifest(o.Key) != nil && !slices.Contains(out, o.Key) {
@@ -130,7 +142,7 @@ func (m *Model) packMembers(name string) []string {
 			}
 		}
 	}
-	walk(name, map[string]bool{})
+	walk(source.Ref{Set: m.packSet(name), Name: name})
 	return out
 }
 
@@ -179,12 +191,23 @@ func (m *Model) packMark(name string) (string, string) {
 		return packRemove, count
 	}
 	switch {
-	case all > 0 && now == all:
+	case all > 0 && now == all && !m.packOpen(name):
 		return packOn, count
 	case now > 0:
 		return packSome, count
 	}
 	return packOff, count
+}
+
+// packOpen tells if add pack of <name> writes a value into the values file
+// after the change list, or stops on one.
+func (m *Model) packOpen(name string) bool {
+	if !m.packSet(name).GivesValues(name) {
+		return false
+	}
+	items := append(slices.Clone(m.list.Items), core.Item{Kind: core.AddPack, Names: []string{name}})
+	eff, err := m.state.Effect(items, m.list.Answers...)
+	return err != nil || len(eff.Values) > len(m.effect().Values)
 }
 
 // memberStatus gives the status of the member <t> of a pack.
@@ -263,8 +286,8 @@ func (m *Model) curMember() (memberRow, bool) {
 // The bottom pane.
 
 // packsBottom gives the lines of the bottom pane: on a pack, its name, its
-// description, its status and its members (D7 a); on a member, the details
-// of the tool.
+// description, its status and its members (D7 a), then the warnings of the own
+// packs; on a member, the details of the tool.
 func (m *Model) packsBottom() []line {
 	if m.tabs[packsTab].onRight {
 		r, ok := m.curMember()
@@ -279,8 +302,8 @@ func (m *Model) packsBottom() []line {
 		return nil
 	}
 	out := []line{{styled(" "+p.name, stHead)}}
-	for _, l := range wrap(m.state.Packs.Descriptions[p.name], m.lay.w-3) {
-		out = append(out, line{text(" " + l)})
+	for _, l := range wrap(m.packSet(p.name).Descriptions[p.name], m.lay.w-3) {
+		out = append(out, line{text(" " + source.ShowText(l))})
 	}
 	out = append(out, line{})
 	members := m.packMembers(p.name)
@@ -294,20 +317,42 @@ func (m *Model) packsBottom() []line {
 	case packRemove:
 		out = append(out, line{styled(" Same as: one "+core.CmdName(m.opt.Side.Mac, "remove tool")+" for each member (no remove pack).", stDim)})
 	}
+	for _, w := range m.state.Own().Warnings {
+		for i, l := range wrap(w, m.lay.w-5) {
+			mark := " ! "
+			if i > 0 {
+				mark = "   "
+			}
+			out = append(out, line{styled(mark, stLock), text(l)})
+		}
+	}
 	return out
 }
 
 // packStatus gives the status of the pack <name> with the mark <mk>.
 func (m *Model) packStatus(name, mk string) string {
 	e := m.effect()
-	n := 0
-	for _, t := range m.packMembers(name) {
+	members := m.packMembers(name)
+	n, off := 0, 0
+	for _, t := range members {
+		if m.usable(t) && !m.selected(t) {
+			off++
+		}
 		if (mk == packAdd && e.Added[t]) || (mk == packRemove && e.Removed[t] && m.state.Selected(t)) {
 			n++
 		}
 	}
 	switch mk {
 	case packAdd:
+		vals := 0
+		for _, v := range e.Values {
+			if slices.Contains(members, v.Tool) {
+				vals++
+			}
+		}
+		if vals > 0 {
+			return "will add " + plural(n, "tool") + ", " + plural(vals, "value")
+		}
 		return "will add " + plural(n, "tool")
 	case packRemove:
 		return "will remove " + plural(n, "tool")
@@ -316,6 +361,9 @@ func (m *Model) packStatus(name, mk string) string {
 	case packOn:
 		return "installed"
 	case packSome:
+		if off == 0 {
+			return "some values are not set"
+		}
 		return "some members are selected"
 	}
 	return "not selected"
@@ -355,7 +403,9 @@ func (m *Model) afterPacksKey(msg tea.KeyPressMsg) {
 }
 
 // packSpace selects or deselects the pack under the cursor. [=] does
-// nothing; [+] and [-] take the change of the pack off the list.
+// nothing; [+] and [-] take the change of the pack off the list. [x] of a
+// pack that gives values does nothing: the values file had its tools and its
+// values before.
 func (m *Model) packSpace() tea.Cmd {
 	p, ok := m.curPack()
 	if !ok {
@@ -368,6 +418,9 @@ func (m *Model) packSpace() tea.Cmd {
 		m.setItems(slices.Delete(slices.Clone(m.list.Items), m.packItem(p.name), m.packItem(p.name)+1))
 		return nil
 	case packOn:
+		if m.packSet(p.name).GivesValues(p.name) {
+			return nil
+		}
 		return m.packDeselect(p.name)
 	}
 	return m.selectHook(core.Item{Kind: core.AddPack, Names: []string{p.name}})

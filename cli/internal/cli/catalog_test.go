@@ -81,6 +81,56 @@ func TestCatalogJSON(t *testing.T) {
 	check("outside a repository")
 }
 
+// catalog --json gives the labels of each pack and the values of each member,
+// {} with none, and the plan of add pack gives each value that it writes.
+func TestPackValuesJSON(t *testing.T) {
+	dir, clone, run := valuesRepoClone(t)
+	writeFile(t, filepath.Join(clone, "repo", "packs.toml"), "[pack.base]\na = { required = true }\n\n"+
+		"[pack.p]\nlabels = { one = \"x\", two = [ \"y\", \"z\" ], three = { four = true } }\na = { count = 2, flag = true, list = [ \"x\", \"y\" ] }\nb = {}\n", 0o644)
+	code, out, errText := run("catalog", "--json")
+	e := readEnvelope(t, out)
+	for _, want := range []string{
+		`"labels":{"base":{},"p":{"one":"x","three":{"four":true},"two":["y","z"]}}`,
+		`{"pack":"base","key":"a","state":"","values":{}}`,
+		`{"pack":"p","key":"a","state":"","values":{"count":2,"flag":true,"list":["x","y"]}}`,
+		`{"pack":"p","key":"b","state":"","values":{}}`,
+	} {
+		if code != fail.OK || !strings.Contains(string(e.Data), want) {
+			t.Errorf("code %d, stderr %q, no %s in %s", code, errText, want, e.Data)
+		}
+	}
+
+	if _, err := exec.LookPath("mise"); err != nil {
+		t.Skip("mise is not available")
+	}
+	for _, args := range [][]string{{"init", "-q"}, {"add", "-A"}, {"-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--no-gpg-sign", "-m", "c"}} {
+		if out, err := exec.Command("git", append([]string{"-C", clone}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %s", args, out)
+		}
+	}
+	code, out, errText = run("add", "pack", "p", "--dry-run", "--json", "--answer", "a.name=n")
+	e = readEnvelope(t, out)
+	var d struct {
+		Plan planData `json:"plan"`
+	}
+	if err := json.Unmarshal(e.Data, &d); err != nil || code != fail.OK {
+		t.Fatalf("code %d, stderr %q, data %s: %v", code, errText, e.Data, err)
+	}
+	got, _ := json.Marshal(d.Plan.Values)
+	if want := `[{"pack":"p","tool":"a","key":"count","value":2},{"pack":"p","tool":"a","key":"list","value":["x","y"]}]`; string(got) != want {
+		t.Errorf("values %s, want %s", got, want)
+	}
+	if want := "flag is false in [tools.a] of " + filepath.Join(dir, "tools.toml") + ", but the pack p gives true - the value of the file stays"; !strings.Contains(out, want) {
+		t.Errorf("no warning %q in %s", want, out)
+	}
+
+	// The text plan shows each value too.
+	code, out, errText = run("add", "pack", "p", "--dry-run", "--answer", "a.name=n")
+	if code != fail.OK || !strings.Contains(out, `set a.count = 2; add "x", "y" to a.list`) || !strings.Contains(errText, "the value of the file stays") {
+		t.Errorf("code %d, stdout %q, stderr %q", code, out, errText)
+	}
+}
+
 func TestCatalogText(t *testing.T) {
 	_, run := valuesRepo(t)
 	code, out, _ := run("catalog")

@@ -2,6 +2,8 @@ package source
 
 import (
 	"errors"
+	"strconv"
+	"strings"
 
 	"github.com/virajp/bootstrap/cli/internal/fail"
 )
@@ -56,3 +58,33 @@ func LogAll(l Logger, err error) fail.Code {
 	}
 	return fail.CodeOf(err)
 }
+
+// PackNameOK tells if <name> can be a name of a pack: NameOK, with no control
+// character and no other character that a terminal does not print.
+func PackNameOK(name string) bool { return NameOK(name) && ShowText(name) == name }
+
+// ShowName gives the name <name> of a file of a repository for a message: a
+// name that is not valid is quoted, with its control characters escaped.
+func ShowName(name string) string {
+	if PackNameOK(name) {
+		return name
+	}
+	return strconv.Quote(name)
+}
+
+// ShowText gives <s> for a message, on one line: each character that a terminal
+// does not print is an escape.
+func ShowText(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if strconv.IsPrint(r) {
+			b.WriteRune(r)
+		} else {
+			b.WriteString(strings.Trim(strconv.QuoteRune(r), "'"))
+		}
+	}
+	return b.String()
+}
+
+// Show gives the value <v> of a file of a repository for a message, as JSON.
+func Show(v any) string { return ShowText(JSON(v)) }

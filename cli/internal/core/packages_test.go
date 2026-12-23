@@ -58,17 +58,17 @@ version = "latest"
 	}
 }
 
-func TestPkgExpr(t *testing.T) {
+func TestPkgEdits(t *testing.T) {
 	cases := []struct {
 		p           Package
-		expr, table string
+		text, table string
 	}{
-		{Package{"cask", "htop"}, `.install["htop"].via = "cask"`, `[install."htop"]`},
-		{Package{"mise", "npm:codeburn"}, `.install["npm:codeburn"].via = "mise" | .install["npm:codeburn"].version = "latest"`, `[install."npm:codeburn"]`},
+		{Package{"cask", "htop"}, "[install.htop]\nvia = \"cask\"\n", `[install."htop"]`},
+		{Package{"mise", "npm:codeburn"}, "[install.\"npm:codeburn\"]\nversion = \"latest\"\nvia = \"mise\"\n", `[install."npm:codeburn"]`},
 	}
 	for _, c := range cases {
-		if got := c.p.expr(); got != c.expr {
-			t.Errorf("%v.expr() = %s, want %s", c.p, got, c.expr)
+		if got, err := applyEdits(nil, c.p.edits()); err != nil || string(got) != c.text {
+			t.Errorf("%v.edits() = %q %v, want %q", c.p, got, err, c.text)
 		}
 		if got := c.p.Table(); got != c.table {
 			t.Errorf("%v.table() = %s, want %s", c.p, got, c.table)

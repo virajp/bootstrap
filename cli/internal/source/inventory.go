@@ -74,10 +74,10 @@ func scriptOK(name string) bool {
 // File is one file that a tool ships: one file of an entry, or of a folder
 // entry.
 type File struct {
-	Path   string // The source, relative to the tool folder: files/<source> or tasks/<source>.
-	Target string // The path in the target.
-	Tmpl   bool   // The source is a template: mode template, a seed with render, or merge.
-	When   string // The value path of `when`, or empty.
+	Path   string   // The source, relative to the tool folder: files/<source> or tasks/<source>.
+	Target string   // The path in the target.
+	Tmpl   bool     // The source is a template: mode template, a seed with render, or merge.
+	When   []string // The conditions of `when`, or nil.
 	// Perm and DirPerm are the modes of `perm` and `dir_perm`; 0 when unset.
 	Perm, DirPerm os.FileMode
 	// Each is the value path of `each`, or empty. Vars holds the values of
@@ -148,6 +148,33 @@ func whenOK(w string) bool {
 		}
 	}
 	return true
+}
+
+// whenList reads the list form of `when`: the conditions, and the text of
+// each problem. <vars> holds the names of the `each` path of the entry.
+func whenList(v any, vars []string, side Side) ([]string, []string) {
+	conds, good := checkedList(v)
+	if !good {
+		return nil, []string{"when must be a non-empty list of conditions"}
+	}
+	var texts []string
+	seen := map[string]bool{}
+	for _, c := range conds {
+		w := parseCond(c)
+		names := EachVars(w.item)
+		switch {
+		case !whenOK(w.path) || strings.ContainsAny(w.path, "!{}") || w.hasItem && !whenItemRe.MatchString(w.item):
+			texts = append(texts, fmt.Sprintf("when: '%s' must be a value path <path> or <path>:<item>, with an optional ! at the start - an item is [a-z0-9][a-z0-9-]* or one {name}", c))
+		case seen[c]:
+			texts = append(texts, fmt.Sprintf("when has '%s' two times", c))
+		case len(names) > 0 && side == Macos:
+			texts = append(texts, fmt.Sprintf("when: the {name} of '%s' is for repo tools only", c))
+		case len(names) > 0 && !oneOf(names[0], vars):
+			texts = append(texts, fmt.Sprintf("when: the {name} of '%s' is not a part of each", c))
+		}
+		seen[c] = true
+	}
+	return conds, texts
 }
 
 // ParsePerm reads an octal mode string of 3 or 4 digits, for example "700".
@@ -318,11 +345,20 @@ func (s Source) entries(shown, dir string, raw *Obj) ([]FileEntry, []*fail.Error
 				}
 			}
 			if v, has := e.Lookup("when"); has {
-				w, isStr := v.(string)
-				if !isStr || !whenOK(w) {
+				if _, isList := v.([]any); isList {
+					each, _ := e.Get("each").(string)
+					conds, texts := whenList(v, EachVars(each), s.Side)
+					for _, t := range texts {
+						fail1("%s", t)
+					}
+					fe.When = conds
+				} else if w, isStr := v.(string); isStr && strings.Contains(w, ":") {
+					add("%s: a test of a list item needs the list form of when", at)
+					bad = true
+				} else if !isStr || !whenOK(w) {
 					fail1("when must be a value path, for example \"git.branch_pair\", with an optional ! at the start")
 				} else {
-					fe.When = w
+					fe.When = []string{w}
 				}
 			}
 			for _, k := range []string{"perm", "dir_perm"} {

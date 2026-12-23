@@ -1,12 +1,14 @@
 package cli
 
 import (
+	"encoding/json"
 	"strings"
 
 	"github.com/virajp/bootstrap/cli/internal/core"
 	"github.com/virajp/bootstrap/cli/internal/fail"
 	"github.com/virajp/bootstrap/cli/internal/migrate"
 	"github.com/virajp/bootstrap/cli/internal/report"
+	"github.com/virajp/bootstrap/cli/internal/source"
 )
 
 // writeData is the data of a write command with --json (init, sync, add,
@@ -44,6 +46,7 @@ type planData struct {
 	Skipped []skipData    `json:"skipped"`
 	Pending []pendingData `json:"pending"`
 	Notes   []string      `json:"notes"`
+	Values  []valueData   `json:"values"`
 }
 
 // changeData is a core.Change: a write before the sync. Content is the
@@ -66,6 +69,15 @@ type fileData struct {
 type skipData struct {
 	Tool string `json:"tool"`
 	Why  string `json:"why"`
+}
+
+// valueData is a core.ValueChange: a value that a pack writes into the values
+// file. For a list, Value holds only the items that it adds.
+type valueData struct {
+	Pack  string          `json:"pack"`
+	Tool  string          `json:"tool"`
+	Key   string          `json:"key"`
+	Value json.RawMessage `json:"value"`
 }
 
 // pendingData is a questions.Question with no answer.
@@ -92,7 +104,7 @@ type outcomeData struct {
 func planDataOf(p *core.PlanResult) planData {
 	d := planData{
 		Changes: []changeData{}, Files: []fileData{}, Skipped: []skipData{},
-		Pending: []pendingData{}, Notes: []string{},
+		Pending: []pendingData{}, Notes: []string{}, Values: []valueData{},
 	}
 	for _, c := range append(append([]core.Change(nil), p.Removal...), p.Changes...) {
 		d.Changes = append(d.Changes, changeData{Path: c.Path, Content: string(c.Content), Remove: c.Remove, Note: c.Note})
@@ -110,6 +122,9 @@ func planDataOf(p *core.PlanResult) planData {
 		})
 	}
 	d.Notes = append(d.Notes, p.Notes...)
+	for _, v := range p.PackValues {
+		d.Values = append(d.Values, valueData{Pack: v.Pack, Tool: v.Tool, Key: v.Key, Value: json.RawMessage(source.JSON(v.Value))})
+	}
 	return d
 }
 

@@ -20,6 +20,8 @@ text in the `bootstrap` repo and in the `claude-plugins` repo.
 - Four layers: machine (bootstrap `macos/`), repo shape (bootstrap `repo/`),
   stack knowledge (stackgen), judgment (vwf). A higher layer calls a lower
   layer. A lower layer never names a higher layer.
+  Replaced 2026-12-23: bootstrap owns the stack knowledge. See
+  `2026-12-23-bootstrap-owns-stack-knowledge.md`.
 
 ## The contract (D1, D2, CT2)
 
@@ -95,6 +97,8 @@ file, for example `repo.branches.main.landing` or `releases.vwf`. Reads take
   stackgen stays without packs: dependencies in the project manifests,
   reputation checks, conventions and skills in `.claude/`, LSP registration
   (FL2, ST1).
+  Replaced 2026-12-23: bootstrap owns the conventions and the skills. See
+  `2026-12-23-bootstrap-owns-stack-knowledge.md`.
 - Tools per project: each repo lists its projects in `[projects.<name>]` of
   `repo.toml`; each tool in `tools.toml` has a `projects` list of those names.
   `bootstrap detect` proposes both, and `bootstrap check` verifies them (ST2).
@@ -289,17 +293,25 @@ docs/memory/gaps/2026-11-15-r5-stack-without-packs-resolved.md`.
 
 - **Bundles stay (B1).** A bundle is the curated unit a consumer picks. It is
   never mandatory. It lists bootstrap `tools` and knowledge `packs`.
+  Replaced 2026-12-23: a bundle is a pack of bootstrap. See
+  `2026-12-23-bootstrap-owns-stack-knowledge.md`.
 - **Repo bundles (B2).** A user who picks no shipped bundle composes one with
   architecture: bootstrap tools, shipped packs and generated packs. stackgen
   saves it as `.claude/stackgen/bundles/<slug>.md` in the repo.
+  Replaced 2026-12-23: an own pack is in `.config/bootstrap/packs.toml`. See
+  `2026-12-23-bootstrap-owns-stack-knowledge.md`.
 - **Tool knowledge (B3).** The 18 `language`, `package-manager` and
   `toolchain-gate` packs stop being packs. Their conventions, skills and hook
   stay in stackgen, keyed by the bootstrap tool name, and apply when a project
   links that tool. bootstrap ships no model prose. `ux-gate` and the
   `docs/blueprint/` references move to vwf.
+  Replaced 2026-12-23: bootstrap owns the tool knowledge. See
+  `2026-12-23-bootstrap-owns-stack-knowledge.md`.
 - **Knowledge packs (B4).** The other packs stay, without the data bootstrap
   owns (`lsp_servers`, `mise_tool`, `binaries`, `package_manager`,
   `lockfile`). Their task files ship as `NN-<name>` parts.
+  Replaced 2026-12-23: bootstrap owns this knowledge. See
+  `2026-12-23-bootstrap-owns-stack-knowledge.md`.
 - **Tools at setup (B5).** `/vwf:setup`'s materialize pass runs
   `bootstrap add tool` for each missing bundle tool and `bootstrap detect
   --add`, on consent.
@@ -312,9 +324,13 @@ docs/memory/gaps/2026-11-15-r5-stack-without-packs-resolved.md`.
   `bootstrap add plugin` installs; `addons:` stays in `vwf.yaml`.
 - **Templates stay (B9).** `stack.template` and `repo.stack.template` name a
   bundle, shipped or repo. No `vwf.yaml` format 29.
+  Replaced 2026-12-23: vwf reads the packs of bootstrap, with no template file.
+  See `2026-12-23-bootstrap-owns-stack-knowledge.md`.
 - **Existing repos (B10).** `stackgen-sync` converts tool-pack rows of
   `lock.yaml` to tool-knowledge rows and moves pack task files to `NN-` parts.
 - **The generator stays (B11)** for each stack item no pack covers.
+  Replaced 2026-12-23: the generator goes to vwf, only for a product that
+  bootstrap does not know. See `2026-12-23-bootstrap-owns-stack-knowledge.md`.
 - **Doctor (B12).** The language check examines that each tool of the bundle
   is linked to the project.
 - **Two plans (B13).** R5a: stackgen and the repo tooling. R5b: vwf.

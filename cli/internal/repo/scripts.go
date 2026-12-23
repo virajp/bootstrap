@@ -153,5 +153,6 @@ func (s *state) checks() fail.Code {
 	return code
 }
 
-// when tells if the entry of <f> applies.
-func (s *state) when(f source.File) bool { return source.When(s.all, f.When) }
+// when tells if the entry of <f> applies. A condition with a {name} is tested
+// only for an expanded file, which has Vars.
+func (s *state) when(f source.File) bool { return source.When(s.all, f.When, f.Vars) }

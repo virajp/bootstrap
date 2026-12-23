@@ -387,11 +387,11 @@ func (p *PlanResult) dropOverrides(sel *Selected, write func() error) error {
 			}
 		}
 	}
-	var exprs []string
+	var edits []edit
 	if t, ok := o.Get("install").(*source.Obj); ok {
 		for _, k := range t.Keys() {
 			if !ships[k] {
-				exprs = append(exprs, "del(.overrides.install["+q(k)+"])")
+				edits = append(edits, delEdit("overrides", "install", k))
 				p.Notes = append(p.Notes, "remove [overrides.install."+q(k)+"] (no selected tool ships it)")
 			}
 		}
@@ -404,21 +404,18 @@ func (p *PlanResult) dropOverrides(sel *Selected, write func() error) error {
 			}
 			for _, k := range b.Keys() {
 				if !shipsEnv[env+"\x00"+k] {
-					exprs = append(exprs, "del(.overrides.install_env["+q(env)+"]["+q(k)+"])")
+					edits = append(edits, delEdit("overrides", "install_env", env, k))
 					p.Notes = append(p.Notes, "remove [overrides.install_env."+env+"."+q(k)+"] (no selected tool ships it)")
 				}
 			}
-			exprs = append(exprs, "del(.overrides.install_env["+q(env)+"] | select(length == 0))")
+			edits = append(edits, pruneEdit("overrides", "install_env", env))
 		}
 	}
-	if len(exprs) == 0 {
+	if len(edits) == 0 {
 		return nil
 	}
-	exprs = append(exprs,
-		"del(.overrides.install | select(length == 0))",
-		"del(.overrides.install_env | select(length == 0))",
-		"del(.overrides | select(length == 0))")
-	if p.Next, err = EditTOML(p.Next, exprs); err != nil {
+	edits = append(edits, pruneEdit("overrides", "install"), pruneEdit("overrides", "install_env"), pruneEdit("overrides"))
+	if err := p.edit(edits); err != nil {
 		return err
 	}
 	return write()

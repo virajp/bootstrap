@@ -63,7 +63,8 @@ an adopted repository up to date.
 
 The consumer repository gets the values folder `.config/bootstrap/`:
 `repo.toml` with the facts of the repository, `tools.toml` with all the
-selections of the adoption, an optional `releases.toml`, and the manifest
+selections of the adoption, an optional `releases.toml`, an optional
+`packs.toml` with the own packs of the repository, and the manifest
 `repo-generated.tsv`. The sync reads it to bring the updates from
 the `bootstrap` repository to the consumer repository. The Mac has its own
 values file, `macos.toml`.

@@ -244,6 +244,17 @@ of that file. For `each = "release.{project}.{kind}"`, `.each.project` is the
 project, `.each.kind` the kind and `.each.value` the
 `[release.<project>.<kind>]` table.
 
+The sync examines `when` and `each` of an entry in this order:
+
+1. The conditions of `when` without a `{name}`. When one is false, the entry
+   gives no file.
+2. `each`: one file for each table of `repo.toml` at its path.
+3. The conditions with a `{name}`, for each file, with the names of its table.
+   When one is false, that file is not written, and the stale rule removes a
+   synced copy.
+
+The conditions are in [tools.md](tools.md#the-when-conditions).
+
 ## The branch model and the merge tasks
 
 The `git` tool holds the branch model. The engine has no branch rule and
@@ -596,8 +607,10 @@ shows at once.
    a catalog that opens with a problem when one tool declares both `env_names`
    and `main_env`; else only that `environments` is a list of strings and that
    each `env` names one of them), the
-   structure of `[overrides]`, the members and the folder of each
-   `[projects.<name>]`. A task without a part name in the folder of a group
+   structure of `[overrides]`, the members, the
+   own packs (see [packs.md](packs.md#the-own-packs-of-a-repository)) and the
+   folder of each `[projects.<name>]`. A task without a part name in the folder
+   of a group
    is a warning. When `BOOTSTRAP_CLONE` is a clone, the groups and the part
    rule are the `dispatches` and the `part_pattern` of the catalog (see
    [tools.md](tools.md#the-task-keys)). This warning needs the catalog: with

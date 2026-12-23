@@ -26,8 +26,11 @@ const (
 	fileRepo     = "repo"
 	fileTools    = "tools"
 	fileReleases = "releases"
+	filePacks    = "packs"
 )
 
+// fileNames are the files of config show with no name. The own packs show
+// only with their name.
 var fileNames = []string{fileRepo, fileTools, fileReleases}
 
 // The release levels, lowest first (D10).
@@ -47,7 +50,7 @@ func needsSync(file string, k *schema.Key) bool {
 }
 
 // configUsage is the usage line of config.
-const configUsage = "bootstrap config get <key> | set <key> <value> | unset <key> | show [repo|tools|releases] [--format json|yaml|toml] [--json]"
+const configUsage = "bootstrap config get <key> | set <key> <value> | unset <key> | show [repo|tools|releases|packs] [--format json|yaml|toml] [--json]"
 
 // configCmd is `bootstrap config get|set|unset|show`: it reads and writes
 // the values of the repo in .config/bootstrap/ (D3, D21-D27).
@@ -197,14 +200,14 @@ type valuesKey struct {
 func (a *app) keyOf(sd core.Side, text string) (*valuesKey, fail.Code) {
 	segs, ok := splitKey(text)
 	bad := func(why string) (*valuesKey, fail.Code) {
-		a.fail(text+" is not a key of the values: "+why, "a key starts with repo., tools. or releases., for example repo.repo_name")
+		a.fail(text+" is not a key of the values: "+why, "a key starts with repo., tools., releases. or packs., for example repo.repo_name")
 		return nil, fail.Usage
 	}
 	if !ok {
 		return bad("it is not a key path")
 	}
 	k := &valuesKey{text: text, file: segs[0], path: segs[1:]}
-	if len(k.path) == 0 {
+	if len(k.path) == 0 && k.file != filePacks {
 		return bad("it names a file and no key")
 	}
 	switch k.file {
@@ -217,8 +220,14 @@ func (a *app) keyOf(sd core.Side, text string) (*valuesKey, fail.Code) {
 	case fileTools:
 		k.shown = sd.Show(values.ToolsFile(sd.Values))
 		return k, fail.OK
+	case filePacks:
+		k.shown = sd.Show(values.PacksFile(sd.Values))
+		if len(k.path) > 1 {
+			return bad("a key of the own packs is packs or packs.<name>")
+		}
+		return k, fail.OK
 	default:
-		return bad("the first segment is not repo, tools or releases")
+		return bad("the first segment is not repo, tools, releases or packs")
 	}
 	if k.key == nil {
 		return bad("the schema of " + k.file + ".toml has no such key")
@@ -233,26 +242,27 @@ func (k *valuesKey) filePath(sd core.Side) string {
 		return values.RepoFile(sd.Values)
 	case fileTools:
 		return values.ToolsFile(sd.Values)
+	case filePacks:
+		return values.PacksFile(sd.Values)
 	}
 	return values.ReleasesFile(sd.Values)
 }
 
 // docPath gives the path of the key in its file: below [tools] for a key of
-// tools.toml.
+// tools.toml, and below [pack] for a key of packs.toml.
 func (k *valuesKey) docPath() []string {
-	if k.file == fileTools {
+	switch k.file {
+	case fileTools:
 		return append([]string{"tools"}, k.path...)
+	case filePacks:
+		return append([]string{"pack"}, k.path...)
 	}
 	return k.path
 }
 
 // yqPath gives the path of the key in its file as a yq path.
 func (k *valuesKey) yqPath() string {
-	b := "."
-	for _, s := range k.docPath() {
-		b += "[" + strings.TrimSpace(source.JSON(s)) + "]"
-	}
-	return b
+	return core.YQPath(k.docPath()...)
 }
 
 // readValues reads the file <path>; a missing file is an empty table. A
@@ -265,6 +275,20 @@ func (a *app) readValues(sd core.Side, path string) (*source.Obj, fail.Code) {
 	if err != nil {
 		a.fail("cannot read "+sd.Show(path)+": "+err.Error(), "")
 		return nil, fail.Other
+	}
+	return raw, fail.OK
+}
+
+// readKey reads the file of the key <k>. A packs.toml that does not parse is
+// code 2.
+func (a *app) readKey(sd core.Side, k *valuesKey) (*source.Obj, fail.Code) {
+	path := k.filePath(sd)
+	if k.file != filePacks {
+		return a.readValues(sd, path)
+	}
+	raw, err := source.ReadOwnFile(path, sd.Show(path))
+	if err != nil {
+		return nil, a.logErr(err)
 	}
 	return raw, fail.OK
 }
@@ -294,7 +318,7 @@ func (a *app) configGet(sd core.Side, text, form string) fail.Code {
 	if code != fail.OK {
 		return code
 	}
-	raw, code := a.readValues(sd, k.filePath(sd))
+	raw, code := a.readKey(sd, k)
 	if code != fail.OK {
 		return code
 	}
@@ -404,26 +428,21 @@ func (a *app) toolsGet(sd core.Side, k *valuesKey, raw, env *source.Obj, form st
 	return a.printDoc(env, form, true)
 }
 
-// configShow prints the file <file> (repo, tools or releases), or the three
-// files as one table by file name. A missing releases.toml is an empty
-// table (D24).
+// configShow prints the file <file> (repo, tools, releases or packs), or the
+// files of fileNames as one table by file name. A missing releases.toml or
+// packs.toml is an empty table (D24).
 func (a *app) configShow(sd core.Side, file, form string) fail.Code {
 	files := fileNames
 	if file != "" {
-		ok := false
-		for _, f := range fileNames {
-			ok = ok || f == file
-		}
-		if !ok {
-			a.usageErr("config show takes repo, tools or releases, not "+file, configUsage)
+		if file != filePacks && !slices.Contains(fileNames, file) {
+			a.usageErr("config show takes repo, tools, releases or packs, not "+file, configUsage)
 			return fail.Usage
 		}
 		files = []string{file}
 	}
 	doc := source.NewObj()
 	for _, f := range files {
-		k := &valuesKey{file: f}
-		raw, code := a.readValues(sd, k.filePath(sd))
+		raw, code := a.readKey(sd, &valuesKey{file: f})
 		if code != fail.OK {
 			return code
 		}
@@ -586,6 +605,9 @@ func (a *app) configSet(sd core.Side, text, v string) fail.Code {
 	if code != fail.OK {
 		return code
 	}
+	if k.file == filePacks {
+		return a.setPack(sd, k, v)
+	}
 	var idx *source.Index
 	if k.file == fileTools {
 		c, ix, code := a.catalogIndex()
@@ -643,12 +665,15 @@ func (a *app) configSet(sd core.Side, text, v string) fail.Code {
 	// The line editor keeps each other line of the file; yq is for a form
 	// that it does not edit.
 	next, ok := []byte(nil), false
-	if v, decoded := tomledit.Decode(lit); decoded {
-		next, ok = tomledit.Set(cur, k.docPath(), v)
+	val, decoded := tomledit.Decode(lit)
+	if decoded {
+		next, ok = tomledit.Set(cur, k.docPath(), val)
+	} else {
+		val = json.Number(lit) // A number that is not JSON, for example .5.
 	}
 	if !ok {
 		var err error
-		if next, err = core.EditTOML(cur, []string{k.yqPath() + " = " + lit}); err != nil {
+		if next, err = core.EditTOML(cur, core.EditSet, k.docPath(), k.yqPath()+" = "+core.YQ(val)); err != nil {
 			return a.logErr(err)
 		}
 	}
@@ -701,6 +726,9 @@ func (a *app) configUnset(sd core.Side, text string) fail.Code {
 	if code != fail.OK {
 		return code
 	}
+	if k.file == filePacks {
+		return a.unsetPack(sd, k)
+	}
 	var idx *source.Index
 	if k.file == fileTools {
 		c, ix, code := a.catalogIndex()
@@ -735,10 +763,11 @@ func (a *app) configUnset(sd core.Side, text string) fail.Code {
 		a.fail("cannot read "+k.shown, "")
 		return fail.Other
 	}
-	exprs := []string{"del(" + k.yqPath() + ")"}
+	kind, exprs := core.EditDelete, []string{"del(" + k.yqPath() + ")"}
 	if k.file != fileTools {
 		// A table that the unset leaves empty goes too. In tools.toml, an
 		// empty [tools.<name>] table selects the tool, so it stays.
+		kind = core.EditPrune
 		for n := len(k.path) - 1; n > 0; n-- {
 			p := (&valuesKey{file: k.file, path: k.path[:n]}).yqPath()
 			exprs = append(exprs, "del("+p+" | select(length == 0))")
@@ -747,7 +776,7 @@ func (a *app) configUnset(sd core.Side, text string) fail.Code {
 	next, ok := tomledit.Delete(cur, k.docPath(), k.file != fileTools)
 	if !ok {
 		var err error
-		if next, err = core.EditTOML(cur, exprs); err != nil {
+		if next, err = core.EditTOML(cur, kind, k.docPath(), exprs...); err != nil {
 			return a.logErr(err)
 		}
 	}

@@ -466,7 +466,7 @@ the Mac side, `root = "backup"` puts the target below the backup clone.
 | `requires`       | Both | A list of exact paths. Each path must exist. It is relative to the root of the repository, or to `$HOME` on the Mac side (to the backup clone with `root = "backup"`). It has no `..` part.                                                                       |
 | `requires_found` | Repo | A list of file names, met when any one of them is found. See [repo.md](repo.md#requires_found). On the Mac side, it stops the sync.                                                                                                                               |
 | `format`         | Both | `text`, `json`, `jsonc`, `yaml` or `toml`: the type of the file, not the extension. It selects the parse check and the merge. The default comes from the extension.                                                                                               |
-| `when`           | Both | A value path `<tool>.<path>` in the values of all tools, with an optional `!` at the start. The entry applies only when the value is `true` (with `!`: not `true`).                                                                                               |
+| `when`           | Both | A condition, or a list of conditions. The entry applies only when each condition is true. See [The `when` conditions](#the-when-conditions).                                                                                                                      |
 | `perm`           | Both | The mode of the file, an octal string, for example `"600"`. The default is the mode of the source.                                                                                                                                                                |
 | `dir_perm`       | Both | The mode of the folder of the target, an octal string, for example `"700"` for each file below `~/.ssh`.                                                                                                                                                          |
 | `root`           | Mac  | `home` (the default): the target is below `$HOME`. `backup`: the target is a real file below the backup clone, the key `backup` of `macos.toml`. See [mac.md](mac.md#the-backup-clone). Any other value stops the sync. On the repo side, the key stops the sync. |
@@ -475,8 +475,9 @@ The `.tmpl` suffix of a source is a name convention for a template. The `mode`
 key, not the suffix, makes a file a template. A `copy` or `template` file is an
 owned file: the sync writes it on each run, and it gets a row in the manifest.
 
-An entry whose `when` value is not `true` is not shipped, and the stale rule
-removes a synced copy. For example, the task `git:merge:develop` of `git` has
+An entry with a `when` condition that is false is not shipped, and the stale
+rule removes a synced copy. For example, the task `git:merge:develop` of `git`
+has
 `when = "git.has_develop"`, a value of the derive script of `git`. See
 [repo.md](repo.md#the-branch-model-and-the-merge-tasks).
 
@@ -520,6 +521,37 @@ the header, a seed and a merge target stay.
   JSON, YAML
   or TOML target of a Mac tool.
 
+### The `when` conditions
+
+`when` of a `[files]` or a `[tasks]` entry is a string or a list of strings. A
+string is one condition. In a list, each condition must be true. A list is not
+empty, and it has no condition two times.
+
+| Condition            | True when                                      |
+| -------------------- | ---------------------------------------------- |
+| `<path>`             | The value at the path is `true`.               |
+| `<path>:<item>`      | The value at the path is a list with the item. |
+| `!` and one of these | The condition after the `!` is not true.       |
+
+`<path>` is a value path `<tool>.<path>` in the values of all tools. A missing
+value is not `true`, and a value that is not a list holds no item. For example:
+
+```toml
+[files.".claude/skills/x/references/web.md"]
+source = "web.md"
+when = [ "claude.skills", "x.parts:web" ]
+```
+
+- The item test is only for the list form. A string with a `:` stops the sync:
+  write a list with one condition.
+- `<item>` matches `[a-z0-9][a-z0-9-]*`, or it is one `{name}` of the `each`
+  path of the same `[tasks]` entry, for example
+  `when = [ "x.deploys:{project}" ]` with `each = "projects.{project}"`. Then
+  the sync examines the condition for each file of the entry, with the name of
+  its table. See [repo.md](repo.md#the-template-context) for the order. A
+  `{name}` that `each` does not have stops the sync, and so does each `{name}`
+  on the Mac side.
+
 ## The `[tasks]` table
 
 A `[tasks."<path>"]` table is the entry of one task file of the tool. The key is
@@ -534,7 +566,7 @@ the task file, a Python task of the repo side or of the Mac side.
 | `mode`           | Both | `copy` (the default) or `template`.                                                                                                                                                                                                                                                               |
 | `requires`       | Both | As in `[files]`.                                                                                                                                                                                                                                                                                  |
 | `requires_found` | Repo | As in `[files]`.                                                                                                                                                                                                                                                                                  |
-| `when`           | Both | As in `[files]`.                                                                                                                                                                                                                                                                                  |
+| `when`           | Both | As in `[files]`. With `each`, an item can be a `{name}` of its path. See [The `when` conditions](#the-when-conditions).                                                                                                                                                                           |
 | `library`        | Both | `true` for a library, on any path, for example a module of `_scripts/`. It is the one marker of a library. A library is not a task.                                                                                                                                                               |
 | `each`           | Repo | A value path of `repo.toml` with `{name}` parts, for example `"release.{project}.{kind}"`. The sync renders the entry one time for each table at that path; the key of the entry has the same `{name}` parts, for example `release/{project}/{kind}.py`. It needs `mode = "template"`. See below. |
 | `replaces`       | Both | A non-empty list of `sha256:<64 hex>` items, in lower case: the hashes of the known old copies of a part, for example the copy of a stackgen pack. Only a part in the folder of its group has it, for example `test/golden/40-swift.py`. The repo side acts on it; see below.                     |
@@ -568,11 +600,14 @@ The rules of the task files:
   `code:check:50-pyrefly` run only with a `pyproject.toml` (`requires_found`),
   and their `# FILES` header excludes `.config/mise/tasks/**`.
 - An entry with `each` gives one file for each table at its path, in key
-  order, and none when the path has no table. Each `{name}` of the key becomes
+  order, and none when the path has no table. A table whose `{name}` condition
+  of
+  `when` is false gives no file. Each `{name}` of the key becomes
   the key of the table at that part of the path, which must be letters,
   digits, `-` and `_`. The template gets `.each`: each `{name}` and `value`,
-  the table (see [repo.md](repo.md#the-template-context)). When a table goes,
-  the stale rule removes its file. A `{name}` part of a key needs `each`, and
+  the table (see [repo.md](repo.md#the-template-context)). When a table goes, or
+  its condition becomes false, the stale rule removes its file. A `{name}` part
+  of a key needs `each`, and
   `each` is not for the Mac side.
 - A known old copy of a part is a regular file at the old path of its group
   (`test/golden`) or at `<group>/50-local`, whose sha256 is in `replaces` of
@@ -969,6 +1004,14 @@ via = "cask"
   that is not in its list stops the sync with code 2:
   `[tools.<tool>] of <values file> sets <key> to <value>, which is not one of
   its choices - the choices are <list>`. A key with no value is not examined.
+- When the value is a list, each item must be a choice. Else the sync stops with
+  code 2, and the message names the items that are not:
+  `[tools.<tool>] of <values file> sets <key> to a list with <items>, not one of
+  its choices - the choices are <list>`.
+- The value has the form of `[defaults]`: a string for a list, or a list for a
+  string, stops the sync with code 2.
+- A list in `[defaults]` follows the same rule: an item that is not a choice
+  stops the sync with code 2. A `{ from }` choice takes only a string.
 - `bootstrap mac detect` renders a template key of `[install]` once for each
   choice. See
   [cli.md](cli.md#the-package-scan-of-mac-detect).
@@ -1134,19 +1177,21 @@ it. See [repo.md](repo.md#the-lsp-plugin).
 | Mac  | `mac-setup`    | `mise`   | `homebrew`, `mas`, `setapp`, `macos-defaults` | The backup clone (`root = "backup"`) |
 | Mac  | `git-identity` | `git`    | `1password`, `bitwarden`, `ssh`, `gh`, `glab` | The backup clone (`root = "backup"`) |
 
-A skill has only the opinions of the owner, the ties to `bootstrap` (tasks,
-mise, seeds) and the traps that the docs of the tool do not warn about. A rule
-that the docs of the tool teach, or that a gate or a shipped seed enforces, is
-not in a skill. A tool with gate rules only gets no skill: each gate gives one
+A skill keeps only customisation: the opinions of the owner and the ties to
+`bootstrap` (tasks, mise, seeds). For all that the documentation gives, a skill
+points to `context7` or to the documentation site of the product. A rule that a
+gate or a shipped seed enforces is not in a skill. A tool with gate rules only
+gets no skill: each gate gives one
 line of the `CLAUDE.md` section instead. See
-[`docs/memory/decisions/2026-11-28-tool-skills-are-bootstraps.md`](../memory/decisions/2026-11-28-tool-skills-are-bootstraps.md).
+[`docs/memory/decisions/2026-12-23-bootstrap-owns-stack-knowledge.md`](../memory/decisions/2026-12-23-bootstrap-owns-stack-knowledge.md).
 
 ## Tools and packs
 
 A tool, for example `claude`, is a set of config for mise and for other CLIs.
 
 A pack groups tools, for example the pack `base`. A tool never selects a
-group of tools: `add pack` writes a table for each member of a pack. The config,
+group of tools: `add pack` writes a table for each member of a pack, and the
+values that the pack gives. The config,
 the tasks and the files that all the
 packs of one kind use are in one tool that each of these packs names as a
 member, for example `flutter` for the Flutter packs, or in a common tool

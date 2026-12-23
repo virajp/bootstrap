@@ -30,6 +30,8 @@ What the change plan in claude-plugins does:
    the site docs).
 2. `ux-gate` (now in `tools/typescript/skills/ux-gate/`) stays in stackgen: it
    moves to a pack, for example `stacks/framework/html/skills/ux-gate/`.
+   Replaced 2026-12-23: `ux-gate` goes to vwf. See
+   `docs/memory/decisions/2026-12-23-bootstrap-owns-stack-knowledge.md`.
 3. The materializer folds the conventions of a tool into a template entry by
    reading `.claude/skills/<skill>/references/conventions.md` of the consumer.
 4. `stackgen-sync` gets a row of its one-time conversion: a row whose source is

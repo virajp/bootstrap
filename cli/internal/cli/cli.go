@@ -66,8 +66,9 @@ Repository
   config set <key> <value>
                        write a key of .config/bootstrap/
   config unset <key>   remove a key of .config/bootstrap/
-  config show [repo|tools|releases]
-                       print the values of .config/bootstrap/
+  config show [repo|tools|releases|packs]
+                       print the values of .config/bootstrap/; the own packs
+                       only with packs
   settings             print each setting of the engine, with its value and
                        its source
   contract             print the versions of the JSON contract, the commands

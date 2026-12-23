@@ -73,7 +73,7 @@ func TestCheckPass(t *testing.T) {
 	if code != fail.OK || len(loose) != 0 {
 		t.Fatalf("code %d, loose %+v, stderr %q", code, loose, errText)
 	}
-	want := "envs=pass values=pass old-forms=pass env-rules=pass core-tools=pass overrides=pass members=pass releases=pass projects=pass scripts=pass project-links=pass"
+	want := "envs=pass values=pass old-forms=pass env-rules=pass core-tools=pass overrides=pass members=pass releases=pass packs=pass projects=pass scripts=pass project-links=pass"
 	if got := statuses(stages); got != want {
 		t.Errorf("stages %s, want %s", got, want)
 	}
@@ -95,7 +95,7 @@ func TestCheckFailAndSkipped(t *testing.T) {
 	if code != fail.Usage {
 		t.Fatalf("code %d, stderr %q", code, errText)
 	}
-	want := "envs=fail values=pass old-forms=pass env-rules=skipped core-tools=pass overrides=pass members=pass releases=pass projects=pass scripts=skipped project-links=skipped"
+	want := "envs=fail values=pass old-forms=pass env-rules=skipped core-tools=pass overrides=pass members=pass releases=pass packs=pass projects=pass scripts=skipped project-links=skipped"
 	if got := statuses(stages); got != want {
 		t.Errorf("stages %s, want %s", got, want)
 	}
@@ -116,7 +116,7 @@ func TestCheckUnknownKey(t *testing.T) {
 	if code != fail.Usage || len(loose) != 0 {
 		t.Fatalf("code %d, loose %+v, stderr %q", code, loose, errText)
 	}
-	want := "envs=pass values=fail old-forms=skipped env-rules=skipped core-tools=pass overrides=pass members=pass releases=pass projects=skipped scripts=skipped project-links=skipped"
+	want := "envs=pass values=fail old-forms=skipped env-rules=skipped core-tools=pass overrides=pass members=pass releases=pass packs=pass projects=skipped scripts=skipped project-links=skipped"
 	if got := statuses(stages); got != want {
 		t.Errorf("stages %s, want %s", got, want)
 	}
@@ -220,5 +220,94 @@ func TestCheckUnnamedPartDeclared(t *testing.T) {
 	}
 	if sc := stageOf(t, stages, "scripts"); sc.Status != StageFail || !strings.Contains(errText, "part_pattern '(' is not a regular expression") {
 		t.Errorf("a bad catalog: scripts stage %+v, stderr %q", sc, errText)
+	}
+}
+
+// TestCheckOwnPacks: each problem but a loop is a warning of the packs
+// stage with the code 0, with a clone and with no clone.
+func TestCheckOwnPacks(t *testing.T) {
+	clone := declaredClone(t, "")
+	for _, c := range []struct {
+		name, text, clone string
+		want              []string
+	}{
+		{"broken", "[pack.p\n", clone, []string{"cannot read "}},
+		{"not valid", "x = 1\n[pack.p]\nnope = {}\n[pack.q]\nown = {}\n", clone, []string{"x is not a key of the own packs", "nope is not a bootstrap tool (named in pack p)"}},
+		{"names, no clone", "[pack.p]\n\"..\" = {}\n[pack.q]\n\"m\\u001b\\n[OK]\" = {}\n", "",
+			[]string{`".." is not a bootstrap tool (named in pack p)`, `"m\x1b\n[OK]" is not a bootstrap tool (named in pack q)`}},
+		{"names", "\"t\\u001b\" = 1\n[pack.\"n\\u001b\\n[OK]\"]\n[pack.p]\n\"..\" = {}\n[pack.q]\nA = {}\n[pack.r]\n\"a/files\" = {}\n[pack.s]\n\".\" = {}\n", clone,
+			[]string{`"t\x1b" is not a key`, `[pack."n\x1b\n[OK]"] is not a name of a pack`, `".." is not a bootstrap tool`, "A is not a bootstrap tool", `"a/files" is not a bootstrap tool`, `"." is not a bootstrap tool`}},
+		{"no clone", "[pack.p]\nnope = {}\n[pack.q]\nnope = 1\n", "", []string{"[pack.q] nope must be a table"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			root := checkRepo(t, repoHead+"environments = [\"base\"]\n", "format = 4\n")
+			t.Setenv("BOOTSTRAP_CLONE", c.clone)
+			writeFile(t, values.PacksFile(values.FolderOf(root)), c.text)
+			stages, _, _, _ := runCheck(t)
+			s := stageOf(t, stages, "packs")
+			if s.Status != StagePass || len(s.Findings) != len(c.want) {
+				t.Fatalf("stage %+v", s)
+			}
+			for i, f := range s.Findings {
+				if f.Severity != SevWarning || f.Code != fail.OK || f.Path != ".config/bootstrap/packs.toml" || !strings.Contains(f.Message, c.want[i]) {
+					t.Errorf("finding %+v", f)
+				}
+			}
+		})
+	}
+}
+
+// TestCheckOwnPacksLoop: a loop of own packs is one error with code 2, with a
+// clone and with no clone. A pack that names it, and each other problem, stays
+// a warning.
+func TestCheckOwnPacksLoop(t *testing.T) {
+	const two = "[pack.p]\n\"pack:q\" = {}\n[pack.q]\n\"pack:p\" = {}\n"
+	base := declaredClone(t, "")
+	for _, c := range []struct {
+		name, text, clone string
+		errors, warnings  []string
+	}{
+		{"a loop", two, base, []string{"a pack loop: p -> q -> p"}, nil},
+		{"a loop, no clone", two, "", []string{"a pack loop: p -> q -> p"}, nil},
+		{"two loops", two + "[pack.x]\n\"pack:y\" = {}\n[pack.y]\n\"pack:z\" = {}\n[pack.z]\n\"pack:x\" = {}\n", base,
+			[]string{"a pack loop: p -> q -> p", "a pack loop: x -> y -> z -> x"}, nil},
+		{"two loops with one pack in both", two + "\"pack:r\" = {}\n[pack.r]\n\"pack:q\" = {}\n", base,
+			[]string{"a pack loop: p -> q -> p", "a pack loop: r -> q -> r"}, nil},
+		{"itself", "[pack.p]\n\"pack:p\" = {}\n", base, []string{"a pack loop: p -> p"}, nil},
+		{"a pack that names a loop, and another problem", "x = 1\n" + two + "nope = {}\n[pack.r]\n\"pack:p\" = {}\n", base,
+			[]string{"a pack loop: p -> q -> p"},
+			[]string{"x is not a key of the own packs", "nope is not a bootstrap tool (named in pack q)", "the own pack r is left out"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			root := checkRepo(t, repoHead+"environments = [\"base\"]\n", "format = 4\n")
+			t.Setenv("BOOTSTRAP_CLONE", c.clone)
+			writeFile(t, values.PacksFile(values.FolderOf(root)), c.text)
+			stages, _, code, errText := runCheck(t)
+			s := stageOf(t, stages, "packs")
+			if code != fail.Usage || s.Status != StageFail || strings.Contains(errText, " is valid") {
+				t.Errorf("code %d, stage %s, stderr %q", code, s.Status, errText)
+			}
+			var errs, warns []Finding
+			for _, f := range s.Findings {
+				if f.Severity == SevError {
+					errs = append(errs, f)
+				} else {
+					warns = append(warns, f)
+				}
+			}
+			if len(errs) != len(c.errors) || len(warns) != len(c.warnings) {
+				t.Fatalf("findings %+v", s.Findings)
+			}
+			for i, f := range errs {
+				if f.Code != fail.Usage || f.Path != ".config/bootstrap/packs.toml" || !strings.Contains(f.Message, c.errors[i]+" - ") {
+					t.Errorf("error %+v", f)
+				}
+			}
+			for i, f := range warns {
+				if f.Code != fail.OK || !strings.Contains(f.Message, c.warnings[i]) {
+					t.Errorf("warning %+v", f)
+				}
+			}
+		})
 	}
 }

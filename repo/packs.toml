@@ -1,9 +1,11 @@
 # The packs of the repository. A pack has no files of its own; it is a shortcut
 # of `bootstrap add pack`, and the values file keeps no record of it. Each key
 # of its table is a member, `<tool> = {}`, and each member is a default; a
-# nested pack is `"pack:<name>" = {}`. In `base` only, `required = true` marks
-# a member that a repository cannot remove. The key `description` is the text
-# of the pack. See docs/design/packs.md.
+# nested pack is `"pack:<name>" = {}`. A tool of a pack other than
+# `base` can get values, `<tool> = { <key> = <value> }`, which `add pack`
+# writes. In `base` only, `required = true` marks a member that a repository
+# cannot remove. The key `description` is the text of the pack, and the table
+# `labels` its labels. See docs/design/packs.md.
 [pack.base]
 description = "The tools of each repository: mise, git, pre-commit, dprint, the linter, the security scanners and Python with uv, which a repository cannot remove, and VS Code."
 mise = {required = true }

@@ -229,7 +229,8 @@ Each section below gives these items for one tool:
 ## The packs
 
 `macos/packs.toml` holds the 11 packs. Each member of a pack is a default:
-`bootstrap mac add pack <pack>` writes a table for each one.
+`bootstrap mac add pack <pack>` writes a table for each one, and the values that
+the pack gives.
 `bootstrap mac migrate` adds the pack `base` to a new `macos.toml`. A tool can
 be
 in more than one pack, or in no pack. Only a member of `base` can be required.
@@ -1928,10 +1929,12 @@ it writes through the link of `macos.toml` into the backup clone. It compares
 the values, not the text, so it keeps the format that dprint gives the table. It
 prints each new, changed and removed
 key. The two comment lines of the table are inside it, right after its header:
-the `yq` edit of `bootstrap mac migrate` moves a comment above a header to
-above the header of an empty table before it. When the comment is not right
-after the header, the task writes the table again, also with no change of a
-value, and removes each moved comment line. When the app has no settings, the
+an edit of `macos.toml` that needs the yq code (see
+[`docs/design/cli.md`](../design/cli.md#the-layout-of-a-values-file)) can move a
+comment above a header to above the header of an empty table before it. When
+the comment is not right after the header, the task writes the table again, also
+with no change of a value, and removes each moved comment line. When the app has
+no settings, the
 task changes nothing. After the first
 weekly apply of the macOS defaults on a Mac, the weekly steps of `updateall`
 run the task before the render and before

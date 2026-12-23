@@ -25,9 +25,10 @@ type FileEntry struct {
 	Requires      []string
 	RequiresFound []string
 	Keys          *Obj
-	// When is the value path of `when`: the sync writes the entry only when
-	// that value is true. A ! at the start negates it. Empty: always.
-	When string
+	// When holds the conditions of `when`: the sync writes the entry only
+	// when each one is true (see When). The string form is one condition.
+	// Nil: always.
+	When []string
 	// Perm and DirPerm are the modes of `perm` and `dir_perm`; 0 when unset.
 	Perm, DirPerm os.FileMode
 	// Replaces holds the `sha256:<hex>` items of `replaces` of a [tasks]

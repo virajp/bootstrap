@@ -531,9 +531,9 @@ func pairLines(pairs [][2]string) []line {
 
 // packsOf gives the packs that have <t> as a member, with "(required)".
 func (m *Model) packsOf(t string) string {
-	p := m.state.Packs
 	var out []string
-	for _, n := range p.Names {
+	for _, n := range slices.Sorted(slices.Values(m.packNames())) {
+		p := m.packSet(n)
 		if !p.HasMember(n, t) {
 			continue
 		}
@@ -689,7 +689,7 @@ func (m *Model) push(items ...core.Item) bool {
 
 // setItems sets the items of the change list, after core accepts them.
 func (m *Model) setItems(items []core.Item) bool {
-	eff, err := m.state.Effect(items)
+	eff, err := m.state.Effect(items, m.list.Answers...)
 	if err != nil {
 		m.modal = errModal(err)
 		return false

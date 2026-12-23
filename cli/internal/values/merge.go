@@ -286,6 +286,9 @@ func shapeMessages(shown, tool string, t *source.Obj) []string {
 		for _, text := range source.ChoicesMessages(t.Get("choices")) {
 			out = append(out, at+text)
 		}
+		for _, text := range source.DefaultsMessages(t) {
+			out = append(out, at+text)
+		}
 	}
 	if t.Has("contributes") {
 		cs, ok := t.Get("contributes").(*source.Obj)
@@ -537,7 +540,9 @@ func mergePass(in Input, ps pass) (*Result, error) {
 }
 
 // choiceProblems gives a problem for each value of the merged values <v> of
-// <tool> that is not one of its [choices] in the manifest <raw>.
+// <tool> that is not one of its [choices] in the manifest <raw>. Each item of
+// a list must be one of them. A string for a list of [defaults], or a list for
+// a string, is a problem too.
 func choiceProblems(in Input, tool string, raw, v *source.Obj) []*fail.Error {
 	choices := source.Choices(raw)
 	keys := make([]string, 0, len(choices))
@@ -551,8 +556,24 @@ func choiceProblems(in Input, tool string, raw, v *source.Obj) []*fail.Error {
 		if val == nil {
 			continue
 		}
-		s, ok := val.(string)
-		if ok && slices.Contains(choices[k], s) {
+		s, isString := val.(string)
+		l, isList := val.([]any)
+		def := getpath(tableOf(raw.Get("defaults")), strings.Split(k, "."))
+		_, defString := def.(string)
+		_, defList := def.([]any)
+		if isString && defList || isList && defString {
+			out = append(out, fail.New(fail.Usage, "[tools.%s] of %s sets %s to a %s, but it is a %s in [defaults] of the tool - write a %s there",
+				tool, in.ShownValues, k, typeWord(source.Kind(val)), typeWord(source.Kind(def)), typeWord(source.Kind(def))))
+			continue
+		}
+		if isString && slices.Contains(choices[k], s) {
+			continue
+		}
+		if isList {
+			if wrong := source.NotChoices(l, choices[k]); len(wrong) > 0 {
+				out = append(out, fail.New(fail.Usage, "[tools.%s] of %s sets %s to a list with %s, not one of its choices - the choices are %s",
+					tool, in.ShownValues, k, strings.Join(wrong, ", "), source.ChoiceList(choices[k])))
+			}
 			continue
 		}
 		out = append(out, fail.New(fail.Usage, "[tools.%s] of %s sets %s to %s, which is not one of its choices - the choices are %s",

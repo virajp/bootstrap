@@ -19,6 +19,8 @@ and 2026-11-28. It is plan 3 of the skill delivery work of 2026-11-27.
   keyed by the bootstrap tool name. The tool knowledge now belongs to
   bootstrap: the tool that a skill is about ships the skill. The other stack
   knowledge stays in stackgen.
+  Replaced 2026-12-23: bootstrap owns it too. See
+  `2026-12-23-bootstrap-owns-stack-knowledge.md`.
 - **No repo mise skill.** Item 1 of the handoff prompt
   `docs/prompts/2026-11-27-mise-skill-and-flutter-test.md` and D14 of the
   claude-plugins plan `2026-11-26-stackgen-bootstrap-tasks` said that
@@ -44,9 +46,13 @@ and 2026-11-28. It is plan 3 of the skill delivery work of 2026-11-27.
   stackgen tool entries get no skill: a gate rule becomes a gate line, a
   `uv` or `pub` rule becomes a dependency line, and `bash` and `markdown` are
   dropped. `ux-gate` stays in stackgen.
+  Replaced 2026-12-23: `ux-gate` goes to vwf. See
+  `2026-12-23-bootstrap-owns-stack-knowledge.md`.
 - **The content (D5).** "If it can be learnt using context7 then it must NOT
   be in the skill." A skill keeps only the opinions of the owner, the ties to
   bootstrap and the traps that the docs do not warn about.
+  Replaced 2026-12-23 by a stricter rule: only customisation stays. See
+  `2026-12-23-bootstrap-owns-stack-knowledge.md`.
 - **The header (D7).** On lines 2 and 3 of `SKILL.md`, as YAML comments inside
   the frontmatter, because Claude Code reads the frontmatter only on line 1.
 - **The Mac skills (D8).** `secrets` (`fnox`) in `~/.claude/skills/`;

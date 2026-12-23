@@ -82,3 +82,18 @@ func TestChoicesFrom(t *testing.T) {
 		t.Errorf("ChoicesFrom(nil) = %v", got)
 	}
 }
+
+// Each item of a list of [defaults] must be one of the [choices] of its key.
+func TestDefaultsChoices(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, map[string]string{
+		"macos/categories.toml": "[category.core]\ntitle = \"Core\"\n",
+		"macos/tools/a/tools.toml": "summary = \"A\"\ncategory = \"core\"\n[defaults]\ngood = [ \"x\" ]\n[defaults.sub]\nbad = [ \"x\", \"z\", 1 ]\n" +
+			"[choices]\ngood = [ \"x\" ]\n\"sub.bad\" = [ \"x\", \"y\" ]\n",
+	})
+	_, err := Source{Root: root, Side: Macos}.Open()
+	want := `macos/tools/a/tools.toml: [defaults] sub.bad has "z", 1, not one of its choices - the choices are "x" and "y"`
+	if m := Messages(err); len(m) != 1 || m[0].Msg != want || m[0].Code != 2 {
+		t.Errorf("messages %+v, want %q", m, want)
+	}
+}

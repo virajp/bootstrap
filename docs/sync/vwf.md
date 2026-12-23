@@ -29,12 +29,13 @@ that reads this file changes the tools with `bootstrap`.
 | Job                       | Command                                                                                                                                                                                                                                      |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Check the contract        | `bootstrap contract --json`; `data.versions` must hold the version the plugin reads                                                                                                                                                          |
-| Read the repository       | `bootstrap describe --json`: the values, tools (each with its `category` and its `projects`), members, task ports and LSP servers (`lsp`)                                                                                                    |
+| Read the repository       | `bootstrap describe --json`: the values, tools (each with its `category` and its `projects`), members, task ports, LSP servers (`lsp`) and the own packs of the repository (`packs`)                                                         |
 | Read the LSP servers      | `bootstrap lsp --json`; `data.servers` holds each server as a verbatim entry of Claude's `lspServers`                                                                                                                                        |
 | Check the LSP servers     | `mise run code:lsp:check`: each server resolves in the dev env; exit 1 names the fix (`MISE_ENV=dev mise install` for a pinned server, the Xcode Command Line Tools (`xcode-select --install`) or Xcode for the host server `sourcekit-lsp`) |
-| Read the tool catalog     | `bootstrap catalog --json`: the categories, tools and packs of the clone                                                                                                                                                                     |
+| Read the tool catalog     | `bootstrap catalog --json`: the categories, tools and packs of the clone, each pack with its `labels` and the `values` of its members                                                                                                        |
 | Read one value            | `bootstrap config get <key> --json`; `data` is `{"key", "value", "source"}`, with `contributed_by` when other tools contributed to the value                                                                                                 |
-| Read all the values       | `bootstrap config show --json`                                                                                                                                                                                                               |
+| Read all the values       | `bootstrap config show --json`; the own packs are not in it                                                                                                                                                                                  |
+| Read the own packs        | `bootstrap config show packs --json`, or `packs` of `bootstrap describe --json` with only the valid packs                                                                                                                                    |
 | Write one value           | `bootstrap config set <key> <value> --json`; `data` is `{"key", "value"}`                                                                                                                                                                    |
 | Remove one value or table | `bootstrap config unset <key> --json`; `data` is `{"key"}`                                                                                                                                                                                   |
 | Change the tools          | `bootstrap add`, `remove`, `replace`, `migrate` or `detect --add` with `--json` and `--dry-run`, then with `--yes`                                                                                                                           |
@@ -60,21 +61,23 @@ for a script. The full contract is
 "The JSON contract" of `docs/design/cli.md` in the clone.
 
 A key starts with the file: `repo.<key>` for a fact of the repository,
-`tools.<tool>.<key>` for a value of a tool, and `releases.<project>` for a
-release level (`NONE`, `PATCH`, `MINOR` or `MAJOR`). The keys a plugin uses
+`tools.<tool>.<key>` for a value of a tool, `releases.<project>` for a release
+level (`NONE`, `PATCH`, `MINOR` or `MAJOR`), and `packs.<name>` for an own pack.
+The keys a plugin uses
 most:
 
-| Key                            | Value                                                                                           |
-| ------------------------------ | ----------------------------------------------------------------------------------------------- |
-| `repo.core_branches`           | The core branches, in order, for example `["main", "develop"]`.                                 |
-| `repo.branches.<b>.landing`    | How a branch lands on `<b>`: `pr`, `direct-merge` (the default) or `direct-commit`.             |
-| `repo.commits.scopes`          | The commit scopes. The default is the names of the members.                                     |
-| `repo.members.<name>`          | A member: `type` (`submodule`, `folder` or `sibling`), `folder`, `url`, `label`.                |
-| `repo.projects.<name>`         | A project: its `folder` from the root, `.` for the root. `bootstrap detect --add` writes it.    |
-| `tools.<tool>.projects`        | The projects that the tool serves; its tasks run in them. `bootstrap detect --add` writes them. |
-| `repo.home`                    | In a member: the back-link to its home, `folder`, `type` and `url`. The sync writes it.         |
-| `repo.topology`                | `repo`, `monorepo` or `multi-repo`, with `repo.topology_reason`. Bootstrap does not read them.  |
-| `tools.claude.plugins.<scope>` | The Claude Code plugins of the scope `user` or `project`, with the contributed entries.         |
+| Key                            | Value                                                                                                      |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `repo.core_branches`           | The core branches, in order, for example `["main", "develop"]`.                                            |
+| `repo.branches.<b>.landing`    | How a branch lands on `<b>`: `pr`, `direct-merge` (the default) or `direct-commit`.                        |
+| `repo.commits.scopes`          | The commit scopes. The default is the names of the members.                                                |
+| `repo.members.<name>`          | A member: `type` (`submodule`, `folder` or `sibling`), `folder`, `url`, `label`.                           |
+| `repo.projects.<name>`         | A project: its `folder` from the root, `.` for the root. `bootstrap detect --add` writes it.               |
+| `tools.<tool>.projects`        | The projects that the tool serves; its tasks run in them. `bootstrap detect --add` writes them.            |
+| `repo.home`                    | In a member: the back-link to its home, `folder`, `type` and `url`. The sync writes it.                    |
+| `repo.topology`                | `repo`, `monorepo` or `multi-repo`, with `repo.topology_reason`. Bootstrap does not read them.             |
+| `packs.<name>`                 | An own pack of the repository, one JSON object: its members with their values, `description` and `labels`. |
+| `tools.claude.plugins.<scope>` | The Claude Code plugins of the scope `user` or `project`, with the contributed entries.                    |
 
 `get` of a `repo.*` or `releases.*` key that is not set exits 0 and prints its
 default with `"source": "default"`, or `null`. `get` of a `tools.*` key prints
@@ -126,8 +129,9 @@ the clone.
 
 An instruction adopts `bootstrap` in a product (`init`), adds tools (`add`)
 or removes tools (`remove`), or adds or removes Claude Code plugins. In a
-tools instruction, a name in the list is a tool folder of `repo/tools/`, or a
-pack of `repo/packs.toml`. It has this format:
+tools instruction, a name in the list is a tool folder of `repo/tools/`, a pack
+of `repo/packs.toml`, or in `add` an own pack of the repository. It has this
+format:
 
 ```text
 bootstrap: add [<tool>, …]
@@ -242,12 +246,12 @@ questions, and the values of the blocks are the defaults.
 Do these checks for all the instructions of the message before you change a
 file. If a check stops, change nothing, and give its message to the caller.
 
-| Condition                                                                                  | Message                                                                 |
-| ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| A tools or a plugins instruction, and the repository has no `.config/bootstrap/`.          | The repository did not adopt `bootstrap`. Send `bootstrap: init` first. |
-| A name is not a folder in `repo/tools/` of the clone, and not a pack of `repo/packs.toml`. | `<name>` is not a tool or a pack of `bootstrap`.                        |
-| A name of `add` is `base`, or a required tool of the `base` pack.                          | `<tool>` is in the `base` pack. The sync always adds it.                |
-| A name of `remove` is a pack.                                                              | `<name>` is a pack. `bootstrap` has no remove pack: name its tools.     |
+| Condition                                                                                                                                                              | Message                                                                 |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| A tools or a plugins instruction, and the repository has no `.config/bootstrap/`.                                                                                      | The repository did not adopt `bootstrap`. Send `bootstrap: init` first. |
+| A name is not a folder in `repo/tools/` of the clone, not a pack of `repo/packs.toml`, and not an own pack of the repository (`packs` of `bootstrap describe --json`). | `<name>` is not a tool or a pack of `bootstrap`.                        |
+| A name of `add` is `base`, or a required tool of the `base` pack.                                                                                                      | `<tool>` is in the `base` pack. The sync always adds it.                |
+| A name of `remove` is a pack.                                                                                                                                          | `<name>` is a pack. `bootstrap` has no remove pack: name its tools.     |
 
 `bootstrap add tool <tool…>`, `bootstrap add pack <pack…>` and
 `bootstrap remove tool <tool…>` do the other checks. For example,
@@ -352,8 +356,10 @@ committed before the command, so tell the caller when they are not.
 For a pack, read `docs/sync/packs/<pack>.md`, and do its items. Then do steps
 3 and 4 with `bootstrap add pack <pack> --answer <tool>.<key>=<value>`. It
 writes a `[tools.<name>]` table for each member of the pack that is not
-selected, and for each new dependency. The values file keeps no record of the
-pack. Each new tool gets its `default_envs`.
+selected, and for each new dependency. It also writes the values that the pack
+gives, also for a member that is already selected: `data.plan.values` lists
+them. The values file keeps no record of the pack. Each new tool gets its
+`default_envs`. An own pack of the repository has no file in `docs/sync/packs/`.
 
 ## Remove
 

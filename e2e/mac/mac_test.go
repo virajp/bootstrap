@@ -62,6 +62,16 @@ func TestMac(t *testing.T) {
 		{"config: a tool with default_envs", expect("ok", 2, "macos/tools/opt/tools.toml: default_envs is for repo tools only", prepend("opt", `default_envs = [ "dev" ]`))},
 		{"config: a tool with [mise_env.dev.tools]", expect("ok", 2, "macos/tools/opt/tools.toml: mise_env is for repo tools only", appendTo("opt", "[mise_env.dev.tools]", `jq = "latest"`))},
 		{"config: a [files] table with requires_found", expect("ok", 2, `macos/tools/opt/tools.toml: [files.".config/opt/opt.txt"] requires_found is for repo tools only`, appendTo("opt", `[files.".config/opt/opt.txt"]`, `requires_found = [ "x" ]`))},
+		{"config: when with an item that is in the list", func(c *mcase) {
+			passTree(whenOpt(`[ "!opt.nope", "core.items:x" ]`))(c)
+			c.has(".config/opt/when.txt")
+		}},
+		{"config: when with an item that is not in the list", func(c *mcase) {
+			passTree(whenOpt(`[ "core.items:nope" ]`))(c)
+			c.lacks(".config/opt/when.txt")
+		}},
+		{"config: when with an item in the string form", expect("ok", 2, `macos/tools/opt/tools.toml: [files.".config/opt/when.txt"]: a test of a list item needs the list form of when`, whenOpt(`"core.items:x"`))},
+		{"config: when with a {name}", expect("ok", 2, `macos/tools/opt/tools.toml: [files.".config/opt/when.txt"] when: the {name} of 'core.items:{project}' is for repo tools only`, whenOpt(`[ "core.items:{project}" ]`))},
 		{"config: a tool folder zz-macos", expect("ok", 2, "tool folder macos/tools/zz-macos sorts after zz-macos or is named zz-macos", newTool("zz-macos"))},
 		{"config: a tool folder that sorts after zz-macos", expect("ok", 2, "tool folder macos/tools/zzz sorts after zz-macos or is named zz-macos", newTool("zzz"))},
 		{"config: a tool that ships a file in conf.d", expect("ok", 2, "macos/tools/core/files/.config/mise/conf.d/x.toml: the sync generates .config/mise/conf.d/ from [mise.*] of tools.toml", shipsConfD)},
@@ -69,7 +79,7 @@ func TestMac(t *testing.T) {
 		{"config: a pack name that is a tool folder", expect("ok", 2, "macos/packs.toml: pack 'core' is also a tool folder", packs("[pack.core]", "init = {}"))},
 		{"config: a pack member that is not a tool", expect("ok", 3, "nope is not a bootstrap tool (named in pack more)", packs("[pack.more]", "nope = {}"))},
 		{"config: a pack-level key", expect("ok", 2, "macos/packs.toml: [pack.more] depends is the old format", packs("[pack.more]", `depends = [ "opt" ]`))},
-		{"config: a pack entry key other than default", expect("ok", 2, "macos/packs.toml: [pack.more] opt has the entry key 'tag'", packs("[pack.more]", "opt = { tag = true }"))},
+		{"config: a pack value key that the tool does not have", expect("ok", 2, "macos/packs.toml: [pack.more] opt: tag is not a value key of the tool opt", packs("[pack.more]", "opt = { tag = true }"))},
 		{"config: a pack entry that is not a table", expect("ok", 2, "macos/packs.toml: [pack.more] tools must be a table", packs("[pack.more]", `tools = "init"`))},
 		{"catalog: summary, category and selectable", passTree(catalogKeys)},
 		{"catalog: an unknown category", expect("ok", 2, "macos/tools/opt/tools.toml: category nope is not a category of macos/categories.toml", func(c *mcase) { c.setKey("opt", "category", `category = "nope"`) })},
@@ -91,6 +101,7 @@ func TestMac(t *testing.T) {
 		{"config: a scalar over a table of a base tool", expect("type-table", 2, "[tools.core] of macos.toml sets table to a string, but it is a table in the base or dependency tool core", nil)},
 		{"selection: a [tools.<name>] table selects one tool of a pack", caseToolsList},
 		{"packs: add pack writes a table for each member not selected", caseAddPack},
+		{"packs: add pack gives values", caseAddPackValues},
 		{"packs: add pack --exclude", caseAddPackExclude},
 		{"packs: add pack of a nested pack", caseAddPackNested},
 		{"packs: add pack of two packs", caseAddPackTwo},

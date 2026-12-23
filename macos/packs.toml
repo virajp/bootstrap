@@ -1,9 +1,11 @@
 # The packs of the Mac tools in macos/tools/. A pack has no files of its own; it
 # is a shortcut of `bootstrap mac add pack`, and the values file keeps no record
 # of it. Each key of its table is a member, `<tool> = {}`, and each member is a
-# default; a nested pack is `"pack:<name>" = {}`. In `base` only,
-# `required = true` marks a member that a Mac cannot remove. The key
-# `description` is the text of the pack. See docs/design/packs.md.
+# default; a nested pack is `"pack:<name>" = {}`. A tool of a pack other
+# than `base` can get values, `<tool> = { <key> = <value> }`, which
+# `mac add pack` writes. In `base` only, `required = true` marks a member that a
+# Mac cannot remove. The key `description` is the text of the pack, and the
+# table `labels` its labels. See docs/design/packs.md.
 [pack.base]
 description = "The tools of each Mac: mise, Homebrew, the shells, git and its tools, ssh, the fonts, Python, uv and the command-line tools, which a Mac cannot remove, and VS Code."
 mise = { required = true }

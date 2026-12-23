@@ -85,10 +85,10 @@ Go module `github.com/virajp/bootstrap/cli`.
 | `internal/scripts`   | The run of the scripts of a tool. See [The scripts of a tool](#the-scripts-of-a-tool).                                                                                                                                                                                                                                                              |
 | `internal/fail`      | The typed errors of the exit codes, and a collector where the highest code wins. See [The exit codes](#the-exit-codes).                                                                                                                                                                                                                             |
 | `internal/report`    | The output of a run. See [The output of a run](#the-output-of-a-run).                                                                                                                                                                                                                                                                               |
-| `internal/source`    | The read of the clone: the packs file, the categories file, the `tools.toml` of each tool, the entries and the files of a tool folder, and the checks of these files.                                                                                                                                                                               |
+| `internal/source`    | The read of the clone: the packs file with the labels and the member values, the categories file, the `tools.toml` of each tool, the entries and the files of a tool folder, and the checks of these files.                                                                                                                                         |
 | `internal/projects`  | The projects of a repository: the `[projects.<name>]` tables, the names, the declared folders of a tool (`Declared`), the rule of a `projects` list of a detect script (`Refused`), the folders that git does not ignore, and the run of the workspace readers of the tools. `detect` and `check` use it. See [`detect`](#detect).                  |
 | `internal/values`    | The values files and the overrides files of both sides, and the values merge. See [The values of a tool](#the-values-of-a-tool).                                                                                                                                                                                                                    |
-| `internal/selection` | The checks of the packs, the required members of `base`, the depth-first walk of the `depends`, and the stages of the Mac.                                                                                                                                                                                                                          |
+| `internal/selection` | The checks of the packs, the own packs of a repository, the values that a pack gives, the required members of `base`, the depth-first walk of the `depends`, and the stages of the Mac.                                                                                                                                                             |
 | `internal/tmpl`      | `text/template` with the delimiters `<%` and `%>`, and our own copy of the gomplate functions that the templates use. It does not import gomplate.                                                                                                                                                                                                  |
 | `internal/format`    | The parse check, and the merge of a shared file: JSON, JSONC, YAML, TOML and text. See [Shared files](#shared-files).                                                                                                                                                                                                                               |
 | `internal/header`    | The header of a synced file and of a shared file, and its detection. See [The header](#the-header).                                                                                                                                                                                                                                                 |
@@ -135,7 +135,7 @@ kind word.
 | `check`                    | Examines the values folder against its schema and runs the check scripts. On the Mac, a dry run of the sync. `--json` reports each stage and its findings.                                                                                                                                                              |
 | `questions [tool…]`        | Lists the questions, their proposals and their answers. Without names, the questions of the selected tools. `--json` prints the envelope with the questions in `data`.                                                                                                                                                  |
 | `add tool <tool…>`         | Selects the tools and their dependencies, asks their questions, then syncs.                                                                                                                                                                                                                                             |
-| `add pack <pack…>`         | Selects each member of the packs that is not selected, and their dependencies, asks their questions, then syncs. See [`add` and `remove`](#add-and-remove).                                                                                                                                                             |
+| `add pack <pack…>`         | Selects each member of the packs that is not selected, and their dependencies, writes the values of the packs, asks the questions, then syncs. See [`add` and `remove`](#add-and-remove).                                                                                                                               |
 | `remove tool <tool…>`      | Removes the tools, and each dependency that no other tool needs, then syncs. Each seed of a removed tool stays, with a line.                                                                                                                                                                                            |
 | `replace tool <old> <new>` | Runs the removal script of `<old>` and the migrate script of `<new>` for `<old>`, swaps the tools, then syncs. See [`replace`](#replace).                                                                                                                                                                               |
 | `detect`                   | Runs the detect scripts, or on the Mac the package scan, and lists each tool that matches. See [`detect`](#detect).                                                                                                                                                                                                     |
@@ -143,11 +143,11 @@ kind word.
 | `config get <key>`         | Prints the value of a key of `.config/bootstrap/`, with its source. See [`config`](#config). There is no `mac config`.                                                                                                                                                                                                  |
 | `config set <key> <value>` | Writes a key of `.config/bootstrap/`, and changes nothing else. See [`config`](#config).                                                                                                                                                                                                                                |
 | `config unset <key>`       | Removes a key of `.config/bootstrap/`. See [`config`](#config).                                                                                                                                                                                                                                                         |
-| `config show [<file>]`     | Prints `repo.toml`, `tools.toml` or `releases.toml`, or the three files as one table by file name. See [`config`](#config).                                                                                                                                                                                             |
+| `config show [<file>]`     | Prints `repo.toml`, `tools.toml`, `releases.toml` or `packs.toml`, or the first three files as one table by file name. See [`config`](#config).                                                                                                                                                                         |
 | `settings`                 | Prints the config file and each setting, with its value and its source. See [The config file](#the-config-file). There is no `mac settings`.                                                                                                                                                                            |
 | `contract`                 | Prints the versions of the JSON contract, the version of the engine, the commands that take `--json` and the names of the task ports. It needs no repository. It reads the config file and opens the clone for the ports, but a clone that does not open is not an error: see [The task ports](#the-json-contract).     |
-| `catalog`                  | Prints the tools of the clone by category. `--json` also gives the categories, the questions and defaults of each tool, and the packs. It needs no repository.                                                                                                                                                          |
-| `describe`                 | Prints the values of `repo.toml`, the selected tools with their values, the members, the task ports of the repository, each port present or missing. Only `--json` also gives its language servers, in `lsp`.                                                                                                           |
+| `catalog`                  | Prints the tools of the clone by category. `--json` also gives the categories, the questions and defaults of each tool, and the packs with their labels and values. It needs no repository.                                                                                                                             |
+| `describe`                 | Prints the values of `repo.toml`, the selected tools with their values, the members, the task ports of the repository, each port present or missing. Only `--json` also gives its language servers, in `lsp`, and its own packs, in `packs`.                                                                            |
 | `lsp`                      | Prints the language servers of the selected tools of the repository, one line each: the server, its tool, its command and its extensions. See [`lsp`](#lsp).                                                                                                                                                            |
 | `version`, `--version`     | Prints the version. There is no `mac version`.                                                                                                                                                                                                                                                                          |
 
@@ -289,9 +289,11 @@ for it, and the TUI calls the same functions:
   `Apply` also gives the outcome of each target of the sync, also when the
   sync fails, for the `data` of `--json`. The front-ends give them from
   `RunWith`.
-- `Effect` applies the items in order to the selection, as `Plan` does, and
-  gives the tools that they add and remove. It writes nothing, and runs no
-  script and no sync. Only the TUI calls it, after each change of its list.
+- `Effect` applies the items and the answers in order to the selection, as
+  `Plan` does, and gives the tools that they add and remove and the values that
+  their packs give. It writes nothing, and runs no script and no sync. Only the
+  TUI calls it: after each change of its list, and for the mark of each pack
+  with values.
 
 - An empty change list prints `✔ Nothing to change` and exits 0. When the
   command has a reason, for example that a tool is already selected, the line
@@ -562,6 +564,13 @@ search and the help, and refuses each key that changes the change list
   again after the
   questions of Apply, show the dialog `Planning ...`. It takes no key but
   `ctrl+c`, which quits.
+- In the tab of the packs, the mark of a pack is `[x]` when each of its members
+  is selected and `add pack` writes no value of it. It is `[~]` when only some
+  members are selected or a value is not set. The bottom pane counts the tools
+  and the values that the pack adds. The own packs follow the packs of the
+  catalog. A selected pack that gives values has no deselect. The review shows
+  the values under their pack, and the warnings of the plan in a section
+  "Warnings". A value of a pack answers its question in the form.
 - `tui` without the values folder stops with code 2: `<folder> is not there`,
   with the hint `run bootstrap migrate first`. An old form of the values stops
   it
@@ -713,9 +722,13 @@ tool that is already selected gets no table. The reason
 nothing else to do.
 
 `add pack <pack…>` writes a table for each member of the packs that is not
-selected yet, and for each new dependency. A nested pack `pack:<name>`
-expands the same way. The values keep no record of the pack. See
-[packs.md](packs.md).
+selected yet, and for each new dependency. It also writes the values of the
+packs, also for a member that is already selected: see
+[packs.md](packs.md#the-values-of-a-member). The change list shows each value as
+`set <tool>.<key> = <value>` or `add "<item>", … to <tool>.<key>`. A nested pack
+`pack:<name>` expands the same way. A name can also be an
+[own pack](packs.md#the-own-packs-of-a-repository) of the repository. The values
+keep no record of the pack.
 
 - `--exclude <member>` leaves out a member, with its key as the packs file
   writes it, also a nested pack (`pack:<name>`) or a tool that a nested pack
@@ -725,7 +738,7 @@ expands the same way. The values keep no record of the pack. See
 - It leaves out, with an info line, a member whose `hosts` do not name the
   host, a member with `selectable = false`, and in a submodule member a member
   with `root_only`.
-- A pack whose members are all selected writes nothing:
+- A pack that adds no tool and no value writes nothing:
   `<pack> is already selected`.
 - There is no `remove pack`.
 
@@ -739,7 +752,8 @@ with code 2:
 It also removes each dependency of a removed tool that has a
 `[tools.<name>]` table and that no other selected tool needs. An empty
 `[tools]` table goes too. An unknown tool name is code 3 for `add tool` and
-`remove tool`, and an unknown pack name is code 3 for `add pack`.
+`remove tool`. For `add pack`, a name that is not a pack of the catalog and not
+an own pack is code 3, and an own pack that is not valid is code 2.
 
 Before the sync deletes the files of the removed tools, `remove tool` (also
 `mac remove tool`) runs the removal script `migrations/remove.py` of each
@@ -1079,22 +1093,44 @@ key and its via together: `node` with `via = "formula"` and `node` with
 The engine changes only the keys that it must change in a values file. The
 package `cli/internal/tomledit` edits the lines of the file: it replaces the
 line, or the lines, of a key, adds a key at its sorted place in its group, adds
-a table at the end of the file with its keys in sorted order, and removes a key
-or a table. Each other line stays as it is: the comments, the blank lines and
-the layout of the values. A new value has the layout of dprint, for example
+items to a list, adds a table with its keys in sorted order, and removes a key
+or a table. A new `[tools.<name>]` table goes after the last `[tools.*]` table,
+and each other new table at the end of the file. Each other line stays as it
+is, with its comments and its layout. The blank lines have two exceptions: an
+edit removes the blank lines that it leaves between a header and the comment or
+the key below it, and a remove can add one blank line above a comment that
+stays. A new value has the layout of dprint, for example
 `[ "a", "b" ]`. Thus the format hook of the repository does not change the file
-again. These writes use it: `config set`, `config unset`, the `[home]` of a
-member sync, the empty `[tools.<name>]` tables of a sync, and the hidden
-command `bootstrap toml` of the migration scripts.
+again. These writes use it: the plans of `add`, `remove`,
+`replace`, `migrate` and `detect --add`, `config set`, `config unset`, the
+`[home]` of a member sync, the empty `[tools.<name>]` tables of a sync, and the
+hidden command `bootstrap toml` of the migration scripts.
+
+The comments of a removed table and of a changed list:
+
+- A comment directly above the header of a removed tool stays in the file. A
+  comment above a sub-table of that tool, for example above `[tools.x.files]`,
+  goes with the tool.
+- Items that `add pack` adds to a list keep each comment of the list. In a list
+  on more than one line, each new item gets its own line.
 
 The editor also edits a dotted key (`a.b = 1`) and a quoted key with dots or
 slashes (`"a/b.c" = 1`). It writes an inline table on the path of the change
 again as one inline table, with its keys sorted, and keeps the comment after
-it. For a form that the editor does not edit, an array of tables, a dotted key
-that a change turns into a `[table]`, a value inside an array, or a date or a
-time in an inline table on the path, the engine uses `yq`, which keeps the
-comments but writes the file in its own layout. The plans of `add`,
-`remove` and `migrate` also still use `yq`.
+it. The editor does not edit a file with an array of tables (`[[x]]`) anywhere,
+or, on the path of the change, a dotted key that a change turns into a
+`[table]`, a value inside an array, or a date or a time in an inline table. For
+these forms, the engine uses the yq code for that one edit. It writes the whole
+file in its own layout, and it can move or lose a comment.
+
+After an edit with the yq code, the engine compares all the values of the file.
+It stops with code 2 and writes nothing when a value outside the edit changed,
+or when the file is not valid TOML before or after the edit. The message names
+the key of the edit, and tells the user to edit the file by hand. An edit whose
+own path or value has a key `<<`, or whose path has a key with `*` or `?`, also
+stops with code 2 when it needs the yq code. Such a key elsewhere in the file
+stops the edit only when yq would change or lose another value because of it, as
+for a key `<<`.
 
 ### `config`
 
@@ -1105,8 +1141,9 @@ no `mac config`. The settings of the engine are `bootstrap settings`: see
 [The config file](#the-config-file).
 
 A key is a path whose first segment names the file: `repo.<key>`,
-`tools.<tool>.<key>` or `releases.<project>`, for example `repo.repo_name` or
-`tools.node.registry`. A segment with a dot is double-quoted, as in yq:
+`tools.<tool>.<key>`, `releases.<project>` or `packs.<name>`, for example
+`repo.repo_name` or `tools.node.registry`. A segment with a dot is
+double-quoted, as in yq:
 `repo.branches."release.1".landing`. The keys and their schema are in
 [bootstrap-config.md](bootstrap-config.md).
 
@@ -1115,7 +1152,7 @@ A key is a path whose first segment names the file: `repo.<key>`,
 | `config get <key>`         | Prints the object of the key: `{"key": <key>, "value": <value>, "source": "file" \| "default" \| "contributed" \| "derived" \| "unselected"}`, with `"contributed_by": [<tool>, …]` when other tools contributed to the value. The value is a scalar, a list or a whole table. |
 | `config set <key> <value>` | Writes the value, typed by the schema or by the catalog: a string as it is, an integer, and a list or a table as JSON, for example `'["main"]'`.                                                                                                                               |
 | `config unset <key>`       | Removes the key, or a whole table such as `repo.members.<name>` or `repo.branches.<b>`.                                                                                                                                                                                        |
-| `config show [<file>]`     | Prints `repo`, `tools` or `releases`, or the three files as one table by file name.                                                                                                                                                                                            |
+| `config show [<file>]`     | Prints `repo`, `tools`, `releases` or `packs`, or the first three files as one table by file name.                                                                                                                                                                             |
 
 - `get` of a `repo.*` or `releases.*` key exits 0 for each valid key, set or
   not. A key that is not set prints its schema default with
@@ -1162,8 +1199,9 @@ A key is a path whose first segment names the file: `repo.<key>`,
   tool. A tool
   that is not selected stops `set` with code 2 and the fix "run bootstrap add
   tool <tool>".
-- `set` and `unset` write only the file of the key, with its comments kept,
-  and run no sync. A change of a key that a sync reads prints the info line
+- `set` and `unset` write only the file of the key, as
+  [The layout of a values file](#the-layout-of-a-values-file) tells, and run no
+  sync. A change of a key that a sync reads prints the info line
   `run bootstrap sync to apply it`: each `tools.*` key, and each `repo.*` key
   except `topology`, `topology_reason`, `bootstrap_commit` and `format`. A
   change whose result breaks a rule of the
@@ -1178,17 +1216,31 @@ A key is a path whose first segment names the file: `repo.<key>`,
 - `set releases.<project> <level>` keeps the higher level when the file already
   has one, and creates `releases.toml` with `format = 4` when it is not there.
   `show` of a missing `releases.toml` prints an empty table.
+- A key of the [own packs](packs.md#the-own-packs-of-a-repository) is
+  `packs.<name>`, one whole pack, or for `get` also `packs`. A longer key, and
+  `set` or `unset` of `packs`, stop with code 2.
+  - `set packs.<name> '<JSON object>'` writes the pack, for example
+    `'{"<tool>": {"<key>": ["<item>"]}}'`, and makes the file when it is not
+    there. It refuses a pack that is not valid, a loop, and the name of a tool
+    or of a pack of the catalog.
+  - `unset packs.<name>` removes the pack, also one that is not valid, and
+    removes the file with its last pack. It stops with code 2 while another own
+    pack names the pack.
+  - `show packs` prints the file, an empty table when it is not there. `show`
+    with no name does not print the own packs.
+  - A sync does not read the own packs, so `set` and `unset` print no info line
+    about a sync.
 - With `BOOTSTRAP_VALUES` set, `config` reads and writes that folder and skips
   the stop of the old form. Else, without `.config/bootstrap/`, or without its
   `repo.toml` or `tools.toml`, each subcommand stops with code 2 and the fix
   "run bootstrap migrate".
 
-| Code | `config`                                                                                                                                               |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 0    | A valid key, set or not (`get`), and a write that is done.                                                                                             |
-| 1    | A file of the folder that cannot be read or parsed.                                                                                                    |
-| 2    | A key that is not valid, a value that breaks the schema, no `.config/bootstrap/`, a `tools.*` `get` with no catalog, and a derive script that fails.   |
-| 5    | `set` or `unset` of a `tools.*` key when the fetch fails and the cached clone cannot be used. See [The cache and the clone](#the-cache-and-the-clone). |
+| Code | `config`                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | A valid key, set or not (`get`), and a write that is done.                                                                                                                                                                                                                                                                                                                                                                   |
+| 1    | A file of the folder that cannot be read or parsed, except in the cases of code 2.                                                                                                                                                                                                                                                                                                                                           |
+| 2    | A key that is not valid, a value that breaks the schema, no `.config/bootstrap/`, a `tools.*` `get` with no catalog, a derive script that fails, a `packs.toml` that does not parse (for a key of the own packs), an own pack that `set` or `unset` refuses, a `set` of a `repo.*` or a `tools.*` key in a file that is not valid TOML, and a `get` or a `set` of a `tools.*` key with a `repo.toml` that is not valid TOML. |
+| 5    | `set` or `unset` of a `tools.*` key, or `set` of a `packs.<name>` key, when the fetch fails and the cached clone cannot be used. See [The cache and the clone](#the-cache-and-the-clone).                                                                                                                                                                                                                                    |
 
 ## The JSON contract
 
@@ -1236,22 +1288,25 @@ keeps it. A removed or renamed field, or a changed type or meaning, raises it.
 
 **The data of each command.**
 
-| Command                                                       | `data`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `contract`                                                    | `{"versions": [1], "cli_version", "commands", "ports"}`. `cli_version` is the version of the binary, `dev` for a local build. `commands` are the full words of each command that takes `--json`. `ports` are the names of the task ports of the catalog, sorted, else an empty list (see [The task ports](#the-json-contract)). It needs no repository.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `catalog`                                                     | `{"fetched_at", "categories", "tools", "packs"}`. `fetched_at` is the time of the last successful fetch in ISO-8601 UTC, `""` under `--clone` or `BOOTSTRAP_CLONE`. Each tool has `name`, `category`, `description`, `questions` and `defaults`. It reads the repo side of the clone, and needs no repository.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `describe`                                                    | `{"repo", "tools", "members", "ports", "lsp"}`: the values of `repo.toml`, each selected tool with `name`, its `category` in the catalog and its `values` of `tools.toml` (with its `projects` list, without `env`), each `[members.<name>]` with `name`, `type`, `folder`, `url` and `present` (the folder exists), each port with `name` and `present`, and `lsp`, the `data` of `lsp`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `lsp`                                                         | `{"servers", "checks"}`: each listed server as an entry of the `lspServers` of Claude, and its command and source. See [`lsp`](#lsp).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `check`                                                       | `{"valid", "checks"}`. `checks` has one entry for each stage, in order: `{"name", "status", "findings"}`, with `status` `pass`, `fail` or `skipped`, and each finding `{"code", "severity", "message", "path"}`, with `severity` `error` or `warning`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `questions`, `mac questions`                                  | The list of the questions. See [The questions](#the-questions).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `config get`, `config show`                                   | The object of `get`, and the files of `show`. See [`config`](#config).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `config set`, `config unset`                                  | `{"key", "value"}` for `set`, and `{"key"}` for `unset`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `migrate`, `sync`, `add`, `remove`, `replace`, `detect --add` | `{"plan", "outcomes"}`. `plan` is `{"changes", "files", "skipped", "pending", "notes"}`: the writes before the sync (`path`, `content`, `remove`, `note`: first the changes of the removal scripts, with the note `removal`, then the changes of the migration steps, with the note `migrated`, and the version rows of the manifest, with the note `record the tool versions`), the files of the sync (`path`, `kind`), the members that `add pack` leaves out (`tool`, `why`), the questions without an answer, and the notes (one `run <step>` for each step that ran). `outcomes` has one `{"kind", "path", "message"}` for each target of the sync, `[]` for a dry run, and one with the kind `script` and the path `scripts/default-<feature> of <tool>` for each error of a feature script of the Mac sync. The warnings of the plan, and the line of each pick without a pick (see [The picks](#the-picks)), are the warnings of the envelope. When a step stops for a decision (code 6), `data` also has `prompt`, the rendered prompt, and `items`, each `{"step", "id", "file", "key", "question", "instruction"}` in the order of the steps (`key` and `instruction` only when set), `plan` has no changes, and `outcomes` is `[]`. See [The migration scripts](#the-migration-scripts). |
-| `detect`                                                      | `{"detected", "projects", "links"}`: one entry in `detected` for each tool that `detect` reports, with `tool`, `selected`, `result`, `evidence`, `message`, `offered`, `shared` and `of`. `projects` maps the name of each new project to `{"folder"}`, and `links` maps a tool to the project names to add to its `projects` list. Both are `{}` on the Mac side.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Command                                                       | `data`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `contract`                                                    | `{"versions": [1], "cli_version", "commands", "ports"}`. `cli_version` is the version of the binary, `dev` for a local build. `commands` are the full words of each command that takes `--json`. `ports` are the names of the task ports of the catalog, sorted, else an empty list (see [The task ports](#the-json-contract)). It needs no repository.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `catalog`                                                     | `{"fetched_at", "categories", "tools", "packs"}`. `fetched_at` is the time of the last successful fetch in ISO-8601 UTC, `""` under `--clone` or `BOOTSTRAP_CLONE`. Each tool has `name`, `category`, `description`, `questions` and `defaults`. In `packs`, `labels` maps each pack to its labels (`{}` without labels), and each item of `members` has `pack`, `key`, `state` and `values` (`{}` without values). It reads the repo side of the clone, and needs no repository.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `describe`                                                    | `{"repo", "tools", "members", "ports", "lsp", "packs"}`: the values of `repo.toml`, each selected tool with `name`, its `category` in the catalog and its `values` of `tools.toml` (with its `projects` list, without `env`), each `[members.<name>]` with `name`, `type`, `folder`, `url` and `present` (the folder exists), each port with `name` and `present`, `lsp`, the `data` of `lsp`, and `packs`, the valid own packs in the form of `packs` of `catalog`. Each problem of an own pack is a warning of the envelope.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `lsp`                                                         | `{"servers", "checks"}`: each listed server as an entry of the `lspServers` of Claude, and its command and source. See [`lsp`](#lsp).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `check`                                                       | `{"valid", "checks"}`. `checks` has one entry for each stage, in order: `{"name", "status", "findings"}`, with `status` `pass`, `fail` or `skipped`, and each finding `{"code", "severity", "message", "path"}`, with `severity` `error` or `warning`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `questions`, `mac questions`                                  | The list of the questions. See [The questions](#the-questions).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `config get`, `config show`                                   | The object of `get`, and the files of `show`. See [`config`](#config).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `config set`, `config unset`                                  | `{"key", "value"}` for `set`, and `{"key"}` for `unset`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `migrate`, `sync`, `add`, `remove`, `replace`, `detect --add` | `{"plan", "outcomes"}`. `plan` is `{"changes", "files", "skipped", "values", "pending", "notes"}`: the writes before the sync (`path`, `content`, `remove`, `note`: first the changes of the removal scripts, with the note `removal`, then the changes of the migration steps, with the note `migrated`, and the version rows of the manifest, with the note `record the tool versions`), the files of the sync (`path`, `kind`), the members that `add pack` leaves out (`tool`, `why`), the values that the packs give (`pack`, `tool`, `key`, `value`; for a list, only the added items), the questions without an answer, and the notes (one `run <step>` for each step that ran). `outcomes` has one `{"kind", "path", "message"}` for each target of the sync, `[]` for a dry run, and one with the kind `script` and the path `scripts/default-<feature> of <tool>` for each error of a feature script of the Mac sync. The warnings of the plan, and the line of each pick without a pick (see [The picks](#the-picks)), are the warnings of the envelope. When a step stops for a decision (code 6), `data` also has `prompt`, the rendered prompt, and `items`, each `{"step", "id", "file", "key", "question", "instruction"}` in the order of the steps (`key` and `instruction` only when set), `plan` has no changes, and `outcomes` is `[]`. See [The migration scripts](#the-migration-scripts). |
+| `detect`                                                      | `{"detected", "projects", "links"}`: one entry in `detected` for each tool that `detect` reports, with `tool`, `selected`, `result`, `evidence`, `message`, `offered`, `shared` and `of`. `projects` maps the name of each new project to `{"folder"}`, and `links` maps a tool to the project names to add to its `projects` list. Both are `{}` on the Mac side.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 **The stages of `check`.** `envs`, `values`, `old-forms`, `env-rules`,
-`core-tools`, `overrides`, `members`, `releases`, `projects`, `scripts` and
-`project-links`, 11 in all. A stage whose input failed is `skipped`.
+`core-tools`, `overrides`, `members`, `releases`, `packs`, `projects`,
+`scripts` and `project-links`, 12 in all. A stage whose input failed is
+`skipped`. `packs` examines the own packs: a loop is an error (code 2), and each
+other problem a warning (see
+[packs.md](packs.md#the-own-packs-of-a-repository)).
 `projects` holds an error (code 2) for each `[projects.<name>]` whose folder
 is not a folder of the repository. `project-links` runs the detect script of
 each selected tool that is not `root_only` and that has a detect script and a
@@ -1373,14 +1428,16 @@ All the consumers of the machine and the Mac side share it.
 
 Each command except `version`, `settings` and `config` takes the
 clone in `internal/core`. For `contract`, a clone that does not open is not
-an error (see [The task ports](#the-json-contract)). `config show` and `config
-get` of a `repo.*` or
-`releases.*` key never need the clone. `config get` of a `tools.*` key reads
+an error (see [The task ports](#the-json-contract)). `config show`,
+`config get` of a `repo.*`, a `releases.*` or a `packs` key, and `config unset`
+of a `packs.<name>` key never need the clone. `config get` of a `tools.*` key
+reads
 `--clone`, `BOOTSTRAP_CLONE` or the cached clone as it is, and never fetches:
 with no clone it stops with code 2.
 After each successful fetch, the engine writes its time to the file `fetched`
 in the cache root. The catalog reads (`config set` and `config unset` of a
-`tools.*` key, `catalog`, `describe` and `contract`) follow one fetch rule:
+`tools.*` key, `config set` of a `packs.<name>` key, `catalog`, `describe` and
+`contract`) follow one fetch rule:
 
 1. A last fetch of 30 minutes or less: the command uses the cached clone, with
    no fetch.
@@ -1829,7 +1886,7 @@ import _migrate  # noqa: E402
 | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `root()`, `path(rel)`, `values(rel)`                   | The root, and the checked absolute path of a path relative to the root or to the values folder.                                                             |
 | `read_toml(rel)`                                       | Reads a TOML file with `tomllib`, or `None`.                                                                                                                |
-| `toml_set`, `toml_delete`, `toml_table`                | Write a TOML file through `bootstrap toml`, which keeps each comment.                                                                                       |
+| `toml_set`, `toml_delete`, `toml_table`                | Write a TOML file through `bootstrap toml`. See [The layout of a values file](#the-layout-of-a-values-file).                                                |
 | `write_text`, `replace_text`, `move`                   | Write, edit or move a file.                                                                                                                                 |
 | `delete(rel, item_id, question)`                       | Deletes a file or a folder whose files are synced files (the `Synced from bootstrap` header in the first 5 lines, or a manifest row), else prints the item. |
 | `delete_known(rel, hashes, item_id, question)`         | Deletes a file whose sha256 is in `hashes`, else prints the item.                                                                                           |
@@ -2268,7 +2325,9 @@ the output of the derive scripts of pass 1, and reports each problem. Without a
 template, the merge has one pass.
 
 After the merge, each key of a list entry of `[choices]` of a tool with a
-merged value must have one of its choices, else the sync stops with code 2.
+merged value must have one of its choices, and each item of a list value must be
+one, else the sync stops with code 2. The rules are in
+[tools.md](tools.md#the-defaults-questions-and-contributes-tables).
 Each `{ from }` entry gets the pick rule of
 [tools.md](tools.md#the-from-choices): a missing or a wrong pick stops the
 sync with code 2. The hidden flag `--no-pick-check` of the
@@ -2623,15 +2682,20 @@ code of all its failures. This section is the one place of the codes 1, 2, 3,
   with a `[tools.git.branch.<b>]` table of another branch or of a branch that
   does not exist.
 - A `config` key that is not valid: not a key path, a first segment other than
-  `repo`, `tools` or `releases`, a key that the schema does not have, or on
-  `set` and `unset` a `tools.*` key that is not `env`, `files.*`, a question,
+  `repo`, `tools`, `releases` or `packs`, a key that the schema does not have,
+  or
+  on `set` and `unset` a `tools.*` key that is not `env`, `files.*`, a question,
   a default of the tool, or a key that starts with the first segment of the
   key of a `{ from }` choice of the tool. A `config set` of a value of the wrong
   type or outside
   its enum, of a key of a tool that is not selected (fix "run bootstrap add tool
   <tool>"), a `config unset` of a required key, and a `config set` or `unset`
-  whose result breaks a rule of the schema.
-  A question of a selected tool without an answer, and a group of questions
+  whose result breaks a rule of the schema. For an own pack, each refusal of
+  `config set` and `config unset`: see [`config`](#config).
+- An edit of a values file with the yq code that changes another value, and an
+  edit of a file that is not valid TOML. See
+  [The layout of a values file](#the-layout-of-a-values-file).
+- A question of a selected tool without an answer, and a group of questions
   without an answer that is not empty, with the message "run bootstrap migrate"
   ("run bootstrap mac migrate" on the Mac).
 - An `--answer` for a question that no selected tool has, an empty `--answer`
@@ -2656,6 +2720,10 @@ code of all its failures. This section is the one place of the codes 1, 2, 3,
   tool that another tool needs.
 - An `add pack --exclude` of a name that is not a member of the pack, of a
   required member, or of a member that another added member needs.
+- An `add pack` of an own pack that is not valid, of a name that is not in the
+  catalog when `packs.toml` does not parse, or of a pack that gives a list for a
+  key whose value in the file is not a list. A loop of own packs, also for
+  `check`.
 - A `replace` between tools without the same `parent`, without a migrate
   script, of a new tool that is already selected, or of an old tool that
   another tool needs.
@@ -2669,7 +2737,9 @@ code of all its failures. This section is the one place of the codes 1, 2, 3,
 - A `tools.toml` that cannot be read or that breaks a rule, also an old key.
 - A `[pack.*]` table that breaks a rule: an old key, a member that is not a
   table or is not on one line, the key `default` in a member (the old form),
-  another key in a member, a `description` that is not a string, a pack name
+  a value of a member that breaks a rule (see
+  [packs.md](packs.md#the-values-of-a-member)), a `description` that is not a
+  string, `labels` that is not a table, a pack name
   that is also a tool folder, and a pack loop.
 - A catalog key of a tool that breaks a rule, and a categories file that breaks
   a rule. See [tools.md](tools.md#the-catalog-keys).
@@ -2696,7 +2766,8 @@ code of all its failures. This section is the one place of the codes 1, 2, 3,
   `migrations/` that is not `<N>.py`, `remove.py` or a `_*.py` helper.
 - A tool that ships a mise file that the sync also generates.
 - A bad `[files]` or `[tasks]` table: another key, a target or a source that
-  fails, or a bad value. A `parent` that is not another tool. A `replaces`
+  fails, or a bad value, for example a bad `when` condition. A `parent` that is
+  not another tool. A `replaces`
   that is not a non-empty list of `sha256:<64 hex>` in lower case, or of a
   task outside the folder of a group.
 - A bad `[defaults]`, `[questions]` or `[contributes]` table, and two
@@ -2704,8 +2775,9 @@ code of all its failures. This section is the one place of the codes 1, 2, 3,
   cannot render, or a package key of its tool that cannot render.
 - A bad `[choices]` entry, a key of a `{ from }` entry whose last segment does
   not match `[a-z0-9][a-z0-9-]*`, two `{ from }` entries of the selected tools
-  that end in the same segment, and a value of a list choice that is not one of
-  its choices. A missing or a wrong pick, except with `--no-pick-check`. See
+  that end in the same segment, a value of a list choice, or an item of it, that
+  is not one of its choices, and a string for a list of `[defaults]` or the
+  reverse. A missing or a wrong pick, except with `--no-pick-check`. See
   [tools.md](tools.md#the-from-choices).
 - With a pick answer of a writing command: an answer that is not a candidate,
   that names no `{ from }` choice, or that answers a pick that the overrides
@@ -2827,7 +2899,8 @@ code of all its failures. This section is the one place of the codes 1, 2, 3,
   `base is not a bootstrap pack (named in <side>/packs.toml)`. A packs file
   with no `[pack.base]` is no error: the side selects no pack automatically.
 - A tool name of `add tool`, `remove tool`, `replace tool` or `questions`, or a
-  pack name of `add pack`, that is not in the clone.
+  pack name of `add pack`, that is not in the clone. `add pack` also
+  finds the own packs of the repository.
 - A contribution of a selected tool to a tool that is not in the clone.
 
 **Code 5:**
