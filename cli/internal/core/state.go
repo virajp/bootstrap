@@ -86,8 +86,9 @@ type State struct {
 	Sel   *Selected
 	Res   *selection.Resolved
 	Named map[string]bool // The [tools.<name>] tables of the values file.
-	Packs *source.Packs
-	sub   *bool // The result of submodule, after its first call.
+	Packs *source.Packs   // The packs of the clone.
+	own   *selection.Own  // The result of Own, after its first call.
+	sub   *bool           // The result of submodule, after its first call.
 }
 
 // Open reads the values of <sd> and its selection. The values must exist and
@@ -159,6 +160,25 @@ func stateOf(sd Side, file string, cur []byte, raw *source.Obj) (*State, error) 
 		return nil, err
 	}
 	return s, nil
+}
+
+// OwnPacks reads the own packs of the repository of <sd>. The catalog is
+// <idx>, with its packs <packs>. The Mac has no own packs.
+func OwnPacks(sd Side, idx *source.Index, packs *source.Packs) *selection.Own {
+	if sd.Mac {
+		return &selection.Own{Packs: &source.Packs{Catalog: packs}}
+	}
+	file := values.PacksFile(sd.Values)
+	return selection.ReadOwn(idx, packs, file, sd.Show(file))
+}
+
+// Own gives the own packs of the repository. It reads the file at its first
+// call only, so a command that does not call it never reads the file.
+func (s *State) Own() *selection.Own {
+	if s.own == nil {
+		s.own = OwnPacks(s.Side, s.Sel.Idx, s.Packs)
+	}
+	return s.own
 }
 
 // submodule tells if the repository leaves out its root_only tools

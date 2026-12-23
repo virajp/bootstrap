@@ -716,7 +716,7 @@ func (s *state) findingPath(msg string) string {
 		return ""
 	}
 	best, at := "", -1
-	for _, f := range []string{values.RepoFile(s.values), values.ToolsFile(s.values), values.ReleasesFile(s.values)} {
+	for _, f := range []string{values.RepoFile(s.values), values.ToolsFile(s.values), values.ReleasesFile(s.values), values.PacksFile(s.values)} {
 		if i := strings.Index(msg, s.path(f)); i >= 0 && (at < 0 || i < at) {
 			best, at = f, i
 		}
@@ -846,6 +846,7 @@ func (s *state) check() fail.Code {
 		return code
 	}))
 	add(s.checkStage("releases", true, s.releases))
+	add(s.checkStage("packs", true, func() fail.Code { return s.ownPacks(idx) }))
 	add(s.checkStage("projects", selOK, s.projectFolders))
 	valid := rc == fail.OK
 	if valid {

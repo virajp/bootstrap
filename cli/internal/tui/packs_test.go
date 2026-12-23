@@ -101,3 +101,63 @@ func TestPackValues(t *testing.T) {
 		t.Errorf("full, space: items %v, modal %v", m.list.Items, m.modal != nil)
 	}
 }
+
+// TestOwnPacks: the own packs show after the catalog packs, an own pack hides
+// the catalog pack of its name, and a problem of the file is a warning.
+func TestOwnPacks(t *testing.T) {
+	own := func(m *Model, text string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(m.opt.Side.Values, "packs.toml"), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		st, err := core.Open(m.opt.Side)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m.state, m.eff = st, nil
+		m.refreshAll()
+	}
+	bottom := func(m *Model) string {
+		var out []string
+		for _, l := range m.packsBottom() {
+			out = append(out, strings.TrimSpace(l.plain()))
+		}
+		return strings.Join(out, " ")
+	}
+
+	m := packsModel(t, "")
+	own(m, "[pack.a]\ndescription = \"Mine.\"\n\"pack:p\" = {}\n[pack.bad]\nnope = {}\n")
+	if got := strings.Join(m.packNames(), " "); got != "p a" {
+		t.Errorf("packs %s", got)
+	}
+	if got := strings.Join(m.packMembers("a"), " "); got != "n o" {
+		t.Errorf("members %s", got)
+	}
+	if got := m.packsOf("n"); got != "p" {
+		t.Errorf("packs of n: %s", got)
+	}
+	m.tabs[packsTab].left.move(1)
+	m.refreshPacks()
+	if b := bottom(m); !strings.Contains(b, "Mine.") || !strings.Contains(b, "nope is not a bootstrap tool (named in pack bad)") {
+		t.Errorf("bottom: %s", b)
+	}
+	m.packSpace()
+	if mk, st := packMarkOf(t, m); mk != packAdd || st != "will add 2 tools, 3 values" {
+		t.Errorf("space: %s %s", mk, st)
+	}
+
+	m = packsModel(t, "")
+	own(m, "[pack.p]\no = {}\n")
+	if names, members := m.packNames(), m.packMembers("p"); strings.Join(names, " ") != "p" || strings.Join(members, " ") != "o" {
+		t.Errorf("the same name: %v %v", names, members)
+	}
+	if got := m.packsOf("n"); got != "none" {
+		t.Errorf("packs of n: %s", got)
+	}
+
+	m = packsModel(t, "")
+	own(m, "[pack.p\n")
+	if got := strings.Join(m.packNames(), " "); got != "p" || !strings.Contains(bottom(m), "the own packs are left out") {
+		t.Errorf("broken: %s: %s", got, bottom(m))
+	}
+}

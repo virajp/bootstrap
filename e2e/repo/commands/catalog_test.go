@@ -2,6 +2,7 @@ package commands
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -88,6 +89,32 @@ func TestCatalogPackValues(t *testing.T) {
 			c.CheckThat("catalog --json: the values", c.LogHas(`"key":"vtest","state":"","values":{"items":["i"]}`))
 			c.CheckThat("catalog --json: no value", c.LogHas(`{"pack":"odd","key":"go","state":"","values":{}}`))
 		}})
+}
+
+// describe --json gives the own packs of the repository in the shape of the
+// packs of catalog --json, and catalog --json does not.
+func TestDescribeOwnPacks(t *testing.T) {
+	own := func(text string) func(c *rc.Case) {
+		return func(c *rc.Case) { harness.WriteFile(c.T, filepath.Join(c.Values, "packs.toml"), text) }
+	}
+	const good = "[pack.mine]\ndescription = \"Mine.\"\nlabels = { one = \"x\" }\nnode = {}\n\"pack:base\" = {}\n"
+	rc.Run(t, rc.Spec{Name: "describe --json: no own packs", Values: devValues, Call: engine("describe", "--json"),
+		Message: `"names":[],"members":[],"bad":[],"order":[],"required":{},"descriptions":{},"bad_descriptions":[],"labels":{}}`})
+	rc.Run(t, rc.Spec{Name: "describe --json: the own packs", Values: devValues, Change: own(good + "[pack.odd]\nnope = {}\n"),
+		Call: engine("describe", "--json"),
+		Message: `"names":["mine"],"members":[{"pack":"mine","key":"node","state":"","values":{}},{"pack":"mine","key":"pack:base","state":"","values":{}}],` +
+			`"bad":[],"order":[{"pack":"mine","key":"node"},{"pack":"mine","key":"pack:base"}],"required":{},"descriptions":{"mine":"Mine."},"bad_descriptions":[],"labels":{"mine":{"one":"x"}}}`,
+		Check: func(c *rc.Case) {
+			c.CheckThat("describe --json: the warning", c.LogHas("nope is not a bootstrap tool (named in pack odd) - the own pack odd is left out"))
+		}})
+	rc.Run(t, rc.Spec{Name: "describe --json: broken own packs", Values: devValues, Change: own("[pack.mine\n"),
+		Call: engine("describe", "--json"), Message: `"names":[],"members":[]`,
+		Check: func(c *rc.Case) {
+			c.CheckThat("describe --json: the warning", c.LogHas("the own packs are left out"))
+		}})
+	rc.Run(t, rc.Spec{Name: "catalog --json: only the packs of the clone", Values: devValues, Change: own(good),
+		Call: engine("catalog", "--json"), Message: `"packs":{"shown":"repo/packs.toml"`,
+		Check: func(c *rc.Case) { c.CheckThat("catalog --json: no own pack", c.LogLacks(`"mine"`)) }})
 }
 
 // The scratch tools and the calls of the hosts and selectable cases.

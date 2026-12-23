@@ -940,3 +940,63 @@ func TestConfigSetProject(t *testing.T) {
 		Call:    func(c *rc.Case) int { return c.Engine("config", "set", "repo.projects.web.folder", "apps/site") },
 		Message: "run bootstrap sync to apply it"})
 }
+
+// The own packs of the repository: config set, get, show and unset of
+// packs.<name>, and the warnings of check.
+func TestOwnPacks(t *testing.T) {
+	seq := func(calls ...[]string) func(c *rc.Case) int {
+		return func(c *rc.Case) int {
+			for _, a := range calls {
+				if code := c.Engine(append([]string{"config"}, a...)...); code != 0 {
+					return code
+				}
+			}
+			return 0
+		}
+	}
+	file := func(c *rc.Case) string { return filepath.Join(c.Values, "packs.toml") }
+	noFile := func(c *rc.Case) { c.CheckThat("config: no packs.toml", rc.NoFile(file(c))) }
+	set := []string{"set", "packs.mine", `{"labels":{"one":"x"},"node":{}}`}
+	rc.Run(t, rc.Spec{Name: "config set of an own pack, then get", Values: devValues, Call: seq(set, []string{"get", "packs.mine"}),
+		Message: `{"key":"packs.mine","value":{"labels":{"one":"x"},"node":{}},"source":"file"}`,
+		Check: func(c *rc.Case) {
+			checkLogLacks(c, "config set of an own pack", "bootstrap sync")
+			c.CheckThat("config set: the header", hasLine(file(c), "# The own packs of bootstrap for this repository. See docs/sync/index.md of bootstrap."))
+		}})
+	rc.Run(t, rc.Spec{Name: "config show packs", Values: devValues, Call: seq(set, []string{"show", "packs", "--format", "json"}), Message: `"pack": {`})
+	rc.Run(t, rc.Spec{Name: "config show without the own packs", Values: devValues, Call: seq(set, []string{"show", "--format", "json"}),
+		Message: `"releases": {}`, Check: lacks("config show", `"mine"`)})
+	rc.Run(t, rc.Spec{Name: "config unset of the last own pack", Values: devValues, Call: seq(set, []string{"unset", "packs.mine"}), Check: noFile})
+	rc.Run(t, rc.Spec{Name: "config unset of an own pack that another one names", Code: 2, Values: devValues,
+		Call:    seq(set, []string{"set", "packs.all", `{"pack:mine":{}}`}, []string{"unset", "packs.mine"}),
+		Message: "the own pack mine is in the own packs all, so config unset cannot remove it"})
+	rc.Run(t, rc.Spec{Name: "config set that closes a loop of own packs", Code: 2, Values: devValues,
+		Call: func(c *rc.Case) int {
+			if code := seq(set, []string{"set", "packs.all", `{"pack:mine":{}}`})(c); code != 0 {
+				return code
+			}
+			harness.WriteFile(c.T, filepath.Join(c.Dir, "packs.before"), harness.ReadFile(file(c)))
+			return seq([]string{"set", "packs.mine", `{"pack:all":{}}`})(c)
+		}, Message: "a pack loop: mine -> all -> mine",
+		Check: func(c *rc.Case) {
+			before := harness.ReadFile(filepath.Join(c.Dir, "packs.before"))
+			c.CheckThat("config set: packs.toml stays", before != "" && harness.ReadFile(file(c)) == before)
+		}})
+	rc.Run(t, rc.Spec{Name: "config set of the name of a catalog pack", Code: 2, Values: devValues,
+		Call: seq([]string{"set", "packs.base", `{"node":{}}`}), Message: "base is a pack of the catalog, so packs.base cannot be set", Check: noFile})
+	rc.Run(t, rc.Spec{Name: "config set of the name of a tool", Code: 2, Values: devValues,
+		Call: seq([]string{"set", "packs.node", `{"go":{}}`}), Message: "node is a bootstrap tool, so packs.node cannot be set", Check: noFile})
+	rc.Run(t, rc.Spec{Name: "config set of an own pack that is not an object", Code: 2, Values: devValues,
+		Call: seq([]string{"set", "packs.mine", `["node"]`}), Message: `packs.mine needs a JSON object, not ["node"]`, Check: noFile})
+	check(t, rc.Spec{Name: "check: a loop of own packs is an error", Code: 2, Values: devValues,
+		Change: func(c *rc.Case) {
+			harness.WriteFile(c.T, file(c), "[pack.mine]\n\"pack:other\" = {}\n[pack.other]\n\"pack:mine\" = {}\n")
+		}, Message: "a pack loop: mine -> other -> mine",
+		Check: func(c *rc.Case) {
+			c.CheckThat("check: the loop one time", strings.Count(c.LogText(), "a pack loop") == 1)
+			c.CheckThat("check: the values are not valid", c.LogLacks(checkValid))
+		}})
+	check(t, rc.Spec{Name: "check: broken own packs are a warning", Values: devValues,
+		Change: func(c *rc.Case) { harness.WriteFile(c.T, file(c), "[pack.mine\n") }, Message: "the own packs are left out",
+		Check: func(c *rc.Case) { c.CheckThat("check: the values are valid", c.LogHas(checkValid)) }})
+}

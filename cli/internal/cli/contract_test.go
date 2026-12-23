@@ -385,7 +385,7 @@ func TestCheckJSON(t *testing.T) {
 	if err := json.Unmarshal(e.Data, &data); err != nil {
 		t.Fatalf("data %s: %v", e.Data, err)
 	}
-	if code != e.Code || e.Command != "check" || data.Valid != (code == fail.OK) || len(data.Checks) != 11 || data.Checks[0].Name != "envs" {
+	if code != e.Code || e.Command != "check" || data.Valid != (code == fail.OK) || len(data.Checks) != 12 || data.Checks[0].Name != "envs" {
 		t.Errorf("code %d, envelope %+v, data %s, stderr %q", code, e, e.Data, errText)
 	}
 	// An unknown key: the values stage fails with one finding of the file.
@@ -396,7 +396,7 @@ func TestCheckJSON(t *testing.T) {
 	if err := json.Unmarshal(e.Data, &data); err != nil {
 		t.Fatalf("data %s: %v", e.Data, err)
 	}
-	if code != fail.Usage || e.Code != fail.Usage || data.Valid || len(data.Checks) != 11 {
+	if code != fail.Usage || e.Code != fail.Usage || data.Valid || len(data.Checks) != 12 {
 		t.Fatalf("code %d, envelope %+v, data %s, stderr %q", code, e, e.Data, errText)
 	}
 	v := data.Checks[1]
@@ -404,7 +404,7 @@ func TestCheckJSON(t *testing.T) {
 		!strings.Contains(v.Findings[0].Message, "unknown_key") || v.Findings[0].Code != fail.Usage {
 		t.Errorf("values stage %+v", v)
 	}
-	for _, i := range []int{2, 3, 8} {
+	for _, i := range []int{2, 3, 9} {
 		if data.Checks[i].Status != "skipped" {
 			t.Errorf("stage %+v, want skipped", data.Checks[i])
 		}

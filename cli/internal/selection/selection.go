@@ -116,7 +116,8 @@ func PackLoop(p *source.Packs, name string, chain []string, shown string) error 
 		if m.Pack != name {
 			continue
 		}
-		if rest, ok := strings.CutPrefix(m.Key, "pack:"); ok {
+		// A pack of the catalog names no own pack, so it is in no loop of them.
+		if set, rest, ok := p.Nested(name, m.Key); ok && set == p {
 			if err := PackLoop(p, rest, chain, shown); err != nil {
 				return err
 			}
@@ -128,12 +129,63 @@ func PackLoop(p *source.Packs, name string, chain []string, shown string) error 
 // CheckPacks is `_se_pack_check`: it examines every `[pack.*]` table, expanded
 // or not. The error is the first problem, with code 2 or 3.
 func CheckPacks(src source.Source, p *source.Packs) error {
+	if err := checkForm(p); err != nil {
+		return err
+	}
+	for _, name := range p.Names {
+		if err := checkName(src, p, name); err != nil {
+			return err
+		}
+	}
+	for _, m := range p.Members {
+		if err := checkMember(src, p, m); err != nil {
+			return err
+		}
+	}
+	for _, name := range p.Names {
+		if err := PackLoop(p, name, nil, p.Shown); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkName stops on a pack with the name of a tool.
+func checkName(src source.Source, p *source.Packs, name string) error {
+	if src.IsDir(name) {
+		return usage("%s: pack '%s' is also a tool folder - rename one", p.Shown, name)
+	}
+	return nil
+}
+
+// checkMember stops on a member that is not a tool and not a pack. Code 3.
+func checkMember(src source.Source, p *source.Packs, m source.Member) error {
+	if set, rest, ok := p.Nested(m.Pack, m.Key); ok {
+		if !set.HasPack(rest) {
+			return missing("%s is not a bootstrap pack (named in pack %s)", rest, m.Pack)
+		}
+	} else if !src.IsDir(m.Key) {
+		return missing("%s is not a bootstrap tool (named in pack %s)", m.Key, m.Pack)
+	}
+	return nil
+}
+
+// checkForm examines the form of each table of <p>, with no catalog.
+func checkForm(p *source.Packs) error {
 	shown := p.Shown
+	// The forms of a member: an own pack has no required member.
+	orForm, form := ", {} or { required = true }", "{}, or { required = true } in pack "+BasePack
+	if p.Catalog != nil {
+		orForm, form = "", "{}"
+	}
 	if len(p.BadDescriptions) > 0 {
 		return usage("%s: [pack.%s] description must be a string", shown, p.BadDescriptions[0])
 	}
 	if len(p.Bad) > 0 {
 		b := p.Bad[0]
+		if b.Key == "" && p.Catalog != nil {
+			return usage("%s: [pack.%s] must be a table", shown, b.Pack)
+		}
 		if b.Key == source.LabelsKey {
 			return usage("%s: [pack.%s] labels must be a table", shown, b.Pack)
 		}
@@ -141,7 +193,7 @@ func CheckPacks(src source.Source, p *source.Packs) error {
 		case "depends:slice", "required:slice", "tools:slice", "default:slice":
 			return usage("%s: [pack.%s] %s is the old format - write each member as <tool> = {}", shown, b.Pack, b.Key)
 		}
-		return usage("%s: [pack.%s] %s must be a table, {} or { required = true }", shown, b.Pack, b.Key)
+		return usage("%s: [pack.%s] %s must be a table%s", shown, b.Pack, b.Key, orForm)
 	}
 	for _, m := range p.Members {
 		if rest, ok := strings.CutPrefix(m.Key, "p:"); ok {
@@ -156,7 +208,7 @@ func CheckPacks(src source.Source, p *source.Packs) error {
 			if m.Pack != BasePack && !strings.HasPrefix(m.Key, "pack:") {
 				return usage("%s: [pack.%s] %s: %s is not a value that a pack can give", shown, m.Pack, m.Key, v)
 			}
-			return usage("%s: [pack.%s] %s has the entry key '%s' - a member is {}, or { required = true } in pack %s", shown, m.Pack, m.Key, v, BasePack)
+			return usage("%s: [pack.%s] %s has the entry key '%s' - a member is %s", shown, m.Pack, m.Key, v, form)
 		}
 		if v, ok := strings.CutPrefix(m.State, "bad:required "); ok {
 			return usage("%s: [pack.%s] %s: required must be true or false, not %s", shown, m.Pack, m.Key, v)
@@ -175,25 +227,6 @@ func CheckPacks(src source.Source, p *source.Packs) error {
 	for _, m := range p.Members {
 		if !p.HasOrder(m.Pack, m.Key) {
 			return usage("%s: [pack.%s] %s must be on one line", shown, m.Pack, m.Key)
-		}
-	}
-	for _, name := range p.Names {
-		if src.IsDir(name) {
-			return usage("%s: pack '%s' is also a tool folder - rename one", shown, name)
-		}
-	}
-	for _, m := range p.Members {
-		if rest, ok := strings.CutPrefix(m.Key, "pack:"); ok {
-			if !p.HasPack(rest) {
-				return missing("%s is not a bootstrap pack (named in pack %s)", rest, m.Pack)
-			}
-		} else if !src.IsDir(m.Key) {
-			return missing("%s is not a bootstrap tool (named in pack %s)", m.Key, m.Pack)
-		}
-	}
-	for _, name := range p.Names {
-		if err := PackLoop(p, name, nil, shown); err != nil {
-			return err
 		}
 	}
 	return nil

@@ -661,6 +661,30 @@ func (s *state) openIndex(clone string) (*source.Index, error) {
 	return s.opened, s.openedErr
 }
 
+// ownPacks prints an error for each loop of the own packs of the repository,
+// code 2, and a warning for each other problem. <idx> is the catalog, or nil: then it examines no name of a tool
+// or of a catalog pack.
+func (s *state) ownPacks(idx *source.Index) fail.Code {
+	var packs *source.Packs
+	if idx != nil {
+		var err error
+		if packs, err = idx.Source.ReadPacks(); err != nil {
+			// The values stage and the later stages report it.
+			idx = nil
+		}
+	}
+	file := values.PacksFile(s.values)
+	own := selection.ReadOwn(idx, packs, file, s.path(file))
+	for _, w := range own.Others {
+		s.r.Warn(w)
+	}
+	code := fail.OK
+	for _, err := range own.Loops {
+		code = max(code, s.logAll(err))
+	}
+	return code
+}
+
 // requiredTables writes an empty [tools.<name>] table into tools.toml
 // for each required member of the pack base that has no table, so a user can
 // add values to it. A dry run, and <listOnly> (check), write nothing and list

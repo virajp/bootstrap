@@ -531,9 +531,9 @@ func pairLines(pairs [][2]string) []line {
 
 // packsOf gives the packs that have <t> as a member, with "(required)".
 func (m *Model) packsOf(t string) string {
-	p := m.state.Packs
 	var out []string
-	for _, n := range p.Names {
+	for _, n := range slices.Sorted(slices.Values(m.packNames())) {
+		p := m.packSet(n)
 		if !p.HasMember(n, t) {
 			continue
 		}

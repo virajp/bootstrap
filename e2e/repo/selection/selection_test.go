@@ -496,10 +496,78 @@ func TestConfigShow(t *testing.T) {
 			c.CheckThat("config show: the three files", ok && repo["repo_name"] == "test" && node && emptyValue(m["releases"]))
 		}})
 	rc.Run(t, rc.Spec{Name: "config show of an unknown file", Code: 2, Values: devValues, Call: configCmd("show nope"),
-		Message: "config show takes repo, tools or releases, not nope"})
+		Message: "config show takes repo, tools, releases or packs, not nope"})
 	rc.Run(t, rc.Spec{Name: "settings prints the settings of the engine", Values: devValues,
 		Call: func(c *rc.Case) int {
 			unsetSettings(c)
 			return c.Engine("settings")
 		}, Message: "cache_dir "})
+}
+
+// TestOwnPacks: add pack of the own packs of the repository, and a sync that
+// does not read them.
+func TestOwnPacks(t *testing.T) {
+	own := func(lines ...string) func(c *rc.Case) {
+		return func(c *rc.Case) {
+			harness.WriteFile(c.T, filepath.Join(c.Values, "packs.toml"), harness.Lines(lines...))
+		}
+	}
+	add := func(args ...string) func(c *rc.Case) int {
+		return func(c *rc.Case) int { return c.Engine(append([]string{"add", "pack"}, args...)...) }
+	}
+	has := func(tool string, want bool) func(c *rc.Case) {
+		return func(c *rc.Case) {
+			c.CheckThat("add pack: "+tool, c.TomlQ(`(.tools // {}) | has("`+tool+`")`, "") == want)
+		}
+	}
+	both := func(c *rc.Case) {
+		harness.AppendFile(c.T, c.ClonePath("repo/packs.toml"), harness.Lines("", "[pack.extra]", "go = {}"))
+	}
+	rc.Run(t, rc.Spec{Name: "add pack of an own pack, a dry run", Values: devValues, Change: own("[pack.mine]", "go = {}"),
+		Call: add("mine", "--dry-run"), Message: "select go", Check: has("go", false)})
+	rc.Run(t, rc.Spec{Name: "add pack of an own pack", Values: devValues, Change: own("[pack.mine]", "go = {}"),
+		Call: add("mine", "--yes"), Message: "select go",
+		Check: func(c *rc.Case) {
+			has("go", true)(c)
+			c.CheckThat("the own packs stay", harness.ReadFile(filepath.Join(c.Values, "packs.toml")) == "[pack.mine]\ngo = {}\n")
+		}})
+	rc.Run(t, rc.Spec{Name: "add pack of an own pack that names a catalog pack", Values: devValues,
+		Change: func(c *rc.Case) { both(c); own("[pack.mine]", `"pack:extra" = {}`)(c) },
+		Call:   add("mine", "--yes"), Message: "select go", Check: has("go", true)})
+	rc.Run(t, rc.Spec{Name: "add pack of a name that both have", Values: devValues,
+		Change: func(c *rc.Case) { both(c); own("[pack.extra]", "rust = {}")(c) },
+		Call:   add("extra", "--dry-run"), Message: "the own pack extra has the name of a catalog pack - the own pack wins",
+		Check: func(c *rc.Case) {
+			c.CheckThat("add pack: the own pack", c.LogHas("select rust") && c.LogLacks("select go"))
+			c.CheckThat("add pack: one warning", strings.Count(c.LogText(), "the own pack wins") == 1)
+		}})
+	rc.Run(t, rc.Spec{Name: "add pack of an own pack that is not valid", Code: 2, Values: devValues, Change: own("[pack.mine]", "nope = {}"),
+		Call: add("mine", "--yes"), Message: "nope is not a bootstrap tool (named in pack mine)"})
+	for _, name := range []string{"one", "outside"} {
+		rc.Run(t, rc.Spec{Name: "add pack of an own pack with a loop: " + name, Code: 2, Values: devValues,
+			Change: own("[pack.one]", "go = {}", `"pack:two" = {}`, "[pack.two]", `"pack:one" = {}`, "[pack.outside]", "go = {}", `"pack:one" = {}`),
+			Call: func(c *rc.Case) int {
+				c.CommitConsumer()
+				return add(name, "--yes")(c)
+			}, Message: "a pack loop: one -> two -> one",
+			Check: func(c *rc.Case) {
+				c.CheckThat("add pack: nothing written", harness.Git(c.T, c.Consumer, "status", "--porcelain") == "")
+			}})
+	}
+	rc.Run(t, rc.Spec{Name: "add pack of an unknown name with broken own packs", Code: 2, Values: devValues, Change: own("[pack.mine"),
+		Call: add("mine", "--yes"), Message: "packs.toml: toml: "})
+	rc.Run(t, rc.Spec{Name: "add pack of a catalog pack with broken own packs", Values: devValues,
+		Change: func(c *rc.Case) { both(c); own("[pack.mine")(c) },
+		Call:   add("extra", "--dry-run"), Message: "the own packs are left out",
+		Check: func(c *rc.Case) { c.CheckThat("add pack: the catalog pack", c.LogHas("select go")) }})
+	rc.Run(t, rc.Spec{Name: "a sync with a loop of own packs", Values: devValues,
+		Change: own("[pack.one]", `"pack:two" = {}`, "[pack.two]", `"pack:one" = {}`),
+		Call:   func(c *rc.Case) int { return c.Engine("sync") }, Message: "Synced: ",
+		Check: func(c *rc.Case) { c.CheckThat("sync: no line of the loop", c.LogLacks("loop")) }})
+	rc.Run(t, rc.Spec{Name: "a sync with broken own packs", Values: devValues, Change: own("[pack.mine"),
+		Call: func(c *rc.Case) int { return c.Engine("sync") }, Message: "Synced: ",
+		Check: func(c *rc.Case) {
+			c.CheckThat("sync: no line of the own packs", c.LogLacks("packs.toml"))
+			c.CheckThat("sync: the own packs stay", harness.ReadFile(filepath.Join(c.Values, "packs.toml")) == "[pack.mine\n")
+		}})
 }

@@ -3,6 +3,7 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -103,6 +104,34 @@ func orEmpty[T any](l []T) []T {
 	return l
 }
 
+// packsOf gives the data of the packs <p>.
+func packsOf(p *source.Packs) packsData {
+	d := packsData{
+		Shown: p.Shown, Names: orEmpty(p.Names), Members: []memberEntry{}, Bad: []badEntry{},
+		Order: []orderEntry{}, Required: map[string]bool{}, Descriptions: map[string]string{},
+		BadDescriptions: orEmpty(p.BadDescriptions), Labels: map[string]json.RawMessage{},
+	}
+	maps.Copy(d.Required, p.Required)
+	maps.Copy(d.Descriptions, p.Descriptions)
+	for name, l := range p.Labels {
+		d.Labels[name] = json.RawMessage(source.JSON(l))
+	}
+	for _, m := range p.Members {
+		vals := json.RawMessage("{}")
+		if m.Values != nil {
+			vals = json.RawMessage(source.JSON(m.Values))
+		}
+		d.Members = append(d.Members, memberEntry{m.Pack, m.Key, m.State, vals})
+	}
+	for _, b := range p.Bad {
+		d.Bad = append(d.Bad, badEntry{b.Pack, b.Key, b.Kind})
+	}
+	for _, r := range p.Order {
+		d.Order = append(d.Order, orderEntry{r.Pack, r.Key})
+	}
+	return d
+}
+
 // catalogCmd is `bootstrap catalog`: the tool catalog of the repo side of
 // the clone (D14, D29). It needs no repository.
 func (a *app) catalogCmd(o opts) fail.Code {
@@ -123,30 +152,10 @@ func (a *app) catalogCmd(o opts) fail.Code {
 	d := catalogData{
 		Categories: categoriesData{Shown: cats.Shown, Exists: cats.Exists, IDs: orEmpty(cats.IDs), Titles: cats.Titles},
 		Tools:      []catalogTool{},
-		Packs: packsData{
-			Shown: packs.Shown, Names: orEmpty(packs.Names), Members: []memberEntry{}, Bad: []badEntry{},
-			Order: []orderEntry{}, Required: packs.Required, Descriptions: packs.Descriptions,
-			BadDescriptions: orEmpty(packs.BadDescriptions), Labels: map[string]json.RawMessage{},
-		},
-	}
-	for name, l := range packs.Labels {
-		d.Packs.Labels[name] = json.RawMessage(source.JSON(l))
+		Packs:      packsOf(packs),
 	}
 	if !c.Fetched.IsZero() {
 		d.FetchedAt = c.Fetched.UTC().Format(time.RFC3339)
-	}
-	for _, m := range packs.Members {
-		vals := json.RawMessage("{}")
-		if m.Values != nil {
-			vals = json.RawMessage(source.JSON(m.Values))
-		}
-		d.Packs.Members = append(d.Packs.Members, memberEntry{m.Pack, m.Key, m.State, vals})
-	}
-	for _, b := range packs.Bad {
-		d.Packs.Bad = append(d.Packs.Bad, badEntry{b.Pack, b.Key, b.Kind})
-	}
-	for _, r := range packs.Order {
-		d.Packs.Order = append(d.Packs.Order, orderEntry{r.Pack, r.Key})
 	}
 	for _, name := range idx.Names {
 		m := idx.Manifests[name]
@@ -201,13 +210,15 @@ func (a *app) title(s string) string {
 
 // describeData is the data of describe --json (D10): the values of
 // repo.toml, the selected tools with their values of tools.toml, the
-// members, the task ports and the language servers (the data of lsp).
+// members, the task ports, the language servers (the data of lsp) and the own
+// packs of the repository that are valid.
 type describeData struct {
 	Repo    json.RawMessage `json:"repo"`
 	Tools   []describeTool  `json:"tools"`
 	Members []describeMem   `json:"members"`
 	Ports   []portData      `json:"ports"`
 	LSP     lspData         `json:"lsp"`
+	Packs   packsData       `json:"packs"`
 }
 
 // describeTool is a selected tool, its category in the catalog, and its
@@ -272,9 +283,17 @@ func (a *app) describe(o opts) fail.Code {
 	if err != nil {
 		return a.logErr(err)
 	}
+	catalog, err := sel.Idx.Source.ReadPacks()
+	if err != nil {
+		return a.logErr(err)
+	}
+	own := core.OwnPacks(sd, sel.Idx, catalog)
+	for _, w := range own.Warnings {
+		a.warnf("%s", w)
+	}
 	d := describeData{
 		Repo: json.RawMessage(source.JSON(repoRaw)), Tools: []describeTool{},
-		Members: []describeMem{}, Ports: []portData{}, LSP: servers,
+		Members: []describeMem{}, Ports: []portData{}, LSP: servers, Packs: packsOf(own.Packs),
 	}
 	for _, t := range sel.Tools {
 		tbl, ok := sel.User.Get(t).(*source.Obj)

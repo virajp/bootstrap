@@ -31,6 +31,7 @@ import (
 const (
 	RepoHeader  = "# The values of bootstrap for this repository. See docs/sync/index.md of bootstrap."
 	ToolsHeader = "# The tools of bootstrap for this repository, and their values. See docs/sync/index.md of bootstrap."
+	PacksHeader = "# The own packs of bootstrap for this repository. See docs/sync/index.md of bootstrap."
 	MacHeader   = "# The values of the Mac sync of bootstrap. See docs/setup/index.md."
 )
 
@@ -353,6 +354,7 @@ func Plan(sd Side, l List, o Options) (_ *PlanResult, planErr error) {
 			items = append([]Item{{Kind: AddPack, Names: []string{selection.BasePack}}}, items...)
 		}
 		pl := newPlanner(st, p, o, l.Answers)
+		pl.noOwn = l.Init
 		for _, it := range items {
 			if err := pl.item(it); err != nil {
 				return p, err
@@ -1073,6 +1075,9 @@ type planner struct {
 	// direct holds the tools that an item names and that it selects, when
 	// it is not nil (Effect).
 	direct map[string]bool
+	// noOwn: an item names only the packs of the catalog, and the planner does
+	// not read the own packs (migrate).
+	noOwn bool
 	// answered holds the questions <tool>.<key> with an answer in the change
 	// list: a pack gives no value for them.
 	answered map[string]bool
@@ -1230,15 +1235,16 @@ type expansion struct {
 	values          []packValue
 }
 
-// walk expands the pack <name>: each member in file order, a "pack:<x>"
-// member expanded in turn. A member of <ex>, and each tool below it, is
-// excluded.
-func (e *expansion) walk(packs *source.Packs, name string, ex map[string]bool, dropped bool, seen map[string]bool) {
-	if seen[name] {
+// walk expands the pack <at>: each member in the order of its packs, a
+// "pack:<x>" member expanded in turn. A member of <ex>, and each tool below it,
+// is excluded.
+func (e *expansion) walk(at source.Ref, ex map[string]bool, dropped bool, seen map[source.Ref]bool) {
+	if seen[at] {
 		return
 	}
-	seen[name] = true
-	defer delete(seen, name)
+	seen[at] = true
+	defer delete(seen, at)
+	packs, name := at.Set, at.Name
 	for _, o := range packs.Order {
 		if o.Pack != name {
 			continue
@@ -1257,8 +1263,8 @@ func (e *expansion) walk(packs *source.Packs, name string, ex map[string]bool, d
 			e.keys[o.Key] = name
 		}
 		d := dropped || ex[o.Key]
-		if rest, ok := strings.CutPrefix(o.Key, "pack:"); ok {
-			e.walk(packs, rest, ex, d, seen)
+		if set, rest, ok := packs.Nested(name, o.Key); ok {
+			e.walk(source.Ref{Set: set, Name: rest}, ex, d, seen)
 			continue
 		}
 		if d {
@@ -1267,6 +1273,17 @@ func (e *expansion) walk(packs *source.Packs, name string, ex map[string]bool, d
 			e.tools = append(e.tools, o.Key)
 		}
 	}
+}
+
+// packs gives the packs that have the pack <name> (selection.Own.Find).
+func (pl *planner) packs(name string) (*source.Packs, error) {
+	if pl.noOwn && pl.st.Packs.HasPack(name) {
+		return pl.st.Packs, nil
+	}
+	if pl.noOwn {
+		return nil, problem(fail.Missing, name+" is not a bootstrap pack", "")
+	}
+	return pl.st.Own().Find(name)
 }
 
 // addPack adds the members of the packs <names> that are not selected yet,
@@ -1280,13 +1297,21 @@ func (pl *planner) addPack(names, exclude []string) error {
 		return problem(fail.Usage, "--exclude needs exactly one pack name", "run "+CmdName(st.Mac, "add pack")+" once for each pack")
 	}
 	var errs []error
+	sets := map[string]*source.Packs{}
 	for _, n := range names {
-		if !st.Packs.HasPack(n) {
-			errs = append(errs, problem(fail.Missing, n+" is not a bootstrap pack", ""))
-		}
+		set, err := pl.packs(n)
+		sets[n] = set
+		errs = append(errs, err)
 	}
 	if err := join(errs); err != nil {
 		return err
+	}
+	if !pl.noOwn {
+		for _, w := range st.Own().Warnings {
+			if !slices.Contains(pl.p.Warnings, w) {
+				pl.p.Warnings = append(pl.p.Warnings, w)
+			}
+		}
 	}
 	ex := map[string]bool{}
 	for _, m := range exclude {
@@ -1296,7 +1321,7 @@ func (pl *planner) addPack(names, exclude []string) error {
 	sub := st.submodule()
 	for _, name := range names {
 		e := &expansion{keys: map[string]string{}}
-		e.walk(st.Packs, name, ex, false, map[string]bool{})
+		e.walk(source.Ref{Set: sets[name], Name: name}, ex, false, map[source.Ref]bool{})
 		for _, m := range exclude {
 			pack, ok := e.keys[m]
 			switch {

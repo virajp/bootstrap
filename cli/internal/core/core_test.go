@@ -912,3 +912,97 @@ func TestPlanInitCandidates(t *testing.T) {
 		t.Errorf("initCandidates of an index with a problem = %v", got)
 	}
 }
+
+// ownPacks writes <text> to the packs.toml of the values folder of <sd>.
+func ownPacks(t *testing.T, sd Side, text string) {
+	t.Helper()
+	if err := os.WriteFile(values.PacksFile(sd.Values), []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestPlanOwnPacks: add pack finds an own pack, and gives one warning for each
+// problem of the file.
+func TestPlanOwnPacks(t *testing.T) {
+	const at = ".config/bootstrap/packs.toml"
+	const wins = at + ": the own pack inner has the name of a catalog pack - the own pack wins"
+	const bad = at + ": nope is not a bootstrap tool (named in pack bad) - the own pack bad is left out"
+	for _, c := range []struct {
+		name, own string
+		packs     []string
+		notes     []string
+		warnings  []string
+	}{
+		{name: "an own pack", own: "[pack.own.n]\nskills = [\n  \"o\",\n]\n[pack.own.m]\n", packs: []string{"own"},
+			notes: []string{"select m", "select n", `add "o" to n.skills`}},
+		{name: "a catalog pack and an own pack in an own pack", own: "[pack.own]\n\"pack:other\" = {}\n\"pack:mine\" = {}\n[pack.mine]\nm = { items = [ \"o\" ] }\n", packs: []string{"own"},
+			notes: []string{"select m", "select n", `add "o" to m.items`, `set n.kind = "other"`, `add "y" to n.skills`}},
+		{name: "a name that both have", own: "[pack.inner]\nm = { items = [ \"o\" ] }\n", packs: []string{"inner"},
+			notes: []string{"select m", `add "o" to m.items`}, warnings: []string{wins}},
+		{name: "an own pack over the catalog pack of its name", own: "[pack.inner]\n\"pack:inner\" = {}\nm = { items = [ \"o\" ] }\n", packs: []string{"inner"},
+			notes: []string{"select m", "select n", `add "o" to m.items`, `add "i" to m.items`, `set n.kind = "inner"`, `add "z" to n.skills`}, warnings: []string{wins}},
+		{name: "a catalog pack that names a name that both have", own: "[pack.inner]\nm = { items = [ \"o\" ] }\n", packs: []string{"web"},
+			notes:    []string{"select m", "select n", `set n.kind = "web"`, `add "x", "y" to n.skills`, `set n.who = "pack"`, `add "i" to m.items`, `add "z" to n.skills`},
+			warnings: []string{wins, `the pack web gives "web" for n.kind and the pack inner gives "inner" - the value of web wins`}},
+		{name: "a pack that is not valid is left out", own: "[pack.bad]\nnope = {}\n[pack.own]\nm = {}\n", packs: []string{"own"},
+			notes: []string{"select m"}, warnings: []string{bad}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			sd := valueFixture(t, "")
+			ownPacks(t, sd, c.own)
+			(&fakeSync{}).install(t, sd)
+			for _, dry := range []bool{true, false} {
+				p, err := Plan(sd, List{Items: []Item{{Kind: AddPack, Names: c.packs}}}, Options{DryRun: dry})
+				if err != nil {
+					t.Fatal(problems(err))
+				}
+				if !slices.Equal(p.Notes, c.notes) || !slices.Equal(p.Warnings, c.warnings) {
+					t.Errorf("notes = %q\nwant    %q\nwarnings = %q\nwant       %q", p.Notes, c.notes, p.Warnings, c.warnings)
+				}
+			}
+		})
+	}
+}
+
+// TestPlanOwnPacksStops: add pack of an own pack that is not valid, and of an
+// unknown name with a file that does not parse, is code 2. Another item, and
+// migrate, do not read the file.
+func TestPlanOwnPacksStops(t *testing.T) {
+	sd := valueFixture(t, "")
+	(&fakeSync{}).install(t, sd)
+	add := func(names ...string) (*PlanResult, error) {
+		return Plan(sd, List{Items: []Item{{Kind: AddPack, Names: names}}}, Options{})
+	}
+	stops := func(where, name, want string, code fail.Code) {
+		t.Helper()
+		if _, err := add(name); fail.CodeOf(err) != code || !strings.Contains(strings.Join(problems(err), "|"), want) {
+			t.Errorf("%s: code %d, %q", where, fail.CodeOf(err), problems(err))
+		}
+	}
+	stops("no file", "own", "own is not a bootstrap pack", fail.Missing)
+	ownPacks(t, sd, "[pack.own]\nnope = {}\n[pack.inner]\nnope = {}\n")
+	stops("not valid", "own", "nope is not a bootstrap tool (named in pack own)", fail.Usage)
+	stops("not valid, with the name of a catalog pack", "inner", "nope is not a bootstrap tool (named in pack inner)", fail.Usage)
+	stops("an unknown name", "other2", "other2 is not a bootstrap pack", fail.Missing)
+
+	ownPacks(t, sd, "[pack.own\n")
+	stops("broken", "own", "cannot read .config/bootstrap/packs.toml: ", fail.Usage)
+	p, err := add("other")
+	if err != nil || len(p.Warnings) != 1 || !strings.HasPrefix(p.Warnings[0], "cannot read .config/bootstrap/packs.toml: ") {
+		t.Errorf("broken, a catalog pack: %v %q", problems(err), p.Warnings)
+	}
+	if p, err = Plan(sd, List{Items: []Item{{Kind: AddTool, Names: []string{"m"}}}}, Options{}); err != nil || len(p.Warnings) != 0 {
+		t.Errorf("broken, add tool: %v %q", problems(err), p.Warnings)
+	}
+
+	rd := fixture(t, source.Repo, map[string]string{"a": "default_envs = [ \"dev\" ]\ndepends = []\nroot_only = false\n"},
+		"[pack.base]\na = { required = true }\n", "")
+	(&fakeSync{}).install(t, rd)
+	if err := os.MkdirAll(rd.Values, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ownPacks(t, rd, "[pack.own\n")
+	if p, err := Plan(rd, List{Init: true}, Options{}); strings.Contains(strings.Join(append(problems(err), p.Warnings...), "|"), "packs.toml") {
+		t.Errorf("migrate: %v %q", problems(err), p.Warnings)
+	}
+}

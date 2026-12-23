@@ -20,8 +20,10 @@ const (
 	RepoName     = "repo.toml"     // The repo-level facts.
 	ToolsName    = "tools.toml"    // The tool selection, the tool values and the overrides.
 	ReleasesName = "releases.toml" // The release level of each project.
+	PacksName    = "packs.toml"    // The own packs. A sync does not read it.
 	ManifestName = "repo-generated.tsv"
-	// Format is the value of the key format of each TOML file of the folder.
+	// Format is the value of the key format of each TOML file of the folder,
+	// except packs.toml, which has no format.
 	Format = schema.Format
 )
 
@@ -36,6 +38,9 @@ func ToolsFile(dir string) string { return dir + "/" + ToolsName }
 
 // ReleasesFile gives the file releases.toml of the values folder <dir>.
 func ReleasesFile(dir string) string { return dir + "/" + ReleasesName }
+
+// PacksFile gives the file packs.toml of the values folder <dir>.
+func PacksFile(dir string) string { return dir + "/" + PacksName }
 
 // ManifestFile gives the sync manifest of the values folder <dir>.
 func ManifestFile(dir string) string { return dir + "/" + ManifestName }

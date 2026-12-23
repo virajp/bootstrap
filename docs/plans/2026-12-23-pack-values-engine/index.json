@@ -116,7 +116,7 @@
       "status": "green",
       "started": "2026-12-23T02:26:52.623Z",
       "ended": "2026-12-23T02:49:06.507Z",
-      "commit": "",
+      "commit": "1c65fb0",
       "rounds": 2
     },
     {
@@ -143,11 +143,11 @@
         "U2"
       ],
       "waits": "It reads an own pack with the pack reader that U2 changes.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-23T02:50:08.805Z",
+      "ended": "2026-12-23T12:02:52.180Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U4",
@@ -236,14 +236,14 @@
     },
     {
       "id": "W2",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-23T02:26:52.581Z",
-      "ended": ""
+      "ended": "2026-12-23T02:50:08.613Z"
     },
     {
       "id": "W3",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-23T02:50:08.764Z",
       "ended": ""
     },
     {
@@ -386,6 +386,16 @@
       "ruling": "The record docs/memory/decisions/2026-12-23-bootstrap-owns-stack-knowledge.md holds the rulings of the user of 2026-12-22 and 2026-12-23 in the section Rulings of the user of index.md, and names the two reversals of docs/memory/decisions/2026-11-28-tool-skills-are-bootstraps.md: the other stack knowledge no longer stays in stackgen, and ux-gate goes to vwf. It also names the reversal or change of B1 to B4, B9 and B11 and of the split of the stack knowledge in docs/memory/decisions/2026-11-14-bootstrap-plugins-split.md. It also says that the content rule D5 of docs/memory/decisions/2026-11-28-tool-skills-are-bootstraps.md is replaced by the stricter rule.",
       "rejected": "A record in each of the three plans.",
       "units": [
+        "U5"
+      ]
+    },
+    {
+      "id": "D12",
+      "decision": "Q1: Own packs of .config/bootstrap/packs.toml can name each other in a loop when a person edits the file by hand. What do config unset and check do then?",
+      "ruling": "The user: such loop must not exist and the tests must ensure of that; check must fail with an error. So bootstrap never writes a loop, and add pack refuses a pack of a loop. bootstrap check gives an error that shows the loop, and exits as for its other errors. Each other problem of the own file stays a warning, as D6 says, and a sync still does not read the file. config unset stays as it is: another own pack that names the pack blocks it, also in a loop, and the user repairs a loop with config set or in the file.",
+      "rejected": "check only warns; config unset removes a pack of a loop; config unset always removes a pack that is not valid",
+      "units": [
+        "U3",
         "U5"
       ]
     }
