@@ -163,7 +163,7 @@ func whenList(v any, vars []string, side Side) ([]string, []string) {
 		w := parseCond(c)
 		names := EachVars(w.item)
 		switch {
-		case !whenOK(w.path) || strings.HasPrefix(w.path, "!") || w.hasItem && !whenItemRe.MatchString(w.item):
+		case !whenOK(w.path) || strings.ContainsAny(w.path, "!{}") || w.hasItem && !whenItemRe.MatchString(w.item):
 			texts = append(texts, fmt.Sprintf("when: '%s' must be a value path <path> or <path>:<item>, with an optional ! at the start - an item is [a-z0-9][a-z0-9-]* or one {name}", c))
 		case seen[c]:
 			texts = append(texts, fmt.Sprintf("when has '%s' two times", c))

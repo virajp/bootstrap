@@ -88,6 +88,8 @@ func TestWhenEntry(t *testing.T) {
 		{`["a.items:One"]`, false, Repo, bad("a.items:One")},
 		{`["a.items:one:two"]`, false, Repo, bad("a.items:one:two")},
 		{`["a.items:x-{project}"]`, true, Repo, bad("a.items:x-{project}")},
+		{`["a.{project}:x"]`, true, Repo, bad("a.{project}:x")},
+		{`["!a.{project}:x"]`, true, Repo, bad("!a.{project}:x")},
 		{`"a.items:one"`, false, Repo, ": a test of a list item needs the list form of when"},
 		{`"!a.items:one"`, false, Macos, ": a test of a list item needs the list form of when"},
 		{`["a.run:{project}"]`, false, Repo, " when: the {name} of 'a.run:{project}' is not a part of each"},
