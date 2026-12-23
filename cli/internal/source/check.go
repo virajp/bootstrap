@@ -923,7 +923,7 @@ func NotChoices(l []any, choices []string) []string {
 	var out []string
 	for _, e := range l {
 		if s, ok := e.(string); !ok || !oneOf(s, choices) {
-			out = append(out, JSON(e))
+			out = append(out, Show(e))
 		}
 	}
 	return out

@@ -32,6 +32,9 @@ func ownFixture(t *testing.T, text string) (*source.Index, *source.Packs, string
 			t.Fatal(err)
 		}
 	}
+	if err := os.MkdirAll(filepath.Join(clone, "repo/tools/a/files"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	idx, err := source.Source{Root: clone, Side: source.Repo}.Open()
 	if err != nil {
 		t.Fatal(err)
@@ -72,6 +75,19 @@ func TestReadOwn(t *testing.T) {
 			warnings: []string{left("[pack.p] a must be a table", "p")}},
 		{name: "an unknown tool and an unknown pack", text: "[pack.p]\nnope = {}\n[pack.q]\n\"pack:nope\" = {}\n",
 			warnings: []string{left("nope is not a bootstrap tool (named in pack p)", "p"), left("nope is not a bootstrap pack (named in pack q)", "q")}},
+		{name: "names that are a folder on the disk", text: "[pack.p]\nA = {}\n[pack.q]\n\"a/files\" = {}\n[pack.r]\n\".\" = {}\n[pack.s]\n\"..\" = {}\n[pack.t]\n\"../../repo/tools/a\" = {}\n",
+			warnings: []string{left("A is not a bootstrap tool (named in pack p)", "p"), left(`"a/files" is not a bootstrap tool (named in pack q)`, "q"),
+				left(`"." is not a bootstrap tool (named in pack r)`, "r"), left(`".." is not a bootstrap tool (named in pack s)`, "s"),
+				left(`"../../repo/tools/a" is not a bootstrap tool (named in pack t)`, "t")}},
+		{name: "names of a pack that are not valid", text: "[pack.\"a b\"]\n[pack.\"..\"]\n[pack.\"x/y\"]\n",
+			warnings: []string{left(`[pack.".."] is not a name of a pack - rename it`, `".."`), left(`[pack."a b"] is not a name of a pack - rename it`, `"a b"`),
+				left(`[pack."x/y"] is not a name of a pack - rename it`, `"x/y"`)}},
+		{name: "control characters", text: "\"t\\u001b\\u0007\\n[OK]\" = 1\n[pack.\"n\\u001b\\u0007\\n[OK]\"]\n[pack.p]\n\"m\\u001b\\u0007\\n[OK]\" = {}\n[pack.q]\nb = { \"k\\u001b\\n\" = \"x\" }\n[pack.r]\nb = { skills = [ \"v\\u001b\\u009b\\n\" ] }\n",
+			warnings: []string{`own.toml: "t\x1b\a\n[OK]" is not a key of the own packs - it has no effect`,
+				left(`[pack."n\x1b\a\n[OK]"] is not a name of a pack - rename it`, `"n\x1b\a\n[OK]"`),
+				left(`"m\x1b\a\n[OK]" is not a bootstrap tool (named in pack p)`, "p"),
+				left(`[pack.q] b: "k\x1b\n" is not a value key of the tool b - its value keys are its questions and defaults`, "q"),
+				left(`[pack.r] b: skills has "v\u001b\u009b\n", not one of its choices - the choices are "x" and "y"`, "r")}},
 		{name: "a value that is not a choice", text: "[pack.p]\nb = { skills = [ \"z\" ] }\n",
 			warnings: []string{left("[pack.p] b: skills has \"z\", not one of its choices - the choices are \"x\" and \"y\"", "p")}},
 		{name: "a loop, and a pack that names it", text: "[pack.p]\n\"pack:q\" = {}\n[pack.q]\n\"pack:p\" = {}\n[pack.r]\na = {}\n", valid: []string{"r"},
@@ -152,7 +168,12 @@ func TestReadOwnBroken(t *testing.T) {
 			t.Errorf("p: %v", err)
 		}
 	}
-	idx, packs, file := ownFixture(t, "")
+	// The message of the TOML reader shows no control character.
+	idx, packs, file := ownFixture(t, "\"a\\u001b\\n\" = 1\n\"a\\u001b\\n\" = 2\n")
+	if own := ReadOwn(idx, packs, file, "own.toml"); own.Err == nil || strings.ContainsAny(own.Warnings[0], "\x1b\n") {
+		t.Errorf("a key two times: %q", own.Warnings)
+	}
+	idx, packs, file = ownFixture(t, "")
 	if err := os.Remove(file); err != nil {
 		t.Fatal(err)
 	}

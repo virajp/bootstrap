@@ -63,8 +63,8 @@ func TestPkgExpr(t *testing.T) {
 		p           Package
 		expr, table string
 	}{
-		{Package{"cask", "htop"}, `.install["htop"].via = "cask"`, `[install."htop"]`},
-		{Package{"mise", "npm:codeburn"}, `.install["npm:codeburn"].via = "mise" | .install["npm:codeburn"].version = "latest"`, `[install."npm:codeburn"]`},
+		{Package{"cask", "htop"}, `.["install"]["htop"].via = "cask"`, `[install."htop"]`},
+		{Package{"mise", "npm:codeburn"}, `.["install"]["npm:codeburn"].via = "mise" | .["install"]["npm:codeburn"].version = "latest"`, `[install."npm:codeburn"]`},
 	}
 	for _, c := range cases {
 		if got := c.p.expr(); got != c.expr {

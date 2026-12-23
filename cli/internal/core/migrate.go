@@ -391,7 +391,7 @@ func (p *PlanResult) dropOverrides(sel *Selected, write func() error) error {
 	if t, ok := o.Get("install").(*source.Obj); ok {
 		for _, k := range t.Keys() {
 			if !ships[k] {
-				exprs = append(exprs, "del(.overrides.install["+q(k)+"])")
+				exprs = append(exprs, "del("+YQPath("overrides", "install", k)+")")
 				p.Notes = append(p.Notes, "remove [overrides.install."+q(k)+"] (no selected tool ships it)")
 			}
 		}
@@ -404,11 +404,11 @@ func (p *PlanResult) dropOverrides(sel *Selected, write func() error) error {
 			}
 			for _, k := range b.Keys() {
 				if !shipsEnv[env+"\x00"+k] {
-					exprs = append(exprs, "del(.overrides.install_env["+q(env)+"]["+q(k)+"])")
+					exprs = append(exprs, "del("+YQPath("overrides", "install_env", env, k)+")")
 					p.Notes = append(p.Notes, "remove [overrides.install_env."+env+"."+q(k)+"] (no selected tool ships it)")
 				}
 			}
-			exprs = append(exprs, "del(.overrides.install_env["+q(env)+"] | select(length == 0))")
+			exprs = append(exprs, "del("+YQPath("overrides", "install_env", env)+" | select(length == 0))")
 		}
 	}
 	if len(exprs) == 0 {

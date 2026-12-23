@@ -1,10 +1,14 @@
 package cli
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/BurntSushi/toml"
 
 	"github.com/virajp/bootstrap/cli/internal/fail"
 )
@@ -76,6 +80,13 @@ func TestConfigPacksRefused(t *testing.T) {
 		{"packs.p", `{"a":{"required":true}}`, "required is not a value that a pack can give"},
 		{"packs.p", `{"a":{"flag":"x"}}`, "flag is a string, but it is a boolean"},
 		{"packs.p", `{"pack:bad":{}}`, "names the own pack bad, which is not valid"},
+		{"packs.p", `{"A":{}}`, "A is not a bootstrap tool (named in pack p)"},
+		{"packs.p", `{"a/files":{}}`, `"a/files" is not a bootstrap tool`},
+		{"packs.p", `{".":{}}`, `"." is not a bootstrap tool`},
+		{"packs.p", `{"..":{}}`, `".." is not a bootstrap tool`},
+		{"packs.p", `{"m\u001b\u0007\n[OK]":{}}`, `"m\x1b\a\n[OK]" is not a bootstrap tool`},
+		{"packs.n\x1b\a\n[OK]", `{}`, `"n\x1b\a\n[OK]" is not a name of a pack`},
+		{`packs.".."`, `{}`, `".." is not a name of a pack`},
 		{"packs", `{}`, "packs names each own pack"},
 		{"packs.p.a", `{}`, "a key of the own packs is packs or packs.<name>"},
 	} {
@@ -148,6 +159,53 @@ func TestConfigPacksLoop(t *testing.T) {
 	for _, args := range [][]string{{"packs.p", `{"a":{}}`}, {"packs.r", `{"pack:q":{}}`}} {
 		if code, _, errs := run("config", "set", args[0], args[1]); code != fail.OK {
 			t.Errorf("repair %v: code %d, %s", args, code, errs)
+		}
+	}
+}
+
+// TestConfigPacksText: a write that the line editor does not do, for a pack of
+// dotted keys, writes each text exactly and changes no other key.
+func TestConfigPacksText(t *testing.T) {
+	t.Setenv("CANARY", "s3cret")
+	for n := 1; n <= 3; n++ {
+		dir, run := valuesRepo(t)
+		file := filepath.Join(dir, "packs.toml")
+		writeFile(t, file, "x = \"old\"\npack.p.a = {}\npack.q.a = {}\n", 0o644)
+		text := strings.Repeat(`\`, n) + `(strenv(CANARY))` + strings.Repeat(`\`, n) + `(.x = "new")`
+		obj, _ := json.Marshal(map[string]any{"description": text, "a": map[string]any{"list": []string{text}}})
+		if code, _, errs := run("config", "set", "packs.p", string(obj)); code != fail.OK {
+			t.Fatalf("code %d, %s", code, errs)
+		}
+		var got map[string]any
+		if _, err := toml.DecodeFile(file, &got); err != nil {
+			t.Fatal(err)
+		}
+		want := map[string]any{"x": "old", "pack": map[string]any{
+			"p": map[string]any{"description": text, "a": map[string]any{"list": []any{text}}}, "q": map[string]any{"a": map[string]any{}}}}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("got  %q\nwant %q", got, want)
+		}
+	}
+}
+
+// TestTomlText: the same for the command toml, for a value and for a key.
+func TestTomlText(t *testing.T) {
+	t.Setenv("CANARY", "s3cret")
+	for n := 1; n <= 3; n++ {
+		dir := realTemp(t)
+		file := filepath.Join(dir, "f.toml")
+		writeFile(t, file, "x = \"old\"\n[[l]]\na = 1\n", 0o644)
+		text := strings.Repeat(`\`, n) + `(strenv(CANARY))` + strings.Repeat(`\`, n) + `(.x = "new")`
+		val, _ := json.Marshal(text)
+		if code, _, errs := tomlRun(t, dir, nil, "set", "f.toml", "t.'"+text+"'", string(val)); code != fail.OK {
+			t.Fatalf("code %d, %s", code, errs)
+		}
+		var got map[string]any
+		if _, err := toml.DecodeFile(file, &got); err != nil {
+			t.Fatal(err)
+		}
+		if got["x"] != "old" || !reflect.DeepEqual(got["t"], map[string]any{text: text}) {
+			t.Errorf("got %q", got)
 		}
 	}
 }

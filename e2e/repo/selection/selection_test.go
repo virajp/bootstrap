@@ -543,6 +543,32 @@ func TestOwnPacks(t *testing.T) {
 		}})
 	rc.Run(t, rc.Spec{Name: "add pack of an own pack that is not valid", Code: 2, Values: devValues, Change: own("[pack.mine]", "nope = {}"),
 		Call: add("mine", "--yes"), Message: "nope is not a bootstrap tool (named in pack mine)"})
+	rc.Run(t, rc.Spec{Name: "add pack of an own pack with a value that yq can read as an expression", Values: devValues,
+		Change: own("[pack.mine]", `vscode = { extensions = [ 'a\(strenv(HOME))', 'b\\(strenv(HOME))' ] }`),
+		Call:   add("mine", "--yes"),
+		Check: func(c *rc.Case) {
+			c.CheckThat("add pack: each text exactly", strings.Contains(harness.ReadFile(filepath.Join(c.Values, "tools.toml")), `["a\\(strenv(HOME))", "b\\\\(strenv(HOME))"]`))
+		}})
+	const list = "[tools.go]\n\n[tools.vscode]\nextensions = [\n  \"a.b\", # one\n  # two\n"
+	rc.Run(t, rc.Spec{Name: "add pack that adds to a list with comments, two times", Values: devValues,
+		Change: func(c *rc.Case) {
+			harness.WriteFile(c.T, filepath.Join(c.Values, "tools.toml"), "format = 4\n\n"+list+"] # three\n")
+			own("[pack.mine]", `vscode = { extensions = [ "c.d" ] }`)(c)
+		},
+		Call: func(c *rc.Case) int {
+			if code := add("mine", "--yes")(c); code != 0 {
+				return code
+			}
+			harness.WriteFile(c.T, filepath.Join(c.Dir, "tools.before"), harness.ReadFile(filepath.Join(c.Values, "tools.toml")))
+			return add("mine", "--yes")(c)
+		},
+		Check: func(c *rc.Case) {
+			text := harness.ReadFile(filepath.Join(c.Values, "tools.toml"))
+			c.CheckThat("add pack: the comments stay", strings.Contains(text, list+"  \"c.d\",\n] # three\n"))
+			c.CheckThat("add pack: the second time changes nothing", text == harness.ReadFile(filepath.Join(c.Dir, "tools.before")))
+		}})
+	rc.Run(t, rc.Spec{Name: "add pack of an own pack with a folder of a tool", Code: 2, Values: devValues, Change: own("[pack.mine]", `"node/tasks" = {}`),
+		Call: add("mine", "--yes"), Message: `"node/tasks" is not a bootstrap tool (named in pack mine)`})
 	for _, name := range []string{"one", "outside"} {
 		rc.Run(t, rc.Spec{Name: "add pack of an own pack with a loop: " + name, Code: 2, Values: devValues,
 			Change: own("[pack.one]", "go = {}", `"pack:two" = {}`, "[pack.two]", `"pack:one" = {}`, "[pack.outside]", "go = {}", `"pack:one" = {}`),

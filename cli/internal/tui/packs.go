@@ -303,7 +303,7 @@ func (m *Model) packsBottom() []line {
 	}
 	out := []line{{styled(" "+p.name, stHead)}}
 	for _, l := range wrap(m.packSet(p.name).Descriptions[p.name], m.lay.w-3) {
-		out = append(out, line{text(" " + l)})
+		out = append(out, line{text(" " + source.ShowText(l))})
 	}
 	out = append(out, line{})
 	members := m.packMembers(p.name)

@@ -31,7 +31,7 @@ type Own struct {
 // ReadOwn reads the own packs from <file>, shown as <shown>, and examines each
 // pack as CheckPacks and CheckPackValues examine the packs of the catalog.
 // <catalog> holds the packs of the clone. With no catalog, <idx> and <catalog>
-// are nil: it examines the form and the loops, and no name.
+// are nil: it examines the form, the loops and the form of each name.
 func ReadOwn(idx *source.Index, catalog *source.Packs, file, shown string) *Own {
 	if catalog == nil {
 		catalog = &source.Packs{}
@@ -44,14 +44,14 @@ func ReadOwn(idx *source.Index, catalog *source.Packs, file, shown string) *Own 
 		return o
 	}
 	for _, k := range others {
-		o.warn(shown + ": " + k + " is not a key of the own packs - it has no effect")
+		o.warn(shown + ": " + source.ShowName(k) + " is not a key of the own packs - it has no effect")
 	}
 	// onlyLoop holds the packs whose one problem is their loop, and shownIn
 	// the packs of the loops of o.Loops.
 	onlyLoop, shownIn := map[string]bool{}, map[string]bool{}
 	for _, name := range all.Names {
 		loop := ownLoop(all, name, idx != nil)
-		text := shown + ": a pack loop: " + strings.Join(loop, " -> ")
+		text := shown + ": a pack loop: " + showLoop(loop)
 		if loop != nil && !shownIn[name] {
 			o.Loops = append(o.Loops, usage("%s - remove a pack from one of them", text))
 			for _, n := range loop {
@@ -77,7 +77,7 @@ func ReadOwn(idx *source.Index, catalog *source.Packs, file, shown string) *Own 
 		for _, m := range all.Members {
 			set, rest, ok := all.Nested(m.Pack, m.Key)
 			if ok && set == all && o.Bad[rest] != nil && o.Bad[m.Pack] == nil {
-				o.Bad[m.Pack] = usage("%s: [pack.%s] names the own pack %s, which is not valid", shown, m.Pack, rest)
+				o.Bad[m.Pack] = usage("%s: [pack.%s] names the own pack %s, which is not valid", shown, source.ShowName(m.Pack), source.ShowName(rest))
 				again = true
 			}
 		}
@@ -86,7 +86,7 @@ func ReadOwn(idx *source.Index, catalog *source.Packs, file, shown string) *Own 
 	for _, name := range all.Names {
 		switch {
 		case o.Bad[name] != nil:
-			line := o.Bad[name].Error() + " - the own pack " + name + " is left out"
+			line := o.Bad[name].Error() + " - the own pack " + source.ShowName(name) + " is left out"
 			if onlyLoop[name] {
 				o.Warnings = append(o.Warnings, line)
 			} else {
@@ -102,6 +102,15 @@ func ReadOwn(idx *source.Index, catalog *source.Packs, file, shown string) *Own 
 // warn adds <line> to Warnings and to Others.
 func (o *Own) warn(line string) {
 	o.Warnings, o.Others = append(o.Warnings, line), append(o.Others, line)
+}
+
+// showLoop gives the packs <loop> of a loop for a message.
+func showLoop(loop []string) string {
+	names := make([]string, len(loop))
+	for i, n := range loop {
+		names[i] = source.ShowName(n)
+	}
+	return strings.Join(names, " -> ")
 }
 
 // ownLoop gives the loop of the own packs <all> from the pack <name> to itself,
@@ -147,25 +156,28 @@ func checkOwn(idx *source.Index, all *source.Packs, name string) error {
 	if name == BasePack {
 		return usage("%s: [pack.%s] an own pack cannot have the name %s - rename it", all.Shown, name, name)
 	}
+	if !source.PackNameOK(name) {
+		return usage("%s: [pack.%s] is not a name of a pack - rename it", all.Shown, source.ShowName(name))
+	}
 	one := all.Keep(func(n string) bool { return n == name })
 	if err := checkForm(one); err != nil {
 		return err
 	}
 	if idx != nil {
-		if err := checkName(idx.Source, all, name); err != nil {
+		if err := checkName(idx, all, name); err != nil {
 			return err
 		}
-		for _, m := range one.Members {
-			if m.Key == "pack:"+name {
-				continue // The catalog pack of that name, or a loop: see ownLoop.
-			}
-			if err := checkMember(idx.Source, all, m); err != nil {
-				return usage("%s: %s", all.Shown, err.Error())
-			}
+	}
+	for _, m := range one.Members {
+		if m.Key == "pack:"+name {
+			continue // The catalog pack of that name, or a loop: see ownLoop.
 		}
-		if err := CheckPackValues(idx, one); err != nil {
-			return err
+		if err := checkMember(idx, all, m); err != nil {
+			return usage("%s: %s", all.Shown, err.Error())
 		}
+	}
+	if idx != nil {
+		return CheckPackValues(idx, one)
 	}
 	return nil
 }
@@ -185,5 +197,5 @@ func (o *Own) Find(name string) (*source.Packs, error) {
 	case o.Err != nil:
 		return nil, o.Err
 	}
-	return nil, fail.New(fail.Missing, "%s is not a bootstrap pack", name)
+	return nil, fail.New(fail.Missing, "%s is not a bootstrap pack", source.ShowName(name))
 }

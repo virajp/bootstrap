@@ -662,8 +662,8 @@ func (s *state) openIndex(clone string) (*source.Index, error) {
 }
 
 // ownPacks prints an error for each loop of the own packs of the repository,
-// code 2, and a warning for each other problem. <idx> is the catalog, or nil: then it examines no name of a tool
-// or of a catalog pack.
+// code 2, and a warning for each other problem. <idx> is the catalog, or nil:
+// then it examines no name of a tool or of a catalog pack.
 func (s *state) ownPacks(idx *source.Index) fail.Code {
 	var packs *source.Packs
 	if idx != nil {

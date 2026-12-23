@@ -184,7 +184,7 @@ func caseAddPackValues(c *mcase) {
 	c.exit(0)
 	c.has(`add "from-pack" to core.items`)
 	c.has(`but the pack vals gives "pack-name" - the value of the file stays`)
-	c.check("the item is at the end of the list", hasLine(c.values, `items = ["x", "from-pack"]`))
+	c.check("the item is at the end of the list", hasLine(c.values, `items = [ "x", "from-pack" ]`))
 	c.check("the name of the file stays", hasLine(c.values, `name = "override-name"`))
 }
 

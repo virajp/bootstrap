@@ -19,10 +19,12 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"reflect"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/BurntSushi/toml"
 )
@@ -343,6 +345,149 @@ func Set(src []byte, path []string, value any) ([]byte, bool) {
 		}
 	}
 	return d.out(d.insertKey(table, key, quoteKey(key)+" = "+text)), true
+}
+
+// Append adds <items>, values as Set takes them, at the end of the list at
+// <path>, and keeps each other byte. In a list on more lines, each item gets
+// its own line before the "]". ok is false when the file has no list at the
+// path, for a list in an inline table, for a form that the editor does not
+// edit, and when the result does not read as the old values and the items.
+func Append(src []byte, path []string, items []any) ([]byte, bool) {
+	d, ok := parse(src)
+	if !ok {
+		return nil, false
+	}
+	k := d.keyAt(path)
+	if k < 0 {
+		return nil, false
+	}
+	texts := make([]string, len(items))
+	for i, e := range items {
+		if texts[i], ok = render(e); !ok {
+			return nil, false
+		}
+	}
+	if len(items) == 0 {
+		return src, true
+	}
+	start := 0
+	for _, l := range d.lines[:d.stmts[k].first] {
+		start += len(l) + 1
+	}
+	// The value ends the text of its lines, without the spaces of the first.
+	start += len(strings.TrimRightFunc(d.lines[d.stmts[k].first], unicode.IsSpace))
+	_, _, rest, _ := parseKeyPath(strings.TrimSpace(d.lines[d.stmts[k].first]))
+	start -= len(rest)
+	text := string(src[start:])
+	last, end, ok := listEnd(text)
+	if !ok {
+		return nil, false
+	}
+	empty, comma := text[last-1] == '[' && strings.TrimSpace(text[:last]) == "[", text[last-1] == ','
+	first, tail := ",", "" // The text after the last item, and after the last new item.
+	if empty || comma {
+		first = ""
+	}
+	if comma {
+		tail = ","
+	}
+	between, add := text[last:end], ""
+	if n := strings.LastIndex(between, "\n"); n < 0 {
+		add = first + " " + strings.Join(texts, ", ") + tail
+		if empty && between == "" {
+			add += " "
+		}
+		add += between
+	} else {
+		nl := "\n"
+		if strings.HasSuffix(between[:n], "\r") {
+			nl = "\r\n"
+		}
+		if empty {
+			tail = ","
+		}
+		// The indent of the first line below the "[" that is not blank.
+		indent := between[n+1:] + "  "
+		for _, l := range strings.Split(text[:last+n], "\n")[1:] {
+			if strings.TrimSpace(l) != "" {
+				indent = indentOf(l)
+				break
+			}
+		}
+		add = first + between[:n+1] + indent + strings.Join(texts, ","+nl+indent) + tail + nl + between[n+1:]
+	}
+	out := []byte(string(src[:start]) + text[:last] + add + text[end:])
+	return out, appended(src, out, path, texts)
+}
+
+// listEnd reads the list at the start of <text>. It gives the offset after its
+// last item or comma, or after its "[", and the offset of its "]".
+func listEnd(text string) (last, end int, ok bool) {
+	depth, inStr := 0, ""
+	for j := 0; j < len(text); j++ {
+		c := text[j]
+		if inStr != "" {
+			switch {
+			case inStr[0] == '"' && c == '\\':
+				j++
+			case strings.HasPrefix(text[j:], inStr):
+				j += len(inStr) - 1
+				inStr = ""
+			}
+			last = j + 1
+			continue
+		}
+		switch {
+		case c == '#':
+			n := strings.IndexByte(text[j:], '\n')
+			if n < 0 {
+				return 0, 0, false
+			}
+			j += n
+			continue
+		case c == ' ' || c == '\t' || c == '\r' || c == '\n':
+			continue
+		case depth == 0 && c != '[':
+			return 0, 0, false // not a list
+		case strings.HasPrefix(text[j:], `"""`), strings.HasPrefix(text[j:], `'''`):
+			inStr = text[j : j+3]
+			j += 2
+		case c == '"' || c == '\'':
+			inStr = string(c)
+		case c == '[' || c == '{':
+			depth++
+		case c == ']' || c == '}':
+			if depth--; depth == 0 {
+				return last, j, true
+			}
+		}
+		last = j + 1
+	}
+	return 0, 0, false
+}
+
+// appended tells if the TOML text <out> reads as <src> with the values <texts>
+// at the end of the list at <path>.
+func appended(src, out []byte, path, texts []string) bool {
+	var want, got, add map[string]any
+	for text, to := range map[string]*map[string]any{
+		string(src): &want, string(out): &got, "v = [" + strings.Join(texts, ", ") + "]": &add,
+	} {
+		if _, err := toml.Decode(text, to); err != nil {
+			return false
+		}
+	}
+	m := want
+	for _, k := range path[:len(path)-1] {
+		m, _ = m[k].(map[string]any)
+	}
+	old, isList := m[path[len(path)-1]].([]any)
+	more, isMore := add["v"].([]any)
+	if !isList || !isMore {
+		return false
+	}
+	m[path[len(path)-1]] = append(old, more...)
+	return reflect.DeepEqual(want, got)
 }
 
 // keyAt gives the index of the keyval at <path>, or -1.

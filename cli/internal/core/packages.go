@@ -34,8 +34,8 @@ func (p Package) Table() string {
 // expr gives the yq expression that adds <p> to the own [install] of
 // macos.toml: its via, and version = "latest" for a mise tool.
 func (p Package) expr() string {
-	at := ".install[" + q(p.Key) + "]"
-	e := at + ".via = " + q(p.Via)
+	at := YQPath("install", p.Key)
+	e := at + ".via = " + YQ(p.Via)
 	if p.Via == source.MiseVia {
 		e += " | " + at + ".version = \"latest\""
 	}

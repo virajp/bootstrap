@@ -31,10 +31,14 @@ func (a *app) setPack(sd core.Side, k *valuesKey, v string) fail.Code {
 		return code
 	}
 	name := k.path[0]
+	if !source.PackNameOK(name) {
+		a.fail(source.ShowName(name)+" is not a name of a pack", "use one word with no control character, no / and no . at its start")
+		return fail.Usage
+	}
 	val, _ := tomledit.Decode(v)
 	obj, ok := val.(map[string]any)
 	if !ok {
-		a.fail(k.text+" needs a JSON object, not "+v, "")
+		a.fail(k.text+" needs a JSON object, not "+source.ShowText(v), "")
 		return fail.Usage
 	}
 	if _, ok := tomledit.Set(nil, k.docPath(), obj); !ok {
@@ -54,7 +58,7 @@ func (a *app) setPack(sd core.Side, k *valuesKey, v string) fail.Code {
 		a.fail(name+" is a pack of the catalog, so "+k.text+" cannot be set", "use another name")
 		return fail.Usage
 	}
-	if idx.Source.IsDir(name) {
+	if idx.Has(name) {
 		a.fail(name+" is a bootstrap tool, so "+k.text+" cannot be set", "use another name")
 		return fail.Usage
 	}
@@ -72,7 +76,7 @@ func (a *app) setPack(sd core.Side, k *valuesKey, v string) fail.Code {
 	}
 	next, ok := tomledit.Set(cur, k.docPath(), obj)
 	if !ok {
-		if next, err = core.EditTOML(cur, []string{k.yqPath() + " = " + v}); err != nil {
+		if next, err = core.EditTOML(cur, []string{k.yqPath() + " = " + core.YQ(obj)}); err != nil {
 			return a.logErr(err)
 		}
 	}
@@ -119,11 +123,11 @@ func (a *app) unsetPack(sd core.Side, k *valuesKey) fail.Code {
 	var users []string
 	for _, n := range packs.Keys() {
 		if t, ok := packs.Get(n).(*source.Obj); ok && n != name && t.Has("pack:"+name) {
-			users = append(users, n)
+			users = append(users, source.ShowName(n))
 		}
 	}
 	if len(users) > 0 {
-		a.fail("the own pack "+name+" is in the own packs "+strings.Join(users, ", ")+", so config unset cannot remove it", "remove pack:"+name+" from each of them first")
+		a.fail("the own pack "+source.ShowName(name)+" is in the own packs "+strings.Join(users, ", ")+", so config unset cannot remove it", "remove "+source.ShowName("pack:"+name)+" from each of them first")
 		return fail.Usage
 	}
 	path := k.filePath(sd)

@@ -2,6 +2,8 @@ package tomledit
 
 import (
 	"testing"
+
+	"github.com/BurntSushi/toml"
 )
 
 // member is a repo.toml of a member in the layout of dprint: groups, blank
@@ -226,5 +228,68 @@ func TestDecodeTrailing(t *testing.T) {
 		if _, ok := Decode(text); !ok {
 			t.Errorf("%q: does not decode", text)
 		}
+	}
+}
+
+// TestAppend: the items go to the end of the list, and each other byte stays.
+func TestAppend(t *testing.T) {
+	const two = `["x", "y"]`
+	cases := []struct{ name, src, items, want string }{
+		{"a one-line list", "l = [ \"a\" ] # c\n", two, "l = [ \"a\", \"x\", \"y\" ] # c\n"},
+		{"no spaces, no line end", `l=["a"]`, two, `l=["a", "x", "y"]`},
+		{"a trailing comma", "l = [ \"a\", ]\n", two, "l = [ \"a\", \"x\", \"y\", ]\n"},
+		{"an empty list", "l = [] # c\n", two, "l = [ \"x\", \"y\" ] # c\n"},
+		{"an empty list with a space", "l = [ ]\n", two, "l = [ \"x\", \"y\" ]\n"},
+		{"an empty list on two lines", "  l = [\n  ]\n", two, "  l = [\n    \"x\",\n    \"y\",\n  ]\n"},
+		{"a comment after the ]", "l = [\n  \"a\",\n] # c\nz = 1\n", two, "l = [\n  \"a\",\n  \"x\",\n  \"y\",\n] # c\nz = 1\n"},
+		{"a comment after each item", "l = [ # c0\n\t\"a\", # c1\n\t\"b\", # c2\n]\n", two, "l = [ # c0\n\t\"a\", # c1\n\t\"b\", # c2\n\t\"x\",\n\t\"y\",\n]\n"},
+		{"no comma before the comment", "l = [\n  \"a\" # c, ]\n]\n", two, "l = [\n  \"a\", # c, ]\n  \"x\",\n  \"y\"\n]\n"},
+		{"comments on their own line", "l = [\n    # c1\n    \"a\",\n    # c2\n]\n", two, "l = [\n    # c1\n    \"a\",\n    # c2\n    \"x\",\n    \"y\",\n]\n"},
+		{"only a comment", "l = [\n  # c\n]\n", two, "l = [\n  # c\n  \"x\",\n  \"y\",\n]\n"},
+		{"only a comment after the [", "l = [ # c\n]\n", two, "l = [ # c\n  \"x\",\n  \"y\",\n]\n"},
+		{"the ] on the line of the last item", "l = [\n  \"a\",\n  \"b\" ] # c\n", two, "l = [\n  \"a\",\n  \"b\", \"x\", \"y\" ] # c\n"},
+		{"] and # in strings", "l = [ \"]#\\\"\", ']#\\' ] # ]\n", two, "l = [ \"]#\\\"\", ']#\\', \"x\", \"y\" ] # ]\n"},
+		{"a string on more lines", "l = [\n  \"\"\"a ] #\n\"b\"\"\",\n  '''c\n]''' # c\n]\n", two, "l = [\n  \"\"\"a ] #\n\"b\"\"\",\n  '''c\n]''', # c\n  \"x\",\n  \"y\"\n]\n"},
+		{"nested lists", "l = [\n  [ \"a\" ],\n  [ # c\n  ]\n]\n", `[["x"], []]`, "l = [\n  [ \"a\" ],\n  [ # c\n  ],\n  [ \"x\" ],\n  []\n]\n"},
+		{"inline tables", "l = [ { a = [ 1 ] }, 2 ]\n", `[{"b":1}]`, "l = [ { a = [ 1 ] }, 2, { b = 1 } ]\n"},
+		{"CRLF", "l = [\r\n  \"a\" # c\r\n]\r\nz = 1\r\n", two, "l = [\r\n  \"a\", # c\r\n  \"x\",\r\n  \"y\"\r\n]\r\nz = 1\r\n"},
+		{"backslashes", "l = [ \"a\" ]\n", `["\\(b)", "\\\\(b)", "\\\\\\(b)"]`, "l = [ \"a\", \"\\\\(b)\", \"\\\\\\\\(b)\", \"\\\\\\\\\\\\(b)\" ]\n"},
+		{"no item", "l = [ ]\n", `[]`, "l = [ ]\n"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			items := decode(t, c.items).([]any)
+			for _, at := range []struct {
+				pre  string
+				path []string
+			}{{"", []string{"l"}}, {"# é\nz.l = 0\n\n[t.\"a.b\"]\nk = 1\n", []string{"t", "a.b", "l"}}, {"[t]\nd . ", []string{"t", "d", "l"}}} {
+				got, ok := Append([]byte(at.pre+c.src), at.path, items)
+				if !ok || string(got) != at.pre+c.want {
+					t.Fatalf("%v: ok %v, got\n%q\nwant\n%q", at.path, ok, got, at.pre+c.want)
+				}
+				var m map[string]any
+				if _, err := toml.Decode(string(got), &m); err != nil {
+					t.Error(err)
+				}
+			}
+		})
+	}
+}
+
+// TestAppendNotOk: a form that Append does not edit exactly.
+func TestAppendNotOk(t *testing.T) {
+	for _, src := range []string{
+		"x = 1\n", "l = 1\n", "l = \"[ ]\"\n", "l = { a = [ 1 ] }\n", "[l]\na = 1\n", "[[l]]\na = 1\n", "[[x]]\n[t]\nl = []\n",
+		"l = [ nan ]\n", "l = [ 1 ] x\n", "l = [ 1\n",
+	} {
+		if got, ok := Append([]byte(src), []string{"l"}, []any{"x"}); ok {
+			t.Errorf("%q: ok, got %q", src, got)
+		}
+	}
+	if got, ok := Append([]byte("t = { l = [ 1 ] }\n"), []string{"t", "l"}, []any{"x"}); ok {
+		t.Errorf("an inline table: ok, got %q", got)
+	}
+	if got, ok := Append([]byte("l = []\n"), []string{"l"}, []any{nil}); ok {
+		t.Errorf("null: ok, got %q", got)
 	}
 }

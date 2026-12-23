@@ -328,7 +328,7 @@ func ReadOwnFile(file, shown string) (*Obj, error) {
 	}
 	raw, err := readTOML(file)
 	if err != nil {
-		return nil, readErr("cannot read %s: %s", shown, err)
+		return nil, readErr("cannot read %s: %s", shown, ShowText(err.Error()))
 	}
 	if _, ok := raw.Get("pack").(*Obj); raw.Has("pack") && !ok {
 		return nil, readErr("cannot read %s: pack must be a table", shown)

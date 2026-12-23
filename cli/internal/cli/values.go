@@ -262,11 +262,7 @@ func (k *valuesKey) docPath() []string {
 
 // yqPath gives the path of the key in its file as a yq path.
 func (k *valuesKey) yqPath() string {
-	b := "."
-	for _, s := range k.docPath() {
-		b += "[" + strings.TrimSpace(source.JSON(s)) + "]"
-	}
-	return b
+	return core.YQPath(k.docPath()...)
 }
 
 // readValues reads the file <path>; a missing file is an empty table. A
@@ -669,12 +665,15 @@ func (a *app) configSet(sd core.Side, text, v string) fail.Code {
 	// The line editor keeps each other line of the file; yq is for a form
 	// that it does not edit.
 	next, ok := []byte(nil), false
-	if v, decoded := tomledit.Decode(lit); decoded {
-		next, ok = tomledit.Set(cur, k.docPath(), v)
+	val, decoded := tomledit.Decode(lit)
+	if decoded {
+		next, ok = tomledit.Set(cur, k.docPath(), val)
+	} else {
+		val = json.Number(lit) // A number that is not JSON, for example .5.
 	}
 	if !ok {
 		var err error
-		if next, err = core.EditTOML(cur, []string{k.yqPath() + " = " + lit}); err != nil {
+		if next, err = core.EditTOML(cur, []string{k.yqPath() + " = " + core.YQ(val)}); err != nil {
 			return a.logErr(err)
 		}
 	}

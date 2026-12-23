@@ -41,7 +41,7 @@ func Select(idx *source.Index, base string, sel []values.Item) ([]Entry, error) 
 	if err != nil {
 		return nil, err
 	}
-	if err := CheckPacks(src, packs); err != nil {
+	if err := CheckPacks(idx, packs); err != nil {
 		return nil, err
 	}
 	if err := CheckPackValues(idx, packs); err != nil {
@@ -104,11 +104,11 @@ func Expand(p *source.Packs, name, envs, srcName string) ([]Entry, error) {
 func PackLoop(p *source.Packs, name string, chain []string, shown string) error {
 	for i, c := range chain {
 		if c == name {
-			loop := name
+			loop := source.ShowName(name)
 			for _, w := range chain[i+1:] {
-				loop += " -> " + w
+				loop += " -> " + source.ShowName(w)
 			}
-			return usage("%s: a pack loop: %s -> %s", shown, loop, name)
+			return usage("%s: a pack loop: %s -> %s", shown, loop, source.ShowName(name))
 		}
 	}
 	chain = append(chain[:len(chain):len(chain)], name)
@@ -128,17 +128,17 @@ func PackLoop(p *source.Packs, name string, chain []string, shown string) error 
 
 // CheckPacks is `_se_pack_check`: it examines every `[pack.*]` table, expanded
 // or not. The error is the first problem, with code 2 or 3.
-func CheckPacks(src source.Source, p *source.Packs) error {
+func CheckPacks(idx *source.Index, p *source.Packs) error {
 	if err := checkForm(p); err != nil {
 		return err
 	}
 	for _, name := range p.Names {
-		if err := checkName(src, p, name); err != nil {
+		if err := checkName(idx, p, name); err != nil {
 			return err
 		}
 	}
 	for _, m := range p.Members {
-		if err := checkMember(src, p, m); err != nil {
+		if err := checkMember(idx, p, m); err != nil {
 			return err
 		}
 	}
@@ -151,82 +151,91 @@ func CheckPacks(src source.Source, p *source.Packs) error {
 }
 
 // checkName stops on a pack with the name of a tool.
-func checkName(src source.Source, p *source.Packs, name string) error {
-	if src.IsDir(name) {
-		return usage("%s: pack '%s' is also a tool folder - rename one", p.Shown, name)
+func checkName(idx *source.Index, p *source.Packs, name string) error {
+	if idx.Has(name) {
+		return usage("%s: pack '%s' is also a tool folder - rename one", p.Shown, source.ShowName(name))
 	}
 	return nil
 }
 
-// checkMember stops on a member that is not a tool and not a pack. Code 3.
-func checkMember(src source.Source, p *source.Packs, m source.Member) error {
+// checkMember stops on a member that is not a tool of the catalog <idx> and not
+// a pack. With no catalog, <idx> is nil: it stops only on a name that no tool
+// and no pack can have. Code 3.
+func checkMember(idx *source.Index, p *source.Packs, m source.Member) error {
 	if set, rest, ok := p.Nested(m.Pack, m.Key); ok {
-		if !set.HasPack(rest) {
-			return missing("%s is not a bootstrap pack (named in pack %s)", rest, m.Pack)
+		if !set.HasPack(rest) && (idx != nil || !source.PackNameOK(rest)) {
+			return missing("%s is not a bootstrap pack (named in pack %s)", source.ShowName(rest), source.ShowName(m.Pack))
 		}
-	} else if !src.IsDir(m.Key) {
-		return missing("%s is not a bootstrap tool (named in pack %s)", m.Key, m.Pack)
+		return nil
+	}
+	if (idx == nil && !source.PackNameOK(m.Key)) || (idx != nil && !idx.Has(m.Key)) {
+		return noTool(m)
 	}
 	return nil
+}
+
+// noTool is the error of the member <m>, which is not a tool.
+func noTool(m source.Member) error {
+	return missing("%s is not a bootstrap tool (named in pack %s)", source.ShowName(m.Key), source.ShowName(m.Pack))
 }
 
 // checkForm examines the form of each table of <p>, with no catalog.
 func checkForm(p *source.Packs) error {
-	shown := p.Shown
+	shown, show := p.Shown, source.ShowName
 	// The forms of a member: an own pack has no required member.
 	orForm, form := ", {} or { required = true }", "{}, or { required = true } in pack "+BasePack
 	if p.Catalog != nil {
 		orForm, form = "", "{}"
 	}
 	if len(p.BadDescriptions) > 0 {
-		return usage("%s: [pack.%s] description must be a string", shown, p.BadDescriptions[0])
+		return usage("%s: [pack.%s] description must be a string", shown, show(p.BadDescriptions[0]))
 	}
 	if len(p.Bad) > 0 {
 		b := p.Bad[0]
 		if b.Key == "" && p.Catalog != nil {
-			return usage("%s: [pack.%s] must be a table", shown, b.Pack)
+			return usage("%s: [pack.%s] must be a table", shown, show(b.Pack))
 		}
 		if b.Key == source.LabelsKey {
-			return usage("%s: [pack.%s] labels must be a table", shown, b.Pack)
+			return usage("%s: [pack.%s] labels must be a table", shown, show(b.Pack))
 		}
 		switch b.Key + ":" + b.Kind {
 		case "depends:slice", "required:slice", "tools:slice", "default:slice":
-			return usage("%s: [pack.%s] %s is the old format - write each member as <tool> = {}", shown, b.Pack, b.Key)
+			return usage("%s: [pack.%s] %s is the old format - write each member as <tool> = {}", shown, show(b.Pack), show(b.Key))
 		}
-		return usage("%s: [pack.%s] %s must be a table%s", shown, b.Pack, b.Key, orForm)
+		return usage("%s: [pack.%s] %s must be a table%s", shown, show(b.Pack), show(b.Key), orForm)
 	}
 	for _, m := range p.Members {
 		if rest, ok := strings.CutPrefix(m.Key, "p:"); ok {
-			return usage("%s: [pack.%s] \"%s\" is the old form - write \"pack:%s\" = {}", shown, m.Pack, m.Key, rest)
+			return usage("%s: [pack.%s] \"%s\" is the old form - write \"pack:%s\" = {}", shown, show(m.Pack), source.ShowText(m.Key), source.ShowText(rest))
 		}
 	}
 	for _, m := range p.Members {
 		if v, ok := strings.CutPrefix(m.State, "bad:key "); ok {
 			if v == "default" {
-				return usage("%s: [pack.%s] %s has the entry key 'default', the old form - each member is a default: write %s = {}", shown, m.Pack, m.Key, m.Key)
+				return usage("%s: [pack.%s] %s has the entry key 'default', the old form - each member is a default: write %s = {}", shown, show(m.Pack), show(m.Key), show(m.Key))
 			}
 			if m.Pack != BasePack && !strings.HasPrefix(m.Key, "pack:") {
-				return usage("%s: [pack.%s] %s: %s is not a value that a pack can give", shown, m.Pack, m.Key, v)
+				return usage("%s: [pack.%s] %s: %s is not a value that a pack can give", shown, show(m.Pack), show(m.Key), show(v))
 			}
-			return usage("%s: [pack.%s] %s has the entry key '%s' - a member is %s", shown, m.Pack, m.Key, v, form)
+			return usage("%s: [pack.%s] %s has the entry key '%s' - a member is %s", shown, show(m.Pack), show(m.Key), show(v), form)
 		}
 		if v, ok := strings.CutPrefix(m.State, "bad:required "); ok {
-			return usage("%s: [pack.%s] %s: required must be true or false, not %s", shown, m.Pack, m.Key, v)
+			return usage("%s: [pack.%s] %s: required must be true or false, not %s", shown, show(m.Pack), show(m.Key), show(v))
 		}
 		if p.Required[m.Pack+"/"+m.Key] && (m.Pack != BasePack || strings.HasPrefix(m.Key, "pack:")) {
-			return usage("%s: [pack.%s] %s: required = true is only for a tool of pack %s", shown, m.Pack, m.Key, BasePack)
+			return usage("%s: [pack.%s] %s: required = true is only for a tool of pack %s", shown, show(m.Pack), show(m.Key), BasePack)
 		}
 		if m.Values != nil {
 			for _, k := range m.Values.Keys() {
 				if !packValueOK(m.Values.Get(k)) {
-					return usage("%s: [pack.%s] %s: %s must be a string, a boolean, an integer or a list of strings", shown, m.Pack, m.Key, k)
+					return usage("%s: [pack.%s] %s: %s must be a string, a boolean, an integer or a list of strings", shown, show(m.Pack), show(m.Key), show(k))
 				}
 			}
 		}
 	}
 	for _, m := range p.Members {
 		if !p.HasOrder(m.Pack, m.Key) {
-			return usage("%s: [pack.%s] %s must be on one line", shown, m.Pack, m.Key)
+			return usage("%s: [pack.%s] %s must be on one line", shown, show(m.Pack), show(m.Key))
 		}
 	}
 	return nil
@@ -259,7 +268,13 @@ func packValueOK(v any) bool {
 func CheckPackValues(idx *source.Index, p *source.Packs) error {
 	for _, m := range p.Members {
 		man := idx.Manifests[m.Key]
-		if m.Values == nil || man == nil || man.Raw == nil {
+		if strings.HasPrefix(m.Key, "pack:") {
+			continue
+		}
+		if man == nil {
+			return noTool(m)
+		}
+		if m.Values == nil || man.Raw == nil {
 			continue
 		}
 		defs, ok := man.Raw.Get("defaults").(*source.Obj)
@@ -272,21 +287,21 @@ func CheckPackValues(idx *source.Index, p *source.Packs) error {
 		}
 		from, choices := source.ChoicesFrom(man.Raw), source.Choices(man.Raw)
 		for _, k := range m.Values.Keys() {
-			at := fmt.Sprintf("%s: [pack.%s] %s: ", p.Shown, m.Pack, m.Key)
-			v := m.Values.Get(k)
+			at := fmt.Sprintf("%s: [pack.%s] %s: ", p.Shown, source.ShowName(m.Pack), source.ShowName(m.Key))
+			v, key := m.Values.Get(k), source.ShowName(k)
 			def, hasDef := defs.Lookup(k)
 			_, isFrom := from[k]
 			if strings.Contains(k, ".") || (!hasDef && !asks.Has(k) && !isFrom) {
-				return usage("%s%s is not a value key of the tool %s - its value keys are its questions and defaults", at, k, m.Key)
+				return usage("%s%s is not a value key of the tool %s - its value keys are its questions and defaults", at, key, m.Key)
 			}
 			if !hasDef {
 				def = ""
 			}
 			if source.Kind(v) != source.Kind(def) {
 				if !hasDef {
-					return usage("%s%s must be a string - the tool has no default for it", at, k)
+					return usage("%s%s must be a string - the tool has no default for it", at, key)
 				}
-				return usage("%s%s is a %s, but it is a %s in [defaults] of the tool", at, k, kindWord(v), kindWord(def))
+				return usage("%s%s is a %s, but it is a %s in [defaults] of the tool", at, key, kindWord(v), kindWord(def))
 			}
 			vs, has := choices[k]
 			if !has {
@@ -297,7 +312,7 @@ func CheckPackValues(idx *source.Index, p *source.Packs) error {
 				l = []any{v}
 			}
 			if wrong := source.NotChoices(l, vs); len(wrong) > 0 {
-				return usage("%s%s has %s, not one of its choices - the choices are %s", at, k, strings.Join(wrong, ", "), source.ChoiceList(vs))
+				return usage("%s%s has %s, not one of its choices - the choices are %s", at, key, strings.Join(wrong, ", "), source.ChoiceList(vs))
 			}
 		}
 	}

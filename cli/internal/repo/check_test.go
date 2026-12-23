@@ -233,6 +233,10 @@ func TestCheckOwnPacks(t *testing.T) {
 	}{
 		{"broken", "[pack.p\n", clone, []string{"cannot read "}},
 		{"not valid", "x = 1\n[pack.p]\nnope = {}\n[pack.q]\nown = {}\n", clone, []string{"x is not a key of the own packs", "nope is not a bootstrap tool (named in pack p)"}},
+		{"names, no clone", "[pack.p]\n\"..\" = {}\n[pack.q]\n\"m\\u001b\\n[OK]\" = {}\n", "",
+			[]string{`".." is not a bootstrap tool (named in pack p)`, `"m\x1b\n[OK]" is not a bootstrap tool (named in pack q)`}},
+		{"names", "\"t\\u001b\" = 1\n[pack.\"n\\u001b\\n[OK]\"]\n[pack.p]\n\"..\" = {}\n[pack.q]\nA = {}\n[pack.r]\n\"a/files\" = {}\n[pack.s]\n\".\" = {}\n", clone,
+			[]string{`"t\x1b" is not a key`, `[pack."n\x1b\n[OK]"] is not a name of a pack`, `".." is not a bootstrap tool`, "A is not a bootstrap tool", `"a/files" is not a bootstrap tool`, `"." is not a bootstrap tool`}},
 		{"no clone", "[pack.p]\nnope = {}\n[pack.q]\nnope = 1\n", "", []string{"[pack.q] nope must be a table"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {

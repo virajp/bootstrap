@@ -24,6 +24,7 @@ import (
 	"github.com/virajp/bootstrap/cli/internal/selection"
 	"github.com/virajp/bootstrap/cli/internal/source"
 	"github.com/virajp/bootstrap/cli/internal/target"
+	"github.com/virajp/bootstrap/cli/internal/tomledit"
 	"github.com/virajp/bootstrap/cli/internal/values"
 )
 
@@ -131,11 +132,11 @@ type ValueChange struct {
 func (v ValueChange) String() string {
 	l, ok := v.Value.([]any)
 	if !ok {
-		return "set " + v.Tool + "." + v.Key + " = " + source.JSON(v.Value)
+		return "set " + v.Tool + "." + v.Key + " = " + source.Show(v.Value)
 	}
 	items := make([]string, len(l))
 	for i, e := range l {
-		items[i] = source.JSON(e)
+		items[i] = source.Show(e)
 	}
 	return "add " + strings.Join(items, ", ") + " to " + v.Tool + "." + v.Key
 }
@@ -158,6 +159,8 @@ type PlanResult struct {
 	Next    []byte // The edited file after the command, with the answers.
 	// RepoNew is the new repo.toml of init, or nil when it exists.
 	RepoNew []byte
+	// keepLines: the plan adds items to a list of the values file (edit).
+	keepLines bool
 	// Migrated: migrate ran the steps of a migration (D7).
 	Migrated bool
 	Notes    []string
@@ -231,14 +234,15 @@ func (p *PlanResult) Dirty() []string { return DirtyTargets(p.Paths(), nil) }
 
 func join(errs []error) error { return errors.Join(errs...) }
 
-// q is a string as a yq string literal.
+// q is a string as a TOML string. For an expression of EditTOML, use YQ.
 func q(s string) string {
 	b, _ := json.Marshal(s)
 	return string(b)
 }
 
 // EditTOML runs the yq expressions <exprs> on the TOML text <in>, so its
-// comments stay.
+// comments stay. Each value and each key of an expression comes from YQ or
+// YQPath.
 func EditTOML(in []byte, exprs []string) ([]byte, error) {
 	if len(exprs) == 0 {
 		return in, nil
@@ -256,6 +260,7 @@ func EditTOML(in []byte, exprs []string) ([]byte, error) {
 	if err != nil {
 		return nil, fail.New(fail.Usage, "cannot change the values file: %s", strings.TrimSpace(stderr))
 	}
+	out = tomlEscapes(out)
 	// yq drops the comments of a file that has no key: keep its first
 	// comment lines.
 	var head strings.Builder
@@ -361,13 +366,11 @@ func Plan(sd Side, l List, o Options) (_ *PlanResult, planErr error) {
 			}
 		}
 		dropped = sortedKeys(pl.removed)
-		if len(pl.exprs) > 0 {
+		if len(pl.edits) > 0 {
 			// A [tools] table without a tool goes.
-			next, err := EditTOML(p.Next, append(pl.exprs, "del(.tools | select(length == 0))"))
-			if err != nil {
+			if err := p.edit(append(pl.edits, pruneEdit("tools"))); err != nil {
 				return p, err
 			}
-			p.Next = next
 			if err := write(); err != nil {
 				return p, err
 			}
@@ -382,8 +385,7 @@ func Plan(sd Side, l List, o Options) (_ *PlanResult, planErr error) {
 					list = append(list, n)
 				}
 			}
-			b, _ := json.Marshal(list)
-			exprs = append(exprs, ".tools["+q(ln.Tool)+"].projects = "+string(b))
+			exprs = append(exprs, YQPath("tools", ln.Tool, "projects")+" = "+YQ(list))
 			p.Notes = append(p.Notes, "link "+ln.Tool+" to "+strings.Join(ln.Projects, ", "))
 		}
 		next, err := EditTOML(p.Next, exprs)
@@ -421,7 +423,7 @@ func Plan(sd Side, l List, o Options) (_ *PlanResult, planErr error) {
 	}
 	p.Pending = Pending(sel, given, p.AskOnly)
 	if sd.Mac && l.Backup != "" {
-		if p.Next, err = EditTOML(p.Next, []string{".backup = " + q(l.Backup)}); err != nil {
+		if p.Next, err = EditTOML(p.Next, []string{".backup = " + YQ(l.Backup)}); err != nil {
 			return p, err
 		}
 		p.Notes = append(p.Notes, "set backup")
@@ -430,14 +432,14 @@ func Plan(sd Side, l List, o Options) (_ *PlanResult, planErr error) {
 		}
 	}
 	if len(given) > 0 {
-		var exprs []string
+		var edits []edit
 		for _, qq := range questions.Of(sel.Idx, sel.Tools) {
 			if v, ok := given[qq.Name()]; ok {
-				exprs = append(exprs, ".tools["+q(qq.Tool)+"]["+q(qq.Key)+"] = "+q(v))
+				edits = append(edits, setEdit(v, "tools", qq.Tool, qq.Key))
 				p.Notes = append(p.Notes, "answer "+qq.Name())
 			}
 		}
-		if p.Next, err = EditTOML(p.Next, exprs); err != nil {
+		if err := p.edit(edits); err != nil {
 			return p, err
 		}
 		if err := write(); err != nil {
@@ -602,17 +604,14 @@ func (p *PlanResult) writePicks(sel *Selected, file string, answers []PickAnswer
 			return err
 		}
 	}
-	var exprs []string
+	var edits []edit
 	for _, ans := range answers {
 		i := pickIndex(picks, ans)
 		path := strings.Split(ans.Key, ".")
-		at := ".tools[" + q(ans.Tool) + "]"
-		for _, seg := range path {
-			at += "[" + q(seg) + "]"
-		}
+		at := append([]string{"tools", ans.Tool}, path...)
 		if ans.Value != "" {
 			picks[i].Tool = ans.Value
-			exprs = append(exprs, at+" = "+q(ans.Value))
+			edits = append(edits, setEdit(ans.Value, at...))
 			p.Notes = append(p.Notes, "pick "+ans.Value+" for "+ans.Key+" of "+ans.Tool)
 			continue
 		}
@@ -626,18 +625,14 @@ func (p *PlanResult) writePicks(sel *Selected, file string, answers []PickAnswer
 		switch {
 		case lowerWrong:
 			// The values file clears the wrong pick of a lower layer.
-			exprs = append(exprs, at+" = "+q(""))
+			edits = append(edits, setEdit("", at...))
 			p.Notes = append(p.Notes, "clear the pick of "+ans.Key+" of "+ans.Tool)
 		case userSets:
-			exprs = append(exprs, "del("+at+")")
+			edits = append(edits, delEdit(at...))
 			// Each table of the key path that is now empty goes; the
 			// [tools.<tool>] table stays.
 			for n := len(path) - 1; n > 0; n-- {
-				parent := ".tools[" + q(ans.Tool) + "]"
-				for _, seg := range path[:n] {
-					parent += "[" + q(seg) + "]"
-				}
-				exprs = append(exprs, "del("+parent+" | select(length == 0))")
+				edits = append(edits, pruneEdit(at[:2+n]...))
 			}
 			p.Notes = append(p.Notes, "remove the pick of "+ans.Key+" of "+ans.Tool)
 		default:
@@ -654,10 +649,10 @@ func (p *PlanResult) writePicks(sel *Selected, file string, answers []PickAnswer
 			p.Picks = append(p.Picks, pk)
 		}
 	}
-	if len(exprs) == 0 {
+	if len(edits) == 0 {
 		return nil
 	}
-	if p.Next, err = EditTOML(p.Next, exprs); err != nil {
+	if err := p.edit(edits); err != nil {
 		return err
 	}
 	return write()
@@ -742,7 +737,7 @@ func (p *PlanResult) addProjects(ps []projects.Project) error {
 	}
 	var exprs, names []string
 	for _, pr := range ps {
-		exprs = append(exprs, ".projects["+q(pr.Name)+"].folder = "+q(pr.Folder))
+		exprs = append(exprs, YQPath("projects", pr.Name, "folder")+" = "+YQ(pr.Folder))
 		names = append(names, pr.Name)
 	}
 	next, err := EditTOML(cur, exprs)
@@ -771,13 +766,16 @@ func (p *PlanResult) requiredTables(sel *Selected, write func() error) error {
 	if err != nil || len(names) == 0 {
 		return err
 	}
-	var exprs []string
+	var edits []edit
 	for _, n := range names {
 		// An answer can have given the table already: keep its keys.
-		exprs = append(exprs, ".tools["+q(n)+"] = (.tools["+q(n)+"] // {})")
+		path := []string{"tools", n}
+		edits = append(edits, edit{YQPath(path...) + " = (" + YQPath(path...) + " // {})", func(in []byte) ([]byte, bool) {
+			return tomledit.EnsureTable(in, path)
+		}})
 		p.Notes = append(p.Notes, "add [tools."+n+"] (required by the base pack)")
 	}
-	if p.Next, err = EditTOML(p.Next, exprs); err != nil {
+	if err := p.edit(edits); err != nil {
 		return err
 	}
 	return write()
@@ -1070,7 +1068,7 @@ type planner struct {
 	st             *State
 	p              *PlanResult
 	o              Options
-	exprs          []string
+	edits          []edit
 	added, removed map[string]bool
 	// direct holds the tools that an item names and that it selects, when
 	// it is not nil (Effect).
@@ -1137,8 +1135,8 @@ func (pl *planner) named(t string) bool {
 	return pl.added[t] || (!pl.removed[t] && pl.st.Named[t])
 }
 
-func (pl *planner) note(expr, note string) {
-	pl.exprs = append(pl.exprs, expr)
+func (pl *planner) note(e edit, note string) {
+	pl.edits = append(pl.edits, e)
 	pl.p.Notes = append(pl.p.Notes, note)
 }
 
@@ -1167,17 +1165,13 @@ func (pl *planner) item(it Item) error {
 		if !st.Mac {
 			return problem(fail.Usage, "a package of macos.toml is only for the Mac side", "")
 		}
-		pl.note(it.Package.expr(), "add "+it.Package.Key+" to "+it.Package.Table())
+		pl.note(edit{expr: it.Package.expr()}, "add "+it.Package.Key+" to "+it.Package.Table())
 	case SetValue:
 		if len(it.Names) != 1 {
 			return problem(fail.Other, "a SetValue item names one tool", "")
 		}
 		t := it.Names[0]
-		at := ".tools[" + q(t) + "]"
-		for _, seg := range strings.Split(it.Key, ".") {
-			at += "[" + q(seg) + "]"
-		}
-		pl.note(at+" = "+q(it.Value), "set "+t+"."+it.Key)
+		pl.note(setEdit(it.Value, append([]string{"tools", t}, strings.Split(it.Key, ".")...)...), "set "+t+"."+it.Key)
 		pl.write(t, it.Key, it.Value)
 	default:
 		return problem(fail.Other, fmt.Sprintf("an unknown item kind %d", it.Kind), "")
@@ -1216,7 +1210,7 @@ func (pl *planner) add(names []string, reason bool) {
 		if pl.p.AskOnly != nil {
 			pl.p.AskOnly[t] = true
 		}
-		pl.note(".tools["+q(t)+"] = {}", "select "+t)
+		pl.note(setEdit(map[string]any{}, "tools", t), "select "+t)
 	}
 }
 
@@ -1224,6 +1218,15 @@ func (pl *planner) add(names []string, reason bool) {
 type packValue struct {
 	pack, tool, key string
 	value           any
+	own             bool // The pack is an own pack of the repository.
+}
+
+// from gives the words that tell an own pack and a catalog pack apart.
+func (v packValue) from() string {
+	if v.own {
+		return "the own"
+	}
+	return "the catalog"
 }
 
 // expansion is the expansion of a pack: its tools, its excluded tools, the
@@ -1251,7 +1254,7 @@ func (e *expansion) walk(at source.Ref, ex map[string]bool, dropped bool, seen m
 		}
 		if vals := packs.MemberValues(name, o.Key); vals != nil {
 			for _, k := range vals.Keys() {
-				e.values = append(e.values, packValue{name, o.Key, k, vals.Get(k)})
+				e.values = append(e.values, packValue{name, o.Key, k, vals.Get(k), packs.Catalog != nil})
 			}
 		}
 	}
@@ -1420,11 +1423,11 @@ func (pl *planner) giveValue(v packValue) error {
 		}
 		pl.given[v.tool][v.key] = v
 	}
-	change, op := v.value, " = "
+	change, e := v.value, setEdit(v.value, "tools", v.tool, v.key)
 	if list, ok := v.value.([]any); ok {
 		have, isList := cur.([]any)
 		if cur != nil && !isList {
-			return problem(fail.Usage, fmt.Sprintf("%s is %s in %s, but the pack %s gives a list", v.key, source.JSON(cur), file, v.pack), "make it a list there")
+			return problem(fail.Usage, fmt.Sprintf("%s is %s in %s, but the pack %s gives a list", v.key, source.Show(cur), file, v.pack), "make it a list there")
 		}
 		next := slices.Clone(have)
 		for _, e := range list {
@@ -1436,24 +1439,33 @@ func (pl *planner) giveValue(v packValue) error {
 			return nil
 		}
 		pl.write(v.tool, v.key, next)
-		change = next[len(have):]
+		items := next[len(have):]
+		change, e = items, setEdit(items, "tools", v.tool, v.key)
 		if isList {
 			// The items go into the list of the file, so its comments stay.
-			op = " += "
+			e = addEdit(items, "tools", v.tool, v.key)
+			_, inFile := keyOf(pl.st.Raw.Get("tools"), v.tool, v.key).([]any)
+			p.keepLines = p.keepLines || (inFile && !pl.removed[v.tool])
 		}
 	} else {
 		switch {
 		case claimed:
 			// A different value of the file stays: it has its warning already.
 			if source.Equal(first.value, cur) && !source.Equal(first.value, v.value) {
-				p.Warnings = append(p.Warnings, fmt.Sprintf("the pack %s gives %s for %s and the pack %s gives %s - the value of %s wins",
-					first.pack, source.JSON(first.value), name, v.pack, source.JSON(v.value), first.pack))
+				a, b, wins := "the pack "+first.pack, "the pack "+v.pack, first.pack
+				if first.pack == v.pack {
+					// An own pack includes the catalog pack of its name.
+					a, b = first.from()+" pack "+first.pack, v.from()+" pack "+v.pack
+					wins = a
+				}
+				p.Warnings = append(p.Warnings, fmt.Sprintf("%s gives %s for %s and %s gives %s - the value of %s wins",
+					a, source.Show(first.value), name, b, source.Show(v.value), wins))
 			}
 			return nil
 		case cur != nil:
 			if !source.Equal(cur, v.value) {
 				p.Warnings = append(p.Warnings, fmt.Sprintf("%s is %s in %s, but the pack %s gives %s - the value of the file stays",
-					v.key, source.JSON(cur), file, v.pack, source.JSON(v.value)))
+					v.key, source.Show(cur), file, v.pack, source.Show(v.value)))
 			}
 			return nil
 		}
@@ -1461,7 +1473,7 @@ func (pl *planner) giveValue(v packValue) error {
 	}
 	c := ValueChange{Pack: v.pack, Tool: v.tool, Key: v.key, Value: change}
 	p.PackValues = append(p.PackValues, c)
-	pl.note(".tools["+q(v.tool)+"]["+q(v.key)+"]"+op+source.JSON(change), c.String())
+	pl.note(e, c.String())
 	if keyOf(pl.st.Sel.Over, v.tool, v.key) != nil {
 		p.Warnings = append(p.Warnings, fmt.Sprintf("%s of %s is set in %s, which wins over the value of the pack %s", v.key, v.tool, p.overridesShown(), v.pack))
 	}
@@ -1579,13 +1591,13 @@ func (pl *planner) remove(names, extra []string) error {
 	}
 	for _, n := range names {
 		if pl.named(n) {
-			pl.note("del(.tools["+q(n)+"])", "remove "+n)
+			pl.note(delEdit("tools", n), "remove "+n)
 		}
 	}
 	gone := append([]string(nil), names...)
 	for _, t := range sortedKeys(cands) {
 		if !kept[t] {
-			pl.note("del(.tools["+q(t)+"])", "remove "+t+" (a dependency that no tool needs)")
+			pl.note(delEdit("tools", t), "remove "+t+" (a dependency that no tool needs)")
 			gone = append(gone, t)
 		}
 	}
@@ -1647,7 +1659,7 @@ func (pl *planner) replace(oldT, newT string) error {
 	pl.add([]string{newT}, true)
 	if t, ok := st.Raw.Get("tools").(*source.Obj); ok {
 		if e, ok := t.Get(oldT).(*source.Obj); ok && e.Has("env") {
-			pl.exprs = append(pl.exprs, ".tools["+q(newT)+"].env = "+source.JSON(e.Get("env")))
+			pl.edits = append(pl.edits, edit{expr: YQPath("tools", newT, "env") + " = " + YQ(e.Get("env"))})
 		}
 	}
 	pl.p.Before = &Script{Runner: r, Job: scripts.Job{Tool: newT, Name: name, Input: st.Input(newT, oldT)}, Note: "move the files of " + oldT + " to " + newT}
