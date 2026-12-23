@@ -10,11 +10,13 @@ import (
 	rc "github.com/virajp/bootstrap/e2e/internal/repocase"
 )
 
-// The mise shim of the scan cases: it logs each `mise run` to SCAN_RUNS, and
-// `mise run code:sec` exits with SCAN_SEC_CODE.
+// The mise shim of the scan cases: it logs each `mise run` to SCAN_RUNS,
+// `mise run code:sec` exits with SCAN_SEC_CODE, and `mise run <SCAN_FAIL>`
+// exits 3.
 const scanMise = `#!/usr/bin/env bash
 [[ $1 == run ]] || exit 0
 printf '%s\n' "$*" >> "$SCAN_RUNS"
+[[ -z $SCAN_FAIL || $2 != "$SCAN_FAIL" ]] || exit 3
 [[ $* != "run code:sec" ]] || exit "${SCAN_SEC_CODE:-0}"
 `
 
@@ -34,12 +36,28 @@ func scanRuns(c *rc.Case, n int) string {
 // scanTask runs the synced task file <task> with the mise shim, as the run
 // <n>, with the code <secCode> of code:sec and the extra variables <vars>.
 func scanTask(c *rc.Case, task string, n int, secCode int, vars ...string) int {
+	return scanTaskArgs(c, task, n, secCode, vars, nil)
+}
+
+// scanTaskArgs is scanTask with the arguments <args> of the task.
+func scanTaskArgs(c *rc.Case, task string, n int, secCode int, vars, args []string) int {
 	bin := filepath.Join(c.Dir, "scan", "bin")
 	writeScript(c, filepath.Join(bin, "mise"), scanMise)
 	env := harness.SetEnv(c.Env, append([]string{"SCAN_RUNS=" + scanRuns(c, n),
 		fmt.Sprintf("SCAN_SEC_CODE=%d", secCode), "BOOTSTRAP_BIN=" + harness.Bin}, vars...)...)
 	env = prependPath(env, bin)
-	return run{dir: c.Consumer, env: env}.do(c, c.Path(tasksPath+"/"+task))
+	return run{dir: c.Consumer, env: env}.do(c, append([]string{c.Path(tasksPath + "/" + task)}, args...)...)
+}
+
+// hasPartRun tells whether a line of <lines> runs a part of setup:deps or of
+// setup:secrets directly, not through its dispatcher.
+func hasPartRun(lines []string) bool {
+	for _, l := range lines {
+		if strings.HasPrefix(l, "run setup:deps:") || strings.HasPrefix(l, "run setup:secrets:") {
+			return true
+		}
+	}
+	return false
 }
 
 // runLines gives the lines of the log of runs <path>.
@@ -78,6 +96,11 @@ func TestSetupScan(t *testing.T) {
 			c.CheckThat("setup: --upgrade runs code:sec last, with no --upgrade (D7)", up[len(up)-1] == "run code:sec")
 			c.CheckThat("setup: code:sec comes after setup:ai (D7)",
 				indexOf(plain, "run setup:ai") < indexOf(plain, "run code:sec"))
+			c.CheckThat("setup: runs the setup:secrets dispatcher, then the setup:deps dispatcher",
+				indexOf(plain, "run setup:secrets") >= 0 && indexOf(plain, "run setup:secrets") < indexOf(plain, "run setup:deps"))
+			c.CheckThat("setup: --upgrade runs setup:deps --upgrade and setup:secrets with no argument",
+				indexOf(up, "run setup:deps --upgrade") >= 0 && indexOf(up, "run setup:secrets") >= 0)
+			c.CheckThat("setup: runs no part of setup:deps or setup:secrets directly", !hasPartRun(plain) && !hasPartRun(up))
 		}})
 
 	rc.Run(t, rc.Spec{Name: "setup: a failed code:sec runs the member, then exits 1", Code: 1, Values: scanMemberValues,
@@ -100,6 +123,9 @@ func TestSetupScan(t *testing.T) {
 		Check: func(c *rc.Case) {
 			lines := runLines(scanRuns(c, 1))
 			c.CheckThat("git:worktree:setup: code:sec is the last step (D19 j)", lines[len(lines)-1] == "run code:sec")
+			c.CheckThat("git:worktree:setup: runs the setup:secrets dispatcher, then the setup:deps dispatcher",
+				indexOf(lines, "run setup:secrets") >= 0 && indexOf(lines, "run setup:secrets") < indexOf(lines, "run setup:deps"))
+			c.CheckThat("git:worktree:setup: runs no part of setup:deps or setup:secrets directly", !hasPartRun(lines))
 		}})
 
 	rc.Run(t, rc.Spec{Name: "git:worktree:setup: a failed code:sec exits 1", Code: 1, Values: devValues,

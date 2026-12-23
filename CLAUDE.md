@@ -307,9 +307,12 @@ starts with `_`. Each task file is a Python uv script with the `.py` extension,
 and a template is `<name>.py.tmpl`. mise removes `.py` from the task name when
 no file without the extension has that name, so the part `70-ruff.py` is the
 task `code:lint:70-ruff`, and `_default.py` is the task for the directory name.
-The `mise` tool ships `test`, `test:e2e` and `test:golden` as dispatchers: each
-passes its arguments unchanged to each part, and with no part it prints one line
-and exits 0. See `docs/design/tools.md` ("The `[tasks]` table").
+The `mise` tool ships `test`, `test:e2e`, `test:golden`, `setup:deps` and
+`setup:secrets` as dispatchers: each passes its arguments unchanged to each
+part. With no part, a test dispatcher prints one line and a setup dispatcher
+prints nothing; both exit 0. `setup` and `git:worktree:setup` run
+`setup:secrets` and `setup:deps`, not their parts. See `docs/design/tools.md`
+("The `[tasks]` table").
 
 The rules of this section are for the tasks of `repo/tools/`, of
 `macos/tools/<tool>/tasks/` and the own tasks of this repository. A Mac task
