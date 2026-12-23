@@ -246,6 +246,11 @@ func TestMac(t *testing.T) {
 		{"download: a current Rosetta 2 warns, and the downloads run", caseDownloadRosettaCurrent},
 		{"download: a missing Rosetta 2 is installed, then the downloads run", caseDownloadRosettaMissing},
 		{"download: a failed install of a missing Rosetta 2 stops the task", caseDownloadRosettaFails},
+		{"download: signed_in yes runs mas upgrade", caseDownloadSignedIn},
+		{"download: signed_in no skips mas upgrade with a warning", caseDownloadNotSignedIn},
+
+		{"brew: signed_in yes installs the Brewfile with no warning", caseBrewSignedIn},
+		{"brew: signed_in no warns, and the Brewfile still installs", caseBrewNotSignedIn},
 	}
 	// The last line of the old task. The cleanup runs after the parallel
 	// cases.

@@ -62,6 +62,9 @@ def main():
     sys.exit(exit_code(rc))
 
   helpers.print_subheader("Installing and upgrading the packages of the Brewfile ...")
+  # With signed_in = "no" of the mas tool, the Brewfile has no mas lines.
+  if os.environ.get("BOOTSTRAP_MAS_SIGNED_IN") == "no":
+    helpers.print_warn('Skipping the App Store apps: no Apple ID is signed in (signed_in = "no" of [tools.mas])')
   run("brew", "bundle", "install", "--upgrade", "--file", brewfile)
 
   if os.environ.get("usage_no_cleanup", "false") == "true":
