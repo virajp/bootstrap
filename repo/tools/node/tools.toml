@@ -10,6 +10,16 @@ summary = "The Node.js runtime"
 # The version of this tool: migrations/2.py brings an older form to it.
 version = 2
 
+# skills: the opt-in skills of the tool. icons: the projects of
+# [projects.<name>] that get the task p:<project>:icons. The check script
+# examines the names of icons.
+[defaults]
+icons = []
+skills = []
+
+[choices]
+skills = [ "effect" ]
+
 # The dependency line and the gate lines of the bootstrap section of CLAUDE.md.
 [contributes.claude.claude_md.deps]
 node = "mise run setup installs from the lockfile and fails when it does not agree with its package.json; after an edit of a package.json, run mise run setup --upgrade, which writes the lockfile inside the ranges and never edits a range, and commit both files."
@@ -129,8 +139,30 @@ requires_found = [ "tsconfig.json" ]
 source = ".claude/skills/typescript/references/local.md"
 when = "claude.skills"
 
+# The effect skill, only with the claude tool and its skills = true, and only
+# with "effect" in skills of [tools.node].
+[files.".claude/skills/effect/SKILL.md"]
+mode = "template"
+source = ".claude/skills/effect/SKILL.md.tmpl"
+when = [ "claude.skills", "node.skills:effect" ]
+
+[files.".claude/skills/effect/references/conventions.md"]
+source = ".claude/skills/effect/references/conventions.md"
+when = [ "claude.skills", "node.skills:effect" ]
+
+# A seed: the repository writes its own rules here.
+[files.".claude/skills/effect/references/local.md"]
+mode = "seed"
+source = ".claude/skills/effect/references/local.md"
+when = [ "claude.skills", "node.skills:effect" ]
+
 # The task files of the tool, below tasks/. The key is the path below
 # .config/mise/tasks/.
+# The steps of the icons tasks.
+[tasks."_scripts/icons.py"]
+library = true
+source = "icons.py"
+
 [tasks."code/check/80-tsc.py"]
 requires_found = [ "tsconfig.json" ]
 source = "code-check-tsc.py"
@@ -138,6 +170,13 @@ source = "code-check-tsc.py"
 [tasks."code/lint/91-node.py"]
 requires_found = [ "package.json" ]
 source = "code-lint-node.py"
+
+# One icons task for each project of icons of [tools.node].
+[tasks."p/{project}/icons.py"]
+each = "projects.{project}"
+mode = "template"
+source = "icons.py.tmpl"
+when = [ "node.icons:{project}" ]
 
 [tasks."setup/deps/40-node.py"]
 requires_found = [ "package.json" ]
