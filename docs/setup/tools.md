@@ -1389,7 +1389,15 @@ pick exists. The place of `macos.toml` is fixed, at
   mise and gets no upgrade. `updateall` upgrades the Mac. It does these steps,
   in this order:
 
-  1. `mise self-update`.
+  1. `mise self-update`. Then, in a terminal only,
+     `updateall:configs --migrate`, which upgrades the engine and runs
+     `bootstrap mac migrate`. The migrate asks for the consent before it
+     writes. It comes before `vorssaint:backup`, because a migrate with a
+     change to make stops when `macos.toml` has a change that is not
+     committed. On exit 4 (a first setup), and on exit 6 (a migration step
+     needs a decision: paste the prompt into an AI app), `updateall` stops
+     with that code. Another failure gives a warning, and the sync of step 2
+     stops when a migration step is pending.
   2. Once a week, after the first weekly step 8 of this Mac:
      `vorssaint:backup`. Then `updateall:configs`. On exit 4 it
      stops with exit 4. On exit 1, the sync reported errors: it prints an
