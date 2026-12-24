@@ -237,11 +237,11 @@
         "U6"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-24T12:36:15.801Z",
+      "ended": "2026-12-24T13:01:57.156Z",
+      "commit": "b0e9f8b",
+      "rounds": 1
     }
   ],
   "waves": [
@@ -277,9 +277,9 @@
     },
     {
       "id": "W6",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-24T12:36:15.758Z",
+      "ended": "2026-12-24T13:02:47.593Z"
     }
   ],
   "shared_files": [
