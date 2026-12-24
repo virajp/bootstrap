@@ -262,6 +262,9 @@ func TestMac(t *testing.T) {
 
 		{"brew: signed_in yes installs the Brewfile with no warning", caseBrewSignedIn},
 		{"brew: signed_in no warns, and the Brewfile still installs", caseBrewNotSignedIn},
+		{"brew: a good bundle install runs the cleanup", caseBrewCleanup},
+		{"brew: a failed bundle install exits 1 and skips the cleanup", caseBrewBundleFails},
+		{"updateall: exit 1 of upgrade:brew does not stop the later steps", caseUpdateallBrewFails},
 	}
 	// The last line of the old task. The cleanup runs after the parallel
 	// cases.

@@ -1056,7 +1056,9 @@ cleanup uninstalls each formula, cask and tap that the Brewfile does not list.
 Thus a removed tool loses its formulas and casks at the next `upgrade:brew`.
 An App Store app or a VS Code extension that the Brewfile does not list stays.
 With `--no-cleanup`, the task installs and upgrades, prints one warning line,
-and uninstalls nothing. When `BOOTSTRAP_MAS_SIGNED_IN` is `no` (the answer
+and uninstalls nothing. When the install fails, for example for one cask, the
+task prints an error line, uninstalls nothing and exits with the code of brew.
+When `BOOTSTRAP_MAS_SIGNED_IN` is `no` (the answer
 `signed_in` of `mas`), the task prints one warning line before the install:
 the Brewfile has no `mas` line, so no App Store app installs or upgrades.
 `updateall` gives `--no-cleanup` when
@@ -1399,7 +1401,9 @@ pick exists. The place of `macos.toml` is fixed, at
   3. `mise install --include-task-tools`, `mise upgrade` and `mise prune`.
   4. With the `dprint` tool, `dprint config update` of
      `~/.config/dprint/dprint.jsonc`.
-  5. `upgrade:brew`, with `--no-cleanup` when `updateall:configs` exited 1.
+  5. `upgrade:brew`, with `--no-cleanup` when `updateall:configs` exited 1. On
+     exit 1, it prints an error line, runs the later steps, and exits 1 at the
+     end. On another failure it stops with that code.
   6. `mise bootstrap --skip macos-defaults,packages`, `mise reshim` and
      `mise doctor`.
   7. `upgrade:npm` and `upgrade:ai`.

@@ -1050,7 +1050,8 @@ func caseDownloadNotSignedIn(c *mcase) {
 
 // brewRun runs the task upgrade:brew of homebrew directly, with the Mac
 // library in $HOME/.config/mise/tasks/_scripts/ and a fake brew first on
-// PATH. Each call of brew goes to calls.log. It returns the path of the log.
+// PATH. Each call of brew goes to calls.log, and brew bundle install exits
+// BUNDLE_RC, else 0. It returns the path of the log.
 func (c *mcase) brewRun(signedIn string) string {
 	tasks := filepath.Join(harness.Root, "macos", "tools", "mise", "tasks")
 	if err := copyFile(filepath.Join(tasks, "helpers.py"),
@@ -1059,7 +1060,8 @@ func (c *mcase) brewRun(signedIn string) string {
 	}
 	bin := filepath.Join(c.dir, "fake", "bin")
 	log := filepath.Join(c.dir, "calls.log")
-	c.write(bin+"/brew", harness.Lines("#!/bin/sh", `echo "brew $*" >> "$CALLS_LOG"`))
+	c.write(bin+"/brew", harness.Lines("#!/bin/sh", `echo "brew $*" >> "$CALLS_LOG"`,
+		`if [ "$1 $2" = "bundle install" ]; then exit "${BUNDLE_RC:-0}"; fi`))
 	c.chmod(filepath.Join(bin, "brew"), 0o755)
 	c.prependPath(bin)
 	c.setEnv("CALLS_LOG="+log, "BOOTSTRAP_MAS_SIGNED_IN="+signedIn)
@@ -1087,4 +1089,83 @@ func caseBrewNotSignedIn(c *mcase) {
 	c.exit(0)
 	c.has(`Skipping the App Store apps: no Apple ID is signed in (signed_in = "no" of [tools.mas])`)
 	c.brewInstalls(log)
+}
+
+// A failed bundle install skips the cleanup, which uninstalls packages.
+func caseBrewBundleFails(c *mcase) {
+	c.setEnv("BUNDLE_RC=1")
+	log := c.brewRun("yes")
+	c.exit(1)
+	c.brewInstalls(log)
+	c.has("brew bundle install failed (exit 1)")
+	c.check("no cleanup runs", !strings.Contains(catT(log), "bundle cleanup"))
+}
+
+func caseBrewCleanup(c *mcase) {
+	log := c.brewRun("yes")
+	c.exit(0)
+	c.check("the cleanup runs", strings.Contains(catT(log), "brew bundle cleanup --force"))
+}
+
+// caseUpdateallBrewFails: exit 1 of upgrade:brew does not stop updateall. The
+// later steps run, and updateall exits 1 at the end. Another code stops it. A
+// fake mise logs each call and gives BREW_RC to upgrade:brew, through a fake
+// fnox. The copy of the task has a new weekly stamp in the case folder, so no
+// weekly step runs.
+func caseUpdateallBrewFails(c *mcase) {
+	bin := filepath.Join(c.dir, "fake", ".local", "bin")
+	log := filepath.Join(c.dir, "mise.log")
+	c.write(bin+"/mise", `#!/usr/bin/env bash
+case "$*" in
+  "x uv@latest"*) exec "$HARNESS_SHIM" "$@" ;;
+esac
+printf '%s\n' "$*" >> "$MISE_LOG"
+case "$*" in
+  "run upgrade:brew"*) exit "${BREW_RC:-0}" ;;
+esac
+exit 0
+`)
+	c.write(bin+"/fnox", harness.Lines("#!/usr/bin/env bash",
+		`while [[ "$1" != -- ]]; do shift; done`, `shift`, `exec "$@"`))
+	for _, f := range []string{"mise", "fnox"} {
+		c.chmod(filepath.Join(bin, f), 0o755)
+	}
+	c.prependPath(bin)
+	c.setEnv("MISE_LOG="+log, "HARNESS_SHIM="+filepath.Join(harness.ShimDir, "mise"), "XDG_STATE_HOME="+c.dir+"/state")
+	task := filepath.Join(c.dir, "updateall.py")
+	for src, dst := range map[string]string{"updateall.py": task, "helpers.py": c.home + "/.config/mise/tasks/_scripts/helpers.py"} {
+		if err := copyFile(filepath.Join(entryTool, "tasks", src), dst); err != nil {
+			c.t.Fatal(err)
+		}
+	}
+	const stamp = `"/tmp/mise-updateall-weekly.stamp"`
+	text := harness.ReadFile(task)
+	if !strings.Contains(text, stamp) {
+		c.t.Fatal("updateall.py does not name the stamp " + stamp)
+	}
+	c.write(task, strings.Replace(text, stamp, strconv.Quote(c.dir+"/weekly.stamp"), 1))
+	c.write(c.dir+"/weekly.stamp", "")
+	c.chmod(task, 0o755)
+	run := func(rc string) []string {
+		_ = os.Remove(log)
+		c.setEnv("BREW_RC=" + rc)
+		c.execIn(c.dir, c.env, "mise", "x", "uv@latest", "python@latest", "--", task)
+		return lines(log)
+	}
+	const later, last = "bootstrap --skip macos-defaults,packages --yes", "run upgrade:macos:download"
+
+	calls := run("0")
+	c.exit(0)
+	c.has("Setup complete!")
+	c.check("exit 0: the later steps run", slices.Contains(calls, later) && slices.Contains(calls, last))
+
+	calls = run("1")
+	c.exit(1)
+	c.has("upgrade:brew reported errors (exit 1)")
+	c.lacks("Setup complete!")
+	c.check("exit 1: the later steps run", slices.Contains(calls, later) && slices.Contains(calls, last))
+
+	calls = run("130")
+	c.exit(130)
+	c.check("exit 130: no later step runs", !slices.Contains(calls, later) && !slices.Contains(calls, last))
 }

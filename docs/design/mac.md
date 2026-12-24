@@ -108,7 +108,9 @@ fail the sync.
 message and stops at once with exit 4. On exit 1 (the sync reported errors,
 for example of a `default-<feature>` script), it prints an error line, runs its
 other upgrade steps, and exits 1 at the end. On another code that is not 0, it
-stops with that code.
+stops with that code. An exit 1 of `upgrade:brew` (for example, a package that
+does not install) has the same effect: the later steps run, and `updateall`
+exits 1 at the end.
 
 A new Mac has no mise and no clone. The script `macos/setup` of bootstrap
 prepares it:
@@ -287,7 +289,8 @@ not list. The cleanup also resets the trust store of Homebrew to the trust that
 the Brewfile declares: a user trusts an app of their own with `trusted = true`
 on its own `[install]` entry of `macos.toml`. With `--no-cleanup`, the task
 installs and upgrades, prints one warning, and runs no cleanup. `updateall`
-gives `--no-cleanup` when `updateall:configs` exits 1.
+gives `--no-cleanup` when `updateall:configs` exits 1. When the install fails,
+the task prints an error line, runs no cleanup and exits with the code of brew.
 
 The `homebrew` tool also ships a `check` script, which stops each sync with
 code 2 when `/opt/homebrew/bin/brew` is not an executable file, and names the

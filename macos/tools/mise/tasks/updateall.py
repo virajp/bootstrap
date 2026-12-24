@@ -63,6 +63,18 @@ def run_task_if_exists(task, *args):
     sys.exit(exit_code(rc))
 
 
+def run_brew(*cmd):
+  """Run the command of upgrade:brew. Exit 1 prints an error and returns True.
+  Another failure stops the task with its code."""
+  rc = exit_code(subprocess.run(cmd, check=False).returncode)
+  if rc == 1:
+    helpers.print_error("upgrade:brew reported errors (exit 1): see its output above")
+    return True
+  if rc:
+    sys.exit(rc)
+  return False
+
+
 def main():
   run_weekly = True
   if os.environ.get("usage_force", "false") == "true":
@@ -139,16 +151,19 @@ def main():
   # Upgrade Homebrew and install the packages of the Brewfile (the homebrew
   # tool), with the GitHub token of fnox's brew profile when fnox is there.
   # After a sync with errors, the Brewfile can miss packages, so upgrade:brew
-  # uninstalls nothing.
+  # uninstalls nothing. Exit 1 of upgrade:brew: a package failed; the later
+  # steps still run, and the task exits 1 at the end.
+  brew_task = ["mise", "run", "upgrade:brew"]
   brew_args = ["--no-cleanup"] if configs_failed else []
+  brew_failed = False
   if not helpers.task_exists("upgrade:brew"):
     helpers.print_warn("Skipping upgrade:brew: no such task (its tool is not selected)")
   elif shutil.which("fnox"):
     fnox_config = os.path.expanduser("~/.config/fnox/config.toml")
-    run("fnox", "-c", fnox_config, "exec", "--profile", "brew", "--", "mise", "run", "upgrade:brew", *brew_args)
+    brew_failed = run_brew("fnox", "-c", fnox_config, "exec", "--profile", "brew", "--", *brew_task, *brew_args)
   else:
     helpers.print_warn("fnox is not on PATH: running upgrade:brew without its GitHub token")
-    run("mise", "run", "upgrade:brew", *brew_args)
+    brew_failed = run_brew(*brew_task, *brew_args)
 
   helpers.print_subheader("Installing rest using mise ...")
   run("mise", "bootstrap", "--skip", "macos-defaults,packages", "--yes")
@@ -190,7 +205,7 @@ def main():
   # Start tailscale daemon
   run_task_if_exists("tailscale:daemon")
 
-  if configs_failed:
+  if configs_failed or brew_failed:
     sys.exit(1)
 
   helpers.print_header("Setup complete!")
