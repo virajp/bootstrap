@@ -1,0 +1,37 @@
+# Security review: branch all-2026-12-24-1227 (117420b..HEAD)
+
+Scope: `git diff 117420b3b938fc48cca097bc98a06308afd185ad...HEAD` in the worktree
+(34 files; the code under review is repo/tools/git/tasks/*.py, repo/tools/mise/tasks/checks.py,
+the git/github/gitlab tools.toml files and macos/tools/git, plus the git-workflow skill template).
+
+No findings at confidence 8 or above. No candidate vulnerability was found, so no false-positive filter step ran.
+
+## What was checked
+
+**How the commands are built**
+- Each new git, gh and glab call takes an argument list. None uses `shell=True`.
+- Branch names that reach git are guarded:
+  - `land.check_name` runs `git check-ref-format --branch` and refuses a leading `-` for `name` and `--into`.
+  - Most refs go to git in full form: `refs/heads/<b>`, `refs/remotes/origin/<b>`, and `refs/heads/X:refs/heads/X` for the push in `git-worktree-create.py`.
+  - `git branch -D` always gets `--`.
+  - `git push --delete` gets the full ref.
+- In `gh pr list --head <b>` and `glab mr list --source-branch <b>`, the branch is a separate argument value. It comes from local refs or from checked names.
+- The `git merge` in `git-worktree-update.py` merges a full remote ref, built from `default_branch` of the local config.
+- The commit message goes in as a `-m` argument, a trusted CLI flag.
+
+**How far the deletions reach**
+- The paths that `git worktree remove --force` and `os.rmdir` act on come only from `git worktree list --porcelain -z` of the local repository.
+- `remove_parents` only removes empty folders below `.worktrees/` or `worktrees/`, and stops at that folder.
+- `quiet_reason` only runs `stat` on the reflog path of a branch name.
+- `--force` removal and `branch -D` apply only to scratch branches that have both the `landBase` config key and the `Git-Land: close` trailer, and only after the submodule, stash and copy checks.
+
+**The forge proof in `worktree_checks.merged_request`**
+- The forge's merged-request proof needs all of these: the request is merged into a core branch, its head commit is in the local clone, and the local tip equals that head or is its ancestor.
+- So an attacker cannot use it to delete an unpushed local branch.
+- Forge JSON goes through `json.loads` and is checked with `isinstance`. There is no eval or pickle.
+
+**Smaller points**
+- `_restore_tree` runs `submodule update` with `-c protocol.file.allow=user`. The reviewer believes this is git's default since 2.38.1, so it would loosen nothing, but did not check this against the git docs. It runs only in a worktree cut from the core branch.
+- `checks.foreign_repository` adds a guard and weakens nothing.
+- The `SKILL.md.tmpl` has no `{{` substitutions. The macOS and repo `tools.toml` changes only add file and task entries.
+- Forge URLs that get printed count as log output, which this review excludes.

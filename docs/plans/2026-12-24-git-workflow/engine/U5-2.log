@@ -1,0 +1,76 @@
+# Security review: branch all-2026-12-24-1227 (base 117420b)
+
+Scope: the branch delta 117420b3b938fc48cca097bc98a06308afd185ad..HEAD of the
+worktree (commits 52e4fa6..989404f, 34 files). The skill's own git context had
+read the main checkout and was empty, so the delta was taken from the worktree.
+
+No findings at High or Medium severity (no vulnerability with confidence of 8
+or more). No candidates were left to pass through the false-positive filter.
+
+## What was checked
+
+Command and argument injection
+- All new git, gh and glab calls take argument lists. No shell=True, os.system,
+  eval or exec.
+- The land tasks pass the names the user gives (--name, --into) through
+  land.check_name, which runs `git check-ref-format --branch` and rejects
+  names that start with `-`.
+- Other branch names reach git as full refs (refs/heads/<b>,
+  refs/remotes/origin/<b>), after `--` (git branch -D -- <b>), or as a full
+  refspec (the new push in git-worktree-create.py).
+- git-worktree-clean.py gets its branch names only from
+  `for-each-ref refs/heads/`, so they are local refs.
+- `gh pr list --head <b>` and `glab mr list --source-branch <b>` get only
+  local branch names. Their JSON output is parsed with json.loads and type
+  checked, and gives only a URL string and a commit that is verified locally
+  (cat-file -e, merge-base --is-ancestor).
+- PR titles and bodies are never read. `gh pr create --fill` did not change.
+
+Path traversal and deletions outside the worktree root
+- open_change builds `<main>/.worktrees/<name>` only after check_name, and
+  git's ref rules reject `..` parts.
+- Each removal goes to a path that `git worktree list --porcelain -z` reports.
+  It uses `git worktree remove`, with --force only after the scratch-branch,
+  clean-tree, submodule-commit and stash checks. Nothing calls
+  shutil.rmtree.
+- remove_parents calls os.rmdir only on empty folders below
+  <main>/.worktrees or <main>/worktrees. report_folders skips symlinks.
+
+Unintended branch deletion or force-push
+- Nothing force-pushes.
+- land.finish deletes the remote branch only when all of these hold:
+  - the user named it;
+  - it has the scratch marks (the landBase config and a Git-Land: close
+    trailer on each commit);
+  - there is proof that it merged;
+  - origin/<name> is an ancestor of the local branch.
+- git-worktree-clean.py never deletes a core branch, a landBase branch or a
+  remote branch.
+- A merged fork request with the same head name is not proof unless its head
+  contains the local tip, so no commits are lost.
+- git-worktree-update.py pushes only for the pr landing, to origin, when the
+  branch already has an upstream. It merges only
+  refs/remotes/origin/<default>, where the default comes from config.
+
+Submodule protocol
+- `-c protocol.file.allow=user` in _restore_tree equals git's default, and
+  submodule clones set GIT_PROTOCOL_FROM_USER=0. It allows nothing new.
+
+Secrets and data exposure
+- No token is logged. The stderr of git and the forge CLIs goes to the user's
+  terminal or into the JSON "reason" field.
+
+Config (TOML)
+- The tools.toml changes (git, github, gitlab, macos/git) add only task,
+  library and skill file entries and comments. They change no install and no
+  security setting.
+
+Files reviewed
+- repo/tools/git/tasks/: land.py, git-land-{open,close,finish,abandon}.py,
+  git-worktree-{clean,update,create,delete}.py, worktree_checks.py and
+  merge.py
+- repo/tools/mise/tasks/checks.py
+- repo/tools/{git,github,gitlab}/tools.toml and macos/tools/git/tools.toml
+
+Tests and markdown (including the skill's own files) are excluded by the
+engine's rules.

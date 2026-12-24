@@ -115,8 +115,8 @@
       "status": "green",
       "started": "2026-12-24T10:28:05.062Z",
       "ended": "2026-12-24T10:42:19.992Z",
-      "commit": "2e0f9fa",
-      "rounds": 2
+      "commit": "9064ced",
+      "rounds": 3
     },
     {
       "id": "U3",
@@ -141,7 +141,7 @@
       "status": "green",
       "started": "2026-12-24T10:50:16.001Z",
       "ended": "2026-12-24T11:12:56.484Z",
-      "commit": "d2df92d",
+      "commit": "989404f",
       "rounds": 2
     },
     {
@@ -184,14 +184,14 @@
         "U4"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-24T11:52:08.924Z",
+      "ended": "2026-12-24T12:13:48.833Z",
       "commit": "",
-      "rounds": 0,
+      "rounds": 2,
       "range": {
-        "from": "",
-        "to": ""
+        "from": "117420b3b938fc48cca097bc98a06308afd185ad",
+        "to": "989404fb8d8c18627c2d80d99ef06d4225550608"
       }
     },
     {
@@ -265,8 +265,8 @@
     },
     {
       "id": "W4",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-24T11:52:08.880Z",
       "ended": ""
     },
     {
@@ -723,6 +723,20 @@
       "unit": "U4",
       "stage": "",
       "text": "R3 asked whether git:worktree:update keeps `mise x -- git merge` against the CLAUDE.md rule that git gets no prefix · settled by the plan: Edit 1 of 04-update-clean.md (line 237) names the prefix with its reason (the hooks need their tools); kept as written, no ruling owed",
+      "state": "closed"
+    },
+    {
+      "id": "G2",
+      "unit": "U3",
+      "stage": "",
+      "text": "U3 asked (U5 round 1 fix) whether a file that git:worktree:setup writes inside a submodule, untracked and not ignored, keeps the scratch worktree after close · settled by D37: the task takes the safe result (removes nothing, warning form of the contract with a reason); kept as built, no ruling owed",
+      "state": "closed"
+    },
+    {
+      "id": "G3",
+      "unit": "U2",
+      "stage": "",
+      "text": "R4 asked whether a recorded caller consent lets the skill run git:land:abandon on a close conflict without asking · settled by D21: a preference of the caller (D2 lists land and clean without a question among them) never wins over a safety rule; the skill keeps the ask and SKILL.md says safety rules are the exception to asking nothing",
       "state": "closed"
     }
   ],
