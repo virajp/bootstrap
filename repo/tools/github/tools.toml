@@ -37,8 +37,9 @@ extensions = [ "github.vscode-github-actions" ]
 
 # The mise config, generated into .config/mise/conf.d/github/mise.<env>.toml.
 
-# GitHub CLI: issues, pull requests, and `git:merge:<branch>` under the `pr`
-# landing
+# GitHub CLI: issues, pull requests, and the git tasks that ask for a request:
+# `git:merge:<branch>` under the `pr` landing, `git:worktree:delete`,
+# `git:worktree:clean`, `git:land:close` and `git:land:finish`
 [install.gh]
 envs = [ "dev", "ci" ]
 version = "latest"

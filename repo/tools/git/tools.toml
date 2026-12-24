@@ -4,9 +4,17 @@ category = "core"
 core_branch_candidates = [ "main", "develop" ]
 default_envs = [ "dev" ]
 depends = []
-description = "The shared .gitignore and .gitattributes, the commit convention, the git-config check, the merge, tag and release tasks and worktrunk. Each repository has it."
+description = "The shared .gitignore and .gitattributes, the commit convention, the git-config check, the merge, tag and release tasks, the worktree tasks, the git:land tasks (the safe write to a core branch) and worktrunk. Each repository has it."
 # The task ports of the tasks of the tool.
-ports = [ "git:merge:<branch>", "git:worktree:create", "git:worktree:delete" ]
+ports = [
+  "git:land:abandon",
+  "git:land:close",
+  "git:land:finish",
+  "git:land:open",
+  "git:merge:<branch>",
+  "git:worktree:create",
+  "git:worktree:delete",
+]
 root_only = false
 summary = "The shared git config and the merge tasks"
 
@@ -87,6 +95,11 @@ source = "release.py"
 library = true
 source = "worktree_checks.py"
 
+# The steps of the git:land tasks, the safe write to a core branch.
+[tasks."_scripts/land.py"]
+library = true
+source = "land.py"
+
 [tasks."code/git-config.py"]
 source = "code-git-config.py"
 
@@ -120,3 +133,18 @@ source = "git-worktree-create.py"
 
 [tasks."git/worktree/delete.py"]
 source = "git-worktree-delete.py"
+
+# The safe write to a core branch: open a locked worktree on a scratch branch,
+# land it with git:merge:<branch>, abandon it, or finish it after its request
+# merged. Each prints one JSON object on stdout.
+[tasks."git/land/open.py"]
+source = "git-land-open.py"
+
+[tasks."git/land/close.py"]
+source = "git-land-close.py"
+
+[tasks."git/land/abandon.py"]
+source = "git-land-abandon.py"
+
+[tasks."git/land/finish.py"]
+source = "git-land-finish.py"
