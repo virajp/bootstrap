@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# The check script of the cloudflare tool. The sync runs it in the root of the
+# repository before it writes a file, and never copies it. It examines each
+# name of the list deploy of [tools.cloudflare]: the name is a
+# [projects.<name>] of .config/bootstrap/repo.toml, and the repository has no
+# own task p:<name>:deploy, which the sync would write over. Each problem is a
+# line on stdout, and then the exit code is 2.
+
+set -euo pipefail
+
+input=$(cat)
+values=.config/bootstrap/repo.toml
+tasks=.config/mise/tasks
+
+# jq of the PATH, else the jq of mise.
+jq_() {
+  if command -v jq > /dev/null 2>&1; then
+    jq "$@"
+  else
+    mise x jq@latest -- jq "$@"
+  fi
+}
+
+deploy=$(jq_ -r '.values.deploy // [] | unique[]' <<< "${input}")
+[[ -n ${deploy} ]] || exit 0
+
+# The engine of the sync (BOOTSTRAP_BIN), else the bootstrap of mise.
+bin=(mise x -- bootstrap)
+[[ -z ${BOOTSTRAP_BIN:-} ]] || bin=("${BOOTSTRAP_BIN}")
+
+# The names of [projects.*]. Without an engine that answers, the problem is
+# the message, with code 2; a read failure stops the script with code 1.
+rc=0
+if [[ -z ${BOOTSTRAP_BIN:-} ]] && ! mise x -- which bootstrap > /dev/null 2>&1; then
+  rc=2
+else
+  out=$("${bin[@]}" config get repo.projects --format json) || rc=$?
+fi
+((rc != 1)) || exit 1
+if ((rc != 0)); then
+  printf '%s\n' "bootstrap config get repo.projects failed - it needs bootstrap 4.0.0 or newer: mise use -g github:virajp/bootstrap"
+  exit 2
+fi
+projects=$(jq_ -r '.value // {} | keys[]' <<< "${out}")
+names=$(jq_ -r '.value // {} | keys | join(", ")' <<< "${out}")
+
+rc=0
+while IFS= read -r name; do
+  if ! grep -Fxq -e "${name}" <<< "${projects}"; then
+    printf '%s\n' "deploy of [tools.cloudflare] has '${name}', which is not a [projects.<name>] of ${values} - the projects are: ${names:-none}"
+    rc=2
+    continue
+  fi
+  # Each file that mise runs as p:<name>:deploy. A synced file has the header
+  # in its first 3 lines.
+  for file in "${tasks}/p/${name}/deploy.py" "${tasks}/p/${name}/deploy" \
+    "${tasks}/p/${name}/deploy/_default.py" "${tasks}/p/${name}/deploy/_default"; do
+    [[ -f ${file} || -L ${file} ]] || continue
+    if ! grep -qE '^[[:space:]]*(#|//)[[:space:]]*Synced from bootstrap: ' < <(head -n 3 "${file}" 2> /dev/null); then
+      printf '%s\n' "${file} is an own task of the repository, and deploy of [tools.cloudflare] has '${name}' - remove the file, or remove '${name}' from deploy"
+      rc=2
+    fi
+  done
+done <<< "${deploy}"
+exit "${rc}"

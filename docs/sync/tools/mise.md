@@ -75,8 +75,8 @@ The `tools.toml` of the tool declares the task keys that the engine reads
   and `test/golden`. `setup` and `git:worktree:setup` run the dispatchers
   `setup:secrets` and `setup:deps`, not their parts.
 - `ports`: `code:check`, `code:format`, `code:lint`, `code:lsp:check`,
-  `code:sec`, `git:worktree:setup`, `p:<id>:deploy` (no tool ships it), `setup`,
-  `test`, `test:e2e` and `test:golden`.
+  `code:sec`, `git:worktree:setup`, `p:<id>:deploy` (the `cloudflare` tool ships
+  its tasks), `setup`, `test`, `test:e2e` and `test:golden`.
 - `[hints]` `next = "MISE_ENV=dev mise run setup"`: the `Next:` line of the
   TUI after a sync.
 

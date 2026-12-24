@@ -65,17 +65,21 @@ does not stop it.
 Each tool that owns a skill ships its folder `.claude/skills/<skill>/`:
 `SKILL.md` (a template), `references/conventions.md` (synced) and the seed
 `references/local.md`, for the own rules of the repository. `SKILL.md` names
-the two references. Each skill entry has `when = "claude.skills"`, so the sync
-writes it only when the repository selects `claude` and `skills` is `true`
-(the default).
+the two references. Each skill entry has the condition `claude.skills`, so the
+sync writes it only when the repository selects `claude` and `skills` is `true`
+(the default). An entry can have more conditions: `effect` needs `effect` in
+`skills` of `[tools.node]`.
 
-| Skill        | Owner tool |
-| ------------ | ---------- |
-| `typescript` | `node`     |
-| `pnpm`       | `pnpm`     |
-| `kotlin`     | `kotlin`   |
-| `gradle`     | `java`     |
-| `swift`      | `swift`    |
+| Skill        | Owner tool   |
+| ------------ | ------------ |
+| `typescript` | `node`       |
+| `pnpm`       | `pnpm`       |
+| `kotlin`     | `kotlin`     |
+| `gradle`     | `java`       |
+| `swift`      | `swift`      |
+| `effect`     | `node`       |
+| `flutter`    | `flutter`    |
+| `cloudflare` | `cloudflare` |
 
 When a tool leaves the selection, or after `skills = false`, the sync removes
 the synced files of its skill. The seed `references/local.md` stays, in a

@@ -131,7 +131,9 @@ messages. The engine names no task and no branch: it reads these keys.
   ships, for example `["code:lint", "git:merge:<branch>"]`. A port is
   segments joined by `:`, and a segment is `[a-z0-9][a-z0-9-]*` or
   `<[a-z][a-z-]*>`, which stands for one segment without a colon. A tool can
-  declare a port that no tool ships, for example `p:<id>:deploy`. The engine
+  declare a port that it does not ship. For example, `mise` declares
+  `p:<id>:deploy`, and the `cloudflare` tool ships its tasks with
+  `p/{project}/deploy.py`. The engine
   collects the ports of each tool of the side, selected or not, sorted by
   name, each one time. `bootstrap contract` and `bootstrap describe` give them
   (see [cli.md](cli.md#the-json-contract)).
@@ -354,6 +356,11 @@ These stop the sync with code 2:
 
 The sync never copies the categories file.
 
+The last category of the repo side is `skills`: the tools that are only a Claude
+Code skill. They are `audit-store`, `container-image`, `oidc`, `otel-lgtm`,
+`postgres` and `temporal`. Each one has only a `tools.toml`, with no install, no
+task and no detect script. Their skills are not in `bootstrap` yet.
+
 ### The folder rules
 
 - A repo tool folder must not have the name of the own folder of the side
@@ -514,8 +521,8 @@ the header, a seed and a merge target stay.
   `claude`, `gem`, `gh` and `superfile` tools of `macos/tools/` have one. The
   Mac `claude` tool also ships the copy file `.claude/hooks/npm-normalize.sh`
   (`perm = "755"`), the `PreToolUse` hook that its `settings.json` spec adds.
-- A skill is a group of `[files]` entries with `when = "claude.skills"`. See
-  [Skills](#skills).
+- A skill is a group of `[files]` entries, each with the condition
+  `claude.skills`. See [Skills](#skills).
 - The test `e2e/macostools` fails when a `[files]` table gives `mode = "seed"`
   to a
   JSON, YAML
@@ -906,7 +913,10 @@ three and `[choices]`. A template reads the values as `.config` (the values of
 its tool) and `.all` (the values of each selected tool, by tool name). The
 `pre-commit`, `dprint`, `vscode`, `mise` and `claude` tools of `repo/tools/` use
 `[defaults]`, and so do `go`, `rust`, `swift`, `kotlin` and `android` for
-`check_tests`, and many repo tools use `[contributes]` for the hooks of
+`check_tests`, and `node` and `cloudflare` for their lists (`skills`, `icons`,
+`services` and `deploy`). `node` and `cloudflare` use `[choices]` for `skills`
+and `services`, and `audit-store` uses `[questions]` and `[choices]` for
+`datastore`. Many repo tools use `[contributes]` for the hooks of
 `pre-commit`, the blocks of `dprint`, the extensions of `vscode` and the lines
 of the `CLAUDE.md` section of `claude` (`[contributes.claude.claude_md.deps]`
 and `[contributes.claude.claude_md.gates]`). A tool can also add `code_files`
@@ -1146,6 +1156,24 @@ A tool that owns a Claude Code skill ships its folder
 | `references/conventions.md` | `copy`     | The conventions of the skill.                                           |
 | `references/local.md`       | `seed`     | The own rules of the consumer. `SKILL.md` always names it.              |
 
+The limits of the source files of a new skill are below. The frontmatter and the
+lines of the `Synced from bootstrap` header do not count. `effect`, `flutter`
+and `cloudflare` obey the limits, and an older skill can be longer.
+
+| File                        | Limit                                                              |
+| --------------------------- | ------------------------------------------------------------------ |
+| `SKILL.md`                  | 60 lines. `cloudflare` also has one pointer line for each service. |
+| `references/conventions.md` | 25 lines.                                                          |
+| `references/<service>.md`   | 40 lines.                                                          |
+
+A tool with services has one skill for the product. The list
+`services` of `[tools.cloudflare]` selects the services: `SKILL.md` gives one
+line for each, with a
+pointer to the documentation. A service with customisation also has a fourth
+kind of entry, `references/<service>.md` (mode `copy`), with
+`when = ["claude.skills", "cloudflare.services:<service>"]`. Today only `d1` has
+one.
+
 A short contribution of another tool is a value: on the Mac side, the owner
 has `[defaults.skill.lines]` as an empty table, a contributor writes
 `[contributes.<owner>.skill.lines] <tool> = "<line>"`, and `SKILL.md` renders
@@ -1156,7 +1184,13 @@ of the owner. A template tests that a tool is selected with
 The stale rule removes the synced files of a tool that leaves the selection.
 The seed `references/local.md` stays.
 
-Each skill entry has `when = "claude.skills"`. The `claude` tool of each side
+Each skill entry has the condition `claude.skills`. An optional skill also has
+an item of a list of its tool, for example
+`when = ["claude.skills", "node.skills:effect"]`: `node` is in each repository
+as a dependency of `linter`, so the repository selects the skill. A skill can
+also have `requires_found`, for example `flutter` with `pubspec.yaml`.
+
+The `claude` tool of each side
 has `[defaults] skills = true`, so a consumer without `claude`, or with
 `skills = false`, gets no skill. On the repo side, `skills` does not stop the
 bootstrap section of `CLAUDE.md`.
@@ -1166,16 +1200,19 @@ plugin, not a skill: it has a `.claude-plugin/plugin.json` and no `SKILL.md`.
 `setup:ai` of the `claude` tool writes it, and `skills = false` does not stop
 it. See [repo.md](repo.md#the-lsp-plugin).
 
-| Side | Skill          | Owner    | Contributors                                  | Target                               |
-| ---- | -------------- | -------- | --------------------------------------------- | ------------------------------------ |
-| Repo | `typescript`   | `node`   | None                                          | The repository                       |
-| Repo | `pnpm`         | `pnpm`   | None                                          | The repository                       |
-| Repo | `kotlin`       | `kotlin` | None                                          | The repository                       |
-| Repo | `gradle`       | `java`   | None                                          | The repository                       |
-| Repo | `swift`        | `swift`  | None                                          | The repository                       |
-| Mac  | `secrets`      | `fnox`   | `1password-cli`, `age`                        | `~/.claude/skills/`                  |
-| Mac  | `mac-setup`    | `mise`   | `homebrew`, `mas`, `setapp`, `macos-defaults` | The backup clone (`root = "backup"`) |
-| Mac  | `git-identity` | `git`    | `1password`, `bitwarden`, `ssh`, `gh`, `glab` | The backup clone (`root = "backup"`) |
+| Side | Skill          | Owner        | Contributors                                  | Target                               |
+| ---- | -------------- | ------------ | --------------------------------------------- | ------------------------------------ |
+| Repo | `typescript`   | `node`       | None                                          | The repository                       |
+| Repo | `pnpm`         | `pnpm`       | None                                          | The repository                       |
+| Repo | `kotlin`       | `kotlin`     | None                                          | The repository                       |
+| Repo | `gradle`       | `java`       | None                                          | The repository                       |
+| Repo | `swift`        | `swift`      | None                                          | The repository                       |
+| Repo | `effect`       | `node`       | None                                          | The repository                       |
+| Repo | `flutter`      | `flutter`    | None                                          | The repository                       |
+| Repo | `cloudflare`   | `cloudflare` | None                                          | The repository                       |
+| Mac  | `secrets`      | `fnox`       | `1password-cli`, `age`                        | `~/.claude/skills/`                  |
+| Mac  | `mac-setup`    | `mise`       | `homebrew`, `mas`, `setapp`, `macos-defaults` | The backup clone (`root = "backup"`) |
+| Mac  | `git-identity` | `git`        | `1password`, `bitwarden`, `ssh`, `gh`, `glab` | The backup clone (`root = "backup"`) |
 
 A skill keeps only customisation: the opinions of the owner and the ties to
 `bootstrap` (tasks, mise, seeds). For all that the documentation gives, a skill

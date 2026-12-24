@@ -163,7 +163,8 @@ the `[questions]` tables of the tools: `bootstrap migrate` and `bootstrap add`
 ask
 them. See [cli.md](cli.md#the-questions). The questions of a
 selection, for example which pack a repository needs, are in
-`docs/sync/packs/<pack>.md` and `docs/sync/tools/<tool>.md`. The adopting AI
+`docs/sync/packs/base.md`, `docs/sync/packs/stack-packs.md` and
+`docs/sync/tools/<tool>.md`. The adopting AI
 asks them, and it does not ask a question that the prompt of the user already
 answers.
 
@@ -297,9 +298,30 @@ also removes its hook, and no hook calls a task that is missing.
 
 - `claude` has `root_only = false`. `setup:ai` skips in a git submodule.
 
+## The stack packs
+
+A stack pack adds the tools and the values of one stack. Its `labels` hold the
+facts of the stack. A stack pack holds no other text: the knowledge is in the
+skills of its tools.
+
+| Pack                | Members                                       |
+| ------------------- | --------------------------------------------- |
+| `typescript-effect` | `node` with `skills = ["effect"]`, and `pnpm` |
+| `cloudflare-d1`     | `cloudflare` with `services = ["d1"]`         |
+| `dart-flutter`      | `flutter`                                     |
+
+- The labels are `title`, `axis`, `kind`, `platforms` and `os`. A pack has only
+  the labels that apply to it.
+- A repository with `aube` runs
+  `bootstrap add pack typescript-effect --exclude pnpm`.
+- The stack packs share the file
+  [`docs/sync/packs/stack-packs.md`](../sync/packs/stack-packs.md), which has
+  the labels of each pack.
+
 ## The Flutter packs
 
-These packs are a plan, not in `repo/packs.toml`. The tools of each Flutter pack
+These packs are a plan, not in `repo/packs.toml`. The stack pack `dart-flutter`
+is not one of them. The tools of each Flutter pack
 are
 not decided.
 

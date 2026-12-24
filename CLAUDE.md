@@ -130,7 +130,8 @@ task files in `tasks/`, the scripts in `scripts/` and the migration steps of
 the tool in `migrations/` (`<N>.py` for the top-level `version = N` of its
 `tools.toml`, and an optional `remove.py`). Each file of `files/` and
 `tasks/` has an entry in `tools.toml`. A tool folder can also hold a Claude
-Code skill in `files/.claude/skills/<skill>/`, with `when = "claude.skills"`
+Code skill in `files/.claude/skills/<skill>/`, with the condition
+`claude.skills`
 on each entry (see `docs/design/tools.md`, "Skills"). The `claude` tool of
 `repo/tools/` owns the bootstrap section at the top of the `CLAUDE.md` of a
 consumer, and the other tools add its dependency and gate lines. The engine runs
@@ -239,8 +240,9 @@ consumer in sync.
   the same sections in each file. The file of the `claude` tool is
   `claude-tool.md`, because a file system that ignores case reads `claude.md`
   as `CLAUDE.md`.
-- `docs/sync/packs/<pack>.md`: one file for each pack of `repo/packs.toml`,
-  with the tools that it adds and the questions of the adopting AI.
+- `docs/sync/packs/`: the packs of `repo/packs.toml`, with the tools that they
+  add and the questions of the adopting AI. `base` has its own file, `base.md`,
+  and the stack packs share one, `stack-packs.md`.
 
 `docs/setup/` tells an AI agent how to adopt `bootstrap` on a Mac, and how to
 bring the Mac up to date with `bootstrap mac migrate`. After the adoption, the
@@ -437,6 +439,10 @@ differs in these points:
     `git:merge:<branch>` tasks use.
   - `release.py`: `main(project, kind)`, the steps of each
     `release:<project>:<kind>` task.
+  - `cloudflare.py`: `main(project, folder)`, the steps of each
+    `p:<project>:deploy` task.
+  - `icons.py`: `main(project, folder)`, the steps of each `p:<project>:icons`
+    task.
   - `placeholder.py`: for a task that no stack fills yet. A placeholder task
     contains the `# PLACEHOLDER` marker and always exits 0. A stack overlay
     replaces the file. Do not edit a placeholder in place. No task in
@@ -461,7 +467,9 @@ differs in these points:
   The `mise` tool ships `helpers.py`, `gate_files.py`, `checks.py`,
   `placeholder.py` and `worktrees_page.py`, the `git` tool ships `merge.py` and
   `release.py`,
-  the `swift` tool ships `xcode.py`, and the `pnpm`, `aube`, `python`,
+  the `swift` tool ships `xcode.py`, the `cloudflare` tool ships
+  `cloudflare.py`, the `node` tool ships `icons.py`, and the `pnpm`, `aube`,
+  `python`,
   `rust`, `flutter` and `go` tools each ship their `workspace_<tool>.py`.
 - Prefix each tool call with `mise x --`, for example `mise x -- dprint check`.
   To find whether a tool is available, use `mise x -- which <tool>`, not
@@ -769,7 +777,11 @@ the module of the test (see "The test cache" below).
   sync removes the file), a string with a `:` (code 2) and the `[choices]` of a
   list value; the pack cases (`TestPackRules`, `TestCatalogPackValues`) examine
   the rules, the labels and the member values of a pack, and `add pack` with
-  values; the own pack cases (`TestOwnPacks`, `TestDescribeOwnPacks`) run
+  values; the stack pack case (`TestStackPacks`) runs `add pack` with
+  `typescript-effect`, then `cloudflare-d1`, and with
+  `typescript-effect --exclude pnpm` in a repository with `aube`, and examines
+  the values and the skill files; the own pack cases (`TestOwnPacks`,
+  `TestDescribeOwnPacks`) run
   `config`, `add pack`, `describe` and `check` with
   `.config/bootstrap/packs.toml`; the
   config verb cases run `bootstrap config get|set|unset|show`; the settings
@@ -806,7 +818,12 @@ the module of the test (see "The test cache" below).
   files cases run `bootstrap sync` and examine
   the bootstrap section at the top of `CLAUDE.md` (the own text of the user
   stays after `bootstrap:end`), the header of each `SKILL.md`, the skills of the
-  selected tools, and the kotlin-only lines of the `gradle` skill. The
+  selected tools, and the kotlin-only lines of the `gradle` skill. The value
+  skill cases (`TestValueSkills`) run `bootstrap sync` and examine that the
+  skills `effect`, `flutter` and `cloudflare` come and go with their value or
+  their tool, that `flutter` needs a `pubspec.yaml`, that `cloudflare` names
+  only the services of `services` and has `references/d1.md` only with `d1`, and
+  that a skill name that is not a choice stops the sync with code 2. The
   tool-test-part cases read an old stackgen copy of the
   compose `test/golden` task from the claude-plugins clone of
   `CLAUDE_PLUGINS_CLONE`; without it, each of the four cases is skipped with
@@ -843,7 +860,19 @@ the module of the test (see "The test cache" below).
   that starts with `-` (skipped) and `git:pull` with a tag of `origin` that
   differs from the local tag (the git message and the two fixes), the worktree
   base cases (a new branch has no upstream), and the case that lands a worktree
-  from `--from origin/main` with `git:merge:main`; the gate_files cases run the
+  from `--from origin/main` with `git:merge:main`; the project task cases
+  (`TestProjectTasksSynced`, `TestProjectTasksRefused`) sync
+  `p:<project>:deploy` and `p:<project>:icons` for each project of `deploy` of
+  `cloudflare` and of `icons` of `node`: one task for each project of the list,
+  no task for a project that leaves the list, and the stop with code 2 and no
+  written task for an own task file and for a wrong project name; the deploy
+  case (`TestDeployTask`) runs the task file with a fake `cf`: the stop with
+  only a
+  wrangler config, the folder, `NODE_ENV=production`, the flags and the exit
+  code; the icons case (`TestIconsTask`) runs the task file with a fake `npx`:
+  no source file, a failed render that writes no icon, and the bytes of each
+  icon; no case runs the real `cf` or downloads `sharp-cli`; the gate_files
+  cases run the
   working tree's `gate_files.py` in a scratch repository with `--debug`, also
   with a `]` right after `[` or `[!` and with a pattern that does not compile
   (exit 2), and the intermixed case (`TestGateFilesIntermixed`) runs
@@ -1085,8 +1114,9 @@ not have the tests. Run `mise run test` by hand before you commit.
    `macos/migrations/<N>.py`) for the structure of bootstrap, or a tool step
    (`migrations/<N>.py` with the top-level `version = N` of the tool) for one
    tool; see `docs/design/cli.md` ("The migration scripts"). A change to
-   `repo/packs.toml` changes
-   `docs/sync/packs/<pack>.md` too, and a new pack needs a new file there. A
+   `repo/packs.toml` changes `docs/sync/packs/base.md` or
+   `docs/sync/packs/stack-packs.md` too, and a new stack pack needs a row in the
+   table of `stack-packs.md`. A
    change to a tool in `macos/tools/` changes its section in
    `docs/setup/tools.md` too.
 3. Commit on a local work branch. Land it on `main` with

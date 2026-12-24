@@ -1,0 +1,7 @@
+# oidc: rules only, with no install and no task.
+category = "skills"
+default_envs = [ "dev" ]
+depends = []
+description = "The rules for OpenID Connect sign-in. The tool gives rules, not an install."
+root_only = false
+summary = "The rules for OpenID Connect sign-in"

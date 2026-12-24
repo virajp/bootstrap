@@ -2,13 +2,13 @@
 
 Flutter and Dart. The tool adds the `android` tool for the Android build.
 
-| Property     | Value     |
-| ------------ | --------- |
-| Root only    | No        |
-| Depends      | `android` |
-| Parent       | None      |
-| Default envs | dev, ci   |
-| Seeds        | None      |
+| Property     | Value                                                                                        |
+| ------------ | -------------------------------------------------------------------------------------------- |
+| Root only    | No                                                                                           |
+| Depends      | `android`                                                                                    |
+| Parent       | None                                                                                         |
+| Default envs | dev, ci                                                                                      |
+| Seeds        | `.claude/skills/flutter/references/local.md`, only with `claude` skills and a `pubspec.yaml` |
 
 ## When the tool is relevant
 
@@ -24,15 +24,24 @@ flutter SDK, and reports each such folder as a project of the tool. A
 
 ## What the tool ships
 
-| Path in the repository                             | Kind      | Use                                                      |
-| -------------------------------------------------- | --------- | -------------------------------------------------------- |
-| `.config/mise/tasks/setup/deps/20-flutter.py`      | Synced    | The task `setup:deps:20-flutter`.                        |
-| `.config/mise/tasks/code/format/10-dart.py`        | Synced    | The task `code:format:10-dart`.                          |
-| `.config/mise/tasks/code/check/20-dart.py`         | Synced    | The task `code:check:20-dart`.                           |
-| `.config/mise/tasks/code/lint/20-dart.py`          | Synced    | The task `code:lint:20-dart`.                            |
-| `.config/mise/tasks/code/lint/93-pub.py`           | Synced    | The task `code:lint:93-pub`.                             |
-| `.config/mise/conf.d/flutter/mise.<env>.toml`      | Generated | The mise config of this tool.                            |
-| `.config/mise/tasks/_scripts/workspace_flutter.py` | Library   | The workspace reader: the members of each pub workspace. |
+| Path in the repository                             | Kind      | Use                                                                                                      |
+| -------------------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------- |
+| `.config/mise/tasks/setup/deps/20-flutter.py`      | Synced    | The task `setup:deps:20-flutter`.                                                                        |
+| `.config/mise/tasks/code/format/10-dart.py`        | Synced    | The task `code:format:10-dart`.                                                                          |
+| `.config/mise/tasks/code/check/20-dart.py`         | Synced    | The task `code:check:20-dart`.                                                                           |
+| `.config/mise/tasks/code/lint/20-dart.py`          | Synced    | The task `code:lint:20-dart`.                                                                            |
+| `.config/mise/tasks/code/lint/93-pub.py`           | Synced    | The task `code:lint:93-pub`.                                                                             |
+| `.config/mise/conf.d/flutter/mise.<env>.toml`      | Generated | The mise config of this tool.                                                                            |
+| `.config/mise/tasks/_scripts/workspace_flutter.py` | Library   | The workspace reader: the members of each pub workspace.                                                 |
+| `.claude/skills/flutter/SKILL.md`                  | Template  | The Claude Code skill `flutter`. Only with `claude` skills and a `pubspec.yaml`.                         |
+| `.claude/skills/flutter/references/conventions.md` | Synced    | The conventions of the skill `flutter`. Only with `claude` skills and a `pubspec.yaml`.                  |
+| `.claude/skills/flutter/references/local.md`       | Seed      | The own rules of the repository for the skill `flutter`. Only with `claude` skills and a `pubspec.yaml`. |
+
+The skill files have `when = "claude.skills"`: the sync writes them only
+when the repository selects the `claude` tool and its value `skills` is
+`true` (the default). They also have `requires_found = ["pubspec.yaml"]`.
+`SKILL.md` names `references/conventions.md` and `references/local.md`. See
+[`claude-tool.md`](claude-tool.md).
 
 ## The workspace reader
 
@@ -195,6 +204,8 @@ Only `env`. No questions. The keys of the values file are in
 1. If the repository pins a different Flutter version, tell the user.
 2. Move the repository-owned `[dart]` keys of `.vscode/settings.json` (see
    "Adapt to the repository" in `vscode.md`).
+3. If the app has flavors, write their names and the entry point in
+   `.claude/skills/flutter/references/local.md`. The skill gives only the rules.
 
 ## Migration
 
@@ -202,5 +213,8 @@ Only `env`. No questions. The keys of the values file are in
   and `java`, see `android.md` and `java.md`.
 - `android` and `java` own `android-sdk` and `java` now. The tool step of
   `kotlin` of `bootstrap migrate` asks about a Gradle build that needs Java 21.
+- An own copy of the skill `flutter`: the next sync writes `SKILL.md` and
+  `references/conventions.md` over it. Move the own rules to
+  `references/local.md`. The other files of the folder stay.
 - If the Gradle build uses the Groovy DSL (`*.gradle`), do the migration of
   [`kotlin-dsl.md`](../kotlin-dsl.md) when the user agrees.

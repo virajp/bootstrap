@@ -54,8 +54,9 @@ A repository uses this repository in two ways, in this sequence:
    `docs/sync/index.md`
    has the general steps, one file for each tool in `docs/sync/tools/` tells
    when the tool is
-   relevant and how to use it, and one file for each pack is in
-   `docs/sync/packs/`. `docs/sync/vwf.md` is the entry point for the vwf and
+   relevant and how to use it, and the files of the packs are in
+   `docs/sync/packs/`: `base.md`, and `stack-packs.md` for all the stack packs.
+   `docs/sync/vwf.md` is the entry point for the vwf and
    stackgen plugins: they give it the `init`, `add`, `remove`, `add plugins` and
    `remove plugins` instructions.
 2. **Sync, each time after that, by `bootstrap sync`.** The adoption installs
@@ -102,7 +103,9 @@ This folder is not a tool, so the sync does not copy it to a repository.
 A pack is a named group of tools in `repo/packs.toml`, or an own pack of a
 repository in its `.config/bootstrap/packs.toml`. It has no files of its own,
 and it is a shortcut of `bootstrap add pack <pack…>`: the values file keeps
-no record of it. `bootstrap migrate` adds the `base` pack to a new values file:
+no record of it. A stack pack, for example `typescript-effect`, adds the tools
+and the values of one stack. `bootstrap migrate` adds the `base` pack to a new
+values file:
 
 <!-- dprint-ignore -->
 ```toml

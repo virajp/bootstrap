@@ -21,11 +21,11 @@ emit() {
 }
 
 found=()
-for f in wrangler.toml wrangler.json wrangler.jsonc; do
+for f in cloudflare.config.ts wrangler.toml wrangler.json wrangler.jsonc; do
   [ -f "$f" ] && found+=("$f")
 done
 if [ ${#found[@]} -gt 0 ]; then
-  emit match "a wrangler config exists" "${found[@]}"
+  emit match "a Cloudflare config exists" "${found[@]}"
 else
-  emit none "no wrangler config"
+  emit none "no Cloudflare config"
 fi

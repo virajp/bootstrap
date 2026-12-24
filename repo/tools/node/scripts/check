@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# The check script of the node tool. The sync runs it in the root of the
+# repository before it writes a file, and never copies it. It examines icons of
+# [tools.node]: each name is a project of [projects.<name>] in
+# .config/bootstrap/repo.toml, and the repository has no own task
+# p:<project>:icons, which the sync would write over. A task in a [tasks] table
+# of the mise config is not examined. Each problem is a line on stdout, and
+# then the exit code is 2.
+
+set -euo pipefail
+
+input=$(cat)
+
+# jq of the PATH, else the jq of mise.
+jq_() {
+  if command -v jq > /dev/null 2>&1; then
+    jq "$@"
+  else
+    mise x jq@latest -- jq "$@"
+  fi
+}
+
+icons=$(jq_ -c '.values.icons // []' <<< "${input}")
+[[ ${icons} != "[]" ]] || exit 0
+
+# The engine of the sync (BOOTSTRAP_BIN), else the bootstrap of mise. Without
+# an engine that answers, the problem is the message, with code 2; a read
+# failure stops the script with code 1.
+bin=(mise x -- bootstrap)
+[[ -z ${BOOTSTRAP_BIN:-} ]] || bin=("${BOOTSTRAP_BIN}")
+rc=0
+if [[ -z ${BOOTSTRAP_BIN:-} ]] && ! mise x -- which bootstrap > /dev/null 2>&1; then
+  rc=2
+else
+  out=$("${bin[@]}" config get repo.projects --format json) || rc=$?
+fi
+((rc != 1)) || exit 1
+if ((rc != 0)); then
+  printf '%s\n' "bootstrap config get repo.projects failed - it needs bootstrap 4.0.0 or newer: mise use -g github:virajp/bootstrap"
+  exit 2
+fi
+
+# A name of icons that is not a project: one message on each line.
+# shellcheck disable=SC2016 # Each $ name is a jq variable.
+problems=$(jq_ -r --argjson icons "${icons}" '
+  (.value // {} | keys) as $projects
+  | ($icons - $projects | unique)[]
+  | "icons of [tools.node] has \(tojson), but [projects.*] in .config/bootstrap/repo.toml has no such project - the projects are \($projects | join(", ") | if . == "" then "none" else . end)"
+' <<< "${out}")
+rc=0
+if [[ -n ${problems} ]]; then
+  printf '%s\n' "${problems}"
+  rc=2
+fi
+
+# An own file of the task: a file with no header in its first 3 lines,
+# or a dangling symlink.
+# shellcheck disable=SC2016 # Each $ name is a jq variable.
+names=$(jq_ -r --argjson icons "${icons}" '(.value // {} | keys) as $p | $p - ($p - $icons) | .[]' <<< "${out}")
+while IFS= read -r name; do
+  [[ -n ${name} ]] || continue
+  task=.config/mise/tasks/p/${name}/icons
+  for file in "${task}.py" "${task}" "${task}/_default.py" "${task}/_default"; do
+    [[ -f ${file} || -L ${file} ]] || continue
+    if ! grep -qE '^[[:space:]]*(#|//)[[:space:]]*Synced from bootstrap: ' < <(head -n 3 "${file}" 2> /dev/null); then
+      printf '%s\n' "${file} is an own task of the repository, and icons of [tools.node] has \"${name}\" - remove the file, or take \"${name}\" off icons"
+      rc=2
+    fi
+  done
+done <<< "${names}"
+exit "${rc}"

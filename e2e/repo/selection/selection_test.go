@@ -330,7 +330,7 @@ func TestConfigGet(t *testing.T) {
 		Message: `{"key":"repo.branches.main","value":{"landing":"pr"},"source":"file"}`})
 	// A whole tool table carries env: the file value, else default_envs.
 	rc.Run(t, rc.Spec{Name: "config get of a tool table, with env", Values: devValues + "\n[tools.node]", Call: configCmd("get tools.node"),
-		Message: `{"key":"tools.node","value":{"env":["dev","ci"]},"source":"file"}`})
+		Message: `{"key":"tools.node","value":{"icons":[],"skills":[],"env":["dev","ci"]},"source":"file"}`})
 	rc.Run(t, rc.Spec{Name: "config get of env, default_envs", Values: devValues + "\n[tools.node]", Call: configCmd("get tools.node.env"),
 		Message: `{"key":"tools.node.env","value":["dev","ci"],"source":"default"}`})
 	// A tool that the catalog does not have, or that is not selected: value
@@ -595,5 +595,42 @@ func TestOwnPacks(t *testing.T) {
 		Check: func(c *rc.Case) {
 			c.CheckThat("sync: no line of the own packs", c.LogLacks("packs.toml"))
 			c.CheckThat("sync: the own packs stay", harness.ReadFile(filepath.Join(c.Values, "packs.toml")) == "[pack.mine\n")
+		}})
+}
+
+// TestStackPacks: add pack of the packs of a stack, on a repository that has
+// node already.
+func TestStackPacks(t *testing.T) {
+	const values = devValues + "\n[tools.claude]\n[tools.node]"
+	// add syncs, then runs add pack with each argument list, each from a clean
+	// work tree.
+	add := func(calls ...[]string) func(c *rc.Case) int {
+		return func(c *rc.Case) int {
+			if code := c.Synced(); code != 0 {
+				return code
+			}
+			for _, a := range calls {
+				if code := c.Engine(append([]string{"add", "pack", "--yes"}, a...)...); code != 0 {
+					return code
+				}
+				c.CommitConsumer()
+			}
+			return 0
+		}
+	}
+	rc.Run(t, rc.Spec{Name: "add pack typescript-effect, then cloudflare-d1", Values: values,
+		Call: add([]string{"typescript-effect"}, []string{"cloudflare-d1"}),
+		Check: func(c *rc.Case) {
+			c.CheckThat("typescript-effect: node gets the skill effect", c.TomlQ(`(.tools.node.skills | join(",")) == "effect"`, ""))
+			c.CheckThat("typescript-effect: pnpm is selected", c.TomlQ(`.tools | has("pnpm")`, ""))
+			c.CheckThat("typescript-effect: the effect skill", rc.FileHas(c.Path(".claude/skills/effect/SKILL.md"), "name: effect"))
+			c.CheckThat("cloudflare-d1: cloudflare gets the service d1", c.TomlQ(`(.tools.cloudflare.services | join(",")) == "d1"`, ""))
+			c.CheckThat("cloudflare-d1: the d1 reference", !rc.NoFile(c.Path(".claude/skills/cloudflare/references/d1.md")))
+		}})
+	rc.Run(t, rc.Spec{Name: "add pack typescript-effect --exclude pnpm, with aube", Values: values + "\n[tools.aube]",
+		Call: add([]string{"typescript-effect", "--exclude", "pnpm"}),
+		Check: func(c *rc.Case) {
+			c.CheckThat("--exclude pnpm: node gets the skill effect", c.TomlQ(`(.tools.node.skills | join(",")) == "effect"`, ""))
+			c.CheckThat("--exclude pnpm: aube and no pnpm", c.TomlQ(`(.tools | has("aube")) and (.tools | has("pnpm") | not)`, ""))
 		}})
 }
