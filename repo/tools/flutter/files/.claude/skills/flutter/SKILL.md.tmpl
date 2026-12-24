@@ -33,7 +33,7 @@ paths:
 - `MyApi` never throws. It returns a `MyApiResponse` (`body`, `statusCode`,
   `message`), and the status 418 is a network failure. Read the status code.
 - On a failure, a repository logs a `MyException` with a code and a context,
-  and returns `null`, `false` or an empty list.
+  never a token or personal data. It returns `null`, `false` or an empty list.
 - Navigate only with `MyNavigator`, not with `Get.to` or `Get.back`.
 
 ## Code and widgets
