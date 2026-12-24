@@ -12,7 +12,7 @@
   "execution": "teams",
   "status": {
     "state": "RUNNING",
-    "detail": "RUNNING since 2026-12-24T12:27 in .worktrees/all-2026-12-24-1227 — waves 1 and 2 green and committed; wave 3 (U6 review, round 1): 2 low findings fixed and not committed, waits on Q3 and Q4; note: during its tests U3 ran the real cf deploy by mistake (once without --dry-run, twice with it) in an empty scratch project, and reports that each run stopped at the build step with no upload"
+    "detail": "RUNNING — green, held to land at the end of the all run on all-2026-12-24-1227; notes: (1) during its tests U3 ran the real cf deploy by mistake (once without --dry-run, twice with it) in an empty scratch project, and reports that each run stopped at the build step with no upload; (2) mise run test failed 3 times in the gates unit and then passed there and at the plan gate, mostly from the test cache: one case fails only under nohup, and cli/internal/migrate TestFailureLeavesTree and TestApply and e2e/mac --dry-run failed intermittently with no cause found, in code that this branch does not change; (3) main has engine commits up to 66e20ce that this branch does not have, so the tests do not cover the merged tree"
   },
   "consent": {
     "merge": true,
