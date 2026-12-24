@@ -25,6 +25,25 @@ extensions = [ "dart-code.dart-code", "dart-code.flutter" ]
 [contributes.claude.claude_md.deps]
 flutter = "mise run setup --upgrade runs flutter pub upgrade: it updates pubspec.lock to the newest versions that the ranges of pubspec.yaml allow, with no new major version. After an edit of pubspec.yaml, run mise run setup --upgrade and commit both files."
 
+# The Claude Code skill of the tool, for each repository with a pubspec.yaml.
+[files.".claude/skills/flutter/SKILL.md"]
+mode = "template"
+requires_found = [ "pubspec.yaml" ]
+source = ".claude/skills/flutter/SKILL.md.tmpl"
+when = "claude.skills"
+
+[files.".claude/skills/flutter/references/conventions.md"]
+requires_found = [ "pubspec.yaml" ]
+source = ".claude/skills/flutter/references/conventions.md"
+when = "claude.skills"
+
+# A seed: the repository writes its own rules here.
+[files.".claude/skills/flutter/references/local.md"]
+mode = "seed"
+requires_found = [ "pubspec.yaml" ]
+source = ".claude/skills/flutter/references/local.md"
+when = "claude.skills"
+
 # The mise config, generated into .config/mise/conf.d/flutter/mise.<env>.toml.
 [install.flutter]
 envs = [ "dev", "ci" ]
