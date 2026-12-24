@@ -11,8 +11,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "RUNNING",
-    "detail": "RUNNING — green, held to land at the end of the all run on all-2026-12-24-1227; notes: (1) during its tests U3 ran the real cf deploy by mistake (once without --dry-run, twice with it) in an empty scratch project, and reports that each run stopped at the build step with no upload; (2) mise run test failed 3 times in the gates unit and then passed there and at the plan gate, mostly from the test cache: one case fails only under nohup, and cli/internal/migrate TestFailureLeavesTree and TestApply and e2e/mac --dry-run failed intermittently with no cause found, in code that this branch does not change; (3) main has engine commits up to 66e20ce that this branch does not have, so the tests do not cover the merged tree"
+    "state": "COMPLETE",
+    "detail": "COMPLETE 2026-12-24 — 79118d1 02d7e8d 09744ae 9f2c2b7 e186dd8 afbba00 4f3b797 550e235 d457f44 ee24a7b; archive deferred to after-landing A3 (D12)"
   },
   "consent": {
     "merge": true,
@@ -508,6 +508,10 @@
     {
       "id": "O1",
       "text": "shared worktree: all-2026-12-24-1227; hold landing"
+    },
+    {
+      "id": "O2",
+      "text": "shared worktree: all-2026-12-24-1227; land: yes; skip after-landing"
     }
   ],
   "run": {
