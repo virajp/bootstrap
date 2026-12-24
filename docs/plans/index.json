@@ -41,15 +41,18 @@
     },
     {
       "id": "2026-12-24-git-workflow",
-      "folder": "docs/plans/2026-12-24-git-workflow",
+      "folder": "docs/plans/archived/2026-12-24-git-workflow",
       "kind": "change",
       "title": "The git workflow of an agent: the skill, the land tasks, the update and the cleanup",
       "target_repo": null,
       "priority": 30,
-      "status": "RUNNING",
+      "status": "COMPLETE",
       "started": "2026-12-24T10:21:16.454Z",
-      "ended": "",
-      "gaps": null,
+      "ended": "2026-12-24T18:24:56.000Z",
+      "gaps": {
+        "open": 0,
+        "moved_to": []
+      },
       "requires": [
         "2026-12-23-skill-tools-samples"
       ],
