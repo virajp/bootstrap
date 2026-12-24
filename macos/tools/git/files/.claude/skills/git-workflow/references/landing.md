@@ -35,8 +35,8 @@ The next sync writes it again, and each change in this file is lost.
 2. `mise run git:land:close <name> --into <branch> --message <text>`:
    - `landed` true: done. Show each `warning`.
    - `kind` `pr`: if `url` is null, name `branch` and ask the user to open the
-     request. Else wait as above. After the merge, run `git:land:finish <name>
-     --into <branch>`, and report the `command` of a `finished` false.
+     request. Else wait as above, then run `git:land:finish <name> --into
+     <branch>`. Report its `warning` and the `command` of a `finished` false.
    - `conflict`: report `files` and ask the user. Run `git:land:abandon <name>`
      only on request, then start again with `open`.
    - `failed`: report `reason`. After the fix, the same `close` lands. With
