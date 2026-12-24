@@ -469,5 +469,8 @@
   },
   "gaps": [],
   "overrides": [],
-  "run": {}
+  "run": {
+    "worktree": ".worktrees/all-2026-12-24-1227",
+    "log": "~/Library/Caches/vwf/bootstrap/2026-12-23-skill-tools-samples.jsonl"
+  }
 }
