@@ -65,7 +65,15 @@ def main():
   # With signed_in = "no" of the mas tool, the Brewfile has no mas lines.
   if os.environ.get("BOOTSTRAP_MAS_SIGNED_IN") == "no":
     helpers.print_warn('Skipping the App Store apps: no Apple ID is signed in (signed_in = "no" of [tools.mas])')
-  run("brew", "bundle", "install", "--upgrade", "--file", brewfile)
+  # brew bundle tries each package, then fails when one failed. The cleanup must
+  # not uninstall packages after a failure.
+  sys.stdout.flush()
+  rc = subprocess.run(["brew", "bundle", "install", "--upgrade", "--file", brewfile], check=False).returncode
+  if rc:
+    helpers.print_error(
+      f"brew bundle install failed (exit {exit_code(rc)}): see its output above. The cleanup does not run."
+    )
+    sys.exit(exit_code(rc))
 
   if os.environ.get("usage_no_cleanup", "false") == "true":
     helpers.print_warn("Skipped the cleanup of the Homebrew packages: the sync reported errors.")
@@ -73,8 +81,7 @@ def main():
 
   # The cleanup uninstalls each formula, cask and tap that the Brewfile does
   # not list, and resets the trust of Homebrew to the trust of the Brewfile.
-  # An App Store app or a VS Code extension that the Brewfile does not list
-  # stays.
+  # An App Store app that the Brewfile does not list stays.
   helpers.print_subheader("Uninstalling the packages that the Brewfile does not list ...")
   run("brew", "bundle", "cleanup", "--force", "--formula", "--cask", "--tap", "--file", brewfile)
 

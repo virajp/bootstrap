@@ -45,12 +45,3 @@ cask <% template "rq" $key %><% with index $p "appdir" %>, args: { appdir: <% te
 <%- end %>
 mas <% template "rq" (index $p "name" | default $key) %>, id: <% $key %>
 <%- end %>
-<%- if coll.Has $cask "visual-studio-code" %>
-# VS Code extensions: extensions of the visual-studio-code tool, with the
-# extensions that each selected tool adds.
-<%- with index .all "visual-studio-code" %>
-<%- range .extensions %>
-vscode <% . | data.ToJSON %>
-<%- end %>
-<%- end %>
-<%- end %>

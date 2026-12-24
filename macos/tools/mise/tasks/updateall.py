@@ -63,6 +63,19 @@ def run_task_if_exists(task, *args):
     sys.exit(exit_code(rc))
 
 
+def has_errors(task, rc):
+  """Examine the return code of an upgrade task. Exit 1 prints an error and
+  returns True, and the later steps run. Another failure stops the task with
+  its code."""
+  rc = exit_code(rc)
+  if rc == 1:
+    helpers.print_error(f"{task} reported errors (exit 1): see its output above")
+    return True
+  if rc:
+    sys.exit(rc)
+  return False
+
+
 def migrate():
   """Run bootstrap mac migrate, which asks for the consent before it writes.
   Without a terminal it cannot ask, so the step does not run. Exit 4 (a first
@@ -167,16 +180,24 @@ def main():
   # Upgrade Homebrew and install the packages of the Brewfile (the homebrew
   # tool), with the GitHub token of fnox's brew profile when fnox is there.
   # After a sync with errors, the Brewfile can miss packages, so upgrade:brew
-  # uninstalls nothing.
+  # uninstalls nothing. Exit 1 of upgrade:brew: a package failed; the later
+  # steps still run, and the task exits 1 at the end.
+  brew_task = ["mise", "run", "upgrade:brew"]
   brew_args = ["--no-cleanup"] if configs_failed else []
+  packages_failed = False
   if not helpers.task_exists("upgrade:brew"):
     helpers.print_warn("Skipping upgrade:brew: no such task (its tool is not selected)")
   elif shutil.which("fnox"):
     fnox_config = os.path.expanduser("~/.config/fnox/config.toml")
-    run("fnox", "-c", fnox_config, "exec", "--profile", "brew", "--", "mise", "run", "upgrade:brew", *brew_args)
+    brew_cmd = ["fnox", "-c", fnox_config, "exec", "--profile", "brew", "--", *brew_task, *brew_args]
+    packages_failed = has_errors("upgrade:brew", subprocess.run(brew_cmd, check=False).returncode)
   else:
     helpers.print_warn("fnox is not on PATH: running upgrade:brew without its GitHub token")
-    run("mise", "run", "upgrade:brew", *brew_args)
+    packages_failed = has_errors("upgrade:brew", subprocess.run([*brew_task, *brew_args], check=False).returncode)
+
+  # The VS Code extensions, after Homebrew installed VS Code.
+  if has_errors("upgrade:vscode", helpers.run_task_if_exists("upgrade:vscode")):
+    packages_failed = True
 
   helpers.print_subheader("Installing rest using mise ...")
   run("mise", "bootstrap", "--skip", "macos-defaults,packages", "--yes")
@@ -218,7 +239,7 @@ def main():
   # Start tailscale daemon
   run_task_if_exists("tailscale:daemon")
 
-  if configs_failed:
+  if configs_failed or packages_failed:
     sys.exit(1)
 
   helpers.print_header("Setup complete!")

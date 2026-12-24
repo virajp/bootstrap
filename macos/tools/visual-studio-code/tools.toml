@@ -1,10 +1,11 @@
-# The visual-studio-code tool: Open-source code editor.
+# The visual-studio-code tool: Open-source code editor, and the task
+# upgrade:vscode, which installs and upgrades its extensions.
 
 category = "editors"
 description = "Open-source code editor"
 summary = "Visual Studio Code, the code editor"
 
-# The extensions that ~/.config/brewfile installs. Each tool adds its own
+# The extensions that upgrade:vscode installs. Each tool adds its own
 # extensions in [contributes.visual-studio-code], and a user adds more in
 # extensions of [tools.visual-studio-code].
 [defaults]
@@ -13,3 +14,9 @@ extensions = []
 # Open-source code editor
 [install."visual-studio-code"]
 via = "cask"
+
+# The task files of the tool, below tasks/. The key is the path below
+# .config/mise/tasks/.
+[tasks."upgrade/vscode.py"]
+mode = "template"
+source = "upgrade-vscode.py.tmpl"
