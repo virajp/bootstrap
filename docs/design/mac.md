@@ -119,7 +119,10 @@ Then `updateall` runs `updateall:configs`. On exit 4, it prints a
 message and stops at once with exit 4. On exit 1 (the sync reported errors,
 for example of a `default-<feature>` script), it prints an error line, runs its
 other upgrade steps, and exits 1 at the end. On another code that is not 0, it
-stops with that code.
+stops with that code. An exit 1 of `upgrade:brew` or `upgrade:vscode` (for
+example, a package that does not install) has the same effect: the later steps
+run, and `updateall`
+exits 1 at the end.
 
 A new Mac has no mise and no clone. The script `macos/setup` of bootstrap
 prepares it:
@@ -281,8 +284,6 @@ The `homebrew` tool renders one Brewfile, `~/.config/brewfile`, from
   when the entry has `trusted = true`.
 - One `mas` line for each App Store entry: its `name` (else the key) and its
   id. A `mas` key that is not all digits stops the render.
-- The `vscode` lines of the extensions, only when `.install.cask` has
-  `visual-studio-code`.
 
 Each group is sorted by key. The template writes each key, `tap_url`, `appdir`
 and `name` as a single-quoted Ruby string, so Ruby does no interpolation. A
@@ -293,12 +294,13 @@ and `name` as a single-quoted Ruby string, so Ruby does no interpolation. A
 `signed_in = "no"` of the `mas` tool (no Apple ID in the App Store), the
 Brewfile has no `mas` line, and `upgrade:brew` prints one warning line. The
 cleanup uninstalls each formula, cask and tap that the Brewfile does not list.
-It keeps each App Store app and each VS Code extension that the Brewfile does
-not list. The cleanup also resets the trust store of Homebrew to the trust that
+It keeps each App Store app that the Brewfile does not list. The cleanup also
+resets the trust store of Homebrew to the trust that
 the Brewfile declares: a user trusts an app of their own with `trusted = true`
 on its own `[install]` entry of `macos.toml`. With `--no-cleanup`, the task
 installs and upgrades, prints one warning, and runs no cleanup. `updateall`
-gives `--no-cleanup` when `updateall:configs` exits 1.
+gives `--no-cleanup` when `updateall:configs` exits 1. When the install fails,
+the task prints an error line, runs no cleanup and exits with the code of brew.
 
 The `homebrew` tool also ships a `check` script, which stops each sync with
 code 2 when `/opt/homebrew/bin/brew` is not an executable file, and names the

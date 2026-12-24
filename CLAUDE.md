@@ -943,7 +943,11 @@ the module of the test (see "The test cache" below).
   `BOOTSTRAP_MAS_SIGNED_IN`
   `yes` (mas upgrade runs) and `no` (a warning and no mas upgrade). The brew
   cases run `upgrade:brew` with a fake `brew` and `BOOTSTRAP_MAS_SIGNED_IN`
-  `yes` and `no` (one warning line). The pick cases run the `{ from }` pick
+  `yes` and `no` (one warning line), and with a failed `brew bundle install`
+  (exit 1, no cleanup). The `updateall` brew case runs `updateall` with a fake
+  mise and fnox: exit 1 of `upgrade:brew` or `upgrade:vscode` runs the later
+  steps and exits 1 at the end, and another code stops it. The pick cases run
+  the `{ from }` pick
   rule with 1 and 2 candidates and a wrong pick, a plan and a terminal answer
   of `mac add tool`, `mac remove tool` with a wrong pick of the values file,
   of a default and of the overrides file, and `mac detect --add` with no tool
@@ -1004,7 +1008,10 @@ the module of the test (see "The test cache" below).
   `backup`, the two skills of the clone are skipped; the hook cases run the
   synced hook. The vorssaint backup case runs the synced task
   `vorssaint:backup` with a fake `defaults`, and a sync then writes its table
-  of `macos.toml` into `conf.d/zz-macos/`. The question key case runs the
+  of `macos.toml` into `conf.d/zz-macos/`. The upgrade vscode case
+  (`TestUpgradeVSCode`) runs the synced task `upgrade:vscode` with a fake
+  `code`: one call with each extension and `NODE_USE_SYSTEM_CA=1`, and exit 1
+  for a failed or a missing `code`. The question key case runs the
   script `question-ssh-key` of `git` with a scratch `ssh-agent`, key files in
   a scratch `HOME` and a fake `gh`: the forge key comes first, an agent key
   shows each source, and no key prints nothing. The inventory cases
