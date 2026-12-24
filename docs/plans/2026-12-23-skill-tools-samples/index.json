@@ -180,11 +180,11 @@
         "U4"
       ],
       "waits": "The packs and the tests name the values and the files that U2, U3 and U4 add.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-24T07:29:20.359Z",
+      "ended": "2026-12-24T07:44:00.276Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U6",
@@ -270,8 +270,8 @@
     },
     {
       "id": "W2",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-24T07:29:20.290Z",
       "ended": ""
     },
     {

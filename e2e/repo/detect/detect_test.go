@@ -131,6 +131,7 @@ func TestDetectScripts(t *testing.T) {
 	detectCase(t, "android", 1, `app/build.gradle.kts=plugins { id("com.android.application") }`)
 	detectCase(t, "docker", 1, "Dockerfile=FROM scratch")
 	detectCase(t, "cloudflare", 1, `wrangler.toml=name = "x"`)
+	detectCase(t, "cloudflare", 1, "cloudflare.config.ts=export default {}")
 	detectCase(t, "firebase", 1, "firebase.json={}")
 	detectCase(t, "pulumi", 1, "Pulumi.yaml=name: x")
 	detectCase(t, "fnox", 1, ".config/fnox.toml=[secrets]")

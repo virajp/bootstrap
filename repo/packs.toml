@@ -18,3 +18,21 @@ grype = { required = true }
 osv-scanner = { required = true }
 python = { required = true }
 vscode = {}
+
+# The packs of a stack. labels has the facts of the stack, for a reader of the
+# catalog.
+[pack.typescript-effect]
+description = "TypeScript with Effect: Node, pnpm and the effect skill."
+labels = { title = "TypeScript · Effect", axis = "project", kind = "language-bundle", platforms = [ "packages" ] }
+node = { skills = [ "effect" ] }
+pnpm = {}
+
+[pack.cloudflare-d1]
+description = "Cloudflare D1, a SQL database for Workers: the Cloudflare CLI and the cloudflare skill with the D1 rules."
+labels = { title = "Cloudflare D1", axis = "backing", kind = "cloud-provider" }
+cloudflare = { services = [ "d1" ] }
+
+[pack.dart-flutter]
+description = "Dart with Flutter, for a phone, tablet, desktop or car app."
+labels = { title = "Dart · Flutter", axis = "project", kind = "app-framework", platforms = [ "mobile", "tablet", "desktop", "auto" ], os = { mobile = [ "ios", "android" ], tablet = [ "ios", "android" ], desktop = [ "macos", "windows", "linux" ], auto = [ "carplay", "androidauto" ] } }
+flutter = {}
