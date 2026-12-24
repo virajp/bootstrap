@@ -12,7 +12,7 @@
   "execution": "teams",
   "status": {
     "state": "BLOCKED",
-    "detail": "BLOCKED at land — push of main rejected by GitHub (commits must have verified signatures): f838e29, 81c22d0, 978e97a carry the identity t <a@b.c>, not the signing identity; local main holds the unpushed merge 6b64a3e (ahead of origin by 20); fix the three commits' identity and re-land; worktree .worktrees/all-2026-12-24-1227"
+    "detail": "BLOCKED at land — push of main rejected by GitHub (commits must have verified signatures); the three commits with the identity t <a@b.c> were committed again with the signing identity as d9fd624, 3dca2de and 04aa9cf; the local main was reset to origin/main; re-land; worktree .worktrees/all-2026-12-24-1227"
   },
   "consent": {
     "merge": true,
@@ -115,7 +115,7 @@
       "status": "green",
       "started": "2026-12-24T10:28:05.062Z",
       "ended": "2026-12-24T10:42:19.992Z",
-      "commit": "9064ced",
+      "commit": "5f54db8",
       "rounds": 3
     },
     {
@@ -141,7 +141,7 @@
       "status": "green",
       "started": "2026-12-24T10:50:16.001Z",
       "ended": "2026-12-24T11:12:56.484Z",
-      "commit": "989404f",
+      "commit": "61729c5",
       "rounds": 2
     },
     {
@@ -166,7 +166,7 @@
       "status": "green",
       "started": "2026-12-24T11:26:51.584Z",
       "ended": "2026-12-24T11:46:42.971Z",
-      "commit": "978e97a",
+      "commit": "d9fd624",
       "rounds": 2
     },
     {
@@ -191,7 +191,7 @@
       "rounds": 2,
       "range": {
         "from": "117420b3b938fc48cca097bc98a06308afd185ad",
-        "to": "989404fb8d8c18627c2d80d99ef06d4225550608"
+        "to": "61729c51f1fecea1c7393b8da6c26a7fc9970ff5"
       }
     },
     {
@@ -220,7 +220,7 @@
       "status": "green",
       "started": "2026-12-24T12:20:20.211Z",
       "ended": "2026-12-24T12:29:15.177Z",
-      "commit": "68dbcc6",
+      "commit": "edc9a36",
       "rounds": 2
     },
     {
@@ -240,7 +240,7 @@
       "status": "green",
       "started": "2026-12-24T12:36:15.801Z",
       "ended": "2026-12-24T13:01:57.156Z",
-      "commit": "b0e9f8b",
+      "commit": "c97d584",
       "rounds": 1
     }
   ],
