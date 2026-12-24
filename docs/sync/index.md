@@ -47,26 +47,30 @@ the tools. See [`vwf.md`](vwf.md).
 
 ## Files in this folder
 
-| File                | Use                                                                                                                             |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `index.md`          | This file: the general steps of an adoption.                                                                                    |
-| `kotlin-dsl.md`     | A static prompt that migrates a Gradle build from the Groovy DSL to the Kotlin DSL.                                             |
-| `./tools/<tool>.md` | One file for each folder in `repo/tools/`: when the tool is relevant, and usage.                                                |
-| `packs/<pack>.md`   | One file for each pack of `repo/packs.toml`: the tools that it adds, and its questions.                                         |
-| `vwf.md`            | The entry point for the vwf and stackgen plugins: the `init`, `add`, `remove`, `add plugins` and `remove plugins` instructions. |
+| File                   | Use                                                                                                                             |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `index.md`             | This file: the general steps of an adoption.                                                                                    |
+| `kotlin-dsl.md`        | A static prompt that migrates a Gradle build from the Groovy DSL to the Kotlin DSL.                                             |
+| `./tools/<tool>.md`    | One file for each folder in `repo/tools/`: when the tool is relevant, and usage.                                                |
+| `packs/base.md`        | The `base` pack: the tools that it adds, and its questions.                                                                     |
+| `packs/stack-packs.md` | The stack packs, all the other packs of `repo/packs.toml`: their tools, values, labels and questions.                           |
+| `vwf.md`               | The entry point for the vwf and stackgen plugins: the `init`, `add`, `remove`, `add plugins` and `remove plugins` instructions. |
 
 The tool files in `tools/` are `_security_base.md`, `android.md`, `apko.md`,
-`aube.md`, `claude-tool.md`, `cloudflare.md`, `cosign.md`, `crane.md`,
-`docker.md`, `doppler.md`, `dprint.md`, `firebase.md`, `flutter.md`, `fnox.md`,
-`gcloud.md`, `git.md`, `github.md`, `gitlab.md`, `gitleaks.md`, `go.md`,
-`grype.md`, `java.md`, `kotlin.md`, `linter.md`, `melange.md`, `mise.md`,
-`node.md`, `osv-scanner.md`, `pnpm.md`, `pre-commit.md`, `pulumi.md`,
-`python.md`, `rust.md`, `swift.md`, `virajp-plugins.md` and `vscode.md`. The
+`aube.md`, `audit-store.md`, `claude-tool.md`, `cloudflare.md`,
+`container-image.md`, `cosign.md`, `crane.md`, `docker.md`, `doppler.md`,
+`dprint.md`, `firebase.md`, `flutter.md`, `fnox.md`, `gcloud.md`, `git.md`,
+`github.md`, `gitlab.md`, `gitleaks.md`, `go.md`, `grype.md`, `java.md`,
+`kotlin.md`, `linter.md`, `melange.md`, `mise.md`, `node.md`, `oidc.md`,
+`osv-scanner.md`, `otel-lgtm.md`, `pnpm.md`, `postgres.md`, `pre-commit.md`,
+`pulumi.md`, `python.md`, `rust.md`, `swift.md`, `temporal.md`,
+`virajp-plugins.md` and `vscode.md`. The
 file of the `claude`
 tool is `claude-tool.md`, because a file system that ignores case reads
 `claude.md` as `CLAUDE.md`, and AI agents load that name as instructions.
 
-The pack file in `packs/` is `base.md`.
+The pack files in `packs/` are `base.md` and `stack-packs.md`. The `base` pack
+has its own file, and the stack packs share one.
 
 ## Where the rules are
 
@@ -439,21 +443,26 @@ git clone --quiet --filter=blob:none https://github.com/virajp/bootstrap.git "$t
 ```
 
 Read `"$tmp"/repo/tools/*/tools.toml`, `"$tmp"/repo/packs.toml`,
-`"$tmp"/docs/sync/tools/<tool>.md` and `"$tmp"/docs/sync/packs/<pack>.md`.
+`"$tmp"/docs/sync/tools/<tool>.md` and the two files of
+`"$tmp"/docs/sync/packs/`.
 Examine the repository for the signs in "When the tool is relevant" of each
 tool file. Show the user each tool with its description and the result. Then
 ask which tools the repository needs. In a repository with a values file,
 `bootstrap detect` also lists each tool that a detect script finds and that is
 not selected.
 
-The `base` pack is the one pack of `repo/packs.toml`. `bootstrap migrate` writes
-a
+The `base` pack is the pack of each repository. `bootstrap migrate` writes a
 table for each of its members in a new values file. Its tools are `mise`,
 `git`, `pre-commit`, `dprint`, `linter`, `gitleaks`, `grype`, `osv-scanner`
 and `vscode`. Each of them except `vscode` is required: the repository cannot
 remove it, and its table gives values. An `env` in that table can only add
 environments, and the sync examines it. Ask whether the repository needs
 `vscode`. See [`packs/base.md`](packs/base.md).
+
+The other packs of `repo/packs.toml` are the stack packs, for example
+`typescript-effect`. Each one adds the tools and the values of one stack. When
+one is relevant, ask the user whether to add it with
+`bootstrap add pack <pack>`. See [`packs/stack-packs.md`](packs/stack-packs.md).
 
 A repository with a `package.json` must select one package manager: `pnpm` or
 `aube`. If it selects none, or both, `setup:deps:40-node` stops the setup. See
@@ -619,12 +628,12 @@ update, and the add of a tool.
 
    What happens without these steps:
 
-   | The own task                                                                    | The effect                                                                            |
-   | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-   | A file `<name>.py` beside the shipped `<name>/_default.py`                      | mise runs the shipped task, and lists the own task as `<name>.py`, with no error.     |
-   | A `[tasks]` entry of a TOML file                                                | mise runs the own task in place of the shipped file, so the shipped group never runs. |
-   | A file `<name>` without an extension, where the sync needs the folder `<name>/` | The sync stops for that file, and tells you to move it.                               |
-   | A file at the path of the shipped task                                          | The sync replaces it.                                                                 |
+   | The own task                                                                    | The effect                                                                                                                                                                         |
+   | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | A file `<name>.py` beside the shipped `<name>/_default.py`                      | mise runs the shipped task, and lists the own task as `<name>.py`, with no error.                                                                                                  |
+   | A `[tasks]` entry of a TOML file                                                | mise runs the own task in place of the shipped file, so the shipped group never runs.                                                                                              |
+   | A file `<name>` without an extension, where the sync needs the folder `<name>/` | The sync stops for that file, and tells you to move it.                                                                                                                            |
+   | A file at the path of the shipped task                                          | The sync replaces it. Exception: for a project in `deploy` of `cloudflare` or in `icons` of `node`, an own `p:<project>:deploy` or `p:<project>:icons` stops the sync with code 2. |
 
 2. For each conflict, do the first of these actions that applies. Ask the user
    when the choice is not clear:

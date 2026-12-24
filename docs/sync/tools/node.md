@@ -3,13 +3,13 @@
 Node. A repository with a `package.json` also selects one package manager: the
 [`pnpm`](pnpm.md) tool or the [`aube`](aube.md) tool.
 
-| Property     | Value                                                                                            |
-| ------------ | ------------------------------------------------------------------------------------------------ |
-| Root only    | No                                                                                               |
-| Depends      | None                                                                                             |
-| Parent       | None                                                                                             |
-| Default envs | dev, ci                                                                                          |
-| Seeds        | `.claude/skills/typescript/references/local.md`, only with `claude` skills and a `tsconfig.json` |
+| Property     | Value                                                                                                                                                                                             |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Root only    | No                                                                                                                                                                                                |
+| Depends      | None                                                                                                                                                                                              |
+| Parent       | None                                                                                                                                                                                              |
+| Default envs | dev, ci                                                                                                                                                                                           |
+| Seeds        | `.claude/skills/typescript/references/local.md`, only with `claude` skills and a `tsconfig.json`. `.claude/skills/effect/references/local.md`, only with `claude` skills and `effect` in `skills` |
 
 ## When the tool is relevant
 
@@ -37,17 +37,27 @@ are in [`docs/design/mise.md`](../../design/mise.md).
 | `.config/mise/tasks/setup/deps/40-node.py`            | Synced    | The task `setup:deps:40-node`. Only with a `package.json` (`requires_found`).                                |
 | `.config/mise/tasks/code/check/80-tsc.py`             | Synced    | The gate `code:check:80-tsc`. Only with a `tsconfig.json` (`requires_found`).                                |
 | `.config/mise/tasks/code/lint/91-node.py`             | Synced    | The gate `code:lint:91-node`. Only with a `package.json` (`requires_found`).                                 |
+| `.config/mise/tasks/p/<project>/icons.py`             | Template  | The task `p:<project>:icons`, one for each project of `icons`.                                               |
+| `.config/mise/tasks/_scripts/icons.py`                | Library   | The steps of the icons tasks.                                                                                |
 | `.config/mise/conf.d/node/mise.<env>.toml`            | Generated | The mise config of this tool.                                                                                |
 | `.claude/skills/typescript/SKILL.md`                  | Template  | The Claude Code skill `typescript`. Only with `claude` skills and a `tsconfig.json`.                         |
 | `.claude/skills/typescript/references/conventions.md` | Synced    | The conventions of the skill `typescript`. Only with `claude` skills and a `tsconfig.json`.                  |
 | `.claude/skills/typescript/references/local.md`       | Seed      | The own rules of the repository for the skill `typescript`. Only with `claude` skills and a `tsconfig.json`. |
+| `.claude/skills/effect/SKILL.md`                      | Template  | The Claude Code skill `effect`. Only with `claude` skills and `effect` in `skills`.                          |
+| `.claude/skills/effect/references/conventions.md`     | Synced    | The conventions of the skill `effect`. Only with `claude` skills and `effect` in `skills`.                   |
+| `.claude/skills/effect/references/local.md`           | Seed      | The own rules of the repository for the skill `effect`. Only with `claude` skills and `effect` in `skills`.  |
 
-The skill files have `when = "claude.skills"`: the sync writes them only
+The skill files have the condition `claude.skills`: the sync writes them only
 when the repository selects the `claude` tool and its value `skills` is
-`true` (the default). They also have `requires_found = ["tsconfig.json"]`, as
-`code:check:80-tsc`: `node` is active in each repository as a dependency of
-`linter`, so a repository with no TypeScript gets no skill. `SKILL.md` names
-`references/conventions.md` and
+`true` (the default). `node` is active in each repository as a dependency of
+`linter`, so each skill has one more condition:
+
+- `typescript` has `requires_found = ["tsconfig.json"]`, as
+  `code:check:80-tsc`. A repository with no TypeScript gets no skill.
+- `effect` has the condition `node.skills:effect`. The repository selects it
+  with `skills = ["effect"]` in `[tools.node]`.
+
+Each `SKILL.md` names its `references/conventions.md` and
 `references/local.md`. See [`claude-tool.md`](claude-tool.md).
 
 ## mise tools
@@ -88,6 +98,7 @@ The tool also sets:
 | `setup:deps:40-node` | Install from the lockfile in each run folder, then report the outdated dependencies. `--upgrade` upgrades them inside the ranges of each `package.json`. |
 | `code:check:80-tsc`  | The type check: `tsc --noEmit` in each folder with a `tsconfig.json` that holds a file of the list. No `--fix`.                                          |
 | `code:lint:91-node`  | The lockfile gate: each `pnpm-lock.yaml` or `aube-lock.yaml` must agree with its `package.json`. No `--fix`.                                             |
+| `p:<project>:icons`  | Write the icons of the project from its `public/brand/favicon.svg`. Only for a project of `icons`.                                                       |
 
 `setup:deps:40-node` and `code:lint:91-node` find the package manager from
 `.config/mise/conf.d/`:
@@ -177,13 +188,31 @@ manager:
   package, needs an own part with a lower number, for example
   `code/check/10-<name>.py`.
 
+`p:<project>:icons` reads `public/brand/favicon.svg` of the project folder and
+writes these files into its `public/` folder:
+
+| File                   | Contents                                                                            |
+| ---------------------- | ----------------------------------------------------------------------------------- |
+| `favicon.ico`          | The images of 16, 32 and 48 pixels.                                                 |
+| `apple-touch-icon.png` | 180 pixels, with square corners: `rx` and `ry` of each `<rect>` are 0 in the image. |
+| `icon-192.png`         | 192 pixels.                                                                         |
+| `icon-512.png`         | 512 pixels.                                                                         |
+
+- The task renders with `npx --yes sharp-cli@6` of the `node` tool, so it needs
+  no package manager of the repository. The first run downloads the package and
+  needs the network. Run the task on a developer machine only, on an own SVG
+  file.
+- With no `public/brand/favicon.svg`, the task stops with code 1. When
+  `sharp-cli` fails, the task exits with its code and changes no icon.
+
 ## Scripts
 
 The sync runs the scripts of the tool from the clone, and never copies them.
 
-| Script           | Kind   | Use                                                                                                                                                                                                                                                                                                                                                                     |
-| ---------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scripts/detect` | detect | `match` with a `package.json` in a candidate folder, else `none`. Its `projects` are the folders with such a `package.json`. A `package.json` that only lists workspaces gives `none`: it has a `workspaces` field, or a `pnpm-workspace.yaml` or an `aube-workspace.yaml` is next to it, and it has none of the fields `main`, `module`, `exports`, `bin` and `types`. |
+| Script           | Kind   | Use                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ---------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `scripts/detect` | detect | `match` with a `package.json` in a candidate folder, else `none`. Its `projects` are the folders with such a `package.json`. A `package.json` that only lists workspaces gives `none`: it has a `workspaces` field, or a `pnpm-workspace.yaml` or an `aube-workspace.yaml` is next to it, and it has none of the fields `main`, `module`, `exports`, `bin` and `types`.                                                                          |
+| `scripts/check`  | check  | It examines `icons`. Each of these stops the sync with code 2: a name that is not a `[projects.<name>]` of `repo.toml`, and an own task of the repository at `.config/mise/tasks/p/<project>/icons.py`, `icons`, `icons/_default.py` or `icons/_default` (a file with no bootstrap header). An engine that cannot answer `bootstrap config get repo.projects` also stops it. It does not examine a task in a `[tasks]` table of the mise config. |
 
 ## Contributions
 
@@ -195,18 +224,27 @@ The sync runs the scripts of the tool from the clone, and never copies them.
 
 ## Values
 
-Only `env`. No questions. The keys of the values file are in
-[`docs/design/bootstrap-config.md`](../../design/bootstrap-config.md). The key
-`projects` of `[tools.node]` declares the run folders of `setup:deps:40-node`
-and `code:lint:91-node` (see "Tasks"). The value `audit` is gone: the format
+The keys of `[tools.node]` in `.config/bootstrap/tools.toml`:
+
+| Key        | Use                                                                                                    |
+| ---------- | ------------------------------------------------------------------------------------------------------ |
+| `env`      | The environments of the tool.                                                                          |
+| `projects` | The run folders of `setup:deps:40-node` and `code:lint:91-node` (see "Tasks").                         |
+| `skills`   | A list of the optional skills of the tool. The one choice is `effect`. The default is `[]`.            |
+| `icons`    | A list of the names of `[projects.<name>]` that get the task `p:<project>:icons`. The default is `[]`. |
+
+No questions. The keys of the values file are in
+[`docs/design/bootstrap-config.md`](../../design/bootstrap-config.md). The value
+`audit` is gone: the format
 step 4 of `bootstrap migrate` removes it.
 
 ## Files the repository supplies
 
-| File            | Used by                                                                                |
-| --------------- | -------------------------------------------------------------------------------------- |
-| `package.json`  | `setup:deps:40-node` and `code:lint:91-node`. A folder without it is not a run folder. |
-| `tsconfig.json` | `code:check:80-tsc`. A folder with it is a run folder of the gate.                     |
+| File                       | Used by                                                                                |
+| -------------------------- | -------------------------------------------------------------------------------------- |
+| `package.json`             | `setup:deps:40-node` and `code:lint:91-node`. A folder without it is not a run folder. |
+| `tsconfig.json`            | `code:check:80-tsc`. A folder with it is a run folder of the gate.                     |
+| `public/brand/favicon.svg` | `p:<project>:icons`, in the folder of each project of `icons`.                         |
 
 ## Adapt to the repository
 
@@ -221,6 +259,12 @@ step 4 of `bootstrap migrate` removes it.
    a folder with no `tsc` in `node_modules`.
 3. `code:check:80-tsc` runs `tsc --noEmit`, and not a `check` script of
    `package.json`. If such a script does more, tell the user.
+4. If a `package.json` has `effect`, ask the user whether to add `effect` to
+   `skills`. The pack `typescript-effect` also does this: see
+   [`packs/stack-packs.md`](../packs/stack-packs.md).
+5. If a project has `public/brand/favicon.svg`, ask the user whether to add the
+   project to `icons`. When the repository has an own task `p:<project>:icons`,
+   the user removes it first, or keeps it and leaves the project off the list.
 
 ## Migration
 
@@ -242,5 +286,8 @@ exits 6, paste its prompt into an AI app. See
 - Do the "Migration" items of the package manager that the repository selects.
 - The tool step of `claude` deletes the old stackgen copy of
   `.claude/skills/typescript/`, or asks about it.
+- An own copy of the skill `effect`: the next sync with `effect` in `skills`
+  writes `SKILL.md` and `references/conventions.md` over it. Move the own rules
+  to `references/local.md`. The other files of the folder stay.
 - An own type check of the repository, for example `code:check` with `tsc`:
   `code:check:80-tsc` replaces it. The tool step of `mise` asks about it.

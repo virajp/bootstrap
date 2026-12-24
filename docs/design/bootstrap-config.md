@@ -149,25 +149,25 @@ web = "PATCH"
 
 `tools.toml`:
 
-| Key                                     | Type            | Necessary | Read by                                                                           |
-| --------------------------------------- | --------------- | --------- | --------------------------------------------------------------------------------- |
-| `format`                                | Integer         | Yes       | The engine: `4`, the form of the file                                             |
-| `[tools.<folder>]`                      | Table           | No        | The sync                                                                          |
-| `[tools.<folder>].env`                  | List of strings | No        | The sync                                                                          |
-| `[tools.<folder>].projects`             | List of strings | No        | `check`, `describe`; `detect` writes it                                           |
-| `[tools.<folder>].<key>`                | Any             | No        | The templates and the scripts of the tools                                        |
-| `[tools.<folder>.files."<target>"]`     | Table           | No        | The sync: the overrides of a shared file                                          |
-| `[tools.claude].skills`                 | Boolean         | No        | The sync: `when = "claude.skills"` of each skill entry of a tool (default `true`) |
-| `[tools.claude.plugins.user]`           | Table           | No        | `setup:ai`                                                                        |
-| `[tools.claude.plugins.project]`        | Table           | No        | `setup:ai`                                                                        |
-| `[tools.claude.plugins].installed`      | List of strings | No        | `setup:ai`, which writes it                                                       |
-| `[install."<key>"]`                     | Table           | No        | The sync: an own entry, with `via = "mise"`                                       |
-| `[install_env.<env>."<key>"]`           | Table           | No        | The sync: an own entry for one environment                                        |
-| `[overrides.tools.<folder>]`            | Table           | No        | The sync: the local values of a tool                                              |
-| `[overrides.install."<key>"]`           | Table or string | No        | The sync: the properties of an entry of a selected tool                           |
-| `[overrides.install_env.<env>."<key>"]` | Table or string | No        | The sync: the properties of an environment entry of a selected tool               |
-| `[overrides.mise.<path>]`               | Any             | No        | The sync: a value of the mise config, not an install entry                        |
-| `[overrides.mise_env.<env>.<path>]`     | Any             | No        | The sync: a value of the mise config of one environment, not an install entry     |
+| Key                                     | Type            | Necessary | Read by                                                                                |
+| --------------------------------------- | --------------- | --------- | -------------------------------------------------------------------------------------- |
+| `format`                                | Integer         | Yes       | The engine: `4`, the form of the file                                                  |
+| `[tools.<folder>]`                      | Table           | No        | The sync                                                                               |
+| `[tools.<folder>].env`                  | List of strings | No        | The sync                                                                               |
+| `[tools.<folder>].projects`             | List of strings | No        | `check`, `describe`; `detect` writes it                                                |
+| `[tools.<folder>].<key>`                | Any             | No        | The templates, the scripts and the `when` conditions of the tools                      |
+| `[tools.<folder>.files."<target>"]`     | Table           | No        | The sync: the overrides of a shared file                                               |
+| `[tools.claude].skills`                 | Boolean         | No        | The sync: the condition `claude.skills` of each skill entry of a tool (default `true`) |
+| `[tools.claude.plugins.user]`           | Table           | No        | `setup:ai`                                                                             |
+| `[tools.claude.plugins.project]`        | Table           | No        | `setup:ai`                                                                             |
+| `[tools.claude.plugins].installed`      | List of strings | No        | `setup:ai`, which writes it                                                            |
+| `[install."<key>"]`                     | Table           | No        | The sync: an own entry, with `via = "mise"`                                            |
+| `[install_env.<env>."<key>"]`           | Table           | No        | The sync: an own entry for one environment                                             |
+| `[overrides.tools.<folder>]`            | Table           | No        | The sync: the local values of a tool                                                   |
+| `[overrides.install."<key>"]`           | Table or string | No        | The sync: the properties of an entry of a selected tool                                |
+| `[overrides.install_env.<env>."<key>"]` | Table or string | No        | The sync: the properties of an environment entry of a selected tool                    |
+| `[overrides.mise.<path>]`               | Any             | No        | The sync: a value of the mise config, not an install entry                             |
+| `[overrides.mise_env.<env>.<path>]`     | Any             | No        | The sync: a value of the mise config of one environment, not an install entry          |
 
 `releases.toml`:
 
@@ -705,7 +705,7 @@ the user go directly in the file.
 
 A boolean, a `[defaults]` of the `claude` tool, `true` by default. Each skill
 entry of a tool, for example `.claude/skills/kotlin/SKILL.md` of `kotlin`, has
-`when = "claude.skills"`: with `true`, the sync writes the skills of the
+the condition `claude.skills`: with `true`, the sync writes the skills of the
 selected tools to `.claude/skills/`; with `false`, or without the `claude`
 tool, it writes none, and the stale rule removes the synced copies. The value
 does not stop the bootstrap section of `CLAUDE.md` or the LSP plugin of

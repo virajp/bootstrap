@@ -353,7 +353,8 @@ committed before the command, so tell the caller when they are not.
    asks the questions of the new tools, and syncs. Examine the change list.
 4. Run the same command with `--yes` in place of `--dry-run`.
 
-For a pack, read `docs/sync/packs/<pack>.md`, and do its items. Then do steps
+For a stack pack, read `docs/sync/packs/stack-packs.md`, and do its items. Then
+do steps
 3 and 4 with `bootstrap add pack <pack> --answer <tool>.<key>=<value>`. It
 writes a `[tools.<name>]` table for each member of the pack that is not
 selected, and for each new dependency. It also writes the values that the pack

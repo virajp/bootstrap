@@ -882,8 +882,9 @@ Each has `via = "mise"`.
 | `rust`        | `aqua:rust-lang/rust-analyzer`   | `latest`              | dev     |                                          | In `[install_env.dev]`. The server `rust-analyzer`                                                      |
 | `swift`       | `swiftlint`                      | `latest`              | dev, ci |                                          | `mise_env` (`os` in `ci`)                                                                               |
 
-These tools have no mise tools: `_security_base`, `claude`, `docker` and
-`vscode`.
+These tools have no mise tools: `_security_base`, `claude`, `docker`, `vscode`
+and the six tools of the category `skills` (`audit-store`, `container-image`,
+`oidc`, `otel-lgtm`, `postgres` and `temporal`).
 `kotlin` gets `java` through its `depends` key. `vscode` has a `code` alias.
 
 Because the `base` pack needs `node`, `python` and `uv`, each consumer gets the
@@ -1104,13 +1105,14 @@ prints nothing and exits 0.
 | `osv-scanner` | `code:sec:30-osv-scanner`                                                                                                                                                                                                      |
 | `android`     | `setup:deps:10-android`, `code:check:10-android`, `code:lint:10-android`, `test:e2e:40-android`, `test:golden:40-android`                                                                                                      |
 | `claude`      | `setup:ai`                                                                                                                                                                                                                     |
+| `cloudflare`  | `p:<project>:deploy`, one for each project of `deploy`                                                                                                                                                                         |
 | `docker`      | `setup:external:check`, `setup:external:pull`, `setup:external:start`, `setup:external:stop`, `setup:external:update`                                                                                                          |
 | `doppler`     | `setup:secrets:10-doppler`                                                                                                                                                                                                     |
 | `flutter`     | `setup:deps:20-flutter`, `code:format:10-dart`, `code:check:20-dart`, `code:lint:20-dart`, `code:lint:93-pub`                                                                                                                  |
 | `fnox`        | `setup:secrets:20-fnox`                                                                                                                                                                                                        |
 | `go`          | `setup:deps:25-go`, `code:check:40-go`, `code:lint:40-go`, `code:lint:45-gomod`                                                                                                                                                |
 | `kotlin`      | `setup:deps:30-kotlin`, `code:format:30-ktlint`, `code:check:30-kotlin`, `code:lint:30-detekt`                                                                                                                                 |
-| `node`        | `setup:deps:40-node`, `code:check:80-tsc`, `code:lint:91-node`                                                                                                                                                                 |
+| `node`        | `setup:deps:40-node`, `code:check:80-tsc`, `code:lint:91-node`, and `p:<project>:icons`, one for each project of `icons`                                                                                                       |
 | `python`      | `setup:deps:50-python`, `code:check:50-pyrefly`, `code:lint:70-ruff`, `code:lint:90-uv`                                                                                                                                        |
 | `rust`        | `setup:deps:55-rust`, `code:check:70-cargo`, `code:lint:75-clippy`, `code:lint:92-cargo`                                                                                                                                       |
 | `swift`       | `setup:deps:60-swift`, `code:format:50-swift-format`, `code:check:60-swift`, `code:lint:80-swiftlint`, `test:golden:40-swift`                                                                                                  |
@@ -1119,8 +1121,10 @@ prints nothing and exits 0.
 The `ports` of a tool name the task ports of its tasks (see
 [tools.md](tools.md#the-task-keys)). `mise` declares `code:check`,
 `code:format`, `code:lint`, `code:lsp:check`, `code:sec`, `git:worktree:setup`,
-`setup`, `test`, `test:e2e`, `test:golden` and `p:<id>:deploy`, which no tool
-ships. `git` declares `git:merge:<branch>`, `git:worktree:create` and
+`setup`, `test`, `test:e2e`, `test:golden` and `p:<id>:deploy`. The `cloudflare`
+tool ships the tasks of `p:<id>:deploy`, with a `{project}` in the name, so
+`mise` declares the port. `git` declares `git:merge:<branch>`,
+`git:worktree:create` and
 `git:worktree:delete`, and `pre-commit` declares `code:precommit`.
 
 ### `code:lsp:check`
@@ -1153,6 +1157,8 @@ Each library is a Python module.
 | `checks.py`            | git predicates. They return a bool only. Of the `mise` tool                                                                                                                                                           |
 | `merge.py`             | `merge_to_destination_branch`, for the `git:merge:<branch>` tasks, of the `git` tool                                                                                                                                  |
 | `release.py`           | `main(project, kind)`, the steps of each `release:<project>:<kind>` task, of the `git` tool                                                                                                                           |
+| `cloudflare.py`        | `main(project, folder)`, the steps of each `p:<project>:deploy` task, of the `cloudflare` tool                                                                                                                        |
+| `icons.py`             | `main(project, folder)`, the steps of each `p:<project>:icons` task, of the `node` tool                                                                                                                               |
 | `placeholder.py`       | For a task that no stack fills yet. It always exits 0. Of the `mise` tool                                                                                                                                             |
 | `xcode.py`             | `require_xcode`, `find_xcodeproj` and the simulator functions, of the `swift` tool                                                                                                                                    |
 | `worktrees_page.py`    | `write_worktrees_page`, the HTML page of `git:worktree:list`, of the `mise` tool                                                                                                                                      |
@@ -1210,7 +1216,11 @@ These facts came from the examination. They are not decisions.
 
 - Only `android` and `swift` ship a task that tests the application:
   `test:e2e:40-android`, `test:golden:40-android` and `test:golden:40-swift`.
-  No tool ships a task that runs or builds the application.
+  Only `cloudflare` ships a task that deploys the application:
+  `p:<project>:deploy` runs `cf deploy`, and `cf` builds the project. No tool
+  ships a task that only builds or only starts the application. A `code:check`
+  gate can run a build command, for example `swift build`, but only to check
+  the types.
 - The tool `flutter` has `depends = ["android"]`, and `android` has
   `depends = ["java", "kotlin"]`. Thus each Flutter consumer gets `android`,
   `java` and `kotlin`. See [tools.md](tools.md).
