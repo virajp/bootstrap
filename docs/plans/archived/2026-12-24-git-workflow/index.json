@@ -11,8 +11,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "BLOCKED",
-    "detail": "BLOCKED at land — push of main rejected by GitHub (commits must have verified signatures); the three commits with the identity t <a@b.c> were committed again with the signing identity as d9fd624, 3dca2de and 04aa9cf; the local main was reset to origin/main; re-land; worktree .worktrees/all-2026-12-24-1227"
+    "state": "COMPLETE",
+    "detail": "COMPLETE 2026-12-24 — 52e4fa6 2e0f9fa d2df92d d9fd624 04aa9cf 61729c5 5f54db8 edc9a36 c97d584"
   },
   "consent": {
     "merge": true,
