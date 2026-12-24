@@ -13,7 +13,8 @@ env_names = [ "dev", "ci" ]
 main_env = "dev"
 # The name rule of a part of a group, the rule of own_tasks of helpers.py.
 part_pattern = "^[0-9][0-9]-."
-# The task ports of the tasks of the tool, and p:<id>:deploy, which no tool ships.
+# The task ports of the tasks of the tool, and p:<id>:deploy. The cloudflare tool
+# ships that task with a {project} in its name, so the port is declared here.
 ports = [
   "code:check",
   "code:format",

@@ -1,10 +1,45 @@
-# The Cloudflare CLI (npm:cf).
+# The Cloudflare CLI (npm:cf), the cloudflare skill and the deploy task of a
+# project.
 category = "cloud"
 default_envs = [ "dev", "ci" ]
 depends = [ "node" ]
-description = "The Cloudflare CLI (npm:cf). It needs the node tool."
+description = "The Cloudflare CLI (npm:cf), the cloudflare skill with a line for each selected service, and the task p:<project>:deploy. It needs the node tool."
 root_only = false
-summary = "The Cloudflare CLI"
+summary = "The Cloudflare CLI, skill and deploy task"
+
+# services: the services of Cloudflare that the repository uses. The skill has
+# one line for each. deploy: the names of [projects.<name>] that get the task
+# p:<project>:deploy; scripts/check examines them.
+[defaults]
+deploy = []
+services = []
+
+[choices]
+services = [
+  "agents",
+  "ai-gateway",
+  "ai-search",
+  "analytics-engine",
+  "browser-rendering",
+  "containers",
+  "d1",
+  "durable-objects",
+  "email-service",
+  "hyperdrive",
+  "images",
+  "kv",
+  "pipelines",
+  "queues",
+  "r2",
+  "realtime",
+  "secrets-store",
+  "vectorize",
+  "workers-ai",
+  "workers-ssr",
+  "workers-static-assets",
+  "workflows",
+  "zero-trust-access",
+]
 
 # The mise config, generated into .config/mise/conf.d/cloudflare/mise.<env>.toml.
 [install."npm:cf"]
@@ -13,3 +48,39 @@ envs = [ "dev", "ci" ]
 minimum_release_age = "0h"
 version = "latest"
 via = "mise"
+
+# The files of the tool, below files/.
+# The cloudflare skill, only with the claude tool and its skills = true.
+[files.".claude/skills/cloudflare/SKILL.md"]
+mode = "template"
+source = ".claude/skills/cloudflare/SKILL.md.tmpl"
+when = "claude.skills"
+
+[files.".claude/skills/cloudflare/references/conventions.md"]
+source = ".claude/skills/cloudflare/references/conventions.md"
+when = "claude.skills"
+
+# The reference file of a service, only when services has the service.
+[files.".claude/skills/cloudflare/references/d1.md"]
+source = ".claude/skills/cloudflare/references/d1.md"
+when = [ "claude.skills", "cloudflare.services:d1" ]
+
+# A seed: the repository writes its own rules here.
+[files.".claude/skills/cloudflare/references/local.md"]
+mode = "seed"
+source = ".claude/skills/cloudflare/references/local.md"
+when = "claude.skills"
+
+# The task files of the tool, below tasks/. The key is the path below
+# .config/mise/tasks/.
+# The steps of the deploy tasks.
+[tasks."_scripts/cloudflare.py"]
+library = true
+source = "cloudflare.py"
+
+# One deploy task for each project of the list deploy.
+[tasks."p/{project}/deploy.py"]
+each = "projects.{project}"
+mode = "template"
+source = "deploy.py.tmpl"
+when = [ "cloudflare.deploy:{project}" ]
