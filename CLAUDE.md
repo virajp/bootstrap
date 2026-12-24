@@ -936,8 +936,11 @@ the module of the test (see "The test cache" below).
 - `e2e/mac`: `bootstrap mac sync` against the fixtures in `macos/fixtures/`,
   with the exit code, the output and the files of each case. The entry cases
   run the task `updateall:configs` of `macos/tools/mise/` against a local bare
-  origin. The download cases run `upgrade:macos:download` with fake `arch`,
-  `softwareupdate` and `mas` commands, also with `BOOTSTRAP_MAS_SIGNED_IN`
+  origin, also with `--migrate`. The `updateall` case runs that task with a fake
+  mise, with and without a terminal: the migrate comes first, and its codes
+  4 and 6 stop the task. The download cases run `upgrade:macos:download` with
+  fake `arch`, `softwareupdate` and `mas` commands, also with
+  `BOOTSTRAP_MAS_SIGNED_IN`
   `yes` (mas upgrade runs) and `no` (a warning and no mas upgrade). The brew
   cases run `upgrade:brew` with a fake `brew` and `BOOTSTRAP_MAS_SIGNED_IN`
   `yes` and `no` (one warning line). The pick cases run the `{ from }` pick

@@ -72,7 +72,9 @@ scripts [...] We will use AI only for non-deterministic migrations".
 - **D29, the stop of a sync.** A sync (also its dry run, `setup:configs` and
   `updateall:configs`) stops with code 2 and writes nothing when a step is
   pending, with the hint "run bootstrap migrate, then bootstrap sync". This
-  replaces the automatic migrate before a sync.
+  replaces the automatic migrate before a sync. Since 2026-12-24, the Mac task
+  `updateall` runs `bootstrap mac migrate` before its sync, in a terminal only
+  and with the consent of the user. The sync itself did not change.
 - **D31, D44, the version record.** The manifest holds one line
   `#version<TAB><tool><TAB><N>` for each selected tool. A new tool gets the
   current version and runs no catch-up step.

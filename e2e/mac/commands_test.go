@@ -775,6 +775,108 @@ func caseEntryUpgradeFails(c *mcase) {
 	c.has("done: 5/5 files in sync")
 }
 
+// caseEntryMigrate: --migrate upgrades the engine, then runs mac migrate with
+// the other flags, and no sync.
+func caseEntryMigrate(c *mcase) {
+	c.entrySetup()
+	log := c.entryFakeMise()
+	engine := filepath.Join(c.dir, "engine")
+	harness.WriteFile(c.t, engine, "#!/usr/bin/env bash\necho \"engine: $*\"\nexit 6\n")
+	if err := os.Chmod(engine, 0o755); err != nil {
+		c.t.Fatal(err)
+	}
+	c.setEnv("ENGINE=" + engine)
+	c.entryRun("--migrate", "--dry-run")
+	c.exit(6)
+	c.check("one upgrade before the migrate", catT(log) == "upgrade --yes --inactive github:virajp/bootstrap")
+	c.has("engine: mac migrate --dry-run")
+	c.lacks("engine: mac sync")
+}
+
+// caseUpdateallMigrate: updateall runs `updateall:configs --migrate` before
+// vorssaint:backup and the sync, only on a terminal. A fake mise logs each
+// call, gives the code MIGRATE_RC to the migrate, and stops updateall at the
+// sync with code 3. `script` gives the terminal.
+func caseUpdateallMigrate(c *mcase) {
+	bin := filepath.Join(c.dir, "fake", ".local", "bin")
+	log := filepath.Join(c.dir, "mise.log")
+	harness.WriteFile(c.t, filepath.Join(bin, "mise"), `#!/usr/bin/env bash
+case "$*" in
+  "x uv@latest"*) exec "$HARNESS_SHIM" "$@" ;;
+esac
+printf '%s\n' "$*" >> "$MISE_LOG"
+case "$*" in
+  "run updateall:configs --migrate") exit "${MIGRATE_RC:-0}" ;;
+  "run updateall:configs") exit 3 ;;
+esac
+exit 0
+`)
+	if err := os.Chmod(filepath.Join(bin, "mise"), 0o755); err != nil {
+		c.t.Fatal(err)
+	}
+	c.prependPath(bin)
+	c.setEnv("MISE_LOG="+log, "HARNESS_SHIM="+filepath.Join(harness.ShimDir, "mise"), "XDG_STATE_HOME="+c.dir+"/state")
+	// With this marker and no weekly stamp, the weekly backup runs. The copy of
+	// the task has its stamp in the case folder, not the one of this Mac.
+	c.write(c.dir+"/state/mise-updateall/defaults-applied", "")
+	task := filepath.Join(c.dir, "updateall.py")
+	for src, dst := range map[string]string{"updateall.py": task, "helpers.py": c.home + "/.config/mise/tasks/_scripts/helpers.py"} {
+		if err := copyFile(filepath.Join(entryTool, "tasks", src), dst); err != nil {
+			c.t.Fatal(err)
+		}
+	}
+	const stamp = `"/tmp/mise-updateall-weekly.stamp"`
+	text := harness.ReadFile(task)
+	if !strings.Contains(text, stamp) {
+		c.t.Fatal("updateall.py does not name the stamp " + stamp)
+	}
+	harness.WriteFile(c.t, task, strings.Replace(text, stamp, strconv.Quote(c.dir+"/weekly.stamp"), 1))
+	if err := os.Chmod(task, 0o755); err != nil {
+		c.t.Fatal(err)
+	}
+	run := []string{"mise", "x", "uv@latest", "python@latest", "--", task}
+	const (
+		update  = "self-update --yes"
+		migrate = "run updateall:configs --migrate"
+		backup  = "tasks info vorssaint:backup\nrun vorssaint:backup"
+		sync    = "run updateall:configs"
+	)
+	step := func(name string, code int, want ...string) {
+		c.t.Helper()
+		c.exit(code)
+		got := catT(log)
+		c.check(name+": the calls of mise", got == strings.Join(want, "\n"))
+		_ = os.Remove(log)
+	}
+
+	c.execIn(c.dir, c.env, run...)
+	step("no terminal", 3, update, backup, sync)
+	c.lacks("Migrating the Mac setup")
+
+	if _, err := exec.LookPath("script"); err != nil {
+		c.t.Log("skip the terminal steps: script is not on PATH")
+		return
+	}
+	tty := append([]string{"script", "-q", "/dev/null"}, run...)
+	c.execIn(c.dir, c.env, tty...)
+	step("migrate exit 0", 3, update, migrate, backup, sync)
+	c.has("Migrating the Mac setup")
+
+	c.setEnv("MIGRATE_RC=2")
+	c.execIn(c.dir, c.env, tty...)
+	step("migrate exit 2", 3, update, migrate, backup, sync)
+	c.has("bootstrap mac migrate failed (exit 2)")
+
+	c.setEnv("MIGRATE_RC=4")
+	c.execIn(c.dir, c.env, tty...)
+	step("migrate exit 4", 4, update, migrate)
+
+	c.setEnv("MIGRATE_RC=6")
+	c.execIn(c.dir, c.env, tty...)
+	step("migrate exit 6", 6, update, migrate)
+	c.has("a migration step needs a decision")
+}
+
 func caseEntryLockWait(c *mcase) {
 	c.entrySetup()
 	c.mkdir(c.lock)

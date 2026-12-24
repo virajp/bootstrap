@@ -8,13 +8,16 @@
 # MISE description="Render the selected Mac tools of bootstrap into $HOME"
 # MISE tools={uv="latest", python="3"}
 
+# USAGE flag "--migrate" help="run bootstrap mac migrate in place of the sync"
 # USAGE flag "--dry-run" help="show the changes without writing them"
 # USAGE flag "--no-bootstrap" help="skip the before scripts and the mise bootstrap of a first setup"
 # USAGE flag "--verbose" help="list each file, also an unchanged one"
 
 # `bootstrap mac sync` fetches the bootstrap clone into ~/.cache/bootstrap/,
 # examines its version and syncs the Mac from ~/.config/bootstrap/macos.toml.
-# BOOTSTRAP_BIN, a local build, replaces the bootstrap of mise.
+# BOOTSTRAP_BIN, a local build, replaces the bootstrap of mise. With --migrate,
+# the task runs `bootstrap mac migrate` in place of the sync: updateall does
+# this first.
 #
 # The task is standalone: it imports no library, so it runs before the first
 # sync writes one. It runs under mise run and directly, with uv on PATH.
@@ -26,8 +29,9 @@ import subprocess
 import sys
 
 USAGE = """\
-usage: mise run updateall:configs [--dry-run] [--no-bootstrap] [--verbose]
+usage: mise run updateall:configs [--migrate] [--dry-run] [--no-bootstrap] [--verbose]
 
+  --migrate       run bootstrap mac migrate in place of the sync
   --dry-run       show the changes without writing them
   --no-bootstrap  skip the before scripts and the mise bootstrap of a first setup
   --verbose       list each file, also an unchanged one
@@ -35,7 +39,8 @@ usage: mise run updateall:configs [--dry-run] [--no-bootstrap] [--verbose]
 
 exit codes: 0 done, 1 other failure, 2 usage or config error, 3 a tool
 that bootstrap does not have, 4 open a new terminal (after a first setup,
-or when a script asks for it), 5 the clone or fetch failed
+or when a script asks for it), 5 the clone or fetch failed, 6 a migration step
+needs a decision (only with --migrate)
 """
 
 
@@ -74,11 +79,15 @@ def parse_args(argv):
   """The flags come from sys.argv, never from mise's usage_* variables, so the
   task works the same under `mise run` and directly. The task consumes
   --verbose: it exports BOOTSTRAP_VERBOSE=1 and does not pass the flag on.
-  Returns the flags for bootstrap, in their order."""
+  Returns the command of bootstrap mac (sync, or migrate with --migrate) and
+  the flags for bootstrap, in their order."""
+  command = "sync"
   args = []
   for arg in argv:
     if arg in ("--dry-run", "--no-bootstrap"):
       args.append(arg)
+    elif arg == "--migrate":
+      command = "migrate"
     elif arg == "--verbose":
       os.environ["BOOTSTRAP_VERBOSE"] = "1"
     elif arg in ("-h", "--help"):
@@ -88,7 +97,7 @@ def parse_args(argv):
       log_error(f"unknown flag '{arg}'")
       sys.stderr.write(USAGE)
       sys.exit(2)
-  return args
+  return command, args
 
 
 def legacy_cleanup():
@@ -168,7 +177,7 @@ def upgrade_engine():
 
 
 def main():
-  args = parse_args(sys.argv[1:])
+  command, args = parse_args(sys.argv[1:])
 
   if env("_UPDATEALL_CONFIGS_RUNNING"):
     log_error("updateall:configs is already running in this process tree: a nested run is refused")
@@ -185,7 +194,7 @@ def main():
   # new terminal) too.
   engine = upgrade_engine()
   try:
-    rc = subprocess.run([engine, "mac", "sync", *args], check=False).returncode
+    rc = subprocess.run([engine, "mac", command, *args], check=False).returncode
   except OSError as e:
     # The codes of the shell for a command that it cannot find or run.
     print(f"{engine}: {e.strerror}", file=sys.stderr, flush=True)
