@@ -45,7 +45,6 @@ services = [
 [install."npm:cf"]
 allow_builds = [ "workerd" ]
 envs = [ "dev", "ci" ]
-minimum_release_age = "0h"
 version = "latest"
 via = "mise"
 

@@ -22,6 +22,7 @@ tool of the repository, and CI uses the secrets of the forge.
 `Cloudflare Access`, not `Cloudflare Zero Trust`. The origin has no public
 address, and the project also verifies the identity assertion.
 
-**Do not simulate the Access proxy locally.** Give the project a false assertion
-at the point where it reads the real one. Test the proxy in a deployed
-environment.
+**Do not simulate the Access proxy locally.** Only the local or test setup gives
+the project a false assertion, at the point where the project reads the real
+one. The application code has no branch for "local", and a deployed build always
+verifies the real assertion. Test the proxy in a deployed environment.
