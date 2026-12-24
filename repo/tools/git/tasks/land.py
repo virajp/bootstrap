@@ -388,6 +388,11 @@ def _remove_scratch(main, worktree, branch, copies):
   Returns the reason that it stays, else None."""
   if not is_scratch(main, branch):
     return f"{branch} is not a scratch branch of git:land, so {worktree} stays"
+  if os.path.isdir(worktree):
+    # _changes does not see a change inside a submodule; --force would lose it.
+    state = worktree_checks.worktree_state(worktree)
+    if state:
+      return f"{worktree} has changes: " + "; ".join(state)
   reasons = _guards(main, worktree, copies)
   if reasons:
     return f"{worktree} stays: " + "; ".join(reasons)
@@ -642,8 +647,9 @@ def finish(repo, name, into):
   main = main_checkout(repo)
   command = f"git branch -D {name}"
   remote = worktree_checks.has_origin(main)
+  fetched = None
   if remote:
-    _git(main, "fetch", "--quiet", "--prune", REMOTE)
+    fetched, _, fetch_err = _git(main, "fetch", "--quiet", "--prune", REMOTE)
   if not _exists(main, f"refs/heads/{name}"):
     return {"finished": True, "warning": f"{name} is not a local branch of {main}, so nothing is deleted"}
   if not is_scratch(main, name):
@@ -683,7 +689,18 @@ def finish(repo, name, into):
   result = {"finished": True}
   warnings = []
   if remote:
-    if _exists(main, f"refs/remotes/{REMOTE}/{name}"):
+    tracking = f"refs/remotes/{REMOTE}/{name}"
+    if not fetched:
+      warnings.append(
+        f"git fetch {REMOTE} failed, so the branch {name} on {REMOTE} is kept; "
+        f"delete it with git push {REMOTE} --delete {name}: {fetch_err}"
+      )
+    elif _exists(main, tracking) and not _git(main, "merge-base", "--is-ancestor", tracking, f"refs/heads/{name}")[0]:
+      warnings.append(
+        f"{REMOTE}/{name} has commits that the local branch {name} does not have, "
+        f"so the branch {name} on {REMOTE} is kept"
+      )
+    elif _exists(main, tracking):
       ok, _, err = _git(main, "push", "--quiet", REMOTE, "--delete", f"refs/heads/{name}")
       if not ok:
         warnings.append(f"git push {REMOTE} --delete {name} failed: {err}")

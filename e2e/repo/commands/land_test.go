@@ -341,7 +341,10 @@ func TestLandSetup(t *testing.T) {
 			git(c, c.Consumer, "branch", "--force", "develop", "main")
 			harness.WriteFile(c.T, c.Path(".stub-setup"),
 				"git -c protocol.file.allow=always submodule update -q --init --recursive\n"+
-					"git -C sub commit -q --no-verify --allow-empty -m moved\necho x > sub/cache.txt\n")
+					"git -C sub commit -q --no-verify --allow-empty -m moved\necho x > sub/cache.txt\n"+
+					// An ignored file: a file inside a submodule that is not ignored keeps
+					// the worktree (the case "a change inside a submodule").
+					"echo /cache.txt >> \"$(git -C sub rev-parse --path-format=absolute --git-path info/exclude)\"\n")
 			pointer := plainGit(c.Consumer, "rev-parse", "HEAD:sub")
 			wt := opened(c, "", landName, "two\n")
 			c.CheckThat("submodule: the setup filled it", isFile(filepath.Join(wt, "sub", ".git")))
@@ -586,6 +589,50 @@ func TestLandPr(t *testing.T) {
 			c.CheckThat("retry: no rebase", plainGit(c.Consumer, "rev-parse", landName) == pushed &&
 				plainGit(origin, "rev-parse", landName) == pushed)
 		}})
+	// landed opens a request for <name>, then merges its branch into develop on
+	// origin (no squash) and fetches, so origin/develop proves the branch.
+	landed := func(c *rc.Case, bin string) string {
+		origin := filepath.Join(c.Dir, "origin.git")
+		ghAnswer(c, bin, "", `[{"url":"https://forge/pr/7"}]`)
+		_ = opened(c, bin, landName, "two\n")
+		r := landClose(c, bin, landName)
+		if !c.CheckThat("pr: a request", r.code == 1 && r.str("kind") == "pr") {
+			c.T.FailNow()
+		}
+		git(c, c.Consumer, "push", "--quiet", "--no-verify", "origin", "refs/heads/"+landName+":refs/heads/develop")
+		git(c, c.Consumer, "fetch", "--quiet", "origin")
+		return origin
+	}
+	rc.Run(t, rc.Spec{Name: "git:land:finish, a failed fetch keeps the branch on origin", Values: landPrValues, Change: precommitBothBranches, Call: landPrep(true),
+		Check: func(c *rc.Case) {
+			bin := fakeBin(c)
+			origin := landed(c, bin)
+			git(c, c.Consumer, "remote", "set-url", "origin", filepath.Join(c.Dir, "missing.git"))
+			r := landRun(c, bin, "", nil, "git:land:finish", landName, "--into", "develop")
+			git(c, c.Consumer, "remote", "set-url", "origin", origin)
+			c.CheckThat("failed fetch: finished with a warning", r.code == 0 && r.json["finished"] == true &&
+				strings.Contains(r.str("warning"), "git fetch origin failed, so the branch "+landName+" on origin is kept"))
+			c.CheckThat("failed fetch: the branch on origin stays", hasRef(origin, "refs/heads/"+landName))
+			c.CheckThat("failed fetch: the local branch is gone", branchGone(c, landName))
+		}})
+	rc.Run(t, rc.Spec{Name: "git:land:finish, a commit on origin that no proof holds", Values: landPrValues, Change: precommitBothBranches, Call: landPrep(true),
+		Check: func(c *rc.Case) {
+			bin := fakeBin(c)
+			origin := landed(c, bin)
+			// Someone pushes to the request branch after the merge.
+			o := filepath.Join(c.Dir, "late")
+			git(c, c.Dir, "clone", "--quiet", "-b", landName, origin, o)
+			harness.WriteFile(c.T, filepath.Join(o, "late.md"), "x\n")
+			git(c, o, "add", "-A")
+			git(c, o, "commit", "--quiet", "--no-verify", "-m", "late")
+			git(c, o, "push", "--quiet", "--no-verify", "origin", landName)
+			late := plainGit(origin, "rev-parse", landName)
+			r := landRun(c, bin, "", nil, "git:land:finish", landName, "--into", "develop")
+			c.CheckThat("late commit: finished with a warning", r.code == 0 && r.json["finished"] == true &&
+				strings.Contains(r.str("warning"), "origin/"+landName+" has commits that the local branch "+landName+" does not have"))
+			c.CheckThat("late commit: the branch on origin stays", plainGit(origin, "rev-parse", landName) == late)
+			c.CheckThat("late commit: the local branch is gone", branchGone(c, landName))
+		}})
 	rc.Run(t, rc.Spec{Name: "git:land:abandon", Values: landValues, Change: precommitBothBranches, Call: landPrep(true),
 		Check: func(c *rc.Case) {
 			wt := opened(c, "", landName, "two\n")
@@ -668,6 +715,32 @@ func TestLandLimits(t *testing.T) {
 			c.CheckThat("finish, a worktree that is left: exits 0", r.code == 0 && r.json["finished"] == true)
 			c.CheckThat("finish: the worktree is gone", rc.NoFile(wt))
 			c.CheckThat("finish: the branch is gone", branchGone(c, landName))
+		}})
+	rc.Run(t, rc.Spec{Name: "git:land, a change inside a submodule", Values: landValues, Change: precommitBothBranches, Call: landPrep(true),
+		Check: func(c *rc.Case) {
+			// git add -A does not stage a file inside a submodule, so close lands,
+			// and the worktree stays with that file; finish keeps it too.
+			withSub(c, false)
+			git(c, c.Consumer, "push", "--quiet", "--no-verify", "origin", "main:develop")
+			git(c, c.Consumer, "branch", "--force", "develop", "main")
+			harness.WriteFile(c.T, c.Path(".stub-setup"), "git -c protocol.file.allow=always submodule update -q --init\n")
+			r := landOpen(c, "", landName)
+			wt := r.str("worktree")
+			harness.WriteFile(c.T, filepath.Join(wt, "notes.md"), "two\n")
+			kept := filepath.Join(wt, "sub", "kept.txt")
+			harness.WriteFile(c.T, kept, "x\n")
+			r = landClose(c, "", landName)
+			c.CheckThat("submodule change: lands with a warning", r.code == 0 && r.json["landed"] == true &&
+				strings.Contains(r.str("warning"), "has changes"))
+			c.CheckThat("submodule change: the worktree and the file stay", isDir(wt) && harness.ReadFile(kept) == "x\n")
+			c.CheckThat("submodule change: the branch stays", hasRef(c.Consumer, "refs/heads/"+landName))
+
+			r = landRun(c, "", "", nil, "git:land:finish", landName, "--into", "develop")
+			c.CheckThat("finish, a submodule change: exits 1", r.code == 1 && r.json["finished"] == false &&
+				strings.Contains(r.str("reason"), "has changes") &&
+				r.str("command") == "mise run git:worktree:delete "+landName)
+			c.CheckThat("finish, a submodule change: the file stays", harness.ReadFile(kept) == "x\n")
+			c.CheckThat("finish, a submodule change: the branch stays", hasRef(c.Consumer, "refs/heads/"+landName))
 		}})
 	rc.Run(t, rc.Spec{Name: "git:land:abandon, a submodule stash", Values: landValues, Change: precommitBothBranches, Call: landPrep(true),
 		Check: func(c *rc.Case) {
