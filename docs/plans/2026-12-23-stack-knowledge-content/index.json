@@ -3,7 +3,8 @@
   "type": "vwf-change-plan",
   "title": "The stack knowledge as lean skills and packs",
   "requires": [
-    "2026-12-23-skill-tools-samples"
+    "2026-12-23-skill-tools-samples",
+    "2026-12-24-git-workflow"
   ],
   "source": [],
   "backlog": [],
