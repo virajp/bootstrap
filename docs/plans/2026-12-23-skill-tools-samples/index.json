@@ -11,8 +11,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "APPROVED",
-    "detail": "APPROVED 2026-12-23 by the user"
+    "state": "RUNNING",
+    "detail": "RUNNING since 2026-12-24T12:27 in .worktrees/all-2026-12-24-1227 — wave 1: U1, U2, U3 returned, U4 waits on Q1 and Q2, nothing committed; note: during its tests U3 ran the real cf deploy by mistake (once without --dry-run, twice with it) in an empty scratch project, and reports that each run stopped at the build step with no upload"
   },
   "consent": {
     "merge": true,
@@ -97,11 +97,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-24T07:02:31.910Z",
+      "ended": "2026-12-24T07:11:28.585Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U2",
@@ -115,11 +115,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-24T07:02:31.993Z",
+      "ended": "2026-12-24T07:25:00.900Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U3",
@@ -134,11 +134,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-24T07:02:32.078Z",
+      "ended": "2026-12-24T07:25:01.030Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U4",
@@ -152,11 +152,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-24T07:02:32.164Z",
+      "ended": "2026-12-24T07:16:19.192Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U5",
@@ -264,8 +264,8 @@
   "waves": [
     {
       "id": "W1",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-24T07:02:31.869Z",
       "ended": ""
     },
     {
@@ -439,6 +439,24 @@
       "units": [
         "U7"
       ]
+    },
+    {
+      "id": "D14",
+      "decision": "Q1: Which flavor names and which entry point does the flutter skill give?",
+      "ruling": "Name neither: the skill keeps only the rule (own app ID, app name and Firebase project for each flavor, environment from the flavor), and each repository writes its names in references/local.md",
+      "rejected": "The 95octane form; The source form",
+      "units": [
+        "U4"
+      ]
+    },
+    {
+      "id": "D15",
+      "decision": "Q2: What does the flutter skill say about committing the output of build_runner?",
+      "ruling": "Commit both: commit *.g.dart and *.mocks.dart, so a clone builds without build_runner",
+      "rejected": "Commit *.mocks.dart and leave *.g.dart out of the skill; Ignore both",
+      "units": [
+        "U4"
+      ]
     }
   ],
   "stages": {
@@ -468,7 +486,12 @@
     }
   },
   "gaps": [],
-  "overrides": [],
+  "overrides": [
+    {
+      "id": "O1",
+      "text": "shared worktree: all-2026-12-24-1227; hold landing"
+    }
+  ],
   "run": {
     "worktree": ".worktrees/all-2026-12-24-1227",
     "log": "~/Library/Caches/vwf/bootstrap/2026-12-23-skill-tools-samples.jsonl"
