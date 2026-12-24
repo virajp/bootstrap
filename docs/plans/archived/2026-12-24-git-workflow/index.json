@@ -11,8 +11,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "RUNNING",
-    "detail": "RUNNING — green, held to land at the end of the all run on all-2026-12-24-1227"
+    "state": "COMPLETE",
+    "detail": "COMPLETE 2026-12-24 — 52e4fa6 2e0f9fa d2df92d 978e97a f838e29 989404f 9064ced 68dbcc6 b0e9f8b"
   },
   "consent": {
     "merge": true,
@@ -744,6 +744,10 @@
     {
       "id": "O1",
       "text": "shared worktree: all-2026-12-24-1227; hold landing"
+    },
+    {
+      "id": "O2",
+      "text": "shared worktree: all-2026-12-24-1227; land: yes; skip after-landing"
     }
   ],
   "run": {
