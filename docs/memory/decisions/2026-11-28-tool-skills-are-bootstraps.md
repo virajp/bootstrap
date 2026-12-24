@@ -57,6 +57,8 @@ and 2026-11-28. It is plan 3 of the skill delivery work of 2026-11-27.
   the frontmatter, because Claude Code reads the frontmatter only on line 1.
 - **The Mac skills (D8).** `secrets` (`fnox`) in `~/.claude/skills/`;
   `mac-setup` (`mise`) and `git-identity` (`git`) in the backup clone.
+  Replaced 2026-12-24: `git` also ships `git-workflow` in
+  `~/.claude/skills/`. See `2026-12-24-git-workflow-is-bootstraps.md`.
 - **The npm hook (D9, D15, D18, D19).** The Mac `claude` tool ships
   `.claude/hooks/npm-normalize.sh` and its `PreToolUse` item. With pnpm on
   PATH, it changes `npm` to `pnpm`, `npx` to `pnpm exec` with the flags kept,

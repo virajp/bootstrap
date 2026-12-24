@@ -1148,23 +1148,31 @@ A template that needs a value without a question uses
 ## Skills
 
 A tool that owns a Claude Code skill ships its folder
-`.claude/skills/<skill>/` with three `[files]` entries:
+`.claude/skills/<skill>/` with at least these three `[files]` entries:
 
-| File                        | Mode       | Use                                                                     |
-| --------------------------- | ---------- | ----------------------------------------------------------------------- |
-| `SKILL.md`                  | `template` | The skill. It reads `.all` and `.config`, and names the two references. |
-| `references/conventions.md` | `copy`     | The conventions of the skill.                                           |
-| `references/local.md`       | `seed`     | The own rules of the consumer. `SKILL.md` always names it.              |
+| File                        | Mode       | Use                                                                      |
+| --------------------------- | ---------- | ------------------------------------------------------------------------ |
+| `SKILL.md`                  | `template` | The skill. It reads `.all` and `.config`, and names each reference file. |
+| `references/conventions.md` | `copy`     | The conventions of the skill.                                            |
+| `references/local.md`       | `seed`     | The own rules of the consumer. `SKILL.md` always names it.               |
+
+A skill can have more reference files, each a `copy` entry
+`references/<name>.md`. `git-workflow` of the Mac `git` tool has six entries:
+`SKILL.md`, `references/conventions.md`, `references/landing.md`,
+`references/long-runs.md`, `references/plain-git.md` and the seed
+`references/local.md`.
 
 The limits of the source files of a new skill are below. The frontmatter and the
-lines of the `Synced from bootstrap` header do not count. `effect`, `flutter`
-and `cloudflare` obey the limits, and an older skill can be longer.
+lines of the `Synced from bootstrap` header do not count. `effect`, `flutter`,
+`cloudflare` and `git-workflow` obey the limits, and an older skill can be
+longer.
 
 | File                        | Limit                                                              |
 | --------------------------- | ------------------------------------------------------------------ |
 | `SKILL.md`                  | 60 lines. `cloudflare` also has one pointer line for each service. |
 | `references/conventions.md` | 25 lines.                                                          |
 | `references/<service>.md`   | 40 lines.                                                          |
+| Each other reference file   | 40 lines.                                                          |
 
 A tool with services has one skill for the product. The list
 `services` of `[tools.cloudflare]` selects the services: `SKILL.md` gives one
@@ -1173,6 +1181,10 @@ pointer to the documentation. A service with customisation also has a fourth
 kind of entry, `references/<service>.md` (mode `copy`), with
 `when = ["claude.skills", "cloudflare.services:<service>"]`. Today only `d1` has
 one.
+
+An owner can have two skills: the Mac `git` tool owns `git-identity` and
+`git-workflow`. A contribution goes to one skill: `[defaults.skill.lines]` of
+`git` is only for `git-identity`.
 
 A short contribution of another tool is a value: on the Mac side, the owner
 has `[defaults.skill.lines]` as an empty table, a contributor writes
@@ -1213,6 +1225,7 @@ it. See [repo.md](repo.md#the-lsp-plugin).
 | Mac  | `secrets`      | `fnox`       | `1password-cli`, `age`                        | `~/.claude/skills/`                  |
 | Mac  | `mac-setup`    | `mise`       | `homebrew`, `mas`, `setapp`, `macos-defaults` | The backup clone (`root = "backup"`) |
 | Mac  | `git-identity` | `git`        | `1password`, `bitwarden`, `ssh`, `gh`, `glab` | The backup clone (`root = "backup"`) |
+| Mac  | `git-workflow` | `git`        | None                                          | `~/.claude/skills/`                  |
 
 A skill keeps only customisation: the opinions of the owner and the ties to
 `bootstrap` (tasks, mise, seeds). For all that the documentation gives, a skill
