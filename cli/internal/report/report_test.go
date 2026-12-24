@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -217,6 +218,27 @@ func TestCount(t *testing.T) {
 	for kind, want := range map[Kind]int{Failed: 1, Removed: 1, Unchanged: 2, Changed: 0} {
 		if got := r.Count(kind); got != want {
 			t.Errorf("Count(%d) = %d, want %d", kind, got, want)
+		}
+	}
+}
+
+// TestControl: each line shows a character that controls the terminal as an
+// escape.
+func TestControl(t *testing.T) {
+	const bad, want = "a\x1b[31m\u009b\u202e\r\tb", `a\x1b[31m\u009b\u202e\r` + "\tb"
+	for name, print := range map[string]func(*Report){
+		"Success":  func(r *Report) { r.Success(bad) },
+		"Warn":     func(r *Report) { r.Warn(bad) },
+		"Info":     func(r *Report) { r.Info(bad) },
+		"Error":    func(r *Report) { r.Error(bad + " - " + bad) },
+		"ErrorFix": func(r *Report) { r.ErrorFix(bad, bad) },
+		"Log":      func(r *Report) { r.Log(bad) },
+		"Outcome":  func(r *Report) { r.Outcome(Failed, bad, bad, "") },
+	} {
+		var b bytes.Buffer
+		print(NewReport(&b, Options{}))
+		if got := b.String(); strings.ContainsAny(got, "\x1b\u009b\u202e\r") || !strings.Contains(got, want) {
+			t.Errorf("%s: %q", name, got)
 		}
 	}
 }

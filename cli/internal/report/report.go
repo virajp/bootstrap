@@ -10,6 +10,8 @@ import (
 	"io"
 	"os"
 	"strings"
+
+	"github.com/virajp/bootstrap/cli/internal/source"
 )
 
 // Kind is the outcome of one target.
@@ -215,7 +217,7 @@ func (r *Report) Warn(text string) {
 
 // Log prints a log line with the prefix.
 func (r *Report) Log(msg string) {
-	_, _ = fmt.Fprintf(r.w, "%s: %s\n", r.opt.Prefix, msg)
+	_, _ = fmt.Fprintf(r.w, "%s: %s\n", r.opt.Prefix, source.ShowLines(msg))
 }
 
 // Outcome reports one target: it counts <kind> and prints its line. <text> is
@@ -251,6 +253,7 @@ func (r *Report) listLine(kind Kind, path, text string) {
 	if k.word == "" {
 		return
 	}
+	path, text = source.ShowLines(path), source.ShowLines(text)
 	word, width := k.word, 8
 	if kind != Failed && r.dryRun {
 		word, width = k.dryWord, 12

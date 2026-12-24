@@ -109,9 +109,12 @@ func TestSet(t *testing.T) {
 		{"a key of an empty table, above the comment of the next header",
 			"[t]\n# z\n[z]\nb = 2\n", []string{"t", "k"}, `2`,
 			"[t]\nk = 2\n\n# z\n[z]\nb = 2\n"},
-		{"a key of a table with only its own comment",
+		{"a key of an empty table, above a separate comment",
 			"[t]\n# own\n\n[z]\nb = 2\n", []string{"t", "k"}, `2`,
-			"[t]\nk = 2\n# own\n\n[z]\nb = 2\n"},
+			"[t]\nk = 2\n\n# own\n\n[z]\nb = 2\n"},
+		{"a key of an empty table, above the comment at the end of the file",
+			"[t]\n# end\n", []string{"t", "k"}, `2`,
+			"[t]\nk = 2\n\n# end\n"},
 		{"a quoted key and an escaped string", "", []string{"branches", "release.1", "landing"}, `"a\"b"`,
 			"[branches.\"release.1\"]\nlanding = \"a\\\"b\"\n"},
 		{"an inline table in an array", "", []string{"x"}, `[{"b":1,"a":"y"}]`,
@@ -441,5 +444,24 @@ func TestSetOnDottedTable(t *testing.T) {
 	}
 	if out, ok := Set([]byte("[t]\nd.a = 1\n"), []string{"t", "d"}, decode(t, "5")); ok || out != nil {
 		t.Errorf("in a table: ok %v, %q", ok, out)
+	}
+}
+
+// TestSetKeepsBlock: a new key in an empty table, or new values of the whole
+// table, and then the removal of the table keep the comment block below it.
+func TestSetKeepsBlock(t *testing.T) {
+	for _, block := range []string{"# [later]\n# v = 2\n\n[z]\nb = 2\n", "# end\n"} {
+		for _, c := range []struct {
+			path  []string
+			value string
+		}{{[]string{"t", "k"}, "2"}, {[]string{"t"}, `{"k":2}`}} {
+			out, ok := Set([]byte("[t]\n"+block), c.path, decode(t, c.value))
+			if want := "[t]\nk = 2\n\n" + block; !ok || string(out) != want {
+				t.Errorf("set %v: %v, got %q, want %q", c.path, ok, out, want)
+			}
+			if out, ok = Delete(out, []string{"t"}, true); !ok || string(out) != block {
+				t.Errorf("set %v, then delete: %v, got %q, want %q", c.path, ok, out, block)
+			}
+		}
 	}
 }

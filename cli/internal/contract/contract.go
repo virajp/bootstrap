@@ -7,8 +7,10 @@ package contract
 import (
 	"encoding/json"
 	"io"
+	"strings"
 
 	"github.com/virajp/bootstrap/cli/internal/fail"
+	"github.com/virajp/bootstrap/cli/internal/source"
 )
 
 // Version is the version of the contract. A new field, command or enum value
@@ -64,7 +66,9 @@ func Write(w io.Writer, e Envelope) fail.Code {
 	if out.Warnings == nil {
 		out.Warnings = []Item{}
 	}
-	enc := json.NewEncoder(w)
+	// A character that a terminal does not print is an escape.
+	var b strings.Builder
+	enc := json.NewEncoder(&b)
 	enc.SetEscapeHTML(false)
 	if err := enc.Encode(out); err != nil {
 		// Data that does not encode is a bug of the command; the envelope
@@ -74,7 +78,9 @@ func Write(w io.Writer, e Envelope) fail.Code {
 			out.Code = fail.Other
 		}
 		out.Errors = append(out.Errors, Item{Code: fail.Other, Message: "cannot write the data as JSON: " + err.Error()})
+		b.Reset()
 		_ = enc.Encode(out)
 	}
+	_, _ = io.WriteString(w, source.ShowJSON(b.String()))
 	return out.Code
 }

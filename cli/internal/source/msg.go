@@ -2,8 +2,10 @@ package source
 
 import (
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
+	"unicode/utf16"
 
 	"github.com/virajp/bootstrap/cli/internal/fail"
 )
@@ -81,6 +83,39 @@ func ShowText(s string) string {
 			b.WriteRune(r)
 		} else {
 			b.WriteString(strings.Trim(strconv.QuoteRune(r), "'"))
+		}
+	}
+	return b.String()
+}
+
+// ShowLines gives <s> as ShowText does, but keeps its lines and its tabs.
+func ShowLines(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if r == '\n' || r == '\t' {
+			b.WriteRune(r)
+		} else {
+			b.WriteString(ShowText(string(r)))
+		}
+	}
+	return b.String()
+}
+
+// ShowJSON gives the JSON or YAML text <s> with each character that a terminal
+// does not print as a \u escape, so it reads as the same values. Each such
+// character is in a double-quoted string. The lines and the tabs stay: a block
+// text of YAML has them.
+func ShowJSON(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		switch {
+		case r == '\n' || r == '\t' || strconv.IsPrint(r):
+			b.WriteRune(r)
+		case r > 0xffff:
+			hi, lo := utf16.EncodeRune(r)
+			fmt.Fprintf(&b, `\u%04x\u%04x`, hi, lo)
+		default:
+			fmt.Fprintf(&b, `\u%04x`, r)
 		}
 	}
 	return b.String()

@@ -14,6 +14,7 @@ import (
 	"github.com/virajp/bootstrap/cli/internal/selection"
 	"github.com/virajp/bootstrap/cli/internal/source"
 	"github.com/virajp/bootstrap/cli/internal/values"
+	"github.com/virajp/bootstrap/cli/internal/yqedit"
 )
 
 // The migration of bootstrap migrate and bootstrap mac migrate: the format
@@ -387,11 +388,11 @@ func (p *PlanResult) dropOverrides(sel *Selected, write func() error) error {
 			}
 		}
 	}
-	var edits []edit
+	var edits []yqedit.Edit
 	if t, ok := o.Get("install").(*source.Obj); ok {
 		for _, k := range t.Keys() {
 			if !ships[k] {
-				edits = append(edits, delEdit("overrides", "install", k))
+				edits = append(edits, yqedit.DelEdit("overrides", "install", k))
 				p.Notes = append(p.Notes, "remove [overrides.install."+q(k)+"] (no selected tool ships it)")
 			}
 		}
@@ -404,17 +405,17 @@ func (p *PlanResult) dropOverrides(sel *Selected, write func() error) error {
 			}
 			for _, k := range b.Keys() {
 				if !shipsEnv[env+"\x00"+k] {
-					edits = append(edits, delEdit("overrides", "install_env", env, k))
+					edits = append(edits, yqedit.DelEdit("overrides", "install_env", env, k))
 					p.Notes = append(p.Notes, "remove [overrides.install_env."+env+"."+q(k)+"] (no selected tool ships it)")
 				}
 			}
-			edits = append(edits, pruneEdit("overrides", "install_env", env))
+			edits = append(edits, yqedit.PruneEdit("overrides", "install_env", env))
 		}
 	}
 	if len(edits) == 0 {
 		return nil
 	}
-	edits = append(edits, pruneEdit("overrides", "install"), pruneEdit("overrides", "install_env"), pruneEdit("overrides"))
+	edits = append(edits, yqedit.PruneEdit("overrides", "install"), yqedit.PruneEdit("overrides", "install_env"), yqedit.PruneEdit("overrides"))
 	if err := p.edit(edits); err != nil {
 		return err
 	}
