@@ -82,6 +82,11 @@ source = "merge.py"
 library = true
 source = "release.py"
 
+# The checks of a worktree before the worktree tasks remove it or its branch.
+[tasks."_scripts/worktree_checks.py"]
+library = true
+source = "worktree_checks.py"
+
 [tasks."code/git-config.py"]
 source = "code-git-config.py"
 
