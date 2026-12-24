@@ -1,7 +1,8 @@
 # The `git` tool
 
 The shared `.gitignore` and `.gitattributes`, the commit convention, the
-git-config check, the merge tasks, the worktree tasks and worktrunk. The `base`
+git-config check, the merge tasks, the worktree tasks, the `git:land` tasks
+(the safe write to a core branch) and worktrunk. The `base`
 pack adds it with `required = true`, so `bootstrap remove tool <tool…>` refuses
 it.
 
@@ -26,23 +27,31 @@ A `[tools.git]` table gives values.
 
 ## What the tool ships
 
-| Path in the repository                      | Kind      | Use                                                                                                   |
-| ------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------- |
-| `.gitignore`                                | Shared    | The shared ignore lines. See below.                                                                   |
-| `.gitattributes`                            | Synced    | LF line endings, the generated lockfiles, and the binary files of each stack.                         |
-| `.config/git-conventional-commits.yaml`     | Template  | The commit types, and the scopes from `[commits].scopes`, else the names of the `[members.*]` tables. |
-| `.config/wt.toml`                           | Seed      | The worktrunk config: the `pre-start` steps and the commit convention (see "worktrunk").              |
-| `.config/mise/tasks/_scripts/merge.py`      | Library   | `merge_to_destination_branch`, which the merge tasks use.                                             |
-| `.config/mise/tasks/_scripts/release.py`    | Library   | The steps of the release tasks.                                                                       |
-| `.config/mise/tasks/code/git-config.py`     | Synced    | The task `code:git-config`.                                                                           |
-| `.config/mise/tasks/git/pull.py`            | Synced    | The task `git:pull`.                                                                                  |
-| `.config/mise/tasks/git/merge/develop.py`   | Synced    | The task `git:merge:develop`. Only with `when = "git.has_develop"`: `core_branches` has `develop`.    |
-| `.config/mise/tasks/git/merge/main.py`      | Synced    | The task `git:merge:main`. Only with `when = "git.has_main"`: `core_branches` has `main`.             |
-| `.config/mise/tasks/git/tag.py`             | Synced    | The task `git:tag`.                                                                                   |
-| `.config/mise/tasks/release/<p>/<k>.py`     | Template  | The task `release:<p>:<k>`, one for each `[release.<p>.<k>]` table of `repo.toml`.                    |
-| `.config/mise/tasks/git/worktree/create.py` | Synced    | The task `git:worktree:create`.                                                                       |
-| `.config/mise/tasks/git/worktree/delete.py` | Synced    | The task `git:worktree:delete`.                                                                       |
-| `.config/mise/conf.d/git/mise.dev.toml`     | Generated | The mise config of this tool.                                                                         |
+| Path in the repository                           | Kind      | Use                                                                                                                                   |
+| ------------------------------------------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `.gitignore`                                     | Shared    | The shared ignore lines. See below.                                                                                                   |
+| `.gitattributes`                                 | Synced    | LF line endings, the generated lockfiles, and the binary files of each stack.                                                         |
+| `.config/git-conventional-commits.yaml`          | Template  | The commit types, and the scopes from `[commits].scopes`, else the names of the `[members.*]` tables.                                 |
+| `.config/wt.toml`                                | Seed      | The worktrunk config: the `pre-start` steps and the commit convention (see "worktrunk").                                              |
+| `.config/mise/tasks/_scripts/merge.py`           | Library   | `merge_to_destination_branch`, which the merge tasks use.                                                                             |
+| `.config/mise/tasks/_scripts/release.py`         | Library   | The steps of the release tasks.                                                                                                       |
+| `.config/mise/tasks/_scripts/worktree_checks.py` | Library   | The checks of a worktree before a removal: the list of the worktrees, the proof of a branch, the submodule work and the copied files. |
+| `.config/mise/tasks/_scripts/land.py`            | Library   | The steps of the `git:land:*` tasks.                                                                                                  |
+| `.config/mise/tasks/code/git-config.py`          | Synced    | The task `code:git-config`.                                                                                                           |
+| `.config/mise/tasks/git/pull.py`                 | Synced    | The task `git:pull`.                                                                                                                  |
+| `.config/mise/tasks/git/merge/develop.py`        | Synced    | The task `git:merge:develop`. Only with `when = "git.has_develop"`: `core_branches` has `develop`.                                    |
+| `.config/mise/tasks/git/merge/main.py`           | Synced    | The task `git:merge:main`. Only with `when = "git.has_main"`: `core_branches` has `main`.                                             |
+| `.config/mise/tasks/git/tag.py`                  | Synced    | The task `git:tag`.                                                                                                                   |
+| `.config/mise/tasks/release/<p>/<k>.py`          | Template  | The task `release:<p>:<k>`, one for each `[release.<p>.<k>]` table of `repo.toml`.                                                    |
+| `.config/mise/tasks/git/worktree/create.py`      | Synced    | The task `git:worktree:create`.                                                                                                       |
+| `.config/mise/tasks/git/worktree/delete.py`      | Synced    | The task `git:worktree:delete`.                                                                                                       |
+| `.config/mise/tasks/git/worktree/update.py`      | Synced    | The task `git:worktree:update`.                                                                                                       |
+| `.config/mise/tasks/git/worktree/clean.py`       | Synced    | The task `git:worktree:clean`.                                                                                                        |
+| `.config/mise/tasks/git/land/open.py`            | Synced    | The task `git:land:open`.                                                                                                             |
+| `.config/mise/tasks/git/land/close.py`           | Synced    | The task `git:land:close`.                                                                                                            |
+| `.config/mise/tasks/git/land/abandon.py`         | Synced    | The task `git:land:abandon`.                                                                                                          |
+| `.config/mise/tasks/git/land/finish.py`          | Synced    | The task `git:land:finish`.                                                                                                           |
+| `.config/mise/conf.d/git/mise.dev.toml`          | Generated | The mise config of this tool.                                                                                                         |
 
 `.gitignore` is a shared file. The spec `files/gitignore.merge.toml` merges
 into it line by line: the sync adds each missing line of `bootstrap` at the
@@ -84,6 +93,9 @@ Its `template-append` tells the LLM commit messages of `wt` to use the
 commit types of `.config/git-conventional-commits.yaml`. wt asks the user to
 approve each project command the first time that it runs.
 
+A branch of `wt switch --create` gets no push at its creation, also under the
+`pr` landing: only `git:worktree:create` pushes a new branch.
+
 Land a branch with the merge tasks, not with `wt merge`. By default,
 `wt merge` squashes, rebases and fast-forwards, and the project config cannot
 change that. The user config `~/.config/worktrunk/config.toml` and the shell
@@ -101,22 +113,30 @@ environment, so a CI job still gets the merge tasks and the hooks.
 
 ## Tasks
 
-| Task                                                                               | Use                                                                                                                                               |
-| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `code:git-config`                                                                  | Find forbidden keys in the local git config. `--fix` removes them.                                                                                |
-| `git:pull [--all]`                                                                 | Bring the core branches and the default branch up to date from `origin`, here and in each member. `--all`: each branch of `origin`. See below.    |
-| `git:merge:develop [<branch>]`                                                     | Land a branch on `develop`. The default is the current branch. Only when `core_branches` has `develop`.                                           |
-| `git:merge:main [<branch>]`                                                        | Land a branch on `main`. The default is `develop` when it is a core branch, else the current branch. Only when `core_branches` has `main`.        |
-| `git:tag <name> [--message <text>] [--push]`                                       | Tag `HEAD` with a signed tag. `--push` pushes only the tag. See below.                                                                            |
-| `release:<project>:<kind> [--push] [--dry-run]`                                    | Release the project as its `[release.<project>.<kind>]` table says. See below.                                                                    |
-| `git:worktree:create <branch> [--from <base> \| --current] [--no-setup] [--trust]` | Add a worktree for the branch, then run `mise trust` and `git:worktree:setup` in it. For a branch only on `origin`, only with consent. See below. |
-| `git:worktree:delete <branch>`                                                     | Remove the worktree of the branch, and the branch when a core branch has each of its commits. See below.                                          |
+| Task                                                                                           | Use                                                                                                                                                                              |
+| ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `code:git-config`                                                                              | Find forbidden keys in the local git config. `--fix` removes them.                                                                                                               |
+| `git:pull [--all]`                                                                             | Bring the core branches and the default branch up to date from `origin`, here and in each member. `--all`: each branch of `origin`. See below.                                   |
+| `git:merge:develop [<branch>]`                                                                 | Land a branch on `develop`. The default is the current branch. Only when `core_branches` has `develop`.                                                                          |
+| `git:merge:main [<branch>]`                                                                    | Land a branch on `main`. The default is `develop` when it is a core branch, else the current branch. Only when `core_branches` has `main`.                                       |
+| `git:tag <name> [--message <text>] [--push]`                                                   | Tag `HEAD` with a signed tag. `--push` pushes only the tag. See below.                                                                                                           |
+| `release:<project>:<kind> [--push] [--dry-run]`                                                | Release the project as its `[release.<project>.<kind>]` table says. See below.                                                                                                   |
+| `git:worktree:create <branch> [--from <base> \| --current] [--no-setup] [--trust] [--no-push]` | Add a worktree for the branch, then run `mise trust` and `git:worktree:setup` in it. For a branch only on `origin`, only with consent. Under `pr`, push a new branch. See below. |
+| `git:worktree:delete <branch>`                                                                 | Remove the worktree of the branch after its guards, and the branch when a core branch has each of its commits or a merged request holds its tip. See below.                      |
+| `git:worktree:update [--no-setup]`                                                             | Merge the default branch into the work branch of this worktree, of its submodules and of its siblings. See below.                                                                |
+| `git:worktree:clean [--dry-run]`                                                               | Remove the finished worktrees and local branches, here and in each member. See below.                                                                                            |
+| `git:land:open <name> --into <branch>`                                                         | Open a change for a core branch in a locked worktree on a new local branch. See below.                                                                                           |
+| `git:land:close <name> --into <branch> --message <text>`                                       | Commit, rebase and land the change with `git:merge:<branch>`. See below.                                                                                                         |
+| `git:land:abandon <name>`                                                                      | Remove a change that does not land. See below.                                                                                                                                   |
+| `git:land:finish <name> --into <branch>`                                                       | Remove the branch of a change after its request merged. See below.                                                                                                               |
 
 The name of a merge task is its destination. The derive script gives
 `has_main` and `has_develop`, and the `when` of each merge task selects the
 task of each core branch. The sync removes the merge task of a branch that is
-not a core branch. The `ports` of the tool are `git:merge:<branch>`,
-`git:worktree:create` and `git:worktree:delete` (see
+not a core branch. The `ports` of the tool are `git:land:abandon`,
+`git:land:close`, `git:land:finish`, `git:land:open`, `git:merge:<branch>`,
+`git:worktree:clean`, `git:worktree:create`, `git:worktree:delete` and
+`git:worktree:update` (see
 [`docs/design/tools.md`](../../design/tools.md#the-task-keys)). The `mise`
 tool ships `git:worktree:setup` and
 `git:worktree:list`.
@@ -134,23 +154,27 @@ the `github` or the `gitlab` tool. In a repository without an `origin`
 remote, a direct landing merges locally without the pull and the push, and
 `pr` stops before the hooks run. When `core_branches` has `main` and
 `develop`, a direct landing of `develop` on `main` is a fast-forward, so `main`
-is always an ancestor of `develop`. If `main` or
-`origin/main` has a commit that `develop` does not have, the task stops before
-it changes a branch: merge `main` into `develop`, push `develop`, then land
-again. Each other direct landing is a `--no-ff` merge. Before a merge, the
-merge tasks run the hooks
-over all
-files, with `SKIP=no-commit-to-branch`.
+is always an ancestor of `develop`. If `main` or `origin/main` has a commit that
+`develop` does not have, the task stops before it changes a branch: merge `main`
+into `develop`, push `develop`, then land again. Each other direct landing is a
+`--no-ff` merge. Under `pr`, when an open request from the source to the
+destination exists, the task pushes, prints the URL of the request and exits 0,
+and opens no second request. Before a merge, the merge tasks run the hooks over
+all files, with `SKIP=no-commit-to-branch`.
 
 A merge task stops when `MISE_ORIGINAL_CWD`, the folder of the shell, is in
 the tree of the repository of the task but in another git repository, for
-example a submodule. A run with `mise run --cd <repo>` or `mise -C <repo>` from
+example a submodule. A linked worktree and its main checkout are one
+repository, so a run from the shell of a worktree with `--cd` to its main
+checkout passes. A run with `mise run --cd <repo>` or `mise -C <repo>` from
 a folder outside that tree passes: mise keeps the folder of the shell in
 `MISE_ORIGINAL_CWD`, and no variable gives `<repo>`. In a submodule without that
 merge task, mise finds the
 task of the root repository and runs it in the root folder. Without the stop,
 that task lands a branch of the root. Run `mise run setup:configs` in the
-submodule to get its own merge tasks.
+submodule to get its own merge tasks. `git:worktree:delete`,
+`git:worktree:update`, `git:worktree:clean` and the `git:land:*` tasks stop by
+the same rule (`checks.foreign_repository`), with code 2.
 
 `git:pull` fetches `origin` in the repository and in each submodule and sibling
 member on the machine. For each core branch and the default branch, it creates a
@@ -196,18 +220,90 @@ trust` and `git:worktree:setup` with no question. The task stops with code 2 for
 a core branch, for `--from` and `--current` together, and for either flag with a
 branch that exists. It stops with code 1 when the path exists or git refuses the
 add. When the trust or the setup fails, the worktree stays, and the task prints
-the commands that set it up again or delete it.
+the commands that set it up again or delete it. A new branch goes to `origin`
+with an upstream directly after the add, only when the `landing` of the default
+branch is `pr` and the repository has `origin`. Under `direct-merge` and
+`direct-commit`, without `origin`, or with `--no-push`, it stays local with no
+upstream. A failed push keeps the worktree, prints a warning with the push
+command, and does not change the exit code. A branch that exists gets no push.
 
-`git:worktree:delete` finds the worktree of the branch at any path, and runs
-`git worktree remove`: git refuses a worktree with changes. git refuses a
-worktree with a submodule without `--force`, so for a worktree with a
-`.gitmodules` the task first runs the clean check of git (`git status
---porcelain --ignore-submodules=none`), prints each change and exits 1, else it
-runs `git worktree remove --force`. It deletes the
-branch with `git branch -D` only when a core branch, local or on `origin`, has
-each of its commits. Else the branch stays, and the task prints the `-D`
-command and exits 1. It stops with code 2 for a core branch and inside the
-worktree that it removes, and with code 1 when no worktree has the branch.
+`git:worktree:delete` finds the worktree of the branch at any path. Before the
+removal, it refuses with exit 1: a locked worktree (with the reason of the
+lock), a submodule commit that no ref of `origin` has (a merged request of the
+submodule branch is also a proof), a submodule stash, and a copy of a
+`[worktree].files` file that differs from the main checkout or that the main
+checkout does not have. It does no fetch: a ref of `origin` that it has is the
+proof. It has no quiet time and no process check, because the caller names the
+worktree. When the folder of the worktree is gone, it removes the entry, but
+refuses when a git folder below `modules/` of that entry exists. git refuses a
+worktree with changes. git refuses a worktree with a submodule without
+`--force`, so for a worktree with a `.gitmodules` the task first runs the clean
+check of git (`git status --porcelain --ignore-submodules=none`), prints each
+change and exits 1, else it runs `git worktree remove --force`. It deletes the
+branch with `git branch -D` only when a core branch, on `origin` or local, has
+each of its commits, or when a merged request into a core branch holds its tip
+(the request is merged, its base is a core branch, and its head commit equals
+the tip or has the tip as an ancestor). Else the branch stays, and the task
+prints the `-D` command and exits 1. It stops with code 2 for a core branch and
+inside the worktree that it removes, and with code 1 when no worktree has the
+branch.
+
+`git:worktree:update` merges the default branch into the work branch, so a
+long run gets the changes of the core branch. It never rebases. The scope, in
+this order: each submodule with a work branch (a branch that is not a core
+branch of the submodule), the deepest first, then this worktree, then each
+sibling member worktree with the same branch name, with its own submodules
+first. The merged ref is `origin/<default branch>`, else the local default
+branch without `origin`. Before it changes something, each repository of the
+scope has no uncommitted or untracked file, no merge in progress, no lock with a
+reason that starts with `git:land: `, a fetch that passes, and no commit on the
+origin branch that the local branch lacks; if one check fails, no repository
+moves. A conflict aborts the merge of that repository and names the files, and
+the repositories that hold it do not move; then merge by hand with the same
+ref. A submodule with no work branch moves to the commit that the branch
+records; a submodule with a work branch never moves. The task commits no
+submodule pointer. Under `pr`, it pushes a branch that has an upstream. Then
+`git:worktree:setup` runs in each moved worktree (not with `--no-setup`), with
+`submodule.<name>.update=none` for each submodule with a work branch. Its JSON
+output and exit codes are in "The git workflow" of `docs/sync/vwf.md`.
+
+`git:worktree:clean` works on this repository and on each submodule and sibling
+member on the machine, from the main checkout, also when the shell is in a
+linked worktree. In each repository it first runs `git fetch --prune origin`; if
+the fetch fails, each item of that repository stays. A worktree is finished, and
+goes with its branch, when a core branch on `origin` has each commit of its
+branch, or a merged request holds them (without `origin`, the local core branch
+counts); it has no uncommitted or untracked file; `origin` has each commit of
+each submodule, and no submodule has a stash; it has no lock; no process has its
+working folder in it (`lsof`); the quiet time of 24 hours is over (no commit,
+merge or checkout in it or in a submodule); and each file of `[worktree].files`
+is the same as in the main checkout. If a check cannot run, the worktree stays.
+Immediately before a removal, the task runs the lock, status and process checks
+again, and makes sure that the branch has the same tip. A local branch with no
+worktree goes with the same proof and quiet time. The task never deletes a core
+branch, a branch with the key `landBase` (only `git:land:finish` deletes it) or
+a branch on `origin`. It only reports a folder below `.worktrees/` (or
+`worktrees/`) that git does not list, and a worktree with no branch. The
+default run removes with no question; `--dry-run` removes nothing. No hook and
+no setup task runs it.
+
+The `git:land:*` tasks are the safe write to a core branch. A change never goes
+on a core branch as a direct commit: `git:land:open` runs `git:worktree:create`
+with `--no-setup` and `--no-push` for a new local branch from the tip of
+`--into` (`origin/<into>`, else `<into>` without a remote), locks the worktree
+with the reason `git:land: <name>`, sets it up and puts back each file that the
+setup changed. It sets `branch.<name>.landBase`. `git:land:close` commits each
+change with the trailer `Git-Land: close`, rebases the branch on the tip
+(not when `origin` already has the branch), and runs `git:merge:<into>` from
+the worktree; after a landing or a request, the worktree goes, and after a
+conflict or a failure, the worktree, the branch and the lock stay.
+`git:land:abandon` removes a scratch branch and its worktree after the
+submodule guards, and runs `git:worktree:delete` for another branch.
+`git:land:finish` removes a worktree that is left, the branch on `origin` and
+the local branch, after the proof that its request merged, and fast-forwards
+`--into` in the main checkout when it is on it. A lock with another reason
+stops them. Each prints one JSON object on stdout: see "The git workflow" of
+`docs/sync/vwf.md`.
 
 `git:tag` stops, and changes nothing, when the name starts with `-`, when the
 tree is not clean, when the tag exists here or on `origin`, and with `--push`
@@ -256,15 +352,17 @@ The keys of `[tools.git]` in `.config/bootstrap/tools.toml`:
 
 The tool reads these keys of `.config/bootstrap/repo.toml`:
 
-| Key                               | Use                                                                                                              |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `core_branches`                   | The core branches, in order. Each one must exist.                                                                |
-| `default_branch`                  | The base of each change. `main` with `develop` needs `merge_from` or `merge_never` in `[branches.main]`.         |
-| `[branches.<name>]` `landing`     | `pr`, `direct-merge` (the default) or `direct-commit`, which allows a direct commit. See "Step 2" of `index.md`. |
-| `[branches.<name>]` `merge_from`  | The only branches that merge into the branch.                                                                    |
-| `[branches.<name>]` `merge_never` | The branches that never merge into the branch.                                                                   |
-| `[commits]` `scopes`              | The scopes of the commit convention. The default is the names of the `[members.*]` tables, sorted.               |
-| `[release.<project>.<kind>]`      | One release task for each table. The keys are in `bootstrap-config.md`.                                          |
+| Key                               | Use                                                                                                                                                                                           |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `core_branches`                   | The core branches, in order. Each one must exist.                                                                                                                                             |
+| `default_branch`                  | The base of each change. `main` with `develop` needs `merge_from` or `merge_never` in `[branches.main]`.                                                                                      |
+| `[branches.<name>]` `landing`     | `pr`, `direct-merge` (the default) or `direct-commit`, which allows a direct commit. Under `pr` of the default branch, `git:worktree:create` pushes a new branch. See "Step 2" of `index.md`. |
+| `[branches.<name>]` `merge_from`  | The only branches that merge into the branch.                                                                                                                                                 |
+| `[branches.<name>]` `merge_never` | The branches that never merge into the branch.                                                                                                                                                |
+| `[worktree]` `files`              | The files that `git:worktree:delete`, `git:worktree:clean`, `git:land:close` and `git:land:finish` compare with the main checkout before a removal.                                           |
+| `[members.<name>]`                | The submodule and sibling members of `git:pull`, `git:worktree:update` and `git:worktree:clean`.                                                                                              |
+| `[commits]` `scopes`              | The scopes of the commit convention. The default is the names of the `[members.*]` tables, sorted.                                                                                            |
+| `[release.<project>.<kind>]`      | One release task for each table. The keys are in `bootstrap-config.md`.                                                                                                                       |
 
 No questions. The rules of the keys are in
 [`docs/design/bootstrap-config.md`](../../design/bootstrap-config.md).

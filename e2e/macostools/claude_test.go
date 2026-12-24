@@ -13,13 +13,23 @@ import (
 )
 
 // The Claude files of the Mac tools (plan 2026-11-27-tool-skills, D8, D9,
-// D13 c, D15, D17 d): the skill secrets and the npm hook below $HOME, the
-// skills mac-setup and git-identity in the backup clone, and the hook itself.
+// D13 c, D15, D17 d): the skills secrets and git-workflow and the npm hook
+// below $HOME, the skills mac-setup and git-identity in the backup clone, and
+// the hook itself. Plan 2026-12-24-git-workflow (D1, D22): the seed local.md of
+// git-workflow keeps a change of the user, skills = false ships no skill file,
+// and the source files of git-workflow obey the line limits.
 func TestClaudeFiles(t *testing.T) {
 	t.Run("backup", testClaudeBackup)
 	t.Run("no backup", testClaudeNoBackup)
+	t.Run("no skills", testClaudeNoSkills)
+	t.Run("skill limits", testSkillLimits)
 	t.Run("hook", testClaudeHook)
 }
+
+// workflowFiles are the files of the skill git-workflow, below
+// .claude/skills/git-workflow/.
+var workflowFiles = []string{"SKILL.md", "references/conventions.md", "references/landing.md",
+	"references/long-runs.md", "references/plain-git.md", "references/local.md"}
 
 const hookCommand = "$HOME/.claude/hooks/npm-normalize.sh"
 
@@ -75,12 +85,15 @@ func hasHookItem(path string) bool {
 	return false
 }
 
-// checkHomeFiles: the skill secrets, the hook and its settings item below
-// $HOME.
+// checkHomeFiles: the skills secrets and git-workflow, the hook and its
+// settings item below $HOME.
 func (c *macCase) checkHomeFiles() {
 	c.checkFile("~/.claude/skills/secrets/SKILL.md exists", statOK(filepath.Join(c.home, ".claude/skills/secrets/SKILL.md")))
 	c.checkFile("~/.claude/skills/secrets/references/local.md exists",
 		statOK(filepath.Join(c.home, ".claude/skills/secrets/references/local.md")))
+	for _, f := range workflowFiles {
+		c.checkFile("~/.claude/skills/git-workflow/"+f+" exists", statOK(filepath.Join(c.home, ".claude/skills/git-workflow", f)))
+	}
 	c.checkFile("~/.claude/hooks/npm-normalize.sh exists", statOK(filepath.Join(c.home, ".claude/hooks/npm-normalize.sh")))
 	c.checkFile("~/.claude/settings.json has the PreToolUse item of the hook",
 		hasHookItem(filepath.Join(c.home, ".claude/settings.json")))
@@ -148,6 +161,75 @@ func testClaudeNoBackup(t *testing.T) {
 		c.check(strings.Contains(c.logText(), "skip file  @backup/.claude/skills/"+skill+"/SKILL.md (no backup in macos.toml)"),
 			"the skill "+skill+" is skipped", "no skip line for the skill "+skill)
 		c.checkFile("no skill "+skill+" below $HOME", !statOK(filepath.Join(c.home, ".claude/skills", skill)))
+	}
+	local := filepath.Join(c.home, ".claude/skills/git-workflow/references/local.md")
+	const own = "# Local rules\n\n- An own rule of the user.\n"
+	harness.WriteFile(t, local, own)
+	c.runReal()
+	c.checkSyncExit()
+	c.checkFile("the seed local.md of git-workflow keeps the change of the user", harness.ReadFile(local) == own)
+}
+
+// testClaudeNoSkills: with skills = false of the claude tool, the sync ships
+// no file of a skill below $HOME.
+func testClaudeNoSkills(t *testing.T) {
+	t.Parallel()
+	c := newCase(t, "claude no skills")
+	text := harness.ReadFile(example)
+	if !strings.Contains(text, "[tools.claude]\n") {
+		t.Fatal("the example has no [tools.claude] table")
+	}
+	harness.WriteFile(t, filepath.Join(c.config, "macos.toml"), strings.Replace(text, "[tools.claude]\n", "[tools.claude]\nskills = false\n", 1))
+	c.commitConfig()
+	c.runReal()
+	c.checkSyncExit()
+	for _, skill := range []string{"secrets", "git-workflow"} {
+		c.checkFile("no skill "+skill+" below $HOME", !statOK(filepath.Join(c.home, ".claude/skills", skill)))
+	}
+}
+
+// skillLimits are the line limits of the source files of git-workflow (D22 of
+// plan 2026-12-24-git-workflow). The frontmatter and the header lines do not
+// count.
+var skillLimits = map[string]int{"SKILL.md.tmpl": 60, "references/conventions.md": 25, "references/landing.md": 40,
+	"references/long-runs.md": 40, "references/plain-git.md": 40, "references/local.md": 40}
+
+// countedLines gives the lines of <text> without the frontmatter of a
+// SKILL.md (from the first "---" line to the next) and without the header
+// comment of a reference file (from a first "<!--" line to the next "-->").
+func countedLines(text string) []string {
+	lines := strings.Split(strings.TrimSuffix(text, "\n"), "\n")
+	if len(lines) > 0 && (lines[0] == "---" || lines[0] == "<!--") {
+		end := "---"
+		if lines[0] == "<!--" {
+			end = "-->"
+		}
+		for i := 1; i < len(lines); i++ {
+			if lines[i] == end {
+				return lines[i+1:]
+			}
+		}
+	}
+	return lines
+}
+
+// testSkillLimits: each source file of git-workflow obeys its line limit, and
+// each counted line is at most 80 characters wide.
+func testSkillLimits(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join(harness.Root, "macos/tools/git/files/.claude/skills/git-workflow")
+	for name, limit := range skillLimits {
+		lines := countedLines(harness.ReadFile(filepath.Join(dir, name)))
+		if len(lines) > limit {
+			harness.Fail(t, fmt.Sprintf("git-workflow/%s has %d lines, the limit is %d", name, len(lines), limit), "")
+		} else {
+			harness.Pass(t, fmt.Sprintf("git-workflow/%s has %d lines, at most %d", name, len(lines), limit))
+		}
+		for i, l := range lines {
+			if len([]rune(l)) > 80 {
+				harness.Fail(t, fmt.Sprintf("git-workflow/%s: counted line %d is wider than 80 characters: %s", name, i+1, l), "")
+			}
+		}
 	}
 }
 

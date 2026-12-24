@@ -22,7 +22,7 @@ func TestJSONEnvelopes(t *testing.T) {
 		Message: `{"contract":1,"command":"contract","ok":true,"code":0,"data":{"versions":[1],`,
 		Check: func(c *rc.Case) {
 			c.CheckThat("contract --json: one line", jsonLines(c))
-			c.CheckThat("contract --json: the 15 ports, sorted", c.LogHas(`"ports":["code:check","code:format","code:lint","code:lsp:check","code:precommit","code:sec","git:merge:<branch>","git:worktree:create","git:worktree:delete","git:worktree:setup","p:<id>:deploy","setup","test","test:e2e","test:golden"]`))
+			c.CheckThat("contract --json: the 21 ports, sorted", c.LogHas(`"ports":["code:check","code:format","code:lint","code:lsp:check","code:precommit","code:sec","git:land:abandon","git:land:close","git:land:finish","git:land:open","git:merge:<branch>","git:worktree:clean","git:worktree:create","git:worktree:delete","git:worktree:setup","git:worktree:update","p:<id>:deploy","setup","test","test:e2e","test:golden"]`))
 			c.CheckThat("contract --json: no warning", c.LogHas(`"warnings":[]}`))
 		}})
 	// D3, D4 and D14 of docs/plans/2026-11-28-task-keys-engine: the ports
@@ -36,7 +36,7 @@ func TestJSONEnvelopes(t *testing.T) {
 		Call: func(c *rc.Case) int {
 			return engineOut(c, harness.SetEnv(c.Env, "BOOTSTRAP_CLONE"), "contract", "--json", "--clone", c.Clone)
 		},
-		Message: `"ports":["a:b","code:check","code:format","code:lint","code:lsp:check","code:precommit","code:sec","git:merge:<branch>","git:worktree:create","git:worktree:delete","git:worktree:setup","p:<id>:deploy","setup","test","test:e2e","test:golden","x:y"]},"errors":[],"warnings":[]}`})
+		Message: `"ports":["a:b","code:check","code:format","code:lint","code:lsp:check","code:precommit","code:sec","git:land:abandon","git:land:close","git:land:finish","git:land:open","git:merge:<branch>","git:worktree:clean","git:worktree:create","git:worktree:delete","git:worktree:setup","git:worktree:update","p:<id>:deploy","setup","test","test:e2e","test:golden","x:y"]},"errors":[],"warnings":[]}`})
 	rc.Run(t, rc.Spec{Name: "contract --json: a clone that does not open", Values: devValues,
 		Change: func(c *rc.Case) { harness.WriteFile(c.T, c.ClonePath("cli/VERSION"), "x\n") },
 		Call: func(c *rc.Case) int {

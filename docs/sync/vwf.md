@@ -66,18 +66,18 @@ level (`NONE`, `PATCH`, `MINOR` or `MAJOR`), and `packs.<name>` for an own pack.
 The keys a plugin uses
 most:
 
-| Key                            | Value                                                                                                      |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| `repo.core_branches`           | The core branches, in order, for example `["main", "develop"]`.                                            |
-| `repo.branches.<b>.landing`    | How a branch lands on `<b>`: `pr`, `direct-merge` (the default) or `direct-commit`.                        |
-| `repo.commits.scopes`          | The commit scopes. The default is the names of the members.                                                |
-| `repo.members.<name>`          | A member: `type` (`submodule`, `folder` or `sibling`), `folder`, `url`, `label`.                           |
-| `repo.projects.<name>`         | A project: its `folder` from the root, `.` for the root. `bootstrap detect --add` writes it.               |
-| `tools.<tool>.projects`        | The projects that the tool serves; its tasks run in them. `bootstrap detect --add` writes them.            |
-| `repo.home`                    | In a member: the back-link to its home, `folder`, `type` and `url`. The sync writes it.                    |
-| `repo.topology`                | `repo`, `monorepo` or `multi-repo`, with `repo.topology_reason`. Bootstrap does not read them.             |
-| `packs.<name>`                 | An own pack of the repository, one JSON object: its members with their values, `description` and `labels`. |
-| `tools.claude.plugins.<scope>` | The Claude Code plugins of the scope `user` or `project`, with the contributed entries.                    |
+| Key                            | Value                                                                                                                                                            |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `repo.core_branches`           | The core branches, in order, for example `["main", "develop"]`.                                                                                                  |
+| `repo.branches.<b>.landing`    | How a branch lands on `<b>`: `pr`, `direct-merge` (the default) or `direct-commit`. Under `pr` of the default branch, `git:worktree:create` pushes a new branch. |
+| `repo.commits.scopes`          | The commit scopes. The default is the names of the members.                                                                                                      |
+| `repo.members.<name>`          | A member: `type` (`submodule`, `folder` or `sibling`), `folder`, `url`, `label`.                                                                                 |
+| `repo.projects.<name>`         | A project: its `folder` from the root, `.` for the root. `bootstrap detect --add` writes it.                                                                     |
+| `tools.<tool>.projects`        | The projects that the tool serves; its tasks run in them. `bootstrap detect --add` writes them.                                                                  |
+| `repo.home`                    | In a member: the back-link to its home, `folder`, `type` and `url`. The sync writes it.                                                                          |
+| `repo.topology`                | `repo`, `monorepo` or `multi-repo`, with `repo.topology_reason`. Bootstrap does not read them.                                                                   |
+| `packs.<name>`                 | An own pack of the repository, one JSON object: its members with their values, `description` and `labels`.                                                       |
+| `tools.claude.plugins.<scope>` | The Claude Code plugins of the scope `user` or `project`, with the contributed entries.                                                                          |
 
 `get` of a `repo.*` or `releases.*` key that is not set exits 0 and prints its
 default with `"source": "default"`, or `null`. `get` of a `tools.*` key prints
@@ -96,18 +96,173 @@ A plugin runs the git actions of a repository through its `git:*` tasks, not
 with raw git. `bootstrap describe --json` reports which of them the repository
 has:
 
-| Task                                                                  | Action                                                                                                                                                                                                                                                                                                                                        |
-| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `git:merge:<branch> [<source>]`                                       | Land a branch on the core branch `<branch>`, by its `landing`. The name is always the destination.                                                                                                                                                                                                                                            |
-| `git:worktree:create <branch> [--from <base>] [--no-setup] [--trust]` | Add a worktree for the branch in `.worktrees/<branch>`, then trust and set it up. For a branch only on `origin`, the task runs `mise trust` and the setup only with consent, `--trust` or a yes on a terminal; without consent, it runs neither, prints the two commands to run after a review, and exits 0. A new branch tracks no upstream. |
-| `git:worktree:setup`                                                  | Set up the worktree that it runs in.                                                                                                                                                                                                                                                                                                          |
-| `git:worktree:delete <branch>`                                        | Remove the worktree of the branch, and the branch when a core branch has each of its commits.                                                                                                                                                                                                                                                 |
+| Task                                                                              | Action                                                                                                                                                                                                                                                                                                                                                                   |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `git:merge:<branch> [<source>]`                                                   | Land a branch on the core branch `<branch>`, by its `landing`. The name is always the destination. Under `pr`, an open request from the source to the destination gets the push, and the task prints its URL and exits 0.                                                                                                                                                |
+| `git:worktree:create <branch> [--from <base>] [--no-setup] [--trust] [--no-push]` | Add a worktree for the branch in `.worktrees/<branch>`, then trust and set it up. For a branch only on `origin`, the task runs `mise trust` and the setup only with consent, `--trust` or a yes on a terminal; without consent, it runs neither, prints the two commands to run after a review, and exits 0. A new branch tracks no upstream, except under `pr` (below). |
+| `git:worktree:setup`                                                              | Set up the worktree that it runs in.                                                                                                                                                                                                                                                                                                                                     |
+| `git:worktree:delete <branch>`                                                    | Remove the worktree of the branch, and the branch when a core branch, local or on `origin`, has each of its commits, or a merged request holds its tip. It refuses a locked worktree and work that the removal loses (see below).                                                                                                                                        |
+| `git:worktree:update [--no-setup]`                                                | Merge the default branch into the work branch of the worktree, of its submodules and of its siblings. One JSON object when stdout is not a terminal.                                                                                                                                                                                                                     |
+| `git:worktree:clean [--dry-run]`                                                  | Remove the finished worktrees and local branches, here and in each member. JSON Lines when stdout is not a terminal.                                                                                                                                                                                                                                                     |
+| `git:land:open <name> --into <branch>`                                            | Open a change for a core branch: a locked worktree on a new local branch from the tip of `<branch>`. One JSON object.                                                                                                                                                                                                                                                    |
+| `git:land:close <name> --into <branch> --message <text>`                          | Commit the change, rebase it on the tip, and land it with `git:merge:<branch>`. One JSON object.                                                                                                                                                                                                                                                                         |
+| `git:land:abandon <name>`                                                         | Remove a change that does not land. One JSON object.                                                                                                                                                                                                                                                                                                                     |
+| `git:land:finish <name> --into <branch>`                                          | Remove the branch of a change after its request merged. One JSON object.                                                                                                                                                                                                                                                                                                 |
 
 The rules of each task are in `docs/sync/tools/git.md` of the clone.
 
 In this file, "the clone" is that temporary directory. Each path in
 `docs/sync/` and `repo/` is a path in the clone. The CLI `bootstrap` uses its
 own clone in `~/.cache/bootstrap/`.
+
+## The git workflow
+
+bootstrap owns the git workflow of an agent. The `git` tool of the Mac side
+ships the user-level skill `git-workflow`, at
+`~/.claude/skills/git-workflow/SKILL.md`, when the `claude` tool of the Mac has
+`skills = true`. A plugin calls the skill when it is present, and works without
+it. The skill takes its decisions from `repo.toml`: `default_branch` (the base
+of each new branch and the destination of each landing), `merge_from` and
+`merge_never`, the `landing`, `[commits].scopes`, the members and the release
+tables. It names no plugin.
+
+A caller gives its preferences to the skill: isolate without a question, the
+branch name, commit only, or land and clean without a question. With a
+recorded consent of the caller, the skill asks nothing, because a question
+stops an unattended run; a safety rule of the skill is the one exception. A
+preference of the caller wins over the values of `repo.toml`, but never over
+`merge_from`, `merge_never` or a safety rule.
+
+Under the landing `pr` of the default branch, `git:worktree:create` pushes a
+new branch to `origin` and sets its upstream (`--no-push` keeps it local), and
+the skill pushes after each commit. Under `direct-merge` and `direct-commit`,
+or without `origin`, a new branch stays local. A failed push keeps the worktree
+with a warning and exit 0. No task uses a force push.
+
+**The lock.** The git worktree lock is the only sign between a tool and the
+cleanup. `git:land:open` locks its worktree with the reason
+`git:land: <branch>`. A caller that must keep its own worktree locks it with
+its own reason (`git worktree lock --reason <text> <path>`), and unlocks it
+before the removal: `git:worktree:delete` and `git:worktree:clean` keep a
+locked worktree, and `git:worktree:update` refuses only a `git:land: ` lock.
+
+**The guards of `git:worktree:delete`.** Before the removal it refuses with
+exit 1: a locked worktree, a submodule commit that no ref of `origin` has, a
+submodule stash, and a copy of a `[worktree].files` file that differs from the
+main checkout or that the main checkout does not have. It does no fetch.
+
+### The JSON contract
+
+The common rules of the output:
+
+- stdout has only the JSON. All other text goes to stderr, also the output of
+  each called task and of git.
+- Exit 2 is a usage error, or a failure with no result in the list below:
+  nothing on stdout. stderr has the reason, and names each item that stays.
+- Each path is absolute, and each commit id is full. A key marked `?` is absent
+  when it has no value. Only `url` can be `null`.
+- Each task works with `mise run --cd <repo> <task>`, also when `<repo>` is a
+  submodule. The shell can be in `<repo>`, in one of its worktrees or outside
+  it, but not in a submodule of `<repo>`: that is exit 2.
+
+`git:land:*` prints one JSON object, also on a terminal:
+
+```text
+git:land:open <name> --into <branch>
+  0  {"worktree": str, "branch": str, "into": str, "base": str, "warning"?: str}
+git:land:close <name> --into <branch> --message <text>
+  0  {"landed": true, "commit": str, "warning"?: str}
+  1  {"landed": false, "kind": "pr", "url": str|null, "branch": str, "warning"?: str}
+  1  {"landed": false, "kind": "conflict", "files": [str], "reason": str, "warning"?: str}
+  1  {"landed": false, "kind": "failed", "reason": str, "unpushed"?: true, "warning"?: str}
+git:land:abandon <name>
+  0  {"abandoned": true, "branch": str, "warning"?: str}
+  1  {"abandoned": false, "branch": str, "reason": str}
+git:land:finish <name> --into <branch>
+  0  {"finished": true, "warning"?: str}
+  1  {"finished": false, "reason": str, "command": str}
+```
+
+- `base` is the ref: `origin/<into>`, or `<into>` without a remote. The
+  `warning` of `open` is a setup that failed: the worktree is usable. `open`
+  makes a local branch with no upstream; a branch or an `origin/<name>` that
+  exists is exit 2.
+- A scratch branch has `branch.<name>.landBase` and the trailer
+  `Git-Land: close` on its change commit. `close`, `abandon` and `finish`
+  remove the `git:land: ` lock before they remove the worktree; another lock
+  stops `close` with `failed` and `abandon` with `abandoned` false.
+- After a landing or a request, `close` removes the worktree. A worktree that
+  must stay, for example with a change inside a submodule, stays with a
+  `warning`; `finish` then gives `finished` false with the `command`
+  `mise run git:worktree:delete <name>`. After a conflict or a failure, the
+  worktree, the branch and the lock stay. Under `pr`, a retry of `close` when
+  `origin` has the branch does no rebase.
+- `abandon` of a branch that is not a scratch branch runs `git:worktree:delete`:
+  a kept branch gives `abandoned` true with a `warning`.
+- `finish` needs the proof that a core branch on `origin` has each commit, or
+  that a merged request into a core branch holds the tip (without `origin`,
+  the local core branch counts). It keeps the branch
+  on `origin`, with a `warning`, after a failed fetch or when `origin/<name>`
+  has a commit that the local branch does not have.
+
+`git:worktree:update [--no-setup]` prints one JSON object when stdout is not a
+terminal, and text on a terminal:
+
+```text
+{"repositories": [{
+  "path": str, "type": "root"|"submodule"|"sibling", "branch": str, "ref"?: str,
+  "result": "moved"|"current"|"conflict"|"skipped"|"failed",
+  "before": str, "after": str, "files"?: [str], "reason"?: str,
+  "pushed": bool, "setup": "ran"|"failed"|"skipped", "warning"?: str}]}
+```
+
+- The order: each submodule with a work branch (a branch that is not a core
+  branch of the submodule), the deepest first, then the worktree, then each
+  sibling worktree with the same branch name. The merged ref is
+  `origin/<default branch>`, else the local default branch without a remote.
+- Each repository first has no uncommitted or untracked file, no merge in
+  progress, no `git:land: ` lock, a fetch that passes, and no commit on its
+  origin branch that the local branch lacks. If one check fails, no repository
+  moves. A conflict aborts the merge of that repository, and the repositories
+  that hold it do not move. The task commits no submodule pointer.
+- `ref` is the merged ref, absent only when the values cannot be read.
+  `before` and `after` are the ids of HEAD, equal unless the result is `moved`.
+- `files` is present only for `conflict`. `reason` is present for `conflict`,
+  `skipped` and `failed`.
+- A submodule with no work branch is not listed.
+- `pushed` is true only under the `pr` landing. A failed push gives `false` and
+  a `warning`, and the result stays `moved`.
+- Exit 0 when each result is `moved` or `current`, also with `setup` `failed`.
+  Exit 1 for each `conflict`, `skipped` or `failed`.
+
+`git:worktree:clean [--dry-run]` prints JSON Lines when stdout is not a
+terminal, and text on a terminal:
+
+```text
+{"repository": str, "kind": "worktree"|"branch"|"folder"|"repository",
+ "path"?: str, "branch"?: str,
+ "result": "removed"|"would-remove"|"kept"|"reported"|"failed",
+ "reason"?: str, "lock"?: str}
+```
+
+- A worktree is finished when a core branch on `origin` has each commit of its
+  branch, or a merged request holds them (without `origin`, the local core
+  branch counts); it has no uncommitted or untracked file; `origin` has each
+  commit of each submodule, and no submodule has a stash; it has no lock; no
+  process has its working folder in it; the quiet time of 24 hours is over;
+  and each file of `[worktree].files` is the same as in the main checkout. A
+  local branch with no worktree goes with the same proof and quiet time. The
+  task never deletes a core branch, a branch with `landBase` or a branch on
+  `origin`.
+- `repository` is the path of the main checkout of the repository.
+- `would-remove` comes only with `--dry-run`. `reported` is a folder that git
+  does not list, or a worktree with no branch. The kind `repository` is only
+  for a failed fetch, or for values that cannot be read.
+- `lock` is the reason text of a locked worktree. `reason` is present for each
+  result except `removed` and `would-remove`.
+- A removed worktree and its branch give two lines.
+- Exit 0 also when items stay. Exit 1 when a fetch or a removal failed, or when
+  values cannot be read.
 
 ## Instructions
 

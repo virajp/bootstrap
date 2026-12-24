@@ -1,6 +1,7 @@
 // Package pylib compares the Python libraries of the tasks with the shell
 // libraries: helpers.py, checks.py, placeholder.py and worktrees_page.py of
-// the mise tool, merge.py of the git tool and xcode.py of the swift tool.
+// the mise tool, merge.py and worktree_checks.py of the git tool and xcode.py
+// of the swift tool.
 // Each case copies the libraries of the working tree's repo/ into a scratch
 // .config/mise/tasks/_scripts/, then runs a small Python probe that imports a
 // module. Where a shell library had the same function, the case compares the
@@ -26,13 +27,14 @@ func TestMain(m *testing.M) { harness.Main(m, nil, "repo") }
 
 // libs are the libraries that a case copies, with the folder of their tool.
 var libs = map[string]string{
-	"helpers.py":        "mise",
-	"checks.py":         "mise",
-	"placeholder.py":    "mise",
-	"worktrees_page.py": "mise",
-	"gate_files.py":     "mise",
-	"merge.py":          "git",
-	"xcode.py":          "swift",
+	"helpers.py":         "mise",
+	"checks.py":          "mise",
+	"placeholder.py":     "mise",
+	"worktrees_page.py":  "mise",
+	"gate_files.py":      "mise",
+	"merge.py":           "git",
+	"worktree_checks.py": "git",
+	"xcode.py":           "swift",
 }
 
 // libPath gives the path of the library <name> in the working tree's repo/.

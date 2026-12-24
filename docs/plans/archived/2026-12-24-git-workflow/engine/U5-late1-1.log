@@ -1,0 +1,40 @@
+# Security review: branch all-2026-12-24-1227 (base 117420b3)
+
+No findings. The review found no high-confidence, exploitable vulnerability added by this branch. No files were changed.
+
+The false-positive filter step did not run, because there were no findings to filter.
+
+## What was checked
+
+- **Command injection.** Every new subprocess call takes an argument list. None uses `shell=True` or a shell string. Some calls go through `mise run <task> -- <args>` or `mise x -- git merge`; those also take lists.
+- **Ref and option injection.**
+  - `land.check_name` runs `git check-ref-format --branch` and refuses a name that starts with `-`. Every git:land entry point (open, close, abandon, finish) calls it for both the name and `--into`.
+  - Git commands mostly get branches as full refs (`refs/heads/…`, `refs/remotes/origin/…`). `git branch -D` always has `--`. That includes `git-worktree-delete.py`, which before this branch had no `--`.
+  - The new push in `git-worktree-create.py` uses the refspec `refs/heads/X:refs/heads/X`.
+  - The finish push is `push origin --delete refs/heads/<name>`, on a name that was already checked.
+- **Remote branch names from origin.**
+  - `git-worktree-clean.py` only lists local branches (`for-each-ref refs/heads/`) and deletes them with `branch -D --`. It never deletes a branch on origin.
+  - The gh and glab calls (`--head <branch>`, `--source-branch <branch>`) pass the branch as the value of a flag, and the branch names come from local refs.
+- **Merged-request proof (gh/glab JSON).** The answer is parsed with `json.loads` and type checks. A request counts only when its base is a core branch, its head commit is in the local clone, and the local tip is that commit or an ancestor of it. Because `gh pr list --head` also matches pull requests from forks, the review looked at whether an attacker could fake the proof. They would need the victim's unpushed local tip inside a pull request that a maintainer merged, so this is not exploitable.
+- **Path traversal and destructive operations.**
+  - In land, the worktree path is `<main>/.worktrees/<name>` with a name that passed `check-ref-format`, so it cannot contain `..`.
+  - `git worktree remove --force` and `branch -D` run only on scratch branches. A scratch branch has the `landBase` config and the `Git-Land: close` trailer on each commit, and must pass the submodule, stash and state checks first.
+  - `clean` removes only worktrees that `git worktree list` gives. Its `os.rmdir` deletes only empty parent folders below `.worktrees/` or `worktrees/`.
+  - `changed_copies` and `_same` only read files.
+- **Submodule protocol.** `_restore_tree` sets `-c protocol.file.allow=user`. That is the same as git's default since 2.38.1, so it allows no extra protocol. `git-worktree-update.py` runs `submodule update --init` with git's default protocol rules.
+- **Template injection.** The new `SKILL.md.tmpl` has no template expressions (`{{`).
+- **Secrets in logs.** The new tasks print git stderr, the last lines of task output, and request URLs. None of them print tokens or credentials.
+- **Configuration.** The `tools.toml` changes (git, github, gitlab, and the Mac git tool) only add task and library entries and skill files. `checks.foreign_repository` only adds a guard that refuses more cases.
+
+## Files reviewed
+
+- repo/tools/git/tasks/land.py
+- repo/tools/git/tasks/worktree_checks.py
+- repo/tools/git/tasks/git-worktree-clean.py
+- repo/tools/git/tasks/git-worktree-update.py
+- repo/tools/git/tasks/git-worktree-delete.py (diff)
+- repo/tools/git/tasks/git-worktree-create.py (diff)
+- repo/tools/git/tasks/merge.py (diff)
+- repo/tools/git/tasks/git-land-close.py; the other three git-land-*.py wrappers were checked only for whether they call land.py through the same path
+- repo/tools/mise/tasks/checks.py (diff)
+- The `tools.toml` diffs for git, github, gitlab and the Mac git tool, and the git-workflow skill template

@@ -606,9 +606,11 @@ create a branch in it and do not switch it. `$HOME` links into this checkout,
 so a `git switch` changes the live files of the Mac at once, for example
 `~/.config/mise`, `~/.config/git` and `~/.ssh/config.identity`. A branch with
 an old or a broken file can then stop git and ssh. Make each change in a git
-worktree with its own branch (`git worktree add`), commit it there, land it
-with `git:merge:<branch>` in the worktree (the task merges in the main
-checkout), then remove the worktree.
+worktree with its own branch (`git:worktree:create`, else `git worktree add`),
+commit it there, land it with `git:merge:<branch>` in the worktree (the task
+merges in the main checkout), then remove the worktree with
+`git:worktree:delete`. The skill `git-workflow` of the `git` tool follows this
+rule: it makes each change in a worktree, not in the main checkout.
 
 ## The manifest
 

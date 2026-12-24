@@ -51,7 +51,10 @@ the forge.
 | `setup:deps:70-pinact` | Only with `--upgrade`: run `pinact run --update --min-age <min_age>`, which pins each action and upgrades it.                     |
 
 `code:lint` runs the gate, and `setup` runs `setup:deps:70-pinact`. The
-`git:merge:<branch>` tasks of the `git` tool use `gh` under the `pr` landing.
+`git:merge:<branch>` tasks of the `git` tool use `gh` under the `pr`
+landing, also to find an open pull request. `git:worktree:delete`,
+`git:worktree:clean`, `git:land:close` and `git:land:finish` use it to find a
+merged or an open pull request; without it, a merged request is no proof.
 
 - A pin is a commit SHA with the version in a comment, for example
   `actions/checkout@<sha> # v4.2.2`. A tag can move to another commit, but a

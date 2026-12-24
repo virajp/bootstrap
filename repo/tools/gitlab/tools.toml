@@ -25,8 +25,10 @@ extensions = [ "gitlab.gitlab-workflow" ]
 
 # The mise config, generated into .config/mise/conf.d/gitlab/mise.<env>.toml.
 
-# GitLab CLI: issues, merge requests, `glab ci lint`, and `git:merge:<branch>`
-# under the `pr` landing
+# GitLab CLI: issues, merge requests, `glab ci lint`, and the git tasks that ask
+# for a request: `git:merge:<branch>` under the `pr` landing,
+# `git:worktree:delete`, `git:worktree:clean`, `git:land:close` and
+# `git:land:finish`
 [install.glab]
 envs = [ "dev", "ci" ]
 version = "latest"

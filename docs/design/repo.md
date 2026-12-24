@@ -274,8 +274,10 @@ branches of a new `repo.toml` come from `core_branch_candidates` of `git`
   always the destination. `git` ships `git:merge:main` with
   `when = "git.has_main"` and `git:merge:develop` with
   `when = "git.has_develop"`. Thus the sync writes the merge task of each core
-  branch, and the stale rule removes the others. No other task merges, and the
-  old names have no alias.
+  branch, and the stale rule removes the others. The old names have no alias.
+  No other task lands a branch on a core branch: `git:land:close` runs
+  `git:merge:<branch>`. `git:worktree:update` merges the other way, the default
+  branch into a work branch (see [The worktree tasks](#the-worktree-tasks)).
 - The check script of `git` stops the sync when a branch of `core_branches`
   does not exist, locally or on `origin`, and is not the unborn branch that
   HEAD names. A detached HEAD names no branch. It also holds the two rules of
@@ -313,7 +315,10 @@ branches of a new `repo.toml` come from `core_branch_candidates` of `git`
   answers, for example one older than 4.0.0, the merge stops with code 2.
 - A merge task stops before it touches a branch when `MISE_ORIGINAL_CWD` is
   inside the tree of the git top level of `MISE_PROJECT_ROOT`, but has another
-  git top level. In a submodule without that task, mise runs the root's task in
+  git top level and another common git folder (`checks.foreign_repository`). A
+  linked worktree and its main checkout share the common git folder, so a run
+  from the shell of a worktree with `--cd` to its main checkout passes. In a
+  submodule without that task, mise runs the root's task in
   the root folder, and the task would land a branch of the root.
   `MISE_ORIGINAL_CWD` is the folder of the shell, also with
   `mise run --cd <folder>` and `mise -C <folder>`, and no variable gives
@@ -322,7 +327,9 @@ branches of a new `repo.toml` come from `core_branch_candidates` of `git`
   stop cannot find a `--cd` into a submodule without the task.
 - `landing` selects `direct-merge` (local merge and push, the default),
   `direct-commit` (the same merge) or `pr` (push and open a pull request with
-  `gh` or `glab`). The schema allows no other value. The header names the
+  `gh` or `glab`; when an open request from the source to the destination
+  exists, the task pushes, prints its URL and exits 0). The schema allows no
+  other value. The header names the
   landing: `Landing <source> on <destination> (<landing>) ...`. Without an
   `origin` remote, a direct landing merges locally and skips the pull and the
   push, and `pr` stops before the hook pass, with the fix
@@ -410,24 +417,32 @@ with `shlex.quote`, or `<name>` when the task cannot read it.
 
 ### The worktree tasks
 
-The `git` tool ships `git:worktree:create` and `git:worktree:delete`, and the
-`mise` tool ships `git:worktree:setup` and `git:worktree:list`. They use raw
-git, not worktrunk. `create` and `delete` read `core_branches` with
-`helpers.bootstrap_get`, as the merge tasks do.
+The `git` tool ships `git:worktree:create`, `git:worktree:delete`,
+`git:worktree:update` and `git:worktree:clean`, and the `mise` tool ships
+`git:worktree:setup` and `git:worktree:list`. They use raw git, not worktrunk.
+`create` and `delete` read `core_branches` with `helpers.bootstrap_get`, as the
+merge tasks do. The library `_scripts/worktree_checks.py` of `git` holds the
+checks before a removal.
 
 - `git:worktree:create <branch> [--from <base> | --current] [--no-setup]
-  [--trust]` adds the worktree in `.worktrees/<branch>` of the main checkout. It
-  uses `worktrees/` only when `.worktrees/` is absent and `worktrees/` exists. A
-  local branch is checked out. A branch only on `origin` becomes a local branch
-  that tracks it. Any other branch is new, cut from `--from`, from the current
-  branch with `--current`, else from the default branch
-  (`helpers.default_branch()`, see
+  [--trust] [--no-push]` adds the worktree in `.worktrees/<branch>` of the main
+  checkout. It uses `worktrees/` only when `.worktrees/` is absent and
+  `worktrees/` exists. A local branch is checked out. A branch only on `origin`
+  becomes a local branch that tracks it. Any other branch is new, cut from
+  `--from`, from the current branch with `--current`, else from the default
+  branch (`helpers.default_branch()`, see
   [`default_branch`](bootstrap-config.md#default_branch)): the local branch when
   it exists, else `origin/<branch>`. Each new branch gets `--no-track`, so it
   does not track its base: `git:merge:<b>` reads the upstream of the branch to
   find unpushed commits, and a branch that tracks `origin/<b>` shows each new
-  commit as unpushed. Then it runs `mise trust` and `git:worktree:setup` in the
-  new worktree. `--no-setup` skips only the setup.
+  commit as unpushed. Under the `landing` `pr` of the default branch, and with
+  `origin`, a new branch goes to `origin` with an upstream directly after the
+  add (`git push -u origin refs/heads/<b>:refs/heads/<b>`); under
+  `direct-merge` and `direct-commit`, without `origin`, or with `--no-push`, it
+  stays local with no upstream. A failed push keeps the worktree, prints a
+  warning with the push command, and does not change the exit code. A branch
+  that exists gets no push. Then it runs `mise trust` and `git:worktree:setup`
+  in the new worktree. `--no-setup` skips only the setup.
 - For a branch only on `origin`, another person can push the mise config and the
   setup task, so the trust and the setup run only with consent. With `--trust`,
   the task warns that the config comes from `origin/<branch>`, and goes on with
@@ -452,19 +467,113 @@ git, not worktrunk. `create` and `delete` read `core_branches` with
   When the trust or the setup fails, the worktree stays: the task prints the
   command that runs the setup again and the `delete` command, and exits 1.
 - `git:worktree:delete <branch>` finds the worktree of the branch in
-  `git worktree list`, at any path, and runs `git worktree remove` on it. git
-  refuses a worktree with changes (code 1). git refuses a worktree with a
-  submodule without `--force`: for a worktree with a `.gitmodules`, the task
-  runs `git status --porcelain --ignore-submodules=none` in it first, exits 1
-  with each change, else runs `git worktree remove --force`, which still
-  refuses a locked worktree. Then the task deletes the branch
-  with `git branch -D` only when a core branch has each of its commits: it
-  tests each core branch, the local ref, else `origin/<core>`, else none. With
-  no such core branch, the branch stays, and the task prints the `-D` command
-  and exits 1.
-- `delete` stops with code 2 for a core branch, and when it runs inside the
-  worktree that it would remove. It stops with code 1 when no worktree has the
-  branch.
+  `git worktree list`, at any path. Before the removal, it refuses with code 1
+  a locked worktree, a submodule commit (of HEAD or of a local branch, also in
+  a nested submodule) that no ref of `origin` has and that no merged request
+  of the submodule branch holds, a submodule stash, a submodule with no
+  `origin`, and a copy of a `[worktree].files` file that differs from the main
+  checkout or that the main checkout does not have. It does no fetch, and has
+  no quiet time and no process check, because the caller names the worktree.
+  When the folder is gone, it removes the entry, but refuses when a git folder
+  below `modules/` of that entry exists. git refuses a worktree with changes
+  (code 1). git refuses a worktree with a submodule without `--force`: for a
+  worktree with a `.gitmodules`, the task runs
+  `git status --porcelain --ignore-submodules=none` in it first, exits 1 with
+  each change, else runs `git worktree remove --force`. The proof comes before
+  the removal: the task deletes the branch with `git branch -D` only when a
+  core branch has each of its commits (for each core branch, `origin/<core>`,
+  then the local ref), or when a merged request holds its tip: the request is
+  merged, its base is a core branch, and its head commit is in the local clone
+  and equals the tip or has the tip as an ancestor (`gh`, else `glab`; no forge
+  command line tool or a failed call is no proof). With no proof, the branch
+  stays, and the task prints the `-D` command and exits 1.
+- `delete` stops with code 2 for a core branch, when it runs inside the
+  worktree that it would remove, and when mise found the task of the root
+  repository from a submodule (`checks.foreign_repository`). It stops with
+  code 1 when no worktree has the branch.
+- `git:worktree:update [--no-setup]` merges the default branch into the work
+  branch, in each landing mode, and never rebases, so each commit id stays and
+  a normal push is enough. The scope, in this order: each submodule with a
+  work branch (a branch that is not a core branch of the submodule), the
+  deepest first, then the worktree, then each sibling worktree with the same
+  branch name, with its own submodules first. The merged ref of a repository is
+  `origin/<default branch>` by its own values, else the local default branch
+  without `origin`. Before it changes something, each repository has no
+  uncommitted or untracked file (the changed pointer of a submodule with a
+  work branch does not count), no merge in progress, no lock with a reason
+  that starts with `git:land: `, a fetch that passes, and no commit on the
+  origin branch that the local branch lacks; a submodule with no work branch
+  has no commit that `origin` lacks; a repository with `origin` but no
+  `origin/<default branch>` fails. If one check fails, no repository moves. A
+  conflict aborts the merge of that repository and names the files; the
+  repositories that hold it do not move, and the others still move. After the
+  merge, each submodule with no work branch moves level by level to the
+  recorded commit; a submodule with a work branch never moves. The task
+  commits no submodule pointer. Under `pr`, it pushes a branch with an
+  upstream; when the branch is gone from `origin`, it does not push, and a
+  warning says so. Then `git:worktree:setup` runs in each moved worktree with
+  `submodule.<name>.update=none` for each submodule with a work branch; the
+  files that the setup changes stay, and the warning names them. One JSON
+  object when stdout is not a terminal (see "The git workflow" of
+  `docs/sync/vwf.md`).
+- `git:worktree:clean [--dry-run]` removes the finished worktrees and local
+  branches of the repository and of each submodule and sibling member on the
+  machine, from the main checkout. It first runs `git fetch --prune origin` in
+  each repository; a failed fetch keeps each item of that repository. A
+  worktree is finished when a core branch on `origin` has each of its commits,
+  or a merged request holds them (without `origin`, the local core branch
+  counts); it has no uncommitted or untracked file; `origin` has each commit of
+  each submodule (after a fetch in the submodules), and no submodule has a
+  stash; it has no lock; no process has its working folder in it (`lsof`,
+  found with `shutil.which`); the quiet time of 24 hours is over (no commit,
+  merge or checkout in it or in a submodule); and each copy of
+  `[worktree].files` is the same as in the main checkout. A check that cannot
+  run keeps the worktree. Immediately before a removal, it runs the lock,
+  status and process checks again and compares the tip. A local branch with
+  no worktree goes with the same proof and quiet time. It never deletes a core
+  branch, a branch with `landBase` or a branch on `origin`. It only reports a
+  folder below `.worktrees/` that git does not list and a worktree with no
+  branch, and keeps a worktree whose folder is gone, with a reason that names
+  `git worktree prune`. JSON Lines when stdout is not a terminal; exit 0 also
+  when items stay, and 1 when a fetch or a removal failed, or when values
+  cannot be read.
+
+### The `git:land` tasks
+
+The `git` tool ships `git:land:open`, `git:land:close`, `git:land:abandon` and
+`git:land:finish`, with the library `_scripts/land.py`: the safe write to a
+core branch. A change never goes on a core branch as a direct commit. Each
+task takes the branch name, prints one JSON object on stdout and all other
+text on stderr, and exits 0, 1 or 2 (see "The git workflow" of
+`docs/sync/vwf.md`).
+
+- `open <name> --into <branch>` runs `git:worktree:create` with `--from
+  origin/<into>` (or `<into>` without `origin`), `--no-setup` and `--no-push`,
+  locks the worktree with the reason `git:land: <name>`, runs
+  `git:worktree:setup` and puts back each file that the setup changed. It sets
+  `branch.<name>.landBase` to the base commit, and `branch.<name>.landSetup` to
+  the warning of a failed setup. A failure is exit 2, after it removes the
+  worktree and the branch that it made.
+- `close <name> --into <branch> --message <text>` commits each change with the
+  trailer `Git-Land: close`, rebases the branch on the tip of `<into>` (not
+  when `origin` already has the branch), and runs `git:merge:<into>` from the
+  worktree. After a landing or a request, it removes the lock and the
+  worktree, and after a landing the scratch branch too; a worktree that must
+  stay gives a `warning`. After a conflict or a failure, the worktree, the
+  branch and the lock stay.
+- `abandon <name>` removes a scratch branch and its worktree with `--force`,
+  after the submodule guards. Another branch goes through
+  `git:worktree:delete`. A refused abandon sets the lock again.
+- `finish <name> --into <branch>` deletes the branch after the proof of
+  `git:worktree:delete` (a local core branch counts only without `origin`), and
+  removes a worktree that is left. It deletes the branch on `origin`, but keeps
+  it with a warning after a failed fetch or when `origin/<name>` has a commit
+  that the local branch lacks, and fast-forwards `<into>` in the main checkout
+  when it is on it.
+- Only a branch with `landBase` and the trailer is a scratch branch, and only a
+  scratch branch gets `git worktree remove --force` and `git branch -D`. A lock
+  with a reason that does not start with `git:land: ` stops `close`, `abandon`
+  and `finish`.
 
 ### The release tasks
 

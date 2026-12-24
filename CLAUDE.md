@@ -433,10 +433,25 @@ differs in these points:
   - `gate_files.py`: the file list of one `code:format`, `code:lint` or
     `code:check` gate. See the gate rules below.
   - `checks.py`: git predicates. They return a bool only and print nothing.
-    The one exception is `get_main_worktree_path`, which returns the path of
-    the main worktree; for a submodule, the checkout of `core.worktree`.
+    The exceptions are `get_main_worktree_path`, which returns the path of
+    the main worktree (for a submodule, the checkout of `core.worktree`), and
+    `foreign_repository`, which returns the tuple (repository of the shell,
+    repository of the task) when mise runs the task for another repository,
+    else `None`: the shell is in a submodule or a nested repository of the
+    tree of the task, and does not share its common git folder. The merge
+    tasks, `git:worktree:delete`, `git:worktree:update`, `git:worktree:clean`
+    and the `git:land:*` tasks stop on it.
   - `merge.py`: `merge_to_destination_branch`, which the
-    `git:merge:<branch>` tasks use.
+    `git:merge:<branch>` tasks use. It imports no other library of the `git`
+    tool.
+  - `worktree_checks.py`: the checks before a task removes a worktree or a
+    branch: `list_worktrees`, `worktree_git_dir`, `repo_values`,
+    `merged_request`, `branch_proof`, `worktree_state`, `submodule_problems`
+    and `changed_copies`. It prints nothing; each check returns a value or a
+    list of reasons, and a check that cannot run gives a reason.
+  - `land.py`: `open_change`, `close`, `abandon` and `finish`, the steps of
+    the `git:land:*` tasks. Each returns the dict of the JSON contract, or
+    raises `LandError` (exit 2). It writes no line on stdout.
   - `release.py`: `main(project, kind)`, the steps of each
     `release:<project>:<kind>` task.
   - `cloudflare.py`: `main(project, folder)`, the steps of each
@@ -465,8 +480,8 @@ differs in these points:
     See `docs/design/tools.md` ("Workspace readers").
 
   The `mise` tool ships `helpers.py`, `gate_files.py`, `checks.py`,
-  `placeholder.py` and `worktrees_page.py`, the `git` tool ships `merge.py` and
-  `release.py`,
+  `placeholder.py` and `worktrees_page.py`, the `git` tool ships `merge.py`,
+  `release.py`, `worktree_checks.py` and `land.py`,
   the `swift` tool ships `xcode.py`, the `cloudflare` tool ships
   `cloudflare.py`, the `node` tool ships `icons.py`, and the `pnpm`, `aube`,
   `python`,
@@ -860,7 +875,41 @@ the module of the test (see "The test cache" below).
   that starts with `-` (skipped) and `git:pull` with a tag of `origin` that
   differs from the local tag (the git message and the two fixes), the worktree
   base cases (a new branch has no upstream), and the case that lands a worktree
-  from `--from origin/main` with `git:merge:main`; the project task cases
+  from `--from origin/main` with `git:merge:main`; the worktree guard cases
+  (`TestWorktreeDeleteGuards`, `TestWorktreeDeleteProof`) run
+  `git:worktree:delete` with a submodule commit only local, a submodule stash,
+  a nested submodule, a lock, a gone folder with and without a submodule git
+  folder, a changed and an extra copy of `[worktree].files`, and the proof of
+  the branch (a core branch on `origin` or local, a merged request with a fake
+  `gh`); the create push cases (`TestWorktreeCreatePush`) run
+  `git:worktree:create` under `pr` (a push with an upstream, `--no-push`, a
+  failed push), under `pr` with no `origin` and under `direct-merge`; the open
+  request cases (`TestMergeOpenRequest`) run `git:merge:main` under `pr` with
+  and without an open request; the run-cd cases (`TestWorktreeShellRunCd`) run
+  `git:merge:main` and `git:worktree:delete` from the shell of a worktree with
+  `--cd` to its main checkout; the git:land cases (`TestLandOpen`,
+  `TestLandSetup`, `TestLandClose`, `TestLandPr`, `TestLandLimits`,
+  `TestLandRunCd`) run `git:land:open`, `close`, `abandon` and `finish` and
+  compare the JSON object and the exit code: with and without a remote, under
+  `pr`, a failed create and a missing task, a failed setup, the files of the
+  setup, a setup that moves a submodule, a landing, a failed merge and a retry,
+  a rebase conflict, the main checkout mid-merge, a failed push, a missing
+  merge task and the shell in the worktree, `pr` then finish, a retry with the
+  branch on `origin`, a failed fetch that keeps the branch on `origin`, a
+  commit on `origin` that no proof holds, the old marks and a foreign lock, a
+  refused removal, a change inside a submodule, a submodule stash and commit,
+  `--cd` and a nested repository, and a submodule; the update cases
+  (`TestWorktreeUpdate`) run `git:worktree:update`: moved, current and the
+  setup, the checks, a conflict and a hook, no remote, `pr`, submodules, a
+  nested work branch, and a submodule conflict with a sibling; the clean cases
+  (`TestWorktreeClean`) run `git:worktree:clean` with and without `--dry-run`:
+  each condition of a finished worktree (not merged, a change, an untracked
+  file, a lock, a process with a fake `lsof`, no `lsof`, the quiet time, a
+  changed copy, a change between the checks, a squash merge with a merged
+  request), a branch name with `/`, a detached worktree, a gone folder, a
+  `landBase` branch, a local branch with no worktree, an unlisted folder, a
+  failed fetch, a run from a linked worktree, submodules and members, and a
+  member with values that cannot be read; the project task cases
   (`TestProjectTasksSynced`, `TestProjectTasksRefused`) sync
   `p:<project>:deploy` and `p:<project>:icons` for each project of `deploy` of
   `cloudflare` and of `icons` of `node`: one task for each project of the list,
@@ -932,7 +981,16 @@ the module of the test (see "The test cache" below).
   of the old shell libraries in `e2e/repo/pylib/testdata/shell.json`. Two
   cases have no shell result: the submodule case of `get_main_worktree_path`
   expects the checkout of `core.worktree`, and `TestChecksUntracked` expects
-  that `has_uncommitted_changes` does not count an untracked file.
+  that `has_uncommitted_changes` does not count an untracked file. The
+  `worktree_checks.py` cases have no shell result either:
+  `TestForeignRepository` (a nested repository is foreign; a subfolder, a
+  linked worktree and a folder outside the tree are not),
+  `TestWorktreeChecksList` (the branch, the lock, the state, and the git
+  folder of a gone worktree), `TestWorktreeChecksValues` (the fallback without
+  `.config/bootstrap/`, the engine answers, a failed engine),
+  `TestWorktreeChecksProof` (origin first, a local core branch, a merged
+  request with each rule of D5) and `TestWorktreeChecksState` (the changes, an
+  operation in progress, the submodule problems and the changed copies).
 - `e2e/mac`: `bootstrap mac sync` against the fixtures in `macos/fixtures/`,
   with the exit code, the output and the files of each case. The entry cases
   run the task `updateall:configs` of `macos/tools/mise/` against a local bare
@@ -1003,9 +1061,14 @@ the module of the test (see "The test cache" below).
   `1password`, the `ssh-agent` pick of the example, because a scratch `HOME`
   has no agent socket. The claude cases: with `backup`,
   `~/.claude/skills/secrets/`, the npm hook and its `PreToolUse` item are in
-  `$HOME`, `mac-setup/` and `git-identity/` are real files in the clone, and a
+  `$HOME`, `~/.claude/skills/git-workflow/` with its six files is in `$HOME`,
+  and its seed `references/local.md` keeps a change of the user,
+  `mac-setup/` and `git-identity/` are real files in the clone, and a
   foreign item of `~/.claude/skills/` stays a real item in `$HOME`; without
-  `backup`, the two skills of the clone are skipped; the hook cases run the
+  `backup`, the two skills of the clone are skipped; with `skills = false`,
+  no skill file is below `$HOME`; the skill limits case examines the line
+  limits of each source file of `git-workflow` and the 80 characters of each
+  counted line; the hook cases run the
   synced hook. The vorssaint backup case runs the synced task
   `vorssaint:backup` with a fake `defaults`, and a sync then writes its table
   of `macos.toml` into `conf.d/zz-macos/`. The upgrade vscode case

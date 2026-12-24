@@ -123,20 +123,20 @@ web = "PATCH"
 | `product_name`                      | String          | No        | `fnox.toml`                                                                                                                  |
 | `repo_url`                          | String          | No        | `github` tool, `[home].url` of a member                                                                                      |
 | `core_branches`                     | List of strings | Yes       | The scripts of `git`                                                                                                         |
-| `default_branch`                    | String          | No        | `setup:configs`, `git:pull`, `git:worktree:create`                                                                           |
-| `[branches.<branch>].landing`       | String          | No        | `git:merge:<branch>`, the scripts of `git`                                                                                   |
+| `default_branch`                    | String          | No        | `setup:configs`, `git:pull`, `git:worktree:create`, `git:worktree:update`, `git:worktree:clean`, `git:land:finish`           |
+| `[branches.<branch>].landing`       | String          | No        | `git:merge:<branch>`, the scripts of `git`; the landing of `default_branch`: `git:worktree:create`, `git:worktree:update`    |
 | `[branches.<branch>].merge_from`    | List of strings | No        | `git:merge:<branch>`                                                                                                         |
 | `[branches.<branch>].merge_never`   | List of strings | No        | `git:merge:<branch>`                                                                                                         |
 | `[commits].style`                   | String          | No        | Nothing yet                                                                                                                  |
 | `[commits].scopes`                  | List of strings | No        | `git-conventional-commits.yaml`                                                                                              |
 | `environments`                      | List of strings | No        | The sync                                                                                                                     |
 | `bootstrap_commit`                  | String          | No        | The sync writes it                                                                                                           |
-| `[worktree].files`                  | List of strings | No        | `git:worktree:setup`                                                                                                         |
+| `[worktree].files`                  | List of strings | No        | `git:worktree:setup`, `git:worktree:delete`, `git:worktree:clean`, `git:land:close`, `git:land:finish`                       |
 | `topology`                          | String          | No        | Nothing in bootstrap                                                                                                         |
 | `topology_reason`                   | String          | No        | Nothing in bootstrap                                                                                                         |
-| `[members.<name>]`                  | Table           | No        | The sync, `setup`, `setup:configs`, `git:worktree:setup`, `git:worktree:list`                                                |
-| `[members.<name>].folder`           | String          | No        | The sync, `setup`, `setup:configs`, `git:worktree:setup`, `git:worktree:list`                                                |
-| `[members.<name>].type`             | String          | Yes       | The sync, `setup`, `setup:configs`, `git:worktree:list`                                                                      |
+| `[members.<name>]`                  | Table           | No        | The sync, `setup`, `setup:configs`, `git:worktree:setup`, `git:worktree:list`, `git:worktree:update`, `git:worktree:clean`   |
+| `[members.<name>].folder`           | String          | No        | The sync, `setup`, `setup:configs`, `git:worktree:setup`, `git:worktree:list`, `git:worktree:update`, `git:worktree:clean`   |
+| `[members.<name>].type`             | String          | Yes       | The sync, `setup`, `setup:configs`, `git:worktree:list`, `git:worktree:update`, `git:worktree:clean`                         |
 | `[members.<name>].url`              | String          | No        | `git:worktree:list`, the sync of a missing sibling                                                                           |
 | `[members.<name>].label`            | String          | No        | `setup`, `setup:configs`, `git:worktree:setup`                                                                               |
 | `[members.<name>].worktree_install` | String          | No        | `git:worktree:setup`                                                                                                         |
@@ -293,8 +293,11 @@ first core branch. `helpers.default_branch()` gives it to the tasks.
 
 - `setup:configs` starts `ops/bootstrap-sync` from it, and lands the sync on
   it. See [repo.md](repo.md#the-entry-tasks).
-- `git:worktree:create` starts a new branch from it. See
+- `git:worktree:create` starts a new branch from it, and pushes the new
+  branch when its `landing` is `pr`. See
   [repo.md](repo.md#the-worktree-tasks).
+- `git:worktree:update` merges `origin/<default_branch>` (or the local branch
+  without `origin`) into a work branch.
 - `git:pull` brings it up to date with the core branches.
 
 The check script of `git` refuses `default_branch = "main"` when `develop` is
@@ -306,11 +309,11 @@ from `main` cannot land.
 
 How a branch lands on `<branch>`. `<branch>` must be in `core_branches`.
 
-| Value           | Effect                                                                                                                                                                                     |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `pr`            | A push of the source branch, then a pull request with `gh` or `glab`. Nothing merges locally.                                                                                              |
-| `direct-merge`  | The default. A local merge, then a push: a fast-forward for `develop` into `main` when `develop` is a core branch, else `--no-ff`. The `no-commit-to-branch` hook refuses a direct commit. |
-| `direct-commit` | The same merge as `direct-merge`, and a direct commit to the branch is allowed.                                                                                                            |
+| Value           | Effect                                                                                                                                                                                                                                                                           |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pr`            | A push of the source branch, then a pull request with `gh` or `glab`, or the URL of an open request that exists. Nothing merges locally. On `default_branch`, `git:worktree:create` also pushes a new branch with an upstream, and `git:worktree:update` pushes after its merge. |
+| `direct-merge`  | The default. A local merge, then a push: a fast-forward for `develop` into `main` when `develop` is a core branch, else `--no-ff`. The `no-commit-to-branch` hook refuses a direct commit.                                                                                       |
+| `direct-commit` | The same merge as `direct-merge`, and a direct commit to the branch is allowed.                                                                                                                                                                                                  |
 
 Each repository reads only the `[branches.<branch>]` of its own `repo.toml`,
 with `bootstrap config get`. This applies to a repository without submodules,
@@ -382,6 +385,11 @@ into a new worktree, for example `[".config/mise.local.toml"]`.
 - It does not replace a file that exists.
 - It prints a warning for a file that is not in the main worktree.
 - Without the key, the task has no copy step.
+
+`git:worktree:delete`, `git:worktree:clean`, `git:land:close` (after a landing
+or a request) and `git:land:finish` keep a worktree when a copy of one of these
+files differs from the main checkout, or when the main checkout does not have
+it. The reason names the file.
 
 ### `topology` and `topology_reason`
 

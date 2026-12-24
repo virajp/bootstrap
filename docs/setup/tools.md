@@ -447,8 +447,9 @@ on it, so the sync adds it with either one.
 - **Tasks:**
   - `~/.config/mise/tasks/upgrade/ai.py`
 - **Defaults:** `settings`, `lists`, `skills`. `skills = true` (the default)
-  ships the skills of the Mac tools: `secrets` of `fnox`, and `mac-setup` of
-  `mise` and `git-identity` of `git` in the backup clone. Each skill entry has
+  ships the skills of the Mac tools: `secrets` of `fnox` and `git-workflow` of
+  `git` in `~/.claude/skills/`, and `mac-setup` of `mise` and `git-identity` of
+  `git` in the backup clone. Each skill entry has
   `when = "claude.skills"`, so `skills = false` stops all of them.
 - **Mise sections:** none
 - **Runtime:** `~/.claude/history.jsonl`, `~/.claude/hooks`,
@@ -857,7 +858,8 @@ MesloLGS Nerd Font, so the tool depends on `fonts`.
 ### `git`
 
 git, its global config, the commit identity per forge (GitHub, GitLab), the
-git aliases and the Claude skill `git-identity` of the backup clone. Each forge
+git aliases, the Claude skill `git-identity` of the backup clone and the Claude
+skill `git-workflow` in `~/.claude/skills/`. Each forge
 (`github`, `gitlab`) has one set of flat values: `<forge>_email`,
 `<forge>_auth_key`, `<forge>_signing_key`, `<forge>_match` and
 `<forge>_agent`. A forge is selected when its email is set. `config` includes
@@ -895,10 +897,22 @@ and the git alias `p` push only the current branch.
     `root = "backup"`, `when = "claude.skills"`
   - `<backup>/.claude/skills/git-identity/references/local.md` — seed,
     `root = "backup"`, `when = "claude.skills"`
+  - `~/.claude/skills/git-workflow/SKILL.md` — template,
+    `when = "claude.skills"`
+  - `~/.claude/skills/git-workflow/references/conventions.md` — copy,
+    `when = "claude.skills"`
+  - `~/.claude/skills/git-workflow/references/landing.md` — copy,
+    `when = "claude.skills"`
+  - `~/.claude/skills/git-workflow/references/long-runs.md` — copy,
+    `when = "claude.skills"`
+  - `~/.claude/skills/git-workflow/references/plain-git.md` — copy,
+    `when = "claude.skills"`
+  - `~/.claude/skills/git-workflow/references/local.md` — seed,
+    `when = "claude.skills"`
 - **Defaults:** `core_editor`, `github_agent = ""`, `gitlab_agent = ""`,
   `github_match = "both"`, `gitlab_match = "both"`, and `skill.lines`, an
-  empty table. `1password`, `bitwarden`, `ssh`, `gh` and `glab` add their
-  lines.
+  empty table, only for `git-identity`. `1password`, `bitwarden`, `ssh`, `gh`
+  and `glab` add their lines.
 - **Choices:** `github_match` and `gitlab_match`: `"remote"`, `"folder"`,
   `"both"`
 - **Install:** `git` (formula)
@@ -910,6 +924,18 @@ and the git alias `p` push only the current branch.
   and never turn off signing. Use `gh auth status` and `glab auth status`, and
   never print a token. `<backup>` is the backup clone (`macos-setup`), the key
   `backup` of `macos.toml`. Without `backup`, the sync skips the skill.
+- **Skill `git-workflow`:** the git workflow of an agent in each repository: a
+  change in a worktree (`git:worktree:create` and `git:worktree:delete`), the
+  commit with `code:precommit`, the push and the landing by the values of
+  `repo.toml` (`default_branch`, `merge_from`, `merge_never`, `landing`,
+  `[commits].scopes`, the members and the release tables), the update of a
+  long run with `git:worktree:update`, the safe write to a core branch with
+  the `git:land:*` tasks, and the safety rules (no force push, no
+  `--no-verify`, no removal of an unmerged branch without a request). A
+  caller can give its preferences, and with a recorded consent the skill asks
+  nothing, except for a safety rule. `references/plain-git.md` is for a
+  repository without the `git:*` tasks. `references/local.md` is a seed for the
+  own rules of the Mac. The skill does not need `backup`.
 - **Question `name`:**
   [`macos/tools/git/tools.toml`](../../macos/tools/git/tools.toml)
 - **Question `github_email`:**

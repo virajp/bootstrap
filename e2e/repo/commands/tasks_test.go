@@ -898,7 +898,8 @@ func TestMergeFastForward(t *testing.T) {
 var (
 	oldGitTasks = []string{"code/merge/_default", "code/merge/main", "code/merge/develop", "setup/worktree", "code/worktrees"}
 	newGitTasks = []string{"git/pull.py", "git/merge/main.py", "git/merge/develop.py", "git/worktree/create.py", "git/worktree/setup.py",
-		"git/worktree/delete.py", "git/worktree/list.py"}
+		"git/worktree/delete.py", "git/worktree/list.py", "git/land/open.py", "git/land/close.py", "git/land/abandon.py",
+		"git/land/finish.py", "git/worktree/update.py", "git/worktree/clean.py"}
 )
 
 func precommitBothBranches(c *rc.Case) { git(c, c.Consumer, "branch", "develop") }

@@ -93,6 +93,8 @@ file, for example `repo.branches.main.landing` or `releases.vwf`. Reads take
   bootstrap's `git:*` tasks do the actions (direct merge or PR with `gh` or
   `glab`; worktree create, setup, delete). A person can run the same tasks by
   hand (D4, D5, GW1).
+  Replaced 2026-12-24: bootstrap owns the skill git-workflow. See
+  `2026-12-24-git-workflow-is-bootstraps.md`.
 - Stack: packs go. `/vwf:architecture` decides with `bootstrap catalog`.
   stackgen stays without packs: dependencies in the project manifests,
   reputation checks, conventions and skills in `.claude/`, LSP registration
@@ -228,6 +230,8 @@ these points. They win over the text above.
   `git:worktree:delete <branch>` runs `git worktree remove`, and deletes the
   branch only after it proves that a core branch has it. Not through
   worktrunk.
+  Replaced 2026-12-24: the delete has guards, and a merged request is also a
+  proof. See `2026-12-24-git-workflow-is-bootstraps.md`.
 - **The lister (D4).** `code:worktrees` becomes `git:worktree:list`, and the
   shell alias `worktrees` runs it. Its content does not change.
 

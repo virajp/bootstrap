@@ -11,8 +11,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "APPROVED",
-    "detail": "APPROVED 2026-12-24 by the user"
+    "state": "COMPLETE",
+    "detail": "COMPLETE 2026-12-24 — 52e4fa6 2e0f9fa d2df92d d9fd624 04aa9cf 61729c5 5f54db8 edc9a36 c97d584"
   },
   "consent": {
     "merge": true,
@@ -93,11 +93,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-24T10:28:04.958Z",
+      "ended": "2026-12-24T10:42:19.866Z",
+      "commit": "52e4fa6",
+      "rounds": 1
     },
     {
       "id": "U2",
@@ -112,11 +112,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-24T10:28:05.062Z",
+      "ended": "2026-12-24T10:42:19.992Z",
+      "commit": "5f54db8",
+      "rounds": 3
     },
     {
       "id": "U3",
@@ -138,11 +138,11 @@
         "U1"
       ],
       "waits": "It uses the library, the flag --no-push and the guards of U1, and edits the tools.toml that U1 edits.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-24T10:50:16.001Z",
+      "ended": "2026-12-24T11:12:56.484Z",
+      "commit": "61729c5",
+      "rounds": 2
     },
     {
       "id": "U4",
@@ -163,11 +163,11 @@
         "U3"
       ],
       "waits": "It edits the tools.toml and the port lists that U3 edits, and it reads the lock that U3 writes.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-24T11:26:51.584Z",
+      "ended": "2026-12-24T11:46:42.971Z",
+      "commit": "d9fd624",
+      "rounds": 2
     },
     {
       "id": "U5",
@@ -184,14 +184,14 @@
         "U4"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-24T11:52:08.924Z",
+      "ended": "2026-12-24T12:13:48.833Z",
       "commit": "",
-      "rounds": 0,
+      "rounds": 2,
       "range": {
-        "from": "",
-        "to": ""
+        "from": "117420b3b938fc48cca097bc98a06308afd185ad",
+        "to": "61729c51f1fecea1c7393b8da6c26a7fc9970ff5"
       }
     },
     {
@@ -217,11 +217,11 @@
         "U5"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-24T12:20:20.211Z",
+      "ended": "2026-12-24T12:29:15.177Z",
+      "commit": "edc9a36",
+      "rounds": 2
     },
     {
       "id": "U7",
@@ -237,49 +237,49 @@
         "U6"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-24T12:36:15.801Z",
+      "ended": "2026-12-24T13:01:57.156Z",
+      "commit": "c97d584",
+      "rounds": 1
     }
   ],
   "waves": [
     {
       "id": "W1",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-24T10:28:04.851Z",
+      "ended": "2026-12-24T10:49:51.237Z"
     },
     {
       "id": "W2",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-24T10:50:15.962Z",
+      "ended": "2026-12-24T11:26:22.429Z"
     },
     {
       "id": "W3",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-24T11:26:51.498Z",
+      "ended": "2026-12-24T11:51:48.875Z"
     },
     {
       "id": "W4",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-24T11:52:08.880Z",
+      "ended": "2026-12-24T12:20:01.191Z"
     },
     {
       "id": "W5",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-24T12:20:20.173Z",
+      "ended": "2026-12-24T12:36:00.370Z"
     },
     {
       "id": "W6",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-24T12:36:15.758Z",
+      "ended": "2026-12-24T13:02:47.593Z"
     }
   ],
   "shared_files": [
@@ -693,32 +693,63 @@
   ],
   "stages": {
     "renders": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers: the plan has no blueprint slice",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-24T12:20:19.581Z"
     },
     "acceptance": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers: the plan has no blueprint slice",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-24T12:20:19.690Z"
     },
     "ux": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers: the plan has no blueprint slice",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-24T12:20:19.803Z"
     },
     "reconcile": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers and no code unit: no stamps and nothing to persist; no Reconcile commit",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-24T12:20:19.954Z"
     }
   },
-  "gaps": [],
-  "overrides": [],
+  "gaps": [
+    {
+      "id": "G1",
+      "unit": "U4",
+      "stage": "",
+      "text": "R3 asked whether git:worktree:update keeps `mise x -- git merge` against the CLAUDE.md rule that git gets no prefix · settled by the plan: Edit 1 of 04-update-clean.md (line 237) names the prefix with its reason (the hooks need their tools); kept as written, no ruling owed",
+      "state": "closed"
+    },
+    {
+      "id": "G2",
+      "unit": "U3",
+      "stage": "",
+      "text": "U3 asked (U5 round 1 fix) whether a file that git:worktree:setup writes inside a submodule, untracked and not ignored, keeps the scratch worktree after close · settled by D37: the task takes the safe result (removes nothing, warning form of the contract with a reason); kept as built, no ruling owed",
+      "state": "closed"
+    },
+    {
+      "id": "G3",
+      "unit": "U2",
+      "stage": "",
+      "text": "R4 asked whether a recorded caller consent lets the skill run git:land:abandon on a close conflict without asking · settled by D21: a preference of the caller (D2 lists land and clean without a question among them) never wins over a safety rule; the skill keeps the ask and SKILL.md says safety rules are the exception to asking nothing",
+      "state": "closed"
+    }
+  ],
+  "overrides": [
+    {
+      "id": "O1",
+      "text": "shared worktree: all-2026-12-24-1227; hold landing"
+    },
+    {
+      "id": "O2",
+      "text": "shared worktree: all-2026-12-24-1227; land: yes; skip after-landing"
+    }
+  ],
   "run": {
     "worktree": ".worktrees/all-2026-12-24-1227",
     "log": "~/Library/Caches/vwf/bootstrap/2026-12-24-git-workflow.jsonl"

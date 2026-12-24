@@ -38,8 +38,10 @@ the forge.
 
 ## Tasks
 
-None. The `git:merge:<branch>` tasks of the `git` tool use `glab` under the
-`pr` landing.
+None. The `git:merge:<branch>` tasks of the `git` tool use `glab` under the `pr`
+landing, also to find an open merge request. `git:worktree:delete`,
+`git:worktree:clean`, `git:land:close` and `git:land:finish` use it to find a
+merged or an open merge request; without it, a merged request is no proof.
 
 ## Scripts
 
