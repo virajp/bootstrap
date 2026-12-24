@@ -12,8 +12,10 @@ ports = [
   "git:land:finish",
   "git:land:open",
   "git:merge:<branch>",
+  "git:worktree:clean",
   "git:worktree:create",
   "git:worktree:delete",
+  "git:worktree:update",
 ]
 root_only = false
 summary = "The shared git config and the merge tasks"
@@ -127,12 +129,21 @@ each = "release.{project}.{kind}"
 mode = "template"
 source = "release.py.tmpl"
 
-# The worktree tasks. git:worktree:setup is a task of the mise tool.
+# The worktree tasks: create, delete, update a work branch with the default
+# branch (a merge, never a rebase), and clean the finished worktrees and
+# branches. git:worktree:setup and git:worktree:list are tasks of the mise
+# tool.
 [tasks."git/worktree/create.py"]
 source = "git-worktree-create.py"
 
 [tasks."git/worktree/delete.py"]
 source = "git-worktree-delete.py"
+
+[tasks."git/worktree/update.py"]
+source = "git-worktree-update.py"
+
+[tasks."git/worktree/clean.py"]
+source = "git-worktree-clean.py"
 
 # The safe write to a core branch: open a locked worktree on a scratch branch,
 # land it with git:merge:<branch>, abandon it, or finish it after its request
