@@ -7,9 +7,8 @@ The next sync writes it again, and each change in this file is lost.
 
 ## The order
 
-1. Land each submodule with a work branch, the deepest first, with the
-   destination of its own values:
-   `mise run --cd <submodule> git:merge:<destination> <branch>`.
+1. Land each submodule with a work branch, the deepest first, to its own
+   destination: `mise run --cd <submodule> git:merge:<destination> <branch>`.
 2. Commit the moved submodule pointers in the outer worktree. Under `pr`, wait
    until the request of the submodule merges first.
 3. Land each sibling worktree with the same branch name in the same way.
@@ -38,7 +37,8 @@ The next sync writes it again, and each change in this file is lost.
    - `kind` `pr`: if `url` is null, name `branch` and ask the user to open the
      request. Else wait as above. After the merge, run `git:land:finish <name>
      --into <branch>`, and report the `command` of a `finished` false.
-   - `conflict`: run `git:land:abandon <name>`, then start again with `open`.
+   - `conflict`: report `files` and ask the user. Run `git:land:abandon <name>`
+     only on request, then start again with `open`.
    - `failed`: report `reason`. After the fix, the same `close` lands. With
      `unpushed`, report `git push origin <branch>`, and wait for that push.
 3. Each call can take minutes: run it in the background.

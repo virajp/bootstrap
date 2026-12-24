@@ -27,7 +27,8 @@ the worktree.
 1. A core branch on origin has each of its commits, or a merged request holds
    them: its head commit is the tip or has the tip as an ancestor. Without a
    remote, the local core branch counts.
-2. `git status --porcelain` in the worktree is empty.
+2. `git status --porcelain --ignore-submodules=none --untracked-files=all`
+   in the worktree is empty.
 3. origin has each commit of each submodule, and no submodule has a stash.
 4. `git worktree list --porcelain` shows no `locked` line for it.
 5. No process has its working folder in it: `lsof -d cwd`.
