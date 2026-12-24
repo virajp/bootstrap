@@ -9,6 +9,7 @@ import (
 
 	"github.com/virajp/bootstrap/cli/internal/fail"
 	"github.com/virajp/bootstrap/cli/internal/source"
+	"github.com/virajp/bootstrap/cli/internal/yqedit"
 )
 
 func TestParseMiseTools(t *testing.T) {
@@ -67,7 +68,7 @@ func TestPkgEdits(t *testing.T) {
 		{Package{"mise", "npm:codeburn"}, "[install.\"npm:codeburn\"]\nversion = \"latest\"\nvia = \"mise\"\n", `[install."npm:codeburn"]`},
 	}
 	for _, c := range cases {
-		if got, err := applyEdits(nil, c.p.edits()); err != nil || string(got) != c.text {
+		if got, err := yqedit.Apply(nil, c.p.edits()); err != nil || string(got) != c.text {
 			t.Errorf("%v.edits() = %q %v, want %q", c.p, got, err, c.text)
 		}
 		if got := c.p.Table(); got != c.table {

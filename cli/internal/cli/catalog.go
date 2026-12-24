@@ -369,12 +369,12 @@ func (a *app) printDescribe(repoRaw *source.Obj, d describeData) fail.Code {
 		if k == "members" {
 			continue
 		}
-		_, _ = fmt.Fprintf(w, "  %s\t%s\n", k, source.JSON(repoRaw.Get(k)))
+		_, _ = fmt.Fprintf(w, "  %s\t%s\n", source.ShowText(k), source.Show(repoRaw.Get(k)))
 	}
 	_, _ = fmt.Fprintln(w)
 	_, _ = fmt.Fprintln(w, a.title("tools"))
 	for _, t := range d.Tools {
-		v := string(t.Values)
+		v := source.ShowText(string(t.Values))
 		if v == "{}" {
 			v = ""
 		}
@@ -384,7 +384,7 @@ func (a *app) printDescribe(repoRaw *source.Obj, d describeData) fail.Code {
 		_, _ = fmt.Fprintln(w)
 		_, _ = fmt.Fprintln(w, a.title("members"))
 		for _, m := range d.Members {
-			_, _ = fmt.Fprintf(w, "  %s\t%s\t%s\t%s\n", m.Name, m.Type, m.Folder, state(m.Present))
+			_, _ = fmt.Fprintf(w, "  %s\t%s\t%s\t%s\n", source.ShowText(m.Name), source.ShowText(m.Type), source.ShowText(m.Folder), state(m.Present))
 		}
 	}
 	_, _ = fmt.Fprintln(w)
@@ -392,7 +392,7 @@ func (a *app) printDescribe(repoRaw *source.Obj, d describeData) fail.Code {
 	for _, p := range d.Ports {
 		line := state(p.Present)
 		if p.Tasks != nil && len(*p.Tasks) > 0 {
-			line += " (" + strings.Join(*p.Tasks, ", ") + ")"
+			line += " (" + source.ShowText(strings.Join(*p.Tasks, ", ")) + ")"
 		}
 		_, _ = fmt.Fprintf(w, "  %s\t%s\n", p.Name, line)
 	}

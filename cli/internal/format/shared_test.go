@@ -427,3 +427,45 @@ func TestSharedSection(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) { runShared(t, c) })
 	}
 }
+
+// TestSharedKeepsOther: yq reads a "*" and a "?" of a key path as a pattern, and
+// a "<<" as a merge key, and it loses some keys of a TOML file. An edit that
+// would change another value fails, and each other edit passes.
+func TestSharedKeepsOther(t *testing.T) {
+	item := func(path string) string {
+		return "[[item]]\nkind = \"key\"\npath = " + path + "\nvalue = 9\n"
+	}
+	const tomlT, yamlT = "[t]\nab = 1\nac = 2\n", "t:\n  ab: 1\n  ac: 2\n"
+	const other = "another value would also change"
+	hdr := "# " + strings.Join(testHeader, "\n# ") + "\n"
+	cases := []sharedCase{
+		{name: "toml, a pattern key next to no other", target: "a.toml", spec: item(`["t", "z*"]`),
+			live: sp(tomlT), want: hdr + "[t]\nab = 1\nac = 2\n\"z*\" = 9\n"},
+		{name: "yaml, a pattern key next to no other", target: "a.yaml", spec: item(`["t", "z*"]`),
+			live: sp(yamlT), want: hdr + "t:\n  ab: 1\n  ac: 2\n  z*: 9\n"},
+		{name: "toml, a pattern key elsewhere", target: "a.toml", spec: item(`["n"]`),
+			live: sp("[install.jq]\nvia = \"a\"\n\n[install.\"*\"]\nvia = \"b\"\n"), fail: other},
+		{name: "toml, << elsewhere", target: "a.toml", spec: item(`["n"]`), live: sp("[t.\"<<\"]\na = 1\n"), fail: other},
+		{name: "toml, [] elsewhere", target: "a.toml", spec: item(`["n"]`), live: sp("[t.\"[]\"]\na = 1\n"), fail: other},
+		{name: "yaml, pattern keys elsewhere", target: "a.yaml", spec: item(`["n"]`),
+			live: sp("t:\n  ab: 1\n  \"*\": 2\n  \"[]\": 3\n"), want: hdr + "t:\n  ab: 1\n  \"*\": 2\n  \"[]\": 3\nn: 9\n"},
+		{name: "toml, other types stay", target: "a.toml", spec: item(`["t", "n"]`),
+			live: sp("[t]\na = 1.0\nb = 2024-01-01T00:00:00Z\nc = \"\\u001b\"\nd = [1, 2.5]\n"),
+			want: hdr + "[t]\na = 1.0\nb = 2024-01-01T00:00:00Z\nc = \"\\u001b\"\nd = [1, 2.5]\nn = 9\n"},
+	}
+	for _, k := range []string{"a*", "a?", "*", "<<"} {
+		path := `["t", "` + k + `"]`
+		cases = append(cases,
+			sharedCase{name: "toml, set " + k, target: "a.toml", spec: item(path), live: sp(tomlT), fail: other},
+			sharedCase{name: "yaml, set " + k, target: "a.yaml", spec: item(path), live: sp(yamlT), fail: other})
+		if k == "<<" {
+			continue // yq does not show the key, so there is nothing to remove.
+		}
+		cases = append(cases,
+			sharedCase{name: "yaml, remove " + k, target: "a.yaml", spec: item(path) + "\"$mode\" = \"remove\"\n",
+				live: sp(yamlT + "  \"" + k + "\": 3\n"), fail: other})
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) { runShared(t, c) })
+	}
+}

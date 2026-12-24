@@ -581,9 +581,9 @@ func (s *state) sync(dryRun bool) fail.Code {
 	}
 
 	if len(failed) == 0 {
-		if s.writeHome() != fail.OK {
-			s.r.Summary(1)
-			return fail.Other
+		if code := s.writeHome(); code != fail.OK {
+			s.r.Summary(int(code))
+			return code
 		}
 		// Only a sync without a failure records its commit: then each file
 		// is at that commit, and an agent can compare it with main of

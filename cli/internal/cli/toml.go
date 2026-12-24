@@ -11,9 +11,9 @@ import (
 
 	"github.com/BurntSushi/toml"
 
-	"github.com/virajp/bootstrap/cli/internal/core"
 	"github.com/virajp/bootstrap/cli/internal/fail"
 	"github.com/virajp/bootstrap/cli/internal/tomledit"
+	"github.com/virajp/bootstrap/cli/internal/yqedit"
 )
 
 // tomlUsage is the help of the hidden command toml, the TOML writer of the
@@ -81,13 +81,16 @@ func (a *app) tomlCmd(args []string) fail.Code {
 			a.fail("the value "+args[3]+" is not one JSON value", `write a JSON string, number, bool, array or object, for example '"x"' or '[1, 2]'`)
 			return fail.Usage
 		}
+		if code := a.tomlHolds(text, path, value); code != fail.OK {
+			return code
+		}
 		if found && sameValue(old, value) {
 			return fail.OK
 		}
 		var ok2 bool
 		if next, ok2 = tomledit.Set(cur, path, value); !ok2 {
 			// yq gets the decoded value, never the argument.
-			next, err = core.EditTOML(cur, core.EditSet, path, core.YQPath(path...)+" = "+core.YQ(value))
+			next, err = yqedit.EditTOML(cur, yqedit.EditSet, path, yqedit.YQPath(path...)+" = "+yqedit.YQ(value))
 		}
 	case "delete":
 		if !found {
@@ -95,11 +98,11 @@ func (a *app) tomlCmd(args []string) fail.Code {
 		}
 		var ok bool
 		if next, ok = tomledit.Delete(cur, path, true); !ok {
-			exprs := []string{"del(" + core.YQPath(path...) + ")"}
+			exprs := []string{"del(" + yqedit.YQPath(path...) + ")"}
 			for n := len(path) - 1; n > 0; n-- {
-				exprs = append(exprs, "del("+core.YQPath(path[:n]...)+" | select(length == 0))")
+				exprs = append(exprs, "del("+yqedit.YQPath(path[:n]...)+" | select(length == 0))")
 			}
-			next, err = core.EditTOML(cur, core.EditPrune, path, exprs...)
+			next, err = yqedit.EditTOML(cur, yqedit.EditPrune, path, exprs...)
 		}
 	default:
 		if found {
@@ -111,7 +114,7 @@ func (a *app) tomlCmd(args []string) fail.Code {
 		}
 		var ok bool
 		if next, ok = tomledit.EnsureTable(cur, path); !ok {
-			next, err = core.EditTOML(cur, core.EditTable, path, core.YQPath(path...)+" = ("+core.YQPath(path...)+" // {})")
+			next, err = yqedit.EditTOML(cur, yqedit.EditTable, path, yqedit.YQPath(path...)+" = ("+yqedit.YQPath(path...)+" // {})")
 		}
 	}
 	if err != nil {
