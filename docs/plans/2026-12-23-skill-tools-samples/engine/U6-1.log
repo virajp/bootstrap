@@ -1,0 +1,42 @@
+# Security review
+
+No HIGH or MEDIUM vulnerabilities found.
+
+## Scope
+
+The diff that `/security-review` embedded in its prompt was empty, because the
+skill read the main checkout (branch `main`, clean). The review instead covers
+the delta of the worktree branch `all-2026-12-24-1227`,
+`origin/main...HEAD` (merge base `e544629`, head `e17777c`), committed changes
+only.
+
+The review was done in one pass with no sub-tasks. No candidate finding came
+out of the first step, so there was nothing to send to the false-positive
+filter. The code was read, not run. The Go test files and the Markdown files
+are excluded by the rules of the review; the Markdown was only searched for
+secrets and piped installs.
+
+## What was examined
+
+- `repo/tools/cloudflare/tasks/cloudflare.py`: `cf deploy` runs with an
+  argument list and no shell. `--mode` is a CLI flag of the user. The task
+  reads and prints no credential.
+- `repo/tools/cloudflare/tasks/deploy.py.tmpl` and
+  `repo/tools/node/tasks/icons.py.tmpl`: a project name goes into a Python
+  string literal with no escape. The engine permits only
+  `^[a-z0-9]+(-[a-z0-9]+)*$` for a name (`cli/internal/schema/schema.go:333`
+  and `:398`) and only `^[A-Za-z0-9][A-Za-z0-9_-]*$` for an `each` key
+  (`cli/internal/source/each.go:92`), so a name cannot leave the literal or the
+  task path. The folder is written with `data.ToJSON`.
+- `repo/tools/node/tasks/icons.py`: `npx` runs with an argument list and no
+  shell. The temporary files are in a `TemporaryDirectory`. The written paths
+  are fixed names below the folder of the project, which comes from the
+  committed values of the repository, a trusted input. `sharp-cli@6` is a range
+  on a major version, not a pin; a dependency policy matter, not a concrete
+  vulnerability.
+- `repo/tools/cloudflare/scripts/check`, `repo/tools/cloudflare/scripts/detect`
+  and `repo/tools/node/scripts/check`: each expansion is quoted, the values go
+  through jq as data, and nothing uses `eval`.
+- The `tools.toml` files, `repo/packs.toml` and `repo/categories.toml`: data
+  only. The one new command, `detect` of `audit-store`, is a constant `printf`.
+- No hardcoded secret was found in the changed files.

@@ -44,6 +44,8 @@ async code and on the import from the barrel.
 - Write logs with `logInfo`, `logWarn`, `logError` and `logFatal`, with
   `caller`, `message` and `state`. Use `console.*` only for the start and the
   stop of the process.
+- Do not put a secret, a token or personal data in `state`, in `error` or in a
+  span attribute.
 - Read the environment in one `config.ts`, with the config module of Effect. A
   failure there stops the process with code 1.
 
