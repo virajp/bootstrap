@@ -1,15 +1,13 @@
 package target
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/virajp/bootstrap/cli/internal/fail"
-	"github.com/virajp/bootstrap/cli/internal/format"
 	"github.com/virajp/bootstrap/cli/internal/report"
 	"github.com/virajp/bootstrap/cli/internal/tomledit"
+	"github.com/virajp/bootstrap/cli/internal/yqedit"
 )
 
 // AddTables writes an empty `[tools.<name>]` table into the values file
@@ -18,7 +16,7 @@ import (
 // <head>, that is an error. Through a symlink, the real file is written. It
 // logs one line for each table. With a dry run, or with <listOnly> (check), it
 // writes nothing and only logs the tables; a dry run also plans the file. It
-// gives 1, after a log line, when it cannot write.
+// gives the code of editTOML when it cannot write.
 func (e *Env) AddTables(file string, names []string, head string, listOnly bool) fail.Code {
 	if len(names) == 0 {
 		return fail.OK
@@ -47,23 +45,12 @@ func (e *Env) AddTables(file string, names []string, head string, listOnly bool)
 		}
 		return fail.OK
 	}
-	var exprs []string
+	var edits []yqedit.Edit
 	for _, n := range names {
-		b, _ := json.Marshal(n)
-		exprs = append(exprs, ".tools["+string(b)+"] = (.tools["+string(b)+"] // {})")
+		edits = append(edits, yqedit.TableEdit("tools", n))
 	}
-	edit := func(in []byte) ([]byte, bool) {
-		for _, n := range names {
-			var ok bool
-			if in, ok = tomledit.EnsureTable(in, []string{"tools", n}); !ok {
-				return nil, false
-			}
-		}
-		return in, true
-	}
-	if !e.editTOML(file, head, edit, exprs) {
-		r.Error("cannot write " + show)
-		return fail.Other
+	if code := e.editTOML(file, head, edits); code != fail.OK {
+		return code
 	}
 	e.Edited = true
 	for _, n := range names {
@@ -72,13 +59,17 @@ func (e *Env) AddTables(file string, names []string, head string, listOnly bool)
 	return fail.OK
 }
 
-// editTOML changes the TOML file <file> with <edit>, which keeps each other
-// line as it is (see tomledit). For a form that <edit> does not edit, it
-// applies the yq expressions <exprs>, so the comments stay, but yq writes the
-// file in its own layout. A <file> that is not there is created from <head>;
-// without <head>, that is an error. Through a symlink, the real file is
-// written. It tells if the write succeeded.
-func (e *Env) editTOML(file, head string, edit func([]byte) ([]byte, bool), exprs []string) bool {
+// editTOML applies <edits> to the TOML file <file> (see yqedit.Apply). A <file>
+// that is not there is created from <head>; without <head>, that is an error.
+// Through a symlink, the real file is written. It gives 2 for an edit that
+// would change another value, and 1 when it cannot write, each after a log
+// line, and then the file stays as it is.
+func (e *Env) editTOML(file, head string, edits []yqedit.Edit) fail.Code {
+	show := e.Show(file)
+	cannot := func() fail.Code {
+		e.Report.Error("cannot write " + show)
+		return fail.Other
+	}
 	real := file
 	if p, err := filepath.EvalSymlinks(file); err == nil {
 		real = p
@@ -89,49 +80,22 @@ func (e *Env) editTOML(file, head string, edit func([]byte) ([]byte, bool), expr
 	case os.IsNotExist(err) && head != "":
 		in = []byte(head)
 	case err != nil:
-		return false
+		return cannot()
 	default:
 		if m, err := Mode(real); err == nil {
 			mode = m
 		}
 	}
+	out, err := yqedit.Apply(in, edits)
+	if err != nil {
+		e.Report.Error(show + ": " + err.Error())
+		return fail.CodeOf(err)
+	}
 	tmp, err := e.Temps.CreateNext(real)
-	if err != nil {
-		return false
+	if err != nil || !writeMoved(tmp, real, out, mode) {
+		return cannot()
 	}
-	if out, ok := edit(in); ok {
-		return writeMoved(tmp, real, out, mode)
-	}
-	if err := os.WriteFile(tmp, in, 0o600); err != nil {
-		_ = os.Remove(tmp)
-		return false
-	}
-	out, _, err := format.YQ("-p", "toml", "-o", "toml", strings.Join(exprs, " | "), tmp)
-	if err != nil {
-		_ = os.Remove(tmp)
-		return false
-	}
-	// yq drops the comments of a file that has no key: keep its first
-	// comment lines.
-	var lead strings.Builder
-	for _, l := range strings.SplitAfter(string(in), "\n") {
-		if !strings.HasPrefix(l, "#") {
-			break
-		}
-		lead.WriteString(l)
-	}
-	// yq also drops the blank line that ends them, and bootstrap_commit
-	// goes after the header comments only when a blank line ends them.
-	if h := lead.String(); h != "" {
-		blank := strings.HasPrefix(strings.TrimLeft(string(in)[len(h):], " \t"), "\n")
-		switch {
-		case !strings.HasPrefix(out, h):
-			out = h + "\n" + out
-		case blank && !strings.HasPrefix(out[len(h):], "\n"):
-			out = h + "\n" + out[len(h):]
-		}
-	}
-	return writeMoved(tmp, real, []byte(out), mode)
+	return fail.OK
 }
 
 // writeMoved writes <out> to the temp file <tmp> with <mode>, then moves it
@@ -154,8 +118,8 @@ func writeMoved(tmp, real string, out []byte, mode os.FileMode) bool {
 
 // SetTable sets the top-level table <key> of the TOML file <file> to the
 // JSON object <value>, so each other line of the file stays. It logs one line.
-// With a dry run, it writes nothing and plans the file. It gives 1, after a
-// log line, when it cannot write.
+// With a dry run, it writes nothing and plans the file. It gives the code of
+// editTOML when it cannot write.
 func (e *Env) SetTable(file, key, value string) fail.Code {
 	r := e.Report
 	show := e.Show(file)
@@ -177,16 +141,13 @@ func (e *Env) SetTable(file, key, value string) fail.Code {
 		line("would change")
 		return fail.OK
 	}
-	edit := func(in []byte) ([]byte, bool) {
-		v, ok := tomledit.Decode(value)
-		if !ok {
-			return nil, false
-		}
-		return tomledit.Set(in, []string{key}, v)
-	}
-	if !e.editTOML(file, "", edit, []string{"." + key + " = " + value}) {
+	v, ok := tomledit.Decode(value)
+	if !ok {
 		r.Error("cannot write " + show)
 		return fail.Other
+	}
+	if code := e.editTOML(file, "", []yqedit.Edit{yqedit.SetEdit(v, key)}); code != fail.OK {
+		return code
 	}
 	e.Edited = true
 	line("changed")

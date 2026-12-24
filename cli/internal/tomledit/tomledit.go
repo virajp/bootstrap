@@ -759,13 +759,9 @@ func (d *doc) insertKey(table []string, key, line string) []string {
 	}
 	if last < 0 {
 		if len(table) > 0 {
-			next := start
-			for next < end && d.stmts[next].kind == comment {
-				next++
-			}
 			with := []string{line}
-			if next > start && next == end && end < len(d.stmts) {
-				with = append(with, "") // The comment is the one of the next header.
+			if start < end && d.stmts[start].kind == comment {
+				with = append(with, "") // The comment does not belong to the table.
 			}
 			return splice(d.lines, d.stmts[start-1].last+1, d.stmts[start-1].last+1, with)
 		}
@@ -834,6 +830,9 @@ func (d *doc) setTable(path []string, block []string) []byte {
 					trail++
 				}
 				keep = append(keep, block...)
+				if trail == 0 && d.stmts[end-1].kind == header && end < len(d.stmts) && d.stmts[end].kind == comment {
+					trail = 1 // The comment below an empty table does not belong to it.
+				}
 				for ; trail > 0; trail-- {
 					keep = append(keep, "")
 				}

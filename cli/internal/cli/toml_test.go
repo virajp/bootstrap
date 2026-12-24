@@ -239,3 +239,25 @@ func TestTomlKeepsOther(t *testing.T) {
 		}
 	}
 }
+
+// TestTomlNull: TOML has no null, so a null in the value gives code 2 and no
+// write, also in a file that the line editor does not edit.
+func TestTomlNull(t *testing.T) {
+	for _, src := range []string{"a = 1\n", "a = 1\n\n[[l]]\nx = 1\n"} {
+		for _, v := range []string{`null`, `[1, null]`, `{"x": null}`, `{"x": [{"y": null}], "z": 1}`} {
+			dir := realTemp(t)
+			p := filepath.Join(dir, "f.toml")
+			if err := os.WriteFile(p, []byte(src), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			for _, path := range []string{"a", "b", "t.u"} {
+				if code, _, stderr := tomlRun(t, dir, nil, "set", "f.toml", path, v); code != fail.Usage || !strings.Contains(stderr, "null") {
+					t.Errorf("%q: %s = %s: code %d: %s", src, path, v, code, stderr)
+				}
+			}
+			if got, _ := os.ReadFile(p); string(got) != src {
+				t.Errorf("%q: %s: the file changed: %q", src, v, got)
+			}
+		}
+	}
+}

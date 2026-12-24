@@ -2,13 +2,18 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/BurntSushi/toml"
+
 	"github.com/virajp/bootstrap/cli/internal/fail"
+	"github.com/virajp/bootstrap/cli/internal/format"
 )
 
 // valuesRepo makes the fixture of the config tests: a clone with the tools
@@ -494,4 +499,107 @@ func TestConfigProjects(t *testing.T) {
 	if code, out, _ := run("config", "get", "tools.a.projects"); code != fail.OK || strings.TrimSpace(out) != `{"key":"tools.a.projects","value":[],"source":"default"}` {
 		t.Errorf("get the default: %d %s", code, out)
 	}
+}
+
+// TestConfigSetNull: TOML has no null, so a null in the value gives code 2 and
+// no write.
+func TestConfigSetNull(t *testing.T) {
+	dir, run := valuesRepo(t)
+	file := filepath.Join(dir, "tools.toml")
+	before, _ := os.ReadFile(file)
+	for _, c := range []struct{ key, value string }{
+		{"tools.a.list", `["y", null]`},
+		{"tools.a.list", `null`},
+		{"tools.a.files", `{".gitignore":{"x":null,"y":1}}`},
+		{"tools.a.files.x", `null`},
+	} {
+		if code, _, errText := run("config", "set", c.key, c.value); code != fail.Usage || !strings.Contains(errText, "null") {
+			t.Errorf("set %s %s: %d %s", c.key, c.value, code, errText)
+		}
+		if got, _ := os.ReadFile(file); !bytes.Equal(got, before) {
+			t.Fatalf("set %s %s: the file changed:\n%s", c.key, c.value, got)
+		}
+	}
+}
+
+// TestShowControl: no command writes a character of a key or of a value that
+// controls the terminal, and an output in a format still reads as the values.
+func TestShowControl(t *testing.T) {
+	const name, bad = "k\u009b\u202e", "v\x1b\u009b\u202ey"
+	dir, run := valuesRepo(t)
+	clean := func(what, out string) {
+		t.Helper()
+		if i := strings.IndexFunc(out, func(r rune) bool { return r != '\n' && r != '\t' && !strconv.IsPrint(r) }); i >= 0 {
+			t.Errorf("%s: a raw character at %d: %q", what, i, out)
+		}
+	}
+	file := filepath.Join(dir, "repo.toml")
+	base, _ := os.ReadFile(file)
+	head := strings.Replace(string(base), `repo_name = "x"`, `repo_name = "`+"v\\u001b\u009b\u202ey"+`"`, 1)
+	writeFile(t, file, head+"\n[members.\""+name+"\"]\nfolder = \"a\u202eb\"\ntype = \"sibling\"\nurl = \"u\\n\u009b\"\n\n[projects.p]\nfolder = \"l\\n\\tm\"\n", 0o644)
+	for _, form := range []string{"json", "yaml", "toml"} {
+		code, out, errText := run("config", "show", "repo", "--format", form)
+		if code != fail.OK {
+			t.Fatalf("%s: %d %s", form, code, errText)
+		}
+		clean("config show "+form, out)
+		p := filepath.Join(t.TempDir(), "out")
+		writeFile(t, p, out, 0o644)
+		text, stderr, err := format.YQ("-p", form, "-o", "json", ".", p)
+		if err != nil {
+			t.Fatalf("%s: %s", form, stderr)
+		}
+		var got struct {
+			Name     string `json:"repo_name"`
+			Members  map[string]struct{ Folder, URL string }
+			Projects map[string]struct{ Folder string }
+		}
+		if err := json.Unmarshal([]byte(text), &got); err != nil || got.Name != bad || got.Members[name].Folder != "a\u202eb" || got.Members[name].URL != "u\n\u009b" || got.Projects["p"].Folder != "l\n\tm" {
+			t.Errorf("%s: %v, got %+v", form, err, got)
+		}
+		if form == "toml" {
+			if _, err := toml.Decode(out, &map[string]any{}); err != nil || strings.Contains(out, `\x`) {
+				t.Errorf("not TOML 1.0: %v\n%s", err, out)
+			}
+		}
+	}
+	// A member name with other characters stops describe.
+	writeFile(t, file, head+"\n[members.m]\nfolder = \"a\u202eb\"\ntype = \"sibling\"\nurl = \"u\u009b\"\n", 0o644)
+	for _, args := range [][]string{{"config", "get", "repo.repo_name"}, {"config", "get", "repo.repo_name", "--json"}, {"describe"}, {"describe", "--json"}} {
+		code, out, errText := run(args...)
+		if code != fail.OK {
+			t.Fatalf("%v: %d %s", args, code, errText)
+		}
+		clean(strings.Join(args, " "), out+errText)
+	}
+
+	// The errors name the key on one line. A file that does not parse names it
+	// in the text of the parser.
+	const key = "\"k\\n\\u001b\u009b\u202e\""
+	tools := filepath.Join(dir, "tools.toml")
+	for _, c := range []struct {
+		file, text string
+		args       []string
+		code       fail.Code
+	}{
+		{file, string(base) + "\n[" + key + "]\n", []string{"check"}, fail.Usage},
+		{tools, "format = 4\n" + key + " = 1\n", []string{"check"}, fail.Usage},
+		{tools, "format = 4\n[tools." + key + "]\n", []string{"check"}, fail.Missing},
+		{tools, "format = 4\n[overrides.tools]\n" + key + " = 1\n", []string{"check"}, fail.Usage},
+		{file, string(base) + "\n[x]\n" + key + " = 1\n" + key + " = 2\n", []string{"config", "show", "repo"}, fail.Other},
+	} {
+		old, _ := os.ReadFile(c.file)
+		writeFile(t, c.file, c.text, 0o644)
+		code, out, errText := run(c.args...)
+		if code != c.code || !strings.Contains(errText, `k\n`) {
+			t.Errorf("%v with %q: code %d: %s", c.args, c.text, code, errText)
+		}
+		clean(strings.Join(c.args, " ")+" with "+c.text, out+errText)
+		writeFile(t, c.file, string(old), 0o644)
+	}
+	code, out, errText := run("add", "tool", "k\n\x1b\u202e", "--yes")
+	if code != fail.Missing || !strings.Contains(errText, `k\n`) {
+		t.Errorf("add tool: code %d: %s", code, errText)
+	}
+	clean("add tool", out+errText)
 }

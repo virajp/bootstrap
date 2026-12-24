@@ -20,6 +20,7 @@ import (
 	"github.com/virajp/bootstrap/cli/internal/scripts"
 	"github.com/virajp/bootstrap/cli/internal/source"
 	"github.com/virajp/bootstrap/cli/internal/tmpl"
+	"github.com/virajp/bootstrap/cli/internal/yqedit"
 )
 
 // Package is one install entry: its via and its key. An entry is its key
@@ -33,10 +34,10 @@ func (p Package) Table() string {
 
 // edits gives the edits that add <p> to the own [install] of macos.toml: its
 // via, and version = "latest" for a mise tool.
-func (p Package) edits() []edit {
-	out := []edit{setEdit(p.Via, "install", p.Key, source.ViaKey)}
+func (p Package) edits() []yqedit.Edit {
+	out := []yqedit.Edit{yqedit.SetEdit(p.Via, "install", p.Key, source.ViaKey)}
 	if p.Via == source.MiseVia {
-		out = append(out, setEdit("latest", "install", p.Key, "version"))
+		out = append(out, yqedit.SetEdit("latest", "install", p.Key, "version"))
 	}
 	return out
 }

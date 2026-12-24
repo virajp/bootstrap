@@ -7,7 +7,9 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
+	"github.com/BurntSushi/toml"
 	"github.com/tailscale/hujson"
 )
 
@@ -115,7 +117,7 @@ func MergeShared(in SharedInput) (SharedResult, *Failure) {
 	case absent:
 		out, fl = fromJSON(d.v, f)
 	default:
-		out, fl = applyYQ(live, f, d.ops)
+		out, fl = applyYQ(live, f, d.ops, d.v, in.Show)
 	}
 	if fl != nil {
 		return res, fl
@@ -312,8 +314,10 @@ func fromJSON(v Value, f Format) ([]byte, *Failure) {
 }
 
 // applyYQ applies the edits to the live YAML or TOML text with yq, so its
-// comments stay.
-func applyYQ(live []byte, f Format, ops []op) ([]byte, *Failure) {
+// comments stay. yq reads some keys as a pattern or as a merge key, and loses
+// others, so a result that is not the live file with only these edits is a
+// failure. <want> is the value after the edits, as yq reads the live file.
+func applyYQ(live []byte, f Format, ops []op, want Value, show string) ([]byte, *Failure) {
 	dir, err := os.MkdirTemp("", "bootstrap-merge.")
 	if err != nil {
 		return nil, &Failure{Code: 1, Text: "cannot create a temp directory", Line: "cannot create a temp directory"}
@@ -351,7 +355,91 @@ func applyYQ(live []byte, f Format, ops []op) ([]byte, *Failure) {
 	if yerr != nil {
 		return nil, &Failure{Code: 1, Stderr: r.stderr}
 	}
-	return []byte(r.stdout), nil
+	out := []byte(r.stdout)
+	var got Value
+	var ok bool
+	if f == TOML {
+		// yq loses some keys when it reads TOML, so another reader compares.
+		out = []byte(TOMLEscapes(r.stdout))
+		if want, ok = tomlValue(live); ok {
+			want, ok = applyOps(want, ops)
+		}
+		if ok {
+			got, ok = tomlValue(out)
+		}
+	} else {
+		var fl *Failure
+		got, _, _, fl = readLive(out, f, show)
+		ok = fl == nil
+	}
+	if !ok || !equal(got, want) {
+		return nil, failed(show, "cannot be merged: another value would also change - kept it as it is", "")
+	}
+	return out, nil
+}
+
+// applyOps gives <v> with the edits <ops>. ok is false for an edit whose parent
+// is not in <v>.
+func applyOps(v Value, ops []op) (Value, bool) {
+	for _, o := range ops {
+		last := len(o.path) - 1
+		parent, ok := at(v, o.path[:last])
+		if i, isIdx := o.path[last].(int); !ok || isIdx && i > len(parent.a) {
+			return v, false
+		}
+		if o.del {
+			v = delIn(v, o.path)
+		} else {
+			v = setIn(v, o.path, o.value)
+		}
+	}
+	return v, true
+}
+
+// tomlValue gives the value of the TOML text <text>. A value with no JSON type,
+// for example a date, is a text that no string of a file is equal to.
+func tomlValue(text []byte) (Value, bool) {
+	raw := map[string]any{}
+	if _, err := toml.Decode(string(text), &raw); err != nil {
+		return Value{}, false
+	}
+	return goValue(raw), true
+}
+
+func goValue(v any) Value {
+	switch x := v.(type) {
+	case string:
+		return str(x)
+	case bool:
+		return Value{k: kBool, b: x}
+	case int64:
+		return Value{k: kNumber, n: mustDec(strconv.FormatInt(x, 10))}
+	case float64:
+		if d, ok := parseDec(strconv.FormatFloat(x, 'g', -1, 64)); ok {
+			return Value{k: kNumber, n: d}
+		}
+	case time.Time:
+		return str("\xff" + x.Location().String() + x.Format(time.RFC3339Nano))
+	case []map[string]any:
+		out := make([]Value, len(x))
+		for i, e := range x {
+			out[i] = goValue(e)
+		}
+		return arr(out)
+	case []any:
+		out := make([]Value, len(x))
+		for i, e := range x {
+			out[i] = goValue(e)
+		}
+		return arr(out)
+	case map[string]any:
+		o := newObject()
+		for k, e := range x {
+			o.set(k, goValue(e))
+		}
+		return objv(o)
+	}
+	return str(fmt.Sprintf("\xff%v", v)) // inf and nan.
 }
 
 // keepFirst tells if a first line stays above the shared header: a YAML

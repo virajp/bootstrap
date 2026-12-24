@@ -304,7 +304,7 @@ func (s *State) Known(names []string) error {
 	var errs []error
 	for _, n := range names {
 		if !source.NameOK(n) || s.Manifest(n) == nil {
-			errs = append(errs, problem(fail.Missing, n+" is not a bootstrap tool", ""))
+			errs = append(errs, problem(fail.Missing, source.ShowName(n)+" is not a bootstrap tool", ""))
 		}
 	}
 	return join(errs)

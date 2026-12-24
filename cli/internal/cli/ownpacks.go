@@ -11,6 +11,7 @@ import (
 	"github.com/virajp/bootstrap/cli/internal/selection"
 	"github.com/virajp/bootstrap/cli/internal/source"
 	"github.com/virajp/bootstrap/cli/internal/tomledit"
+	"github.com/virajp/bootstrap/cli/internal/yqedit"
 )
 
 // packKey stops a write of all own packs: set and unset take one pack.
@@ -41,9 +42,8 @@ func (a *app) setPack(sd core.Side, k *valuesKey, v string) fail.Code {
 		a.fail(k.text+" needs a JSON object, not "+source.ShowText(v), "")
 		return fail.Usage
 	}
-	if _, ok := tomledit.Set(nil, k.docPath(), obj); !ok {
-		a.fail(k.text+" has a value that TOML cannot hold, for example null", "")
-		return fail.Usage
+	if code := a.tomlHolds(k.text, k.docPath(), obj); code != fail.OK {
+		return code
 	}
 	c, idx, code := a.catalogIndex()
 	defer c.Cleanup()
@@ -76,7 +76,7 @@ func (a *app) setPack(sd core.Side, k *valuesKey, v string) fail.Code {
 	}
 	next, ok := tomledit.Set(cur, k.docPath(), obj)
 	if !ok {
-		if next, err = core.EditTOML(cur, core.EditSet, k.docPath(), k.yqPath()+" = "+core.YQ(obj)); err != nil {
+		if next, err = yqedit.EditTOML(cur, yqedit.EditSet, k.docPath(), k.yqPath()+" = "+yqedit.YQ(obj)); err != nil {
 			return a.logErr(err)
 		}
 	}
@@ -140,7 +140,7 @@ func (a *app) unsetPack(sd core.Side, k *valuesKey) fail.Code {
 		}
 		next, ok := tomledit.Delete(cur, k.docPath(), true)
 		if !ok {
-			if next, err = core.EditTOML(cur, core.EditPrune, k.docPath(), "del("+k.yqPath()+")", "del(.pack | select(length == 0))"); err != nil {
+			if next, err = yqedit.EditTOML(cur, yqedit.EditPrune, k.docPath(), "del("+k.yqPath()+")", "del(.pack | select(length == 0))"); err != nil {
 				return a.logErr(err)
 			}
 		}

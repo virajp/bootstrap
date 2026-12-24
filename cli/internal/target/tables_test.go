@@ -2,10 +2,13 @@ package target
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/BurntSushi/toml"
 
 	"github.com/virajp/bootstrap/cli/internal/fail"
 	"github.com/virajp/bootstrap/cli/internal/report"
@@ -126,5 +129,57 @@ func TestHasValue(t *testing.T) {
 	}
 	if HasValue(filepath.Join(dir, "nope.toml"), "bootstrap_commit") {
 		t.Error("a missing file has a value")
+	}
+}
+
+// TestTablesKeepOther: an edit that needs yq, in a file where yq would change
+// or lose another value, gives code 2 and no write.
+func TestTablesKeepOther(t *testing.T) {
+	for _, in := range []string{
+		"[install.jq]\nvia = \"a\"\n\n[install.\"*\"]\nvia = \"b\"\n",
+		"[install.jq]\nvia = \"a\"\n\n[install.\"j?\"]\nvia = \"b\"\n",
+		"[t.\"<<\"]\na = 1\n",
+		"[t.\"[]\"]\na = 1\n",
+	} {
+		src := in + "\n[[l]]\nx = 1\n" // The line editor edits no array of tables.
+		for name, edit := range map[string]func(*Env, string) fail.Code{
+			"AddTables": func(e *Env, file string) fail.Code { return e.AddTables(file, []string{"m"}, "", false) },
+			"SetTable":  func(e *Env, file string) fail.Code { return e.SetTable(file, "home", `{"folder":".."}`) },
+		} {
+			file := filepath.Join(t.TempDir(), "v.toml")
+			if err := os.WriteFile(file, []byte(src), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			var b bytes.Buffer
+			e := &Env{Report: report.NewReport(&b, report.Options{}), Pwd: filepath.Dir(file)}
+			if code := edit(e, file); code != fail.Usage || !strings.Contains(b.String(), "v.toml: cannot change ") {
+				t.Errorf("%s in %q: code %d: %s", name, in, code, b.String())
+			}
+			if got, _ := os.ReadFile(file); string(got) != src {
+				t.Errorf("%s in %q: the file changed:\n%s", name, in, got)
+			}
+		}
+	}
+}
+
+// TestSetTableText: yq evaluates no part of a text of the value.
+func TestSetTableText(t *testing.T) {
+	t.Setenv("CANARY", "s3cret")
+	for n := 1; n <= 5; n++ {
+		text := strings.Repeat(`\`, n) + "(strenv(CANARY))"
+		value, _ := json.Marshal(map[string]string{"url": text})
+		file := filepath.Join(t.TempDir(), "repo.toml")
+		if err := os.WriteFile(file, []byte("# Head.\n\n[[l]]\nx = 1\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		var b bytes.Buffer
+		e := &Env{Report: report.NewReport(&b, report.Options{}), Pwd: filepath.Dir(file)}
+		if code := e.SetTable(file, "home", string(value)); code != fail.OK {
+			t.Errorf("%s: code %d: %s", text, code, b.String())
+		}
+		var got struct{ Home struct{ URL string } }
+		if _, err := toml.DecodeFile(file, &got); err != nil || got.Home.URL != text {
+			t.Errorf("%s: %v, got %q", text, err, got.Home.URL)
+		}
 	}
 }

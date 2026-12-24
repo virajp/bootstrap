@@ -62,7 +62,7 @@ func ResolveRepo(idx *source.Index, v *values.Repo, inSubmodule bool) (*Resolved
 		m := idx.Manifests[tool]
 		if m == nil {
 			if !src.HasManifest(tool) {
-				return nil, missing("%s is not a bootstrap tool", tool)
+				return nil, missing("%s is not a bootstrap tool", source.ShowName(tool))
 			}
 			return nil, usage("cannot read %s/%s/tools.toml", shown, tool)
 		}

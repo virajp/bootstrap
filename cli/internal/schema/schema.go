@@ -207,7 +207,7 @@ func check(keys []Key, raw *source.Obj, file, shown string) []*fail.Error {
 	walk = func(o *source.Obj, segs []string) {
 		for _, name := range o.Keys() {
 			path := append(append([]string(nil), segs...), name)
-			key := strings.Join(path, ".")
+			key := source.ShowText(strings.Join(path, "."))
 			k := Find(keys, path)
 			if k == nil {
 				probs = append(probs, usage("%s in %s is not a key of %s", key, shown, file))
@@ -573,11 +573,11 @@ func CheckToolsShape(raw *source.Obj, shown string) error {
 			}
 			for _, n := range t.Keys() {
 				if _, ok := t.Get(n).(*source.Obj); !ok {
-					probs = append(probs, usage("[overrides.tools.%s] in %s must be a table", n, shown))
+					probs = append(probs, usage("[overrides.tools.%s] in %s must be a table", source.ShowText(n), shown))
 				}
 			}
 		default:
-			probs = append(probs, usage("%s is not a key of %s - the top-level keys are %s", k, shown, toolsKeys))
+			probs = append(probs, usage("%s is not a key of %s - the top-level keys are %s", source.ShowText(k), shown, toolsKeys))
 		}
 	}
 	if !raw.Has("format") {

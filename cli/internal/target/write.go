@@ -11,6 +11,7 @@ import (
 	"github.com/virajp/bootstrap/cli/internal/format"
 	"github.com/virajp/bootstrap/cli/internal/header"
 	"github.com/virajp/bootstrap/cli/internal/report"
+	"github.com/virajp/bootstrap/cli/internal/source"
 )
 
 // SeedKept is _se_seed_kept: true when the seed <dest> exists (after
@@ -86,12 +87,12 @@ func contains(list []string, s string) bool {
 // order of bash: the tool output, the outcome `failed`, then the detail.
 func (e *Env) Failure(f *format.Failure, show string) {
 	if f.Stderr != "" {
-		_, _ = fmt.Fprint(e.Stderr, f.Stderr)
+		_, _ = fmt.Fprint(e.Stderr, source.ShowLines(f.Stderr))
 	}
 	if f.Text != "" {
 		e.Report.Outcome(report.Failed, show, f.Text, f.Line)
 	}
-	_, _ = fmt.Fprint(e.Stderr, f.IndentedDetail())
+	_, _ = fmt.Fprint(e.Stderr, source.ShowLines(f.IndentedDetail()))
 }
 
 // Check finds the format of the target <target> (its path, with or without

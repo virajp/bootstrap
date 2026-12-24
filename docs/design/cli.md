@@ -94,6 +94,7 @@ Go module `github.com/virajp/bootstrap/cli`.
 | `internal/header`    | The header of a synced file and of a shared file, and its detection. See [The header](#the-header).                                                                                                                                                                                                                                                 |
 | `internal/target`    | The write of one target, the modes, `bootstrap_commit`, and the tables of the required members of `base`. See [The write of one target](#the-write-of-one-target).                                                                                                                                                                                  |
 | `internal/tomledit`  | The line editor of a values file, which keeps each other line. See [The layout of a values file](#the-layout-of-a-values-file).                                                                                                                                                                                                                     |
+| `internal/yqedit`    | The edits of a TOML file: with `internal/tomledit`, or with the yq code for a form that it does not edit, and then the compare of all the values. See [The layout of a values file](#the-layout-of-a-values-file).                                                                                                                                  |
 | `internal/manifest`  | The manifest and the stale rule, in the link modes `repo` and `macos`. See [The manifest](#the-manifest-and-the-stale-rule).                                                                                                                                                                                                                        |
 | `internal/misegen`   | The mise config generator of both sides. See [mise.md](mise.md).                                                                                                                                                                                                                                                                                    |
 | `internal/repo`      | The repo front-end, the sync of `bootstrap sync`. See [repo.md](repo.md).                                                                                                                                                                                                                                                                           |
@@ -1096,10 +1097,12 @@ line, or the lines, of a key, adds a key at its sorted place in its group, adds
 items to a list, adds a table with its keys in sorted order, and removes a key
 or a table. A new `[tools.<name>]` table goes after the last `[tools.*]` table,
 and each other new table at the end of the file. Each other line stays as it
-is, with its comments and its layout. The blank lines have two exceptions: an
+is, with its comments and its layout. The blank lines have three exceptions: an
 edit removes the blank lines that it leaves between a header and the comment or
-the key below it, and a remove can add one blank line above a comment that
-stays. A new value has the layout of dprint, for example
+the key below it, a remove can add one blank line above a comment that
+stays, and a new key in a table with no key adds one blank line above the
+comment below the header, so a later remove of the table keeps that comment. A
+new value has the layout of dprint, for example
 `[ "a", "b" ]`. Thus the format hook of the repository does not change the file
 again. These writes use it: the plans of `add`, `remove`,
 `replace`, `migrate` and `detect --add`, `config set`, `config unset`, the
@@ -1130,7 +1133,11 @@ the key of the edit, and tells the user to edit the file by hand. An edit whose
 own path or value has a key `<<`, or whose path has a key with `*` or `?`, also
 stops with code 2 when it needs the yq code. Such a key elsewhere in the file
 stops the edit only when yq would change or lose another value because of it, as
-for a key `<<`.
+for a key `<<`. The same rules are for the tables that a sync writes, `[home]`
+and the empty `[tools.<name>]` tables.
+
+TOML has no null. A `null` anywhere in the value of `config set` or of
+`bootstrap toml set` stops with code 2, and nothing is written.
 
 ### `config`
 
@@ -2157,7 +2164,11 @@ strongKind = "underscore" # own value
   the live file, new keys at the end of their table, and one trailing newline.
 - A JSONC file keeps its comments and its trailing commas.
 - A YAML or TOML file is written with the yq code, so the comments of the live
-  file stay. In TOML, a comment on a table-header line can be lost.
+  file stay. In TOML, a comment on a table-header line can be lost. yq reads a
+  `*` or a `?` in a key of the path of an item as a pattern, and it can lose
+  some keys of a TOML file, for example `<<` or `[]`. Thus the engine compares
+  all the values after the merge. When a value outside the items changed, the
+  live file keeps its content and that target fails.
 - A text file keeps each live line. New lines go at the end. The section goes
   at the top.
 - A file in a format with comments gets the shared header. See
@@ -2406,6 +2417,13 @@ same lines. `internal/cli` prints its own lines, for example the change list,
 the prompts and the status lines, with the same glyphs and the same style rule.
 With `--json`, stdout holds the envelope only, and each line of this section
 goes to stderr. See [The JSON contract](#the-json-contract).
+
+**The characters.** A name or a value of a file can hold a character that
+controls the terminal, for example an escape character, a C1 character or a
+bidirectional character. Each line of `internal/report` shows such a character
+as an escape. The output of `config get`, `config show` and `describe`, and the
+envelope of `--json`, also have an escape in its place. In JSON, YAML and TOML
+it is an escape of that format, so the value stays the same.
 
 **The glyphs.** One set of glyphs is for all commands. Each glyph is one column
 wide, so the columns stay aligned.

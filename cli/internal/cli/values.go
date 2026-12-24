@@ -19,6 +19,7 @@ import (
 	"github.com/virajp/bootstrap/cli/internal/source"
 	"github.com/virajp/bootstrap/cli/internal/tomledit"
 	"github.com/virajp/bootstrap/cli/internal/values"
+	"github.com/virajp/bootstrap/cli/internal/yqedit"
 )
 
 // The files of the values folder, by the first segment of a key.
@@ -262,7 +263,7 @@ func (k *valuesKey) docPath() []string {
 
 // yqPath gives the path of the key in its file as a yq path.
 func (k *valuesKey) yqPath() string {
-	return core.YQPath(k.docPath()...)
+	return yqedit.YQPath(k.docPath()...)
 }
 
 // readValues reads the file <path>; a missing file is an empty table. A
@@ -273,7 +274,7 @@ func (a *app) readValues(sd core.Side, path string) (*source.Obj, fail.Code) {
 	}
 	raw, err := source.ReadTOML(path)
 	if err != nil {
-		a.fail("cannot read "+sd.Show(path)+": "+err.Error(), "")
+		a.fail("cannot read "+sd.Show(path)+": "+source.ShowText(err.Error()), "")
 		return nil, fail.Other
 	}
 	return raw, fail.OK
@@ -455,7 +456,8 @@ func (a *app) configShow(sd core.Side, file, form string) fail.Code {
 }
 
 // printDoc prints <doc> on stdout in the format <form>. <compact> prints
-// JSON on one line. Under --json, <doc> is the data of the envelope.
+// JSON on one line. Under --json, <doc> is the data of the envelope. A
+// character that a terminal does not print is an escape of the format.
 func (a *app) printDoc(doc *source.Obj, form string, compact bool) fail.Code {
 	text := source.JSON(doc)
 	if a.json {
@@ -464,7 +466,7 @@ func (a *app) printDoc(doc *source.Obj, form string, compact bool) fail.Code {
 		return fail.OK
 	}
 	if form == "json" && compact {
-		_, _ = fmt.Fprintln(a.stdout, text)
+		_, _ = fmt.Fprintln(a.stdout, source.ShowJSON(text))
 		return fail.OK
 	}
 	dir, err := os.MkdirTemp("", "bootstrap-config.")
@@ -478,10 +480,20 @@ func (a *app) printDoc(doc *source.Obj, form string, compact bool) fail.Code {
 		a.errorf("cannot write a temp file")
 		return fail.Other
 	}
-	out, stderr, err := format.YQ("-p", "json", "-o", form, ".", p)
+	expr := "."
+	if form == "yaml" {
+		// Only a double-quoted text can hold an escape.
+		expr = "(.. | (., key) | select(tag == \"!!str\" and test(" + yqedit.YQ(`[^\p{L}\p{M}\p{N}\p{P}\p{S} \n\t]`) + "))) style = \"double\""
+	}
+	out, stderr, err := format.YQ("-p", "json", "-o", form, expr, p)
 	if err != nil {
 		a.errorf("cannot print the values as %s: %s", form, strings.TrimSpace(stderr))
 		return fail.Other
+	}
+	if form == "toml" {
+		out = format.TOMLEscapes(out)
+	} else {
+		out = source.ShowJSON(out)
 	}
 	_, _ = fmt.Fprint(a.stdout, out)
 	return fail.OK
@@ -667,13 +679,16 @@ func (a *app) configSet(sd core.Side, text, v string) fail.Code {
 	next, ok := []byte(nil), false
 	val, decoded := tomledit.Decode(lit)
 	if decoded {
+		if code := a.tomlHolds(text, k.docPath(), val); code != fail.OK {
+			return code
+		}
 		next, ok = tomledit.Set(cur, k.docPath(), val)
 	} else {
 		val = json.Number(lit) // A number that is not JSON, for example .5.
 	}
 	if !ok {
 		var err error
-		if next, err = core.EditTOML(cur, core.EditSet, k.docPath(), k.yqPath()+" = "+core.YQ(val)); err != nil {
+		if next, err = yqedit.EditTOML(cur, yqedit.EditSet, k.docPath(), k.yqPath()+" = "+yqedit.YQ(val)); err != nil {
 			return a.logErr(err)
 		}
 	}
@@ -687,6 +702,16 @@ func (a *app) configSet(sd core.Side, text, v string) fail.Code {
 		a.infof("run bootstrap sync to apply it")
 	}
 	a.setData(text, json.RawMessage(lit))
+	return fail.OK
+}
+
+// tomlHolds gives code 2, with an error that names the key <text>, for a value
+// <v> at <path> that TOML cannot hold.
+func (a *app) tomlHolds(text string, path []string, v any) fail.Code {
+	if _, ok := tomledit.Set(nil, path, v); !ok {
+		a.fail(text+" has a value that TOML cannot hold, for example null", "")
+		return fail.Usage
+	}
 	return fail.OK
 }
 
@@ -763,11 +788,11 @@ func (a *app) configUnset(sd core.Side, text string) fail.Code {
 		a.fail("cannot read "+k.shown, "")
 		return fail.Other
 	}
-	kind, exprs := core.EditDelete, []string{"del(" + k.yqPath() + ")"}
+	kind, exprs := yqedit.EditDelete, []string{"del(" + k.yqPath() + ")"}
 	if k.file != fileTools {
 		// A table that the unset leaves empty goes too. In tools.toml, an
 		// empty [tools.<name>] table selects the tool, so it stays.
-		kind = core.EditPrune
+		kind = yqedit.EditPrune
 		for n := len(k.path) - 1; n > 0; n-- {
 			p := (&valuesKey{file: k.file, path: k.path[:n]}).yqPath()
 			exprs = append(exprs, "del("+p+" | select(length == 0))")
@@ -776,7 +801,7 @@ func (a *app) configUnset(sd core.Side, text string) fail.Code {
 	next, ok := tomledit.Delete(cur, k.docPath(), k.file != fileTools)
 	if !ok {
 		var err error
-		if next, err = core.EditTOML(cur, kind, k.docPath(), exprs...); err != nil {
+		if next, err = yqedit.EditTOML(cur, kind, k.docPath(), exprs...); err != nil {
 			return a.logErr(err)
 		}
 	}

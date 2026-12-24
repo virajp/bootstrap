@@ -5,6 +5,8 @@ import (
 	"io"
 	"strings"
 	"unicode"
+
+	"github.com/virajp/bootstrap/cli/internal/source"
 )
 
 // Printer prints the status lines of a command: one glyph for each meaning.
@@ -19,8 +21,11 @@ type Printer struct {
 func NewPrinter(w io.Writer, style bool) Printer { return Printer{W: w, Style: style} }
 
 // status prints one line. <color> paints the glyph; with <whole>, it paints
-// the whole line.
+// the whole line. Each line of this package shows a character of <text> that a
+// terminal does not print as an escape, because the text can hold a name or a
+// value of a file.
 func (p Printer) status(glyph, color, plain, text string, whole bool) {
+	text = source.ShowLines(text)
 	if !p.Style {
 		_, _ = fmt.Fprintf(p.W, "%s %s\n", plain, text)
 		return
@@ -58,6 +63,7 @@ func (p Printer) ErrorFix(problem, fix string) {
 
 // Fix prints the fix line `  → <fix>`, dim. An empty <fix> prints nothing.
 func (p Printer) Fix(fix string) {
+	fix = source.ShowLines(fix)
 	switch {
 	case fix == "":
 	case p.Style:
