@@ -155,7 +155,7 @@
       "status": "green",
       "started": "2026-12-24T07:02:32.164Z",
       "ended": "2026-12-24T07:16:19.192Z",
-      "commit": "",
+      "commit": "9f2c2b7",
       "rounds": 2
     },
     {
@@ -264,9 +264,9 @@
   "waves": [
     {
       "id": "W1",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-24T07:02:31.869Z",
-      "ended": ""
+      "ended": "2026-12-24T07:28:47.102Z"
     },
     {
       "id": "W2",
