@@ -38,7 +38,7 @@ func TestBrewfile(t *testing.T) {
 	has(`cask 'visual-studio-code'`)
 	has(`mas 'Xcode', id: 497799835`)
 	c.check(countLines(text, `tap 'virajp/tap'`) == 1, "one tap line for virajp/tap", "not one tap line for virajp/tap\n"+text)
-	c.check(strings.Contains(text, "\nvscode \""), "the Brewfile has the vscode lines", "the Brewfile has no vscode line\n"+text)
+	c.check(!strings.Contains(text, "\nvscode "), "the Brewfile has no vscode line", "the Brewfile has a vscode line\n"+text)
 	for _, bad := range []string{"via", "brew:", "brew-cask:", "mas:"} {
 		c.check(!strings.Contains(text, bad), "the Brewfile has no "+bad, "the Brewfile has "+bad+"\n"+text)
 	}

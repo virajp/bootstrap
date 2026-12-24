@@ -81,8 +81,7 @@ def main():
 
   # The cleanup uninstalls each formula, cask and tap that the Brewfile does
   # not list, and resets the trust of Homebrew to the trust of the Brewfile.
-  # An App Store app or a VS Code extension that the Brewfile does not list
-  # stays.
+  # An App Store app that the Brewfile does not list stays.
   helpers.print_subheader("Uninstalling the packages that the Brewfile does not list ...")
   run("brew", "bundle", "cleanup", "--force", "--formula", "--cask", "--tap", "--file", brewfile)
 

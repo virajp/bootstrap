@@ -1039,8 +1039,6 @@ It has these lines, each group sorted by key:
 5. One `mas '<name>', id: <key>` line for each `mas` entry (`name`, else the
    key). A `mas` key that is not all digits stops the render. With
    `signed_in = "no"` of `[tools.mas]`, the Brewfile has no `mas` line.
-6. The VS Code extensions of `visual-studio-code`, only when the cask
-   `visual-studio-code` is selected.
 
 An entry with `trusted = true` gets `, trusted: true` on its `brew` or `cask`
 line. The Brewfile is the one source of the Homebrew trust: the cleanup of
@@ -1054,7 +1052,7 @@ task exists, then `brew bundle install --upgrade` of the Brewfile, then
 `brew bundle cleanup --force --formula --cask --tap` of the Brewfile. The
 cleanup uninstalls each formula, cask and tap that the Brewfile does not list.
 Thus a removed tool loses its formulas and casks at the next `upgrade:brew`.
-An App Store app or a VS Code extension that the Brewfile does not list stays.
+An App Store app that the Brewfile does not list stays.
 With `--no-cleanup`, the task installs and upgrades, prints one warning line,
 and uninstalls nothing. When the install fails, for example for one cask, the
 task prints an error line, uninstalls nothing and exits with the code of brew.
@@ -1409,8 +1407,9 @@ pick exists. The place of `macos.toml` is fixed, at
   3. `mise install --include-task-tools`, `mise upgrade` and `mise prune`.
   4. With the `dprint` tool, `dprint config update` of
      `~/.config/dprint/dprint.jsonc`.
-  5. `upgrade:brew`, with `--no-cleanup` when `updateall:configs` exited 1. On
-     exit 1, it prints an error line, runs the later steps, and exits 1 at the
+  5. `upgrade:brew`, with `--no-cleanup` when `updateall:configs` exited 1.
+     Then `upgrade:vscode`. On exit 1 of one of them, it prints an error line,
+     runs the later steps, and exits 1 at the
      end. On another failure it stops with that code.
   6. `mise bootstrap --skip macos-defaults,packages`, `mise reshim` and
      `mise doctor`.
@@ -1434,7 +1433,7 @@ pick exists. The place of `macos.toml` is fixed, at
   marker, the backup does not run: on a new Mac the apps have only their own
   defaults, and a backup of them would replace the values of `macos.toml`. A
   step of an
-  opt-in tool (`vorssaint:backup`, `upgrade:brew`,
+  opt-in tool (`vorssaint:backup`, `upgrade:brew`, `upgrade:vscode`,
   `upgrade:npm`, `upgrade:ai`, `cleanupDS`, `tailscale:daemon`) runs only
   when its task exists, else `updateall` prints one skip line. The
   `upgrade:*` tasks download and install the macOS updates and apply the
@@ -1892,12 +1891,20 @@ downloading a Python of its own.
 
 ### `visual-studio-code`
 
-Open-source code editor.
+Open-source code editor. The hidden task `upgrade:vscode`, which `updateall`
+runs after `upgrade:brew`, installs and upgrades the extensions with one call of
+`code --install-extension`. It sets `NODE_USE_SYSTEM_CA=1`, so `code` trusts the
+certificates of the macOS keychain, for example the certificate of a company
+proxy. When an extension fails, or when `code` is not on `PATH`, the task exits
+
+1. An extension that is not in `extensions` stays installed.
 
 - **Packs:** `base`
 - **Files:** none
-- **Defaults:** `extensions`, the VS Code extensions of
-  `~/.config/brewfile` (homebrew), which `upgrade:brew` installs. Each
+- **Tasks:**
+  - `~/.config/mise/tasks/upgrade/vscode.py`
+- **Defaults:** `extensions`, the extensions that `upgrade:vscode` installs.
+  Each
   selected tool adds its own in `[contributes.visual-studio-code]`, and
   `extensions` of `[tools.visual-studio-code]` in `macos.toml` adds more.
 - **Install:** `visual-studio-code` (cask)

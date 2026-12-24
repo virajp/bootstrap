@@ -1209,10 +1209,10 @@ func caseBrewCleanup(c *mcase) {
 	c.check("the cleanup runs", strings.Contains(catT(log), "brew bundle cleanup --force"))
 }
 
-// caseUpdateallBrewFails: exit 1 of upgrade:brew does not stop updateall. The
-// later steps run, and updateall exits 1 at the end. Another code stops it. A
+// caseUpdateallBrewFails: exit 1 of upgrade:brew or upgrade:vscode does not
+// stop updateall. The later steps run, and updateall exits 1 at the end. Another code stops it. A
 // fake mise logs each call and gives BREW_RC to upgrade:brew, through a fake
-// fnox. The copy of the task has a new weekly stamp in the case folder, so no
+// fnox, and VSCODE_RC to upgrade:vscode. The copy of the task has a new weekly stamp in the case folder, so no
 // weekly step runs.
 func caseUpdateallBrewFails(c *mcase) {
 	bin := filepath.Join(c.dir, "fake", ".local", "bin")
@@ -1224,6 +1224,7 @@ esac
 printf '%s\n' "$*" >> "$MISE_LOG"
 case "$*" in
   "run upgrade:brew"*) exit "${BREW_RC:-0}" ;;
+  "run upgrade:vscode") exit "${VSCODE_RC:-0}" ;;
 esac
 exit 0
 `)
@@ -1266,6 +1267,15 @@ exit 0
 	c.has("upgrade:brew reported errors (exit 1)")
 	c.lacks("Setup complete!")
 	c.check("exit 1: the later steps run", slices.Contains(calls, later) && slices.Contains(calls, last))
+
+	c.check("exit 1: upgrade:vscode runs after upgrade:brew",
+		slices.Index(calls, "run upgrade:vscode") > slices.Index(calls, "run upgrade:brew"))
+
+	c.setEnv("VSCODE_RC=1")
+	calls = run("0")
+	c.exit(1)
+	c.has("upgrade:vscode reported errors (exit 1)")
+	c.check("exit 1 of upgrade:vscode: the later steps run", slices.Contains(calls, later) && slices.Contains(calls, last))
 
 	calls = run("130")
 	c.exit(130)
