@@ -57,16 +57,17 @@ latest), so the Mac `mise` tool depends on `python` and `uv` (see
 is standalone:
 it imports no library.
 
-| Task                                                               | Job                                                                                   |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| `updateall:configs`                                                | Runs `bootstrap mac sync` with its flags.                                             |
-| `updateall`                                                        | Upgrades the machine. It runs `updateall:configs` as one step, then `mise bootstrap`. |
-| `upgrade:macos:download`, `upgrade:macos:upgrade`, `upgrade:power` | The upgrade tasks of macOS and of the power profile.                                  |
+| Task                                                               | Job                                                                                                           |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `updateall:configs`                                                | Runs `bootstrap mac sync` with its flags, or `bootstrap mac migrate` with `--migrate`.                        |
+| `updateall`                                                        | Upgrades the machine. It runs `updateall:configs --migrate`, then `updateall:configs`, then `mise bootstrap`. |
+| `upgrade:macos:download`, `upgrade:macos:upgrade`, `upgrade:power` | The upgrade tasks of macOS and of the power profile.                                                          |
 
 The alias `updateall` runs `mise run updateall` from any folder.
 
 ```shell
 mise run updateall:configs                # render the configs
+mise run updateall:configs --migrate      # run bootstrap mac migrate in place of the sync
 mise run updateall:configs --dry-run      # show the changes, write nothing
 mise run updateall:configs --no-bootstrap # skip the before scripts and the mise bootstrap of a first setup
 mise run updateall:configs --verbose      # list each file
@@ -74,6 +75,7 @@ mise run updateall:configs --verbose      # list each file
 
 | Flag             | Effect                                                                                                                 |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `--migrate`      | Runs `bootstrap mac migrate` in place of the sync, with the other flags.                                               |
 | `--dry-run`      | Shows the changes. Writes nothing.                                                                                     |
 | `--no-bootstrap` | Skips the `before` scripts and the `mise bootstrap` of a first setup.                                                  |
 | `--verbose`      | Lists each file, also an unchanged one. Sets `BOOTSTRAP_VERBOSE=1`, and the task does not pass the flag to the engine. |
@@ -96,6 +98,7 @@ mise run updateall:configs --verbose      # list each file
    the [version check](cli.md#the-version-check) still stops a sync that
    needs a newer one. Without mise on PATH, it warns and skips the upgrade.
 5. It runs `bootstrap mac sync` with the flags, or `$BOOTSTRAP_BIN mac sync`.
+   With `--migrate`, it runs `mac migrate` in place of `mac sync`.
    The exit code of the engine, exit 4 too, is the exit code of the task.
 
 The old Mac cache `${XDG_CACHE_HOME:-~/.cache}/macos-setup/` is gone. The task
@@ -104,7 +107,15 @@ has no manifest, then removes the old folder. It keeps the old folder when the
 old Mac sync still runs, or when the list cannot move. A failure here does not
 fail the sync.
 
-`updateall` runs `updateall:configs`. On exit 4, it prints a
+In a terminal, `updateall` first runs `updateall:configs --migrate`, before each
+task that can write `macos.toml`. The migrate asks for the consent before it
+writes, so a sync still runs no migration step (see
+[`migrate` before `sync`](cli.md#migrate-before-sync)). On exit 4 or 6,
+`updateall` stops with that code. Another failure gives a warning, and the sync
+that follows stops when a step is pending. Without a terminal, `updateall` does
+not run the migrate.
+
+Then `updateall` runs `updateall:configs`. On exit 4, it prints a
 message and stops at once with exit 4. On exit 1 (the sync reported errors,
 for example of a `default-<feature>` script), it prints an error line, runs its
 other upgrade steps, and exits 1 at the end. On another code that is not 0, it

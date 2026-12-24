@@ -75,6 +75,30 @@ def run_brew(*cmd):
   return False
 
 
+def migrate():
+  """Run bootstrap mac migrate, which asks for the consent before it writes.
+  Without a terminal it cannot ask, so the step does not run. Exit 4 (a first
+  setup) and exit 6 (a step needs a decision) stop the task. Another failure
+  does not: the sync of updateall:configs stops when a migration step is
+  pending."""
+  if not (sys.stdin.isatty() and sys.stdout.isatty()):
+    return
+  helpers.print_header("Migrating the Mac setup ...")
+  rc = exit_code(subprocess.run(["mise", "run", "updateall:configs", "--migrate"], check=False).returncode)
+  if rc == 4:
+    helpers.print_warn("open a new terminal, then run: mise run updateall")
+    sys.exit(4)
+  if rc == 6:
+    helpers.print_error(
+      "a migration step needs a decision: paste the prompt above into an AI app, then run: mise run updateall"
+    )
+    sys.exit(6)
+  if rc >= 128:
+    sys.exit(rc)
+  if rc:
+    helpers.print_warn(f"bootstrap mac migrate failed (exit {rc}): the sync examines the Mac setup next")
+
+
 def main():
   run_weekly = True
   if os.environ.get("usage_force", "false") == "true":
@@ -96,6 +120,10 @@ def main():
   # Upgrade mise first to ensure we have the latest features and fixes.
   helpers.print_header("Upgrading MISE ...")
   run("mise", "self-update", "--yes")
+
+  # Migrate before a task writes macos.toml: a migrate with a change to make
+  # stops when macos.toml has a change that is not committed.
+  migrate()
 
   # Weekly: back up the own Vorssaint settings into macos.toml (the vorssaint
   # tool). It runs before the render and the weekly defaults step, else that

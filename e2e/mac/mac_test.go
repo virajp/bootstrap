@@ -243,6 +243,8 @@ func TestMac(t *testing.T) {
 		{"entry flags: --verbose", caseEntryVerbose},
 		{"entry engine: the task upgrades the engine of mise first", caseEntryUpgrade},
 		{"entry engine: a failed upgrade warns, and the sync runs", caseEntryUpgradeFails},
+		{"entry migrate: --migrate runs mac migrate in place of the sync", caseEntryMigrate},
+		{"updateall: the migrate runs first, and its codes", caseUpdateallMigrate},
 		{"entry lock: a run waits for a live holder, then takes over", caseEntryLockWait},
 		{"entry lock: a lock whose pid is dead", caseEntryLockDead},
 		{"entry engine: a VERSION that is not MAJOR.MINOR.PATCH", caseEntryBadVersion},

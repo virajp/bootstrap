@@ -490,7 +490,8 @@ that did not run. The message names the file and its format, or each tool
 step as `<tool> <recorded> to <version>`, and the hint is
 `run bootstrap migrate, then bootstrap sync` (on the Mac,
 `run bootstrap mac migrate, then bootstrap mac sync`). `check` stops in the
-same way.
+same way. In a terminal, the Mac task `updateall` runs `bootstrap mac migrate`,
+with its consent, before its sync (see [mac.md](mac.md#the-entry-tasks)).
 
 Two other changes of `migrate` need no consent, so `sync` still does them
 first (`core.MigrateNeeded`):
