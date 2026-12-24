@@ -1,0 +1,49 @@
+# Security review
+
+No HIGH or MEDIUM vulnerabilities found.
+
+## Scope
+
+The diff that `/security-review` embedded in its prompt was empty again,
+because the skill read the main checkout (branch `main`, clean). The review
+instead covers the delta of the worktree branch `all-2026-12-24-1227`,
+`origin/main...HEAD` (merge base `e544629`, head `550e235`), committed changes
+only. It includes the round 1 fixes `afbba00`, `4f3b797` and `550e235`.
+
+The skill asks for a sub-task to find candidates. That sub-task was not
+started: the review was one inline pass. No candidate came out of it, so there
+was nothing to send to the false-positive filter. The code was read, not run.
+
+## What was examined
+
+- `repo/tools/cloudflare/tasks/cloudflare.py`: `cf deploy` runs through
+  `helpers.run_tool` with an argument list and no shell. `--mode` is a CLI flag
+  of the user, a trusted value. The task reads and prints no credential.
+- `repo/tools/cloudflare/tasks/deploy.py.tmpl` and
+  `repo/tools/node/tasks/icons.py.tmpl`: a project name goes into a Python
+  string literal and a comment with no escape. The engine refuses a key of an
+  `each` path that does not match `^[A-Za-z0-9][A-Za-z0-9_-]*$`
+  (`cli/internal/source/each.go:16` and `:92`), so a name cannot leave the
+  literal or the task path. The folder is written with `data.ToJSON`, and the
+  schema refuses a folder that is not in the repository
+  (`cli/internal/schema/schema.go:347`).
+- `repo/tools/node/tasks/icons.py`: `npx` runs with an argument list and no
+  shell, and the temporary files are in a `TemporaryDirectory`. The written
+  paths are fixed names below the folder of the project. The SVG is a committed
+  file of the repository, a trusted input. `sharp-cli@6` is a major range, not
+  a pin: a dependency policy matter, not a concrete vulnerability.
+- `repo/tools/cloudflare/scripts/check`, `repo/tools/cloudflare/scripts/detect`
+  and `repo/tools/node/scripts/check`: each expansion is quoted, the values go
+  through jq as data, and nothing uses `eval`.
+- `repo/tools/cloudflare/tools.toml`: the `minimum_release_age = "0h"`
+  exception of `npm:cf` is gone, so the `10h` of
+  `repo/tools/mise/tools.toml:118` applies.
+- The other `tools.toml` files, `repo/packs.toml` and `repo/categories.toml`:
+  data only. The one new command, `detect` of `audit-store`, is a constant
+  `printf`.
+- The Go tests and the Markdown skill files are excluded by the rules of the
+  review. They were read, and no hardcoded secret was seen in them. The skill
+  text now tells an agent to keep secrets, tokens and personal data out of
+  `state`, `error` and span attributes (effect) and tokens and personal data
+  out of the logged exception (flutter), and that a deployed build always
+  verifies the real Access assertion (cloudflare).
