@@ -127,7 +127,10 @@ of each new branch and the destination of each landing), `merge_from` and
 tables. It names no plugin.
 
 A caller gives its preferences to the skill: isolate without a question, the
-branch name, commit only, or land and clean without a question. With a
+branch name, the start point of a new branch (the `--from` of
+`git:worktree:create`, for example `origin/develop`), commit only, land and
+clean without a question, land and keep the worktree, or the caller updates the
+work branch itself (the skill then never runs `git:worktree:update`). With a
 recorded consent of the caller, the skill asks nothing, because a question
 stops an unattended run; a safety rule of the skill is the one exception. A
 preference of the caller wins over the values of `repo.toml`, but never over
