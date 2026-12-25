@@ -23,7 +23,9 @@ description: Use it for each git action that changes a repository, for example
 ## The preferences of a caller
 
 - A caller can give its preferences: isolate without a question, the branch
-  name, commit only, or land and clean without a question. Obey them.
+  name, the start point (`git:worktree:create --from <ref>`), commit only,
+  land and clean without a question, land and keep the worktree, or the caller
+  updates the work branch itself (run no `git:worktree:update`). Obey them.
 - When the caller has a recorded consent, ask nothing, because a question
   stops an unattended run. The exception: a safety rule that asks for a
   request of the user.
