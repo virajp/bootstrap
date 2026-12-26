@@ -11,8 +11,13 @@ root_only = false
 summary = "Swift, SwiftLint and swift-format (macOS)"
 
 # check_tests: the gate code:check:60-swift also compiles the test code.
+# skills: the opt-in skills of the tool.
 [defaults]
 check_tests = true
+skills = []
+
+[choices]
+skills = [ "swiftui" ]
 
 # The VS Code extensions of the tool, in .vscode/extensions.json.
 [contributes.vscode]
@@ -75,6 +80,23 @@ when = "claude.skills"
 mode = "seed"
 source = ".claude/skills/swift/references/local.md"
 when = "claude.skills"
+
+# The swiftui skill, only with the claude tool and its skills = true, and only
+# with "swiftui" in skills of [tools.swift].
+[files.".claude/skills/swiftui/SKILL.md"]
+mode = "template"
+source = ".claude/skills/swiftui/SKILL.md.tmpl"
+when = [ "claude.skills", "swift.skills:swiftui" ]
+
+[files.".claude/skills/swiftui/references/conventions.md"]
+source = ".claude/skills/swiftui/references/conventions.md"
+when = [ "claude.skills", "swift.skills:swiftui" ]
+
+# A seed: the repository writes its own rules here.
+[files.".claude/skills/swiftui/references/local.md"]
+mode = "seed"
+source = ".claude/skills/swiftui/references/local.md"
+when = [ "claude.skills", "swift.skills:swiftui" ]
 
 # The task files of the tool, below tasks/. The key is the path below
 # .config/mise/tasks/.

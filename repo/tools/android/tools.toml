@@ -7,8 +7,13 @@ root_only = false
 summary = "The Android SDK command-line tools"
 
 # check_tests: whether code:check:10-android also compiles the test code.
+# skills: the opt-in skills of the tool.
 [defaults]
 check_tests = true
+skills = []
+
+[choices]
+skills = [ "compose" ]
 
 # The gate lines of the bootstrap section of CLAUDE.md, one for each gate
 # task of the tool.
@@ -25,6 +30,44 @@ android = "mise run setup installs the Android SDK packages that compileSdk and 
 envs = [ "dev", "ci" ]
 version = "23"
 via = "mise"
+
+# The files of the tool, below files/.
+# The android skill, only with the claude tool and its skills = true, and only
+# with a Gradle settings file, as the tasks of the tool.
+[files.".claude/skills/android/SKILL.md"]
+mode = "template"
+requires_found = [ "settings.gradle.kts", "settings.gradle" ]
+source = ".claude/skills/android/SKILL.md.tmpl"
+when = "claude.skills"
+
+[files.".claude/skills/android/references/conventions.md"]
+requires_found = [ "settings.gradle.kts", "settings.gradle" ]
+source = ".claude/skills/android/references/conventions.md"
+when = "claude.skills"
+
+# A seed: the repository writes its own rules here.
+[files.".claude/skills/android/references/local.md"]
+mode = "seed"
+requires_found = [ "settings.gradle.kts", "settings.gradle" ]
+source = ".claude/skills/android/references/local.md"
+when = "claude.skills"
+
+# The compose skill, only with the claude tool and its skills = true, and only
+# with "compose" in skills of [tools.android].
+[files.".claude/skills/compose/SKILL.md"]
+mode = "template"
+source = ".claude/skills/compose/SKILL.md.tmpl"
+when = [ "claude.skills", "android.skills:compose" ]
+
+[files.".claude/skills/compose/references/conventions.md"]
+source = ".claude/skills/compose/references/conventions.md"
+when = [ "claude.skills", "android.skills:compose" ]
+
+# A seed: the repository writes its own rules here.
+[files.".claude/skills/compose/references/local.md"]
+mode = "seed"
+source = ".claude/skills/compose/references/local.md"
+when = [ "claude.skills", "android.skills:compose" ]
 
 # The task files of the tool, below tasks/. The key is the path below
 # .config/mise/tasks/. Each task needs a Gradle settings file (requires_found).

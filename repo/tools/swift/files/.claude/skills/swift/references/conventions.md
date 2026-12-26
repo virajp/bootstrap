@@ -5,23 +5,15 @@ The next sync writes it again, and each change in this file is lost.
 
 # Swift conventions
 
-Swift code uses the Swift 6 language mode with strict concurrency. A data race
-is a compile error, and the fix is in the design.
-
-**SwiftPM owns the manifest.** `Package.swift` declares the products, the
-targets and the dependencies, as ranges (`from:`). `Package.resolved` is the
-lockfile, and it is committed, also in a library.
-
-**Errors are thrown.** `precondition` and `fatalError` are for a programmer
-error only.
-
-**Tests are Swift Testing** (`@Test`, `#expect`), below `Tests/`.
-
 **The bootstrap tasks own the gates and the dependencies.**
 `mise run setup` resolves from `Package.resolved`, and
 `mise run setup --upgrade` moves it. `mise run code` runs swift-format and
 SwiftLint, each in strict mode, and the compile gate `code:check:60-swift`
 (`swift build` or `xcodebuild`).
 
-**A library reads no environment.** The caller gives the configuration as a
-value.
+**Documentation.** Read the docs in Context7 before you use an API:
+
+- Swift `/swiftlang/swift` (<https://www.swift.org/documentation/>), the
+  concurrency migration `/swiftlang/swift-migration-guide`.
+- SwiftPM `/swiftlang/swift-package-manager`.
+- Swift Testing `/swiftlang/swift-testing`.
