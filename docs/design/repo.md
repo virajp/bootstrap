@@ -443,6 +443,15 @@ checks before a removal.
   warning with the push command, and does not change the exit code. A branch
   that exists gets no push. Then it runs `mise trust` and `git:worktree:setup`
   in the new worktree. `--no-setup` skips only the setup.
+- In the paranoid mode of mise, `mise trust` trusts one config file, and each
+  other config file and each task file needs its own trust. When
+  `mise settings get paranoid` prints `true` and `mise tasks ls` fails in the
+  worktree, `create` runs `mise trust <file>` for each tracked mise file of the
+  worktree. `mise tasks ls` passes when `trusted_config_paths` holds the path,
+  so the task then trusts no more files. It does not use `mise trust --all`,
+  which also trusts the parent folders and does not trust the task files. The
+  trust belongs to the content of a file: after a commit or a merge changes a
+  mise file, that file needs a new `mise trust <file>`.
 - For a branch only on `origin`, another person can push the mise config and the
   setup task, so the trust and the setup run only with consent. With `--trust`,
   the task warns that the config comes from `origin/<branch>`, and goes on with
@@ -457,7 +466,9 @@ checks before a removal.
   `shlex.quote`), and exits 0. The skip lines tell the person to review the
   branch before a mise command in the worktree: mise already trusts the config
   paths that the main checkout trusts, so the skip leaves untrusted only a
-  config file that exists on that branch alone. With `--no-setup`, the question
+  config file that exists on that branch alone. In the paranoid mode, the first
+  command is `git -C <worktree> ls-files … | xargs … mise -C <worktree> trust`,
+  which trusts each mise file. With `--no-setup`, the question
   asks only about the trust, and the skip lines print only the trust command. A
   new branch and a local branch get the trust and the setup with no question.
 - `create` stops with code 2 for a core branch, for `--from` and `--current`

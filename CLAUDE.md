@@ -866,7 +866,9 @@ the module of the test (see "The test cache" below).
   branch only on `origin` with a fake mise that logs each trust and setup call:
   with `--trust`, with no terminal, with `--no-setup`, with a local branch (no
   question), and with a yes and a no on a terminal of `script -q /dev/null`
-  (skipped with one line when `script` is not on PATH); the git-config cases run
+  (skipped with one line when `script` is not on PATH); the paranoid case runs
+  `git:worktree:create` with the real mise in paranoid mode, outside each
+  trusted path; the git-config cases run
   `code:git-config` with an old git that refuses `git config unset`, with a key
   with two values, and without `--fix`; the list cases run `git:worktree:list`
   and examine the shell quoting of each command and fix of the JSON Lines and,
