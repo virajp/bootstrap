@@ -8,7 +8,7 @@ root_only = false
 summary = "The Cloudflare CLI, skill and deploy task"
 
 # services: the services of Cloudflare that the repository uses. The skill has
-# one line for each. deploy: the names of [projects.<name>] that get the task
+# one line and one reference file for each. deploy: the names of [projects.<name>] that get the task
 # p:<project>:deploy; scripts/check examines them.
 [defaults]
 deploy = []
@@ -59,10 +59,98 @@ when = "claude.skills"
 source = ".claude/skills/cloudflare/references/conventions.md"
 when = "claude.skills"
 
-# The reference file of a service, only when services has the service.
+# The reference file of each service, only when services has the service.
+[files.".claude/skills/cloudflare/references/agents.md"]
+source = ".claude/skills/cloudflare/references/agents.md"
+when = [ "claude.skills", "cloudflare.services:agents" ]
+
+[files.".claude/skills/cloudflare/references/ai-gateway.md"]
+source = ".claude/skills/cloudflare/references/ai-gateway.md"
+when = [ "claude.skills", "cloudflare.services:ai-gateway" ]
+
+[files.".claude/skills/cloudflare/references/ai-search.md"]
+source = ".claude/skills/cloudflare/references/ai-search.md"
+when = [ "claude.skills", "cloudflare.services:ai-search" ]
+
+[files.".claude/skills/cloudflare/references/analytics-engine.md"]
+source = ".claude/skills/cloudflare/references/analytics-engine.md"
+when = [ "claude.skills", "cloudflare.services:analytics-engine" ]
+
+[files.".claude/skills/cloudflare/references/browser-rendering.md"]
+source = ".claude/skills/cloudflare/references/browser-rendering.md"
+when = [ "claude.skills", "cloudflare.services:browser-rendering" ]
+
+[files.".claude/skills/cloudflare/references/containers.md"]
+source = ".claude/skills/cloudflare/references/containers.md"
+when = [ "claude.skills", "cloudflare.services:containers" ]
+
 [files.".claude/skills/cloudflare/references/d1.md"]
 source = ".claude/skills/cloudflare/references/d1.md"
 when = [ "claude.skills", "cloudflare.services:d1" ]
+
+[files.".claude/skills/cloudflare/references/durable-objects.md"]
+source = ".claude/skills/cloudflare/references/durable-objects.md"
+when = [ "claude.skills", "cloudflare.services:durable-objects" ]
+
+[files.".claude/skills/cloudflare/references/email-service.md"]
+source = ".claude/skills/cloudflare/references/email-service.md"
+when = [ "claude.skills", "cloudflare.services:email-service" ]
+
+[files.".claude/skills/cloudflare/references/hyperdrive.md"]
+source = ".claude/skills/cloudflare/references/hyperdrive.md"
+when = [ "claude.skills", "cloudflare.services:hyperdrive" ]
+
+[files.".claude/skills/cloudflare/references/images.md"]
+source = ".claude/skills/cloudflare/references/images.md"
+when = [ "claude.skills", "cloudflare.services:images" ]
+
+[files.".claude/skills/cloudflare/references/kv.md"]
+source = ".claude/skills/cloudflare/references/kv.md"
+when = [ "claude.skills", "cloudflare.services:kv" ]
+
+[files.".claude/skills/cloudflare/references/pipelines.md"]
+source = ".claude/skills/cloudflare/references/pipelines.md"
+when = [ "claude.skills", "cloudflare.services:pipelines" ]
+
+[files.".claude/skills/cloudflare/references/queues.md"]
+source = ".claude/skills/cloudflare/references/queues.md"
+when = [ "claude.skills", "cloudflare.services:queues" ]
+
+[files.".claude/skills/cloudflare/references/r2.md"]
+source = ".claude/skills/cloudflare/references/r2.md"
+when = [ "claude.skills", "cloudflare.services:r2" ]
+
+[files.".claude/skills/cloudflare/references/realtime.md"]
+source = ".claude/skills/cloudflare/references/realtime.md"
+when = [ "claude.skills", "cloudflare.services:realtime" ]
+
+[files.".claude/skills/cloudflare/references/secrets-store.md"]
+source = ".claude/skills/cloudflare/references/secrets-store.md"
+when = [ "claude.skills", "cloudflare.services:secrets-store" ]
+
+[files.".claude/skills/cloudflare/references/vectorize.md"]
+source = ".claude/skills/cloudflare/references/vectorize.md"
+when = [ "claude.skills", "cloudflare.services:vectorize" ]
+
+[files.".claude/skills/cloudflare/references/workers-ai.md"]
+source = ".claude/skills/cloudflare/references/workers-ai.md"
+when = [ "claude.skills", "cloudflare.services:workers-ai" ]
+
+[files.".claude/skills/cloudflare/references/workers-ssr.md"]
+source = ".claude/skills/cloudflare/references/workers-ssr.md"
+when = [ "claude.skills", "cloudflare.services:workers-ssr" ]
+
+[files.".claude/skills/cloudflare/references/workers-static-assets.md"]
+source = ".claude/skills/cloudflare/references/workers-static-assets.md"
+when = [ "claude.skills", "cloudflare.services:workers-static-assets" ]
+
+[files.".claude/skills/cloudflare/references/workflows.md"]
+source = ".claude/skills/cloudflare/references/workflows.md"
+when = [ "claude.skills", "cloudflare.services:workflows" ]
+
+[files.".claude/skills/cloudflare/references/zero-trust-access.md"]
+source = ".claude/skills/cloudflare/references/zero-trust-access.md"
+when = [ "claude.skills", "cloudflare.services:zero-trust-access" ]
 
 # A seed: the repository writes its own rules here.
 [files.".claude/skills/cloudflare/references/local.md"]
