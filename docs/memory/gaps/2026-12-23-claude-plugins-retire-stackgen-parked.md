@@ -78,8 +78,8 @@ claude-plugins (`$HOME/Projects/github.com/virajp/claude-plugins`).
    `.claude/stackgen/lock.yaml`: each row with `source: generated` that the
    prompt `docs/sync/stackgen.md` keeps. The prompt runs `/vwf:setup` before
    it removes `.claude/stackgen/`.
-6. **The open points of the parked record of 2026-11-28**
-   (`docs/memory/gaps/2026-11-28-stackgen-tool-knowledge-moves-parked.md` of
+6. **The points of the record of 2026-11-28, now resolved into this one**
+   (`docs/memory/gaps/2026-11-28-stackgen-tool-knowledge-moves-resolved.md` of
    bootstrap). Examine each one at `develop`: do it, or close it because this
    retirement makes it void.
    - stackgen stops landing tool knowledge: the folder `tools/<slug>/`, the
