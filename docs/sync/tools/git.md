@@ -207,7 +207,11 @@ commands `mise -C <worktree> trust` and `mise run --cd <worktree>
 git:worktree:setup` (the path quoted for the shell), and exits 0. Review the
 branch before you run a mise command in the worktree, then run the two commands.
 mise already trusts the config paths that the main checkout trusts, so the skip
-leaves untrusted only a config file that exists on that branch alone. Any other
+leaves untrusted only a config file that exists on that branch alone. In the
+paranoid mode of mise, each config file and each task file needs its own trust.
+When the worktree is outside `trusted_config_paths`, the task trusts each
+tracked mise file, and the first printed command does the same. That trust ends
+for a file when its content changes: run `mise trust <file>` again. Any other
 branch is new, from `--from`, from the current branch with `--current`, else
 from the default branch (`default_branch` of `repo.toml`, local or on `origin`).
 A new branch gets `--no-track`, so it does not track its base: `git:merge:<b>`
