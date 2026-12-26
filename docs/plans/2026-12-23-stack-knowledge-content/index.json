@@ -272,11 +272,11 @@
         "U8"
       ],
       "waits": "The prompts name the final packs, skills and values.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-26T18:16:48.674Z",
+      "ended": "2026-12-26T18:46:51.197Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 4
     },
     {
       "id": "U10",
@@ -351,8 +351,8 @@
     },
     {
       "id": "W3",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-26T18:16:48.634Z",
       "ended": ""
     },
     {
@@ -574,6 +574,49 @@
       "units": [
         "U6"
       ]
+    },
+    {
+      "id": "D19",
+      "decision": "Q6: Should docs/sync/stackgen.md also rename the pins in the vwf config of the repository (.config/vwf.yaml), so that fnox becomes secrets-fnox, bun becomes pnpm-workspace, and so on?",
+      "ruling": "vwf can rely on bootstrap config, do not need to maintain double config. This replaces the part of D7 that says vwf keeps the pin of each project in its own config: the stack of a project lives only in the bootstrap config.",
+      "rejected": "No, vwf maps the old names with the table in vwf.md; Yes, add a step-5 item that rewrites each pin with the table",
+      "units": [
+        "U9"
+      ]
+    },
+    {
+      "id": "D20",
+      "decision": "Q7: In step 2 of docs/sync/stackgen.md, where does an own rule go when its file has no bootstrap skill to take it?",
+      "ruling": "Drop after review (Recommended): the user sees the rule, then it is dropped; git keeps the old text. Step 3 stays as D8 says.",
+      "rejected": "The user names a bootstrap skill and the rule goes to its references/local.md; Keep the file as an own skill of the repository",
+      "units": [
+        "U9"
+      ]
+    },
+    {
+      "id": "D21",
+      "decision": "Q8: After D19, vwf keeps no pack name for a project, and the values file keeps no record of a pack. How does vwf learn which pack a project uses, and so the pack labels?",
+      "ruling": "Add a bootstrap value: a new key that records the packs of each project, written by add pack, so vwf keeps the labels.",
+      "rejected": "Leave it to the vwf change plan; vwf asks the user for the labels",
+      "units": [
+        "U9"
+      ]
+    },
+    {
+      "id": "D22",
+      "decision": "Q9: Should step 5 item 4 of docs/sync/stackgen.md edit .config/vwf.yaml by the value rule, or leave the pin removal to the config migration of the new vwf?",
+      "ruling": "Keep rule in prompt (Recommended): it works on today configs, and the bootstrap prompt edits the vwf file.",
+      "rejected": "Have the prompt only check that the new /vwf:setup removed the pins",
+      "units": [
+        "U9"
+      ]
+    },
+    {
+      "id": "D23",
+      "decision": "Q10: The bootstrap value of D21 is an engine and schema change, and this plan has no code unit and no review row. Where does the engine change go?",
+      "ruling": "Follow-up plan (Recommended): this run lands the catalog and the docs; vwf.md and the handoff record say the value comes in that plan, which gets its own TDD and review.",
+      "rejected": "Stop this run and re-plan it with a code unit and a review row",
+      "units": []
     }
   ],
   "stages": {
@@ -633,6 +676,14 @@
       "stage": "",
       "text": "e2e/repo/commands/catalog_test.go:88 completeness: the edit the unit file does not name weakens the no-label check to labels:{ and ,base:{}, which can match outside the labels map; a tighter check is base:{},claude-code-plugin:",
       "severity": "small",
+      "state": "open"
+    },
+    {
+      "id": "G5",
+      "unit": "",
+      "stage": "",
+      "text": "D21 and D23: a bootstrap value that records the packs of each project, written by add pack, is owed by a follow-up change plan (engine, schema and tests)",
+      "severity": "medium",
       "state": "open"
     }
   ],

@@ -1,8 +1,8 @@
-# Adopt bootstrap, and change the tools of a repository, for vwf and stackgen
+# Adopt bootstrap, and change the tools of a repository, for vwf
 
 These instructions are for an AI agent that works in a consumer repository.
-This file is the one entry point of `bootstrap` for the vwf and stackgen
-plugins. A plugin reads only this file. This file sends the agent to the other
+This file is the one entry point of `bootstrap` for the vwf plugin. vwf reads
+only this file. This file sends the agent to the other
 files of `docs/sync/`. Each instruction uses the CLI `bootstrap`. Install it
 with `mise use -g github:virajp/bootstrap`.
 
@@ -306,7 +306,7 @@ One message can hold several instructions. Each instruction has its own
 
 ```text
 bootstrap: add [flutter]
-reason: stackgen pack app-framework/flutter pinned
+reason: the app project uses the pack dart-flutter
 ```
 
 A plugins instruction names the scope, `user` or `project`. In `add`, each
@@ -328,7 +328,7 @@ For example:
 
 ```text
 bootstrap: add user plugins [taste-skill@taste-skill=Leonxlnx/taste-skill]
-reason: stackgen pack design-tool/claude-code pinned
+reason: the user asked for the taste-skill plugin
 ```
 
 An init instruction has one values block for each repository of the
@@ -572,6 +572,62 @@ Remove the tools of the pack with `bootstrap remove tool <tool…>`.
 
 A plugin that another tool contributes, for example `vwf@virajp-plugins` of
 `virajp-plugins`, is not in the values file. Remove that tool instead.
+
+## The stack of a project
+
+vwf reads the stack of a project directly from `bootstrap`. No payload file
+and no template file is between them. A stack is a pack: a pack of
+`repo/packs.toml` of the clone, or an own pack of the repository. vwf keeps no
+stack pin in its own config. The stack of a project is only in the config of
+`bootstrap`: the selected tools, their values (for example `skills`,
+`services` and `projects`) and the own packs. vwf reads it with
+`bootstrap describe --json` and `bootstrap config get`. Today the values file
+keeps no record of the pack that added a tool, so vwf works from the tools and
+the values. A later bootstrap plan adds the packs value of a project, which
+`bootstrap add pack` writes. vwf then reads the packs of each project, and so
+their labels (`platforms`, `axis`, `kind`, `artifact` and `os`), from that
+value.
+
+| Job                         | Command                                                                                                                                                                                                                                                                           |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Read the menu               | `bootstrap catalog --json`: each pack with `labels` is a stack of the menu. `packs` of `bootstrap describe --json` gives the own packs of the repository.                                                                                                                         |
+| Compose a stack             | `bootstrap config set packs.<name> '<JSON>' --json` writes an own pack of the repository (example below).                                                                                                                                                                         |
+| Land a stack                | `bootstrap add pack <name>`: do "Add" for a stack pack.                                                                                                                                                                                                                           |
+| Read the conventions        | `.claude/skills/<skill>/SKILL.md` of each skill that the pack gives. For `cloudflare`, `gcloud` and `firebase`, also `references/<service>.md` for each service of the pack that has the file. A service without the file has only its pointer in `SKILL.md`, and that is enough. |
+| Update the stack            | `mise run setup:configs`.                                                                                                                                                                                                                                                         |
+| Remove a part of a stack    | `bootstrap remove tool <tool…>` for a tool. For a skill or a service, `bootstrap config set tools.<tool>.<key> '<JSON list>'` with the shorter list.                                                                                                                              |
+| Give a project its tasks    | `bootstrap config set tools.cloudflare.deploy '<JSON list>'` for `p:<project>:deploy`, and `bootstrap config set tools.node.icons '<JSON list>'` for `p:<project>:icons`. Each item is a name of `repo.projects`.                                                                 |
+| Add a product with no skill | `bootstrap` does not know the product: the generator of vwf writes its skill, and the repository owns that skill. `bootstrap` does not write it and does not remove it.                                                                                                           |
+
+A pack gives the skill of each member tool, and one skill for each item of the
+value `skills` of a member. `docs/sync/tools/<tool>.md` of the clone names the
+skills of each tool. A skill has no copy in vwf: vwf reads the file that the
+sync wrote.
+
+An own pack has the form of a pack of `repo/packs.toml`: each member is a key
+with its values, and `"pack:<name>"` names a pack in the pack. For example:
+
+```bash
+bootstrap config set packs.edge-api '{"description": "An HTTP service on Cloudflare Workers with Effect and D1.", "labels": {"title": "TypeScript · Effect · Workers", "axis": "project", "kind": "language-bundle", "platforms": ["service"]}, "pack:typescript-effect": {}, "cloudflare": {"services": ["workers-ssr", "d1"]}}' --json
+```
+
+The packs replace the stackgen bundles of `stackgen-v9.0.0`. An old vwf
+config can still hold a stack pin with the name of a bundle. The bundle has the
+pack of the same name, except these names:
+
+| Old pin (bundle) | Pack                      |
+| ---------------- | ------------------------- |
+| `bun`            | `pnpm-workspace`          |
+| `fnox`           | `secrets-fnox`            |
+| `oidc`           | `identity-oidc`           |
+| `otel-lgtm`      | `observability-otel-lgtm` |
+| `postgres`       | `datastore-postgres`      |
+| `temporal`       | `orchestration-temporal`  |
+
+A bundle that has no pack gives no pack. Today each bundle has a pack or, for
+`bun`, a replacement. `docs/sync/stackgen.md` of the clone moves a repository
+that stackgen shaped to the packs, and removes the old stack pins from the vwf
+config.
 
 ## Gradle builds in the Groovy DSL
 
