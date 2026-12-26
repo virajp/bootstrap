@@ -250,11 +250,11 @@
         "U7"
       ],
       "waits": "A pack names the skills and the services that the units of wave 1 ship, and the catalog check refuses an unknown one.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-26T17:52:48.779Z",
+      "ended": "2026-12-26T18:10:18.453Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U9",
@@ -345,8 +345,8 @@
     },
     {
       "id": "W2",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-26T17:52:48.740Z",
       "ended": ""
     },
     {
@@ -624,6 +624,14 @@
       "unit": "U2",
       "stage": "",
       "text": "repo/tools/node/tools.toml:209 and :328 fold width: the comment lines of tailwindcss (82) and npm-registry (83) are over 80 characters",
+      "severity": "small",
+      "state": "open"
+    },
+    {
+      "id": "G4",
+      "unit": "U8",
+      "stage": "",
+      "text": "e2e/repo/commands/catalog_test.go:88 completeness: the edit the unit file does not name weakens the no-label check to labels:{ and ,base:{}, which can match outside the labels map; a tighter check is base:{},claude-code-plugin:",
       "severity": "small",
       "state": "open"
     }

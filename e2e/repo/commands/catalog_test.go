@@ -85,7 +85,7 @@ func TestCatalogPackValues(t *testing.T) {
 		Call:    engine("catalog", "--json"),
 		Message: `"odd":{"one":"x","three":{"four":1},"two":["y"]}`,
 		Check: func(c *rc.Case) {
-			c.CheckThat("catalog --json: no label", c.LogHas(`"labels":{"base":{}`))
+			c.CheckThat("catalog --json: no label", c.LogHas(`"labels":{`) && c.LogHas(`,"base":{},`))
 			c.CheckThat("catalog --json: the values", c.LogHas(`"key":"vtest","state":"","values":{"items":["i"]}`))
 			c.CheckThat("catalog --json: no value", c.LogHas(`{"pack":"odd","key":"go","state":"","values":{}}`))
 		}})
