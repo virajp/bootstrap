@@ -24,3 +24,5 @@ The next sync writes it again, and each change in this file is lost.
   commit.
 - The `git` tool of bootstrap syncs these files. Change them in bootstrap, not
   on the Mac.
+- Docs: git `/git/htmldocs` (<https://git-scm.com/docs/git-config>) for
+  `includeIf` and the SSH signing keys.

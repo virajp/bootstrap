@@ -19,3 +19,5 @@ The next sync writes it again, and each change in this file is lost.
 - Keep the main checkout of this clone on its default branch. `$HOME` links
   into it, so a `git switch` changes the live files of the Mac. Make each
   change in a git worktree with its own branch.
+- Docs: mise `/websites/mise_jdx_dev` (<https://mise.jdx.dev>), Homebrew
+  <https://docs.brew.sh>.

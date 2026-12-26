@@ -18,3 +18,5 @@ The next sync writes it again, and each change in this file is lost.
   command.
 - The `brew` alias runs brew through the profile `brew`, which gives
   `HOMEBREW_GITHUB_API_TOKEN` to brew.
+- Docs: fnox `/jdx/fnox` (<https://fnox.jdx.dev>), the 1Password CLI
+  `/websites/1password_dev_cli` (<https://developer.1password.com/docs/cli/>).
