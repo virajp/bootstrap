@@ -2,7 +2,7 @@
 category = "secrets"
 default_envs = [ "dev" ]
 depends = []
-description = "Secrets from .config/fnox.toml. The setup:secrets:20-fnox task examines them."
+description = "Secrets from .config/fnox.toml. The setup:secrets:20-fnox task examines them, and the fnox skill gives the rules."
 root_only = false
 summary = "Secrets from .config/fnox.toml"
 
@@ -27,6 +27,22 @@ FNOX_CONFIG_DIR = "{{ config_root }}/../../../../.config/fnox"
 mode = "seed"
 render = true
 source = ".config/fnox.toml.tmpl"
+
+# The fnox skill, only with the claude tool and its skills = true.
+[files.".claude/skills/fnox/SKILL.md"]
+mode = "template"
+source = ".claude/skills/fnox/SKILL.md.tmpl"
+when = "claude.skills"
+
+[files.".claude/skills/fnox/references/conventions.md"]
+source = ".claude/skills/fnox/references/conventions.md"
+when = "claude.skills"
+
+# A seed: the repository writes its own rules here.
+[files.".claude/skills/fnox/references/local.md"]
+mode = "seed"
+source = ".claude/skills/fnox/references/local.md"
+when = "claude.skills"
 
 # The task files of the tool, below tasks/. The key is the path below
 # .config/mise/tasks/.

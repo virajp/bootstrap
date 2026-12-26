@@ -2,7 +2,7 @@
 category = "cloud"
 default_envs = [ "dev" ]
 depends = []
-description = "Pulumi, for infrastructure as code. A repository that deploys to Google Cloud also selects gcloud."
+description = "Pulumi, for infrastructure as code, and the pulumi skill. A repository that deploys to Google Cloud also selects gcloud."
 root_only = false
 summary = "Infrastructure as code with Pulumi"
 
@@ -10,3 +10,20 @@ summary = "Infrastructure as code with Pulumi"
 [install.pulumi]
 version = "latest"
 via = "mise"
+
+# The files of the tool, below files/.
+# The pulumi skill, only with the claude tool and its skills = true.
+[files.".claude/skills/pulumi/SKILL.md"]
+mode = "template"
+source = ".claude/skills/pulumi/SKILL.md.tmpl"
+when = "claude.skills"
+
+[files.".claude/skills/pulumi/references/conventions.md"]
+source = ".claude/skills/pulumi/references/conventions.md"
+when = "claude.skills"
+
+# A seed: the repository writes its own rules here.
+[files.".claude/skills/pulumi/references/local.md"]
+mode = "seed"
+source = ".claude/skills/pulumi/references/local.md"
+when = "claude.skills"
