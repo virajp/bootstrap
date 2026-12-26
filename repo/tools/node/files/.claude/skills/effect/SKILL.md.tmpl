@@ -48,6 +48,11 @@ async code and on the import from the barrel.
   span attribute.
 - Read the environment in one `config.ts`, with the config module of Effect. A
   failure there stops the process with code 1.
+- A server has one `ManagedRuntime` with each service layer, the telemetry layer
+  and the layer of `./services`, and each request runs on it. A feature service
+  is an `Effect.Service` class.
+- On an Astro server, the pages and the endpoints run on one `AppLayer`: the
+  layer of `./services` and the telemetry layer, over a fetch HTTP client.
 
 ## Tests
 

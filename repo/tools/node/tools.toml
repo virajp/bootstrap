@@ -18,7 +18,19 @@ icons = []
 skills = []
 
 [choices]
-skills = [ "effect" ]
+skills = [
+  "astro",
+  "effect",
+  "hono",
+  "html",
+  "npm-registry",
+  "plain-css",
+  "react",
+  "refine",
+  "stylex",
+  "tailwindcss",
+  "turbo",
+]
 
 # The dependency line and the gate lines of the bootstrap section of CLAUDE.md.
 [contributes.claude.claude_md.deps]
@@ -155,6 +167,180 @@ when = [ "claude.skills", "node.skills:effect" ]
 mode = "seed"
 source = ".claude/skills/effect/references/local.md"
 when = [ "claude.skills", "node.skills:effect" ]
+
+# The astro skill, only with the claude tool and its skills = true, and only
+# with "astro" in skills of [tools.node].
+[files.".claude/skills/astro/SKILL.md"]
+mode = "template"
+source = ".claude/skills/astro/SKILL.md.tmpl"
+when = [ "claude.skills", "node.skills:astro" ]
+
+[files.".claude/skills/astro/references/conventions.md"]
+source = ".claude/skills/astro/references/conventions.md"
+when = [ "claude.skills", "node.skills:astro" ]
+
+[files.".claude/skills/astro/references/head.md"]
+source = ".claude/skills/astro/references/head.md"
+when = [ "claude.skills", "node.skills:astro" ]
+
+# A seed: the repository writes its own rules here.
+[files.".claude/skills/astro/references/local.md"]
+mode = "seed"
+source = ".claude/skills/astro/references/local.md"
+when = [ "claude.skills", "node.skills:astro" ]
+
+# The html skill, only with the claude tool and its skills = true, and only
+# with "html" in skills of [tools.node].
+[files.".claude/skills/html/SKILL.md"]
+mode = "template"
+source = ".claude/skills/html/SKILL.md.tmpl"
+when = [ "claude.skills", "node.skills:html" ]
+
+[files.".claude/skills/html/references/conventions.md"]
+source = ".claude/skills/html/references/conventions.md"
+when = [ "claude.skills", "node.skills:html" ]
+
+# A seed: the repository writes its own rules here.
+[files.".claude/skills/html/references/local.md"]
+mode = "seed"
+source = ".claude/skills/html/references/local.md"
+when = [ "claude.skills", "node.skills:html" ]
+
+# The tailwindcss skill, only with the claude tool and its skills = true, and only
+# with "tailwindcss" in skills of [tools.node].
+[files.".claude/skills/tailwindcss/SKILL.md"]
+mode = "template"
+source = ".claude/skills/tailwindcss/SKILL.md.tmpl"
+when = [ "claude.skills", "node.skills:tailwindcss" ]
+
+[files.".claude/skills/tailwindcss/references/conventions.md"]
+source = ".claude/skills/tailwindcss/references/conventions.md"
+when = [ "claude.skills", "node.skills:tailwindcss" ]
+
+# A seed: the repository writes its own rules here.
+[files.".claude/skills/tailwindcss/references/local.md"]
+mode = "seed"
+source = ".claude/skills/tailwindcss/references/local.md"
+when = [ "claude.skills", "node.skills:tailwindcss" ]
+
+# The stylex skill, only with the claude tool and its skills = true, and only
+# with "stylex" in skills of [tools.node].
+[files.".claude/skills/stylex/SKILL.md"]
+mode = "template"
+source = ".claude/skills/stylex/SKILL.md.tmpl"
+when = [ "claude.skills", "node.skills:stylex" ]
+
+[files.".claude/skills/stylex/references/conventions.md"]
+source = ".claude/skills/stylex/references/conventions.md"
+when = [ "claude.skills", "node.skills:stylex" ]
+
+# A seed: the repository writes its own rules here.
+[files.".claude/skills/stylex/references/local.md"]
+mode = "seed"
+source = ".claude/skills/stylex/references/local.md"
+when = [ "claude.skills", "node.skills:stylex" ]
+
+# The plain-css skill, only with the claude tool and its skills = true, and only
+# with "plain-css" in skills of [tools.node].
+[files.".claude/skills/plain-css/SKILL.md"]
+mode = "template"
+source = ".claude/skills/plain-css/SKILL.md.tmpl"
+when = [ "claude.skills", "node.skills:plain-css" ]
+
+[files.".claude/skills/plain-css/references/conventions.md"]
+source = ".claude/skills/plain-css/references/conventions.md"
+when = [ "claude.skills", "node.skills:plain-css" ]
+
+# A seed: the repository writes its own rules here.
+[files.".claude/skills/plain-css/references/local.md"]
+mode = "seed"
+source = ".claude/skills/plain-css/references/local.md"
+when = [ "claude.skills", "node.skills:plain-css" ]
+
+# The hono skill, only with the claude tool and its skills = true, and only
+# with "hono" in skills of [tools.node].
+[files.".claude/skills/hono/SKILL.md"]
+mode = "template"
+source = ".claude/skills/hono/SKILL.md.tmpl"
+when = [ "claude.skills", "node.skills:hono" ]
+
+[files.".claude/skills/hono/references/conventions.md"]
+source = ".claude/skills/hono/references/conventions.md"
+when = [ "claude.skills", "node.skills:hono" ]
+
+# A seed: the repository writes its own rules here.
+[files.".claude/skills/hono/references/local.md"]
+mode = "seed"
+source = ".claude/skills/hono/references/local.md"
+when = [ "claude.skills", "node.skills:hono" ]
+
+# The react skill, only with the claude tool and its skills = true, and only
+# with "react" in skills of [tools.node].
+[files.".claude/skills/react/SKILL.md"]
+mode = "template"
+source = ".claude/skills/react/SKILL.md.tmpl"
+when = [ "claude.skills", "node.skills:react" ]
+
+[files.".claude/skills/react/references/conventions.md"]
+source = ".claude/skills/react/references/conventions.md"
+when = [ "claude.skills", "node.skills:react" ]
+
+# A seed: the repository writes its own rules here.
+[files.".claude/skills/react/references/local.md"]
+mode = "seed"
+source = ".claude/skills/react/references/local.md"
+when = [ "claude.skills", "node.skills:react" ]
+
+# The refine skill, only with the claude tool and its skills = true, and only
+# with "refine" in skills of [tools.node].
+[files.".claude/skills/refine/SKILL.md"]
+mode = "template"
+source = ".claude/skills/refine/SKILL.md.tmpl"
+when = [ "claude.skills", "node.skills:refine" ]
+
+[files.".claude/skills/refine/references/conventions.md"]
+source = ".claude/skills/refine/references/conventions.md"
+when = [ "claude.skills", "node.skills:refine" ]
+
+# A seed: the repository writes its own rules here.
+[files.".claude/skills/refine/references/local.md"]
+mode = "seed"
+source = ".claude/skills/refine/references/local.md"
+when = [ "claude.skills", "node.skills:refine" ]
+
+# The turbo skill, only with the claude tool and its skills = true, and only
+# with "turbo" in skills of [tools.node].
+[files.".claude/skills/turbo/SKILL.md"]
+mode = "template"
+source = ".claude/skills/turbo/SKILL.md.tmpl"
+when = [ "claude.skills", "node.skills:turbo" ]
+
+[files.".claude/skills/turbo/references/conventions.md"]
+source = ".claude/skills/turbo/references/conventions.md"
+when = [ "claude.skills", "node.skills:turbo" ]
+
+# A seed: the repository writes its own rules here.
+[files.".claude/skills/turbo/references/local.md"]
+mode = "seed"
+source = ".claude/skills/turbo/references/local.md"
+when = [ "claude.skills", "node.skills:turbo" ]
+
+# The npm-registry skill, only with the claude tool and its skills = true, and only
+# with "npm-registry" in skills of [tools.node].
+[files.".claude/skills/npm-registry/SKILL.md"]
+mode = "template"
+source = ".claude/skills/npm-registry/SKILL.md.tmpl"
+when = [ "claude.skills", "node.skills:npm-registry" ]
+
+[files.".claude/skills/npm-registry/references/conventions.md"]
+source = ".claude/skills/npm-registry/references/conventions.md"
+when = [ "claude.skills", "node.skills:npm-registry" ]
+
+# A seed: the repository writes its own rules here.
+[files.".claude/skills/npm-registry/references/local.md"]
+mode = "seed"
+source = ".claude/skills/npm-registry/references/local.md"
+when = [ "claude.skills", "node.skills:npm-registry" ]
 
 # The task files of the tool, below tasks/. The key is the path below
 # .config/mise/tasks/.
