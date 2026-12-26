@@ -12,8 +12,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "APPROVED",
-    "detail": "APPROVED 2026-12-23 by the user"
+    "state": "COMPLETE",
+    "detail": "COMPLETE 2026-12-27 — cd90245 3e9d87e eac4146 f94e532 e981412 e1eb9ce 7cee111 5ac9354 72b53e5 b7b6127 ecdd6a5 017ab05"
   },
   "consent": {
     "merge": true,
@@ -94,11 +94,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-26T16:58:14.836Z",
+      "ended": "2026-12-26T17:36:50.780Z",
+      "commit": "cd90245",
+      "rounds": 1
     },
     {
       "id": "U2",
@@ -114,11 +114,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-26T16:58:14.919Z",
+      "ended": "2026-12-26T17:36:50.854Z",
+      "commit": "3e9d87e",
+      "rounds": 1
     },
     {
       "id": "U3",
@@ -133,11 +133,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-26T16:58:14.999Z",
+      "ended": "2026-12-26T17:36:50.931Z",
+      "commit": "eac4146",
+      "rounds": 1
     },
     {
       "id": "U4",
@@ -153,11 +153,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-26T16:58:15.084Z",
+      "ended": "2026-12-26T17:36:51.007Z",
+      "commit": "f94e532",
+      "rounds": 1
     },
     {
       "id": "U5",
@@ -173,11 +173,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-26T16:58:15.164Z",
+      "ended": "2026-12-26T17:36:51.084Z",
+      "commit": "e981412",
+      "rounds": 1
     },
     {
       "id": "U6",
@@ -196,11 +196,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-26T16:58:15.245Z",
+      "ended": "2026-12-26T17:36:51.160Z",
+      "commit": "e1eb9ce",
+      "rounds": 1
     },
     {
       "id": "U7",
@@ -220,11 +220,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-26T16:58:15.324Z",
+      "ended": "2026-12-26T17:36:51.235Z",
+      "commit": "7cee111",
+      "rounds": 1
     },
     {
       "id": "U8",
@@ -250,11 +250,11 @@
         "U7"
       ],
       "waits": "A pack names the skills and the services that the units of wave 1 ship, and the catalog check refuses an unknown one.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-26T17:52:48.779Z",
+      "ended": "2026-12-26T18:10:18.453Z",
+      "commit": "5ac9354",
+      "rounds": 1
     },
     {
       "id": "U9",
@@ -272,11 +272,11 @@
         "U8"
       ],
       "waits": "The prompts name the final packs, skills and values.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-26T18:16:48.674Z",
+      "ended": "2026-12-26T18:46:51.197Z",
+      "commit": "72b53e5",
+      "rounds": 4
     },
     {
       "id": "U10",
@@ -309,11 +309,11 @@
         "U9"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-26T18:51:15.812Z",
+      "ended": "2026-12-26T19:02:12.775Z",
+      "commit": "ecdd6a5",
+      "rounds": 2
     },
     {
       "id": "U11",
@@ -329,43 +329,43 @@
         "U10"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-26T19:13:21.460Z",
+      "ended": "2026-12-26T19:46:29.679Z",
+      "commit": "017ab05",
+      "rounds": 1
     }
   ],
   "waves": [
     {
       "id": "W1",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-26T16:58:14.793Z",
+      "ended": "2026-12-26T17:52:25.968Z"
     },
     {
       "id": "W2",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-26T17:52:48.740Z",
+      "ended": "2026-12-26T18:16:24.502Z"
     },
     {
       "id": "W3",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-26T18:16:48.634Z",
+      "ended": "2026-12-26T18:50:27.758Z"
     },
     {
       "id": "W4",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-26T18:51:15.775Z",
+      "ended": "2026-12-26T19:12:25.150Z"
     },
     {
       "id": "W5",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-26T19:13:21.415Z",
+      "ended": "2026-12-26T19:47:22.766Z"
     }
   ],
   "shared_files": [
@@ -529,35 +529,164 @@
       "units": [
         "U10"
       ]
+    },
+    {
+      "id": "D14",
+      "decision": "Q1: In a Flutter repository, requires_found of the android skill is met by android/settings.gradle(.kts). Should a Flutter repository get the android skill?",
+      "ruling": "Yes, keep it (Recommended): test:e2e and the Android gates also act on the android/ folder of a Flutter project, so the rules apply there.",
+      "rejected": "No: this needs a gate the catalog does not have today, so an engine change or an own value is necessary",
+      "units": [
+        "U5"
+      ]
+    },
+    {
+      "id": "D15",
+      "decision": "Q2: The gcloud detect script matches cloudbuild.yaml, but the gcloud skill says Do not add a pipeline in Cloud Build or Cloud Deploy. Keep the rule as it is?",
+      "ruling": "Keep the rule (Recommended): it matches the stackgen ruling; a Cloud Build repo writes its exception in references/local.md.",
+      "rejected": "Soften it to Do not add a second pipeline; Drop the line",
+      "units": [
+        "U4"
+      ]
+    },
+    {
+      "id": "D16",
+      "decision": "Q3: For workers-static-assets, does each mode get its own build of the same commit, or does one build go to each mode with no rebuild?",
+      "ruling": "Build per mode (Recommended): a static site cannot read runtime config, so each mode builds with its own values.",
+      "rejected": "One build for all modes, never rebuilt",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D17",
+      "decision": "Q4: Is the custom domain of a Worker (workers-ssr, workers-static-assets, containers) made one time by hand, or written in the project config?",
+      "ruling": "By hand, once (Recommended): the deploy token needs no zone permission.",
+      "rejected": "In cloudflare.config.ts (routes with custom_domain)",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D18",
+      "decision": "Q5: The pulumi skill names the stacks development, staging and production. Is this fixed set of three stacks an owner choice for every repository, or a value of a repository that moves to local.md?",
+      "ruling": "Owner choice, keep (Recommended): the skill stays as it is; a repository with other stacks writes them in local.md.",
+      "rejected": "Move the names to local.md and keep only one stack for each environment",
+      "units": [
+        "U6"
+      ]
+    },
+    {
+      "id": "D19",
+      "decision": "Q6: Should docs/sync/stackgen.md also rename the pins in the vwf config of the repository (.config/vwf.yaml), so that fnox becomes secrets-fnox, bun becomes pnpm-workspace, and so on?",
+      "ruling": "vwf can rely on bootstrap config, do not need to maintain double config. This replaces the part of D7 that says vwf keeps the pin of each project in its own config: the stack of a project lives only in the bootstrap config.",
+      "rejected": "No, vwf maps the old names with the table in vwf.md; Yes, add a step-5 item that rewrites each pin with the table",
+      "units": [
+        "U9"
+      ]
+    },
+    {
+      "id": "D20",
+      "decision": "Q7: In step 2 of docs/sync/stackgen.md, where does an own rule go when its file has no bootstrap skill to take it?",
+      "ruling": "Drop after review (Recommended): the user sees the rule, then it is dropped; git keeps the old text. Step 3 stays as D8 says.",
+      "rejected": "The user names a bootstrap skill and the rule goes to its references/local.md; Keep the file as an own skill of the repository",
+      "units": [
+        "U9"
+      ]
+    },
+    {
+      "id": "D21",
+      "decision": "Q8: After D19, vwf keeps no pack name for a project, and the values file keeps no record of a pack. How does vwf learn which pack a project uses, and so the pack labels?",
+      "ruling": "Add a bootstrap value: a new key that records the packs of each project, written by add pack, so vwf keeps the labels.",
+      "rejected": "Leave it to the vwf change plan; vwf asks the user for the labels",
+      "units": [
+        "U9"
+      ]
+    },
+    {
+      "id": "D22",
+      "decision": "Q9: Should step 5 item 4 of docs/sync/stackgen.md edit .config/vwf.yaml by the value rule, or leave the pin removal to the config migration of the new vwf?",
+      "ruling": "Keep rule in prompt (Recommended): it works on today configs, and the bootstrap prompt edits the vwf file.",
+      "rejected": "Have the prompt only check that the new /vwf:setup removed the pins",
+      "units": [
+        "U9"
+      ]
+    },
+    {
+      "id": "D23",
+      "decision": "Q10: The bootstrap value of D21 is an engine and schema change, and this plan has no code unit and no review row. Where does the engine change go?",
+      "ruling": "Follow-up plan (Recommended): this run lands the catalog and the docs; vwf.md and the handoff record say the value comes in that plan, which gets its own TDD and review.",
+      "rejected": "Stop this run and re-plan it with a code unit and a review row",
+      "units": []
     }
   ],
   "stages": {
     "renders": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "skipped: the plan has no covers, so no acceptance criteria and no Screens contract",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-26T18:50:55.832Z"
     },
     "acceptance": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "skipped: the plan has no covers, so no acceptance criteria and no Screens contract",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-26T18:50:55.607Z"
     },
     "ux": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "skipped: the plan has no covers, so no acceptance criteria and no Screens contract",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-26T18:50:55.720Z"
     },
     "reconcile": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "skipped: no covers and no code unit, so no stamps and nothing to persist",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-26T18:50:55.980Z"
     }
   },
-  "gaps": [],
+  "gaps": [
+    {
+      "id": "G1",
+      "unit": "U3",
+      "stage": "",
+      "text": "repo/tools/cloudflare/files/.claude/skills/cloudflare/SKILL.md.tmpl:42 cross-unit drift: cloudflare service lines say only read references/<service>.md, while gcloud and firebase keep the sample form with the URL and Context7 id; a later service with no reference file would get a dead pointer",
+      "severity": "small",
+      "state": "open"
+    },
+    {
+      "id": "G2",
+      "unit": "U3",
+      "stage": "",
+      "text": "repo/tools/cloudflare/tools.toml:11 fold width: a new comment line has 100 characters",
+      "severity": "small",
+      "state": "open"
+    },
+    {
+      "id": "G3",
+      "unit": "U2",
+      "stage": "",
+      "text": "repo/tools/node/tools.toml:209 and :328 fold width: the comment lines of tailwindcss (82) and npm-registry (83) are over 80 characters",
+      "severity": "small",
+      "state": "open"
+    },
+    {
+      "id": "G4",
+      "unit": "U8",
+      "stage": "",
+      "text": "e2e/repo/commands/catalog_test.go:88 completeness: the edit the unit file does not name weakens the no-label check to labels:{ and ,base:{}, which can match outside the labels map; a tighter check is base:{},claude-code-plugin:",
+      "severity": "small",
+      "state": "open"
+    },
+    {
+      "id": "G5",
+      "unit": "",
+      "stage": "",
+      "text": "D21 and D23: a bootstrap value that records the packs of each project, written by add pack, is owed by a follow-up change plan (engine, schema and tests)",
+      "severity": "medium",
+      "state": "open"
+    }
+  ],
   "overrides": [],
   "run": {
     "worktree": ".worktrees/stack-knowledge-content",

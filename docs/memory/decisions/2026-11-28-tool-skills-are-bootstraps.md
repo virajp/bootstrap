@@ -72,4 +72,7 @@ and 2026-11-28. It is plan 3 of the skill delivery work of 2026-11-27.
 
 The stackgen side (stop landing tool knowledge, the lockfile conversion,
 `ux-gate` to a pack) is
-`docs/memory/gaps/2026-11-28-stackgen-tool-knowledge-moves-parked.md`.
+`docs/memory/gaps/2026-11-28-stackgen-tool-knowledge-moves-resolved.md`.
+The handoff record
+`docs/memory/gaps/2026-12-23-claude-plugins-retire-stackgen-parked.md` now
+takes its content.

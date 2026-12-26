@@ -5,8 +5,8 @@ skills of the selected tools in `.claude/skills/`, and `setup:ai`, which writes
 the language servers of the selected tools into the Claude Code plugin
 `bootstrap-lsp` of the repository,
 installs the listed Claude Code plugins, uninstalls the project plugins that it
-installed and that left the list, and updates the plugins with `--upgrade`. No
-pack has this tool: select it with `[tools.claude]`.
+installed and that left the list, and updates the plugins with `--upgrade`. The
+stack pack `claude-code-plugin` adds it; else select it with `[tools.claude]`.
 
 | Property     | Value |
 | ------------ | ----- |
@@ -67,19 +67,45 @@ Each tool that owns a skill ships its folder `.claude/skills/<skill>/`:
 `references/local.md`, for the own rules of the repository. `SKILL.md` names
 the two references. Each skill entry has the condition `claude.skills`, so the
 sync writes it only when the repository selects `claude` and `skills` is `true`
-(the default). An entry can have more conditions: `effect` needs `effect` in
-`skills` of `[tools.node]`.
+(the default). An entry can have more conditions: an optional skill needs its
+name in `skills` of its tool (`node`, `android` or `swift`), for example
+`effect` in `skills` of `[tools.node]`, and the reference file of a service
+needs the service in `services` of `cloudflare`, `gcloud` or `firebase`.
 
-| Skill        | Owner tool   |
-| ------------ | ------------ |
-| `typescript` | `node`       |
-| `pnpm`       | `pnpm`       |
-| `kotlin`     | `kotlin`     |
-| `gradle`     | `java`       |
-| `swift`      | `swift`      |
-| `effect`     | `node`       |
-| `flutter`    | `flutter`    |
-| `cloudflare` | `cloudflare` |
+| Skill             | Owner tool        |
+| ----------------- | ----------------- |
+| `typescript`      | `node`            |
+| `pnpm`            | `pnpm`            |
+| `kotlin`          | `kotlin`          |
+| `gradle`          | `java`            |
+| `swift`           | `swift`           |
+| `swiftui`         | `swift`           |
+| `android`         | `android`         |
+| `compose`         | `android`         |
+| `flutter`         | `flutter`         |
+| `effect`          | `node`            |
+| `astro`           | `node`            |
+| `html`            | `node`            |
+| `hono`            | `node`            |
+| `react`           | `node`            |
+| `refine`          | `node`            |
+| `tailwindcss`     | `node`            |
+| `stylex`          | `node`            |
+| `plain-css`       | `node`            |
+| `turbo`           | `node`            |
+| `npm-registry`    | `node`            |
+| `cloudflare`      | `cloudflare`      |
+| `gcloud`          | `gcloud`          |
+| `firebase`        | `firebase`        |
+| `pulumi`          | `pulumi`          |
+| `fnox`            | `fnox`            |
+| `github-actions`  | `github`          |
+| `audit-store`     | `audit-store`     |
+| `container-image` | `container-image` |
+| `oidc`            | `oidc`            |
+| `otel-lgtm`       | `otel-lgtm`       |
+| `postgres`        | `postgres`        |
+| `temporal`        | `temporal`        |
 
 When a tool leaves the selection, or after `skills = false`, the sync removes
 the synced files of its skill. The seed `references/local.md` stays, in a

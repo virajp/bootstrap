@@ -232,10 +232,15 @@ consumer in sync.
 - `docs/sync/kotlin-dsl.md`: the static prompt that migrates a Gradle build
   from the Groovy DSL to the Kotlin DSL. `vwf.md` and the "Migration"
   sections of `kotlin.md`, `android.md` and `flutter.md` send an agent there.
-- `docs/sync/vwf.md`: the entry point for the vwf and stackgen plugins. It
-  accepts the `init`, `add`, `remove`, `add plugins` and `remove plugins`
-  instructions. A plugin names this path
-  and no other bootstrap path.
+- `docs/sync/vwf.md`: the entry point for the vwf plugin. It accepts the
+  `init`, `add`, `remove`, `add plugins` and `remove plugins` instructions. A
+  plugin names this path and no other bootstrap path.
+- `docs/sync/stackgen.md`: the prompt that a user runs one time in a
+  repository that the stackgen plugin shaped (with
+  `.claude/stackgen/lock.yaml`), after the release of the new vwf. It maps each
+  row of the lockfile to a tool, a skill or a service, deletes the old copies
+  below `.claude/`, selects the tools and their values, and removes
+  `.claude/stackgen/`.
 - `docs/sync/tools/<tool>.md`: one file for each folder in `repo/tools/`, with
   the same sections in each file. The file of the `claude` tool is
   `claude-tool.md`, because a file system that ignores case reads `claude.md`
@@ -458,8 +463,9 @@ differs in these points:
     `p:<project>:deploy` task.
   - `icons.py`: `main(project, folder)`, the steps of each `p:<project>:icons`
     task.
-  - `placeholder.py`: for a task that no stack fills yet. A placeholder task
-    contains the `# PLACEHOLDER` marker and always exits 0. A stack overlay
+  - `placeholder.py`: for a task that no tool fills yet. A placeholder task
+    contains the `# PLACEHOLDER` marker and always exits 0. Its notice names
+    `/vwf:architecture` and `bootstrap add tool`, and the task of a tool
     replaces the file. Do not edit a placeholder in place. No task in
     `repo/tools/` uses it now.
   - `xcode.py`: `require_xcode`, `find_xcodeproj` and the simulator
@@ -548,8 +554,8 @@ differs in these points:
     `docs/memory/decisions/2026-12-06-task-python-from-config.md`). The Mac
     tasks keep `python="3"`.
   - Use the standard library only (`dependencies = []`). A third-party
-    package needs a plan that names it and a `stackgen-reputation` check
-    that passes.
+    package needs a plan that names it and a reputation check that passes
+    (the skill `stackgen-reputation`, which moves to the vwf plugin).
   - A task imports the libraries with this preamble, before the first import
     of a library:
 
@@ -795,16 +801,17 @@ the module of the test (see "The test cache" below).
   values; the stack pack case (`TestStackPacks`) runs `add pack` with
   `typescript-effect`, then `cloudflare-d1`, and with
   `typescript-effect --exclude pnpm` in a repository with `aube`, and examines
-  the values and the skill files; the own pack cases (`TestOwnPacks`,
-  `TestDescribeOwnPacks`) run
-  `config`, `add pack`, `describe` and `check` with
-  `.config/bootstrap/packs.toml`; the
-  config verb cases run `bootstrap config get|set|unset|show`; the settings
-  cases point `BOOTSTRAP_CONFIG` or `--config` at a file of the case; the JSON
-  cases run `--json` on `contract`, `catalog`, `describe`, `lsp`,
-  `questions`, `config`, `check` and `add`, and compare the envelope on
-  stdout; the project cases run `bootstrap detect --json`, `detect`,
-  `detect --add --yes` and `check` in a scratch consumer with project folders,
+  the values and the skill files; the catalog pack case
+  (`TestEachCatalogPack`) reads each pack name of `repo/packs.toml` and runs
+  `bootstrap add pack <pack> --dry-run` with code 0; the own pack cases
+  (`TestOwnPacks`, `TestDescribeOwnPacks`) run `config`, `add pack`, `describe`
+  and `check` with `.config/bootstrap/packs.toml`; the config verb cases run
+  `bootstrap config get|set|unset|show`; the settings cases point
+  `BOOTSTRAP_CONFIG` or `--config` at a file of the case; the JSON cases run
+  `--json` on `contract`, `catalog`, `describe`, `lsp`, `questions`, `config`,
+  `check` and `add`, and compare the envelope on stdout; the project cases run
+  `bootstrap detect --json`, `detect`, `detect --add --yes` and `check` in a
+  scratch consumer with project folders,
   where each detect script runs one time, in the root, and reports its
   projects: the root beside other projects, a project inside a project of
   another tool, a folder below `testdata` or `fixtures` and a folder 5 levels
@@ -838,7 +845,13 @@ the module of the test (see "The test cache" below).
   skills `effect`, `flutter` and `cloudflare` come and go with their value or
   their tool, that `flutter` needs a `pubspec.yaml`, that `cloudflare` names
   only the services of `services` and has `references/d1.md` only with `d1`, and
-  that a skill name that is not a choice stops the sync with code 2. The
+  that a skill name that is not a choice stops the sync with code 2. The stack
+  skill cases (`TestStackSkills`) run `bootstrap sync` with the skills of the
+  stack packs: `gcloud` and `firebase` with only the reference files of their
+  `services` (and `gcloud` stays when `firebase` goes), `audit-store` with
+  only the part of its `datastore`, `compose` that comes and goes with
+  `skills` of `android` (and no `android` skill with no Gradle settings file),
+  and `swiftui` that comes and goes with `skills` of `swift`. The
   tool-test-part cases read an old stackgen copy of the
   compose `test/golden` task from the claude-plugins clone of
   `CLAUDE_PLUGINS_CLONE`; without it, each of the four cases is skipped with

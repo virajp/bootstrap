@@ -3,7 +3,7 @@
 category = "forge"
 default_envs = [ "dev", "ci" ]
 depends = []
-description = "The gh CLI, actionlint for the GitHub Actions workflows, pinact for the commit SHA pins of the actions (code:lint:07-pinact and setup:deps:70-pinact), and the issue and pull request templates."
+description = "The gh CLI, actionlint for the GitHub Actions workflows, pinact for the commit SHA pins of the actions (code:lint:07-pinact and setup:deps:70-pinact), the issue and pull request templates, and the github-actions skill."
 root_only = false
 summary = "gh, actionlint, pinact and GitHub templates"
 
@@ -71,6 +71,26 @@ source = ".github/ISSUE_TEMPLATE/feature_request.yml"
 
 [files.".github/pull_request_template.md"]
 source = ".github/pull_request_template.md"
+
+# The github-actions skill, only with the claude tool and its skills = true,
+# and only with a .github/workflows folder.
+[files.".claude/skills/github-actions/SKILL.md"]
+mode = "template"
+requires = [ ".github/workflows" ]
+source = ".claude/skills/github-actions/SKILL.md.tmpl"
+when = "claude.skills"
+
+[files.".claude/skills/github-actions/references/conventions.md"]
+requires = [ ".github/workflows" ]
+source = ".claude/skills/github-actions/references/conventions.md"
+when = "claude.skills"
+
+# A seed: the repository writes its own rules here.
+[files.".claude/skills/github-actions/references/local.md"]
+mode = "seed"
+requires = [ ".github/workflows" ]
+source = ".claude/skills/github-actions/references/local.md"
+when = "claude.skills"
 
 # The task files of the tool, below tasks/. The key is the path below
 # .config/mise/tasks/.

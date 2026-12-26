@@ -5,3 +5,20 @@ depends = []
 description = "The rules for OpenID Connect sign-in. The tool gives rules, not an install."
 root_only = false
 summary = "The rules for OpenID Connect sign-in"
+
+# The files of the tool, below files/.
+# The oidc skill, only with the claude tool and its skills = true.
+[files.".claude/skills/oidc/SKILL.md"]
+mode = "template"
+source = ".claude/skills/oidc/SKILL.md.tmpl"
+when = "claude.skills"
+
+[files.".claude/skills/oidc/references/conventions.md"]
+source = ".claude/skills/oidc/references/conventions.md"
+when = "claude.skills"
+
+# A seed: the repository writes its own rules here.
+[files.".claude/skills/oidc/references/local.md"]
+mode = "seed"
+source = ".claude/skills/oidc/references/local.md"
+when = "claude.skills"

@@ -166,7 +166,7 @@ placeholder.placeholder_notice("code:lint:70-x", "no linter")
 			"Unconfigured in this repo: code:format:10-y code:lint:70-x", "",
 			"To configure them:",
 			"  /vwf:architecture   pin this repo's stack axes (do this first)",
-			"  /stackgen           materialize the packs that fill them", "")
+			"  bootstrap add tool  no tool of this repo fills them yet; add one", "")
 		harness.Check(t, "placeholder.py: the tasks and the notice", got.code == 0 && got.out == want, got.String())
 	})
 	for _, c := range []struct {

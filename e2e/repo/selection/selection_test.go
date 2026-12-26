@@ -634,3 +634,19 @@ func TestStackPacks(t *testing.T) {
 			c.CheckThat("--exclude pnpm: aube and no pnpm", c.TomlQ(`(.tools | has("aube")) and (.tools | has("pnpm") | not)`, ""))
 		}})
 }
+
+// TestEachCatalogPack: each pack of repo/packs.toml can be added to a scratch
+// repository in a dry run. The names come from the file, so a new pack needs
+// no change of the test.
+func TestEachCatalogPack(t *testing.T) {
+	text := harness.ReadFile(filepath.Join(harness.Root, "repo", "packs.toml"))
+	names := regexp.MustCompile(`(?m)^\[pack\.([^\]]+)\]`).FindAllStringSubmatch(text, -1)
+	if len(names) == 0 {
+		t.Fatal("repo/packs.toml has no pack")
+	}
+	for _, m := range names {
+		name := m[1]
+		rc.Run(t, rc.Spec{Name: "add pack " + name + " --dry-run", Values: devValues,
+			Call: func(c *rc.Case) int { return c.Engine("add", "pack", name, "--dry-run") }})
+	}
+}

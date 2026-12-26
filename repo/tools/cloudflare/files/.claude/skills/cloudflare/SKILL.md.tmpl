@@ -8,32 +8,6 @@ description: The Cloudflare rules of this repository, for the cf CLI, the
   you select a Cloudflare service.
 user-invocable: false
 ---
-<%- /* The docs of each choice of services: one line for each. */ -%>
-<%- $docs := dict
-  "agents" "https://developers.cloudflare.com/agents/ (Context7 `/cloudflare/agents`)"
-  "ai-gateway" "https://developers.cloudflare.com/ai-gateway/"
-  "ai-search" "https://developers.cloudflare.com/ai-search/"
-  "analytics-engine" "https://developers.cloudflare.com/analytics/analytics-engine/"
-  "browser-rendering" "https://developers.cloudflare.com/browser-run/"
-  "containers" "https://developers.cloudflare.com/containers/"
-  "d1" "read `references/d1.md`, then https://developers.cloudflare.com/d1/"
-  "durable-objects" "https://developers.cloudflare.com/durable-objects/"
-  "email-service" "https://developers.cloudflare.com/email-service/"
-  "hyperdrive" "https://developers.cloudflare.com/hyperdrive/"
-  "images" "https://developers.cloudflare.com/images/"
-  "kv" "https://developers.cloudflare.com/kv/"
-  "pipelines" "https://developers.cloudflare.com/pipelines/"
-  "queues" "https://developers.cloudflare.com/queues/"
-  "r2" "https://developers.cloudflare.com/r2/"
-  "realtime" "https://developers.cloudflare.com/realtime/"
-  "secrets-store" "https://developers.cloudflare.com/secrets-store/"
-  "vectorize" "https://developers.cloudflare.com/vectorize/"
-  "workers-ai" "https://developers.cloudflare.com/workers-ai/"
-  "workers-ssr" "https://developers.cloudflare.com/workers/framework-guides/"
-  "workers-static-assets" "https://developers.cloudflare.com/workers/static-assets/"
-  "workflows" "https://developers.cloudflare.com/workflows/"
-  "zero-trust-access" "https://developers.cloudflare.com/cloudflare-one/access-controls/"
-%>
 
 # Cloudflare
 
@@ -65,7 +39,7 @@ Read the docs before you write a command, a binding or a limit: Context7
 <% if .config.services %>
 This repository uses these services:
 <% range .config.services %>
-- `<% . %>`: <% index $docs . %>
+- `<% . %>`: read `references/<% . %>.md`.
 <%- end %>
 <% else %>
 No service is selected.

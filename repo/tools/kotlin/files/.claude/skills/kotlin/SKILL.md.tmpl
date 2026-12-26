@@ -35,6 +35,12 @@ paths:
 - Depend only on the API artifacts of SLF4J, Micrometer and OpenTelemetry.
 - Read no environment variable and no system property. The caller gives the
   configuration as a value.
+- Target the JVM only: no Android module and no Kotlin Multiplatform. Test the
+  library through its public API.
+
+## Documentation
+
+- Context7: `/jetbrains/kotlin-web-site`, and <https://kotlinlang.org/docs/>.
 
 Read `references/conventions.md` for the conventions, and
 `references/local.md` for the own rules of this repository.

@@ -1,13 +1,56 @@
-# The Firebase CLI only. The repository owns its Firebase config files.
+# The Firebase CLI and the firebase skill. The repository owns its Firebase
+# config files.
 category = "cloud"
 default_envs = [ "dev", "ci" ]
 depends = [ "node" ]
-description = "The Firebase CLI only. The repository owns its Firebase config files. It needs the node tool."
+description = "The Firebase CLI and the firebase skill with a line for each selected service. The repository owns its Firebase config files. It needs the node tool."
 root_only = false
-summary = "The Firebase CLI"
+summary = "The Firebase CLI and skill"
+
+# services: the services of Firebase that the repository uses. The skill has
+# one line and one reference file for each.
+[defaults]
+services = []
+
+[choices]
+services = [ "auth", "firestore", "messaging", "storage" ]
 
 # The mise config, generated into .config/mise/conf.d/firebase/mise.<env>.toml.
 [install."npm:firebase-tools"]
 envs = [ "dev", "ci" ]
 version = "latest"
 via = "mise"
+
+# The files of the tool, below files/.
+# The firebase skill, only with the claude tool and its skills = true.
+[files.".claude/skills/firebase/SKILL.md"]
+mode = "template"
+source = ".claude/skills/firebase/SKILL.md.tmpl"
+when = "claude.skills"
+
+[files.".claude/skills/firebase/references/conventions.md"]
+source = ".claude/skills/firebase/references/conventions.md"
+when = "claude.skills"
+
+# The reference file of a service, only when services has the service.
+[files.".claude/skills/firebase/references/auth.md"]
+source = ".claude/skills/firebase/references/auth.md"
+when = [ "claude.skills", "firebase.services:auth" ]
+
+[files.".claude/skills/firebase/references/firestore.md"]
+source = ".claude/skills/firebase/references/firestore.md"
+when = [ "claude.skills", "firebase.services:firestore" ]
+
+[files.".claude/skills/firebase/references/messaging.md"]
+source = ".claude/skills/firebase/references/messaging.md"
+when = [ "claude.skills", "firebase.services:messaging" ]
+
+[files.".claude/skills/firebase/references/storage.md"]
+source = ".claude/skills/firebase/references/storage.md"
+when = [ "claude.skills", "firebase.services:storage" ]
+
+# A seed: the repository writes its own rules here.
+[files.".claude/skills/firebase/references/local.md"]
+mode = "seed"
+source = ".claude/skills/firebase/references/local.md"
+when = "claude.skills"

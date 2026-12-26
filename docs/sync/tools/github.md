@@ -3,13 +3,13 @@
 GitHub: the `gh` CLI, actionlint, pinact, and the issue and pull request
 templates.
 
-| Property     | Value   |
-| ------------ | ------- |
-| Root only    | No      |
-| Depends      | None    |
-| Parent       | None    |
-| Default envs | dev, ci |
-| Seeds        | None    |
+| Property     | Value                                                                                                           |
+| ------------ | --------------------------------------------------------------------------------------------------------------- |
+| Root only    | No                                                                                                              |
+| Depends      | None                                                                                                            |
+| Parent       | None                                                                                                            |
+| Default envs | dev, ci                                                                                                         |
+| Seeds        | `.claude/skills/github-actions/references/local.md`, only with `claude` skills and a `.github/workflows` folder |
 
 ## When the tool is relevant
 
@@ -23,17 +23,26 @@ the forge.
 
 ## What the tool ships
 
-| Path in the repository                       | Kind      | Use                              |
-| -------------------------------------------- | --------- | -------------------------------- |
-| `.github/ISSUE_TEMPLATE/bug_report.yml`      | Synced    | The bug report form.             |
-| `.github/ISSUE_TEMPLATE/feature_request.yml` | Synced    | The feature request form.        |
-| `.github/ISSUE_TEMPLATE/config.yml`          | Template  | The issue template config.       |
-| `.github/pull_request_template.md`           | Synced    | The pull request template.       |
-| `.config/mise/tasks/code/lint/07-pinact.py`  | Synced    | The task `code:lint:07-pinact`.  |
-| `.config/mise/tasks/setup/deps/70-pinact.py` | Synced    | The task `setup:deps:70-pinact`. |
-| `.config/mise/conf.d/github/mise.<env>.toml` | Generated | The mise config of this tool.    |
+| Path in the repository                                    | Kind      | Use                                                                                                                         |
+| --------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `.github/ISSUE_TEMPLATE/bug_report.yml`                   | Synced    | The bug report form.                                                                                                        |
+| `.github/ISSUE_TEMPLATE/feature_request.yml`              | Synced    | The feature request form.                                                                                                   |
+| `.github/ISSUE_TEMPLATE/config.yml`                       | Template  | The issue template config.                                                                                                  |
+| `.github/pull_request_template.md`                        | Synced    | The pull request template.                                                                                                  |
+| `.config/mise/tasks/code/lint/07-pinact.py`               | Synced    | The task `code:lint:07-pinact`.                                                                                             |
+| `.config/mise/tasks/setup/deps/70-pinact.py`              | Synced    | The task `setup:deps:70-pinact`.                                                                                            |
+| `.config/mise/conf.d/github/mise.<env>.toml`              | Generated | The mise config of this tool.                                                                                               |
+| `.claude/skills/github-actions/SKILL.md`                  | Template  | The Claude Code skill `github-actions`. Only with `claude` skills and a `.github/workflows` folder.                         |
+| `.claude/skills/github-actions/references/conventions.md` | Synced    | The conventions of the skill `github-actions`. Only with `claude` skills and a `.github/workflows` folder.                  |
+| `.claude/skills/github-actions/references/local.md`       | Seed      | The own rules of the repository for the skill `github-actions`. Only with `claude` skills and a `.github/workflows` folder. |
 
 `config.yml` has the contact links only when the values file has `repo_url`.
+
+The skill files have the condition `claude.skills`: the sync writes them only
+when the repository selects the `claude` tool and its value `skills` is `true`
+(the default). They also have `requires = [".github/workflows"]`: a repository
+with no workflow gets no skill. `SKILL.md` names `references/conventions.md` and
+`references/local.md`. See [`claude-tool.md`](claude-tool.md).
 
 ## mise tools
 
@@ -142,3 +151,6 @@ and `.github/pull_request_template.md`.
    tool step `repo/tools/github/migrations/2.py` (version 2). It asks about
    each file with a tag: the pins need the network and a token. When
    `bootstrap migrate` exits 6, paste its prompt into an AI app.
+4. An own copy of the skill `github-actions`: the next sync writes `SKILL.md`
+   and `references/conventions.md` over it. Move the own rules to
+   `references/local.md`. The other files of the folder stay.

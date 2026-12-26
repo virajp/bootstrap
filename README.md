@@ -56,9 +56,10 @@ A repository uses this repository in two ways, in this sequence:
    when the tool is
    relevant and how to use it, and the files of the packs are in
    `docs/sync/packs/`: `base.md`, and `stack-packs.md` for all the stack packs.
-   `docs/sync/vwf.md` is the entry point for the vwf and
-   stackgen plugins: they give it the `init`, `add`, `remove`, `add plugins` and
-   `remove plugins` instructions.
+   `docs/sync/vwf.md` is the entry point for the vwf plugin: vwf gives it the
+   `init`, `add`, `remove`, `add plugins` and `remove plugins` instructions.
+   `docs/sync/stackgen.md` moves a repository that the stackgen plugin shaped
+   to the skills and the packs of `bootstrap`, one time.
 2. **Sync, each time after that, by `bootstrap sync`.** The adoption installs
    the `setup:configs` task, which runs `bootstrap sync` and keeps the shared
    files equal to this repository.

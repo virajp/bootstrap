@@ -3,13 +3,13 @@
 The Android SDK command-line tools, the Android lint gate and the compile gate
 `code:check:10-android`.
 
-| Property     | Value            |
-| ------------ | ---------------- |
-| Root only    | No               |
-| Depends      | `java`, `kotlin` |
-| Parent       | None             |
-| Default envs | dev, ci          |
-| Seeds        | None             |
+| Property     | Value                                                                                                                                                                                                 |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Root only    | No                                                                                                                                                                                                    |
+| Depends      | `java`, `kotlin`                                                                                                                                                                                      |
+| Parent       | None                                                                                                                                                                                                  |
+| Default envs | dev, ci                                                                                                                                                                                               |
+| Seeds        | `.claude/skills/android/references/local.md`, only with `claude` skills and a Gradle settings file. `.claude/skills/compose/references/local.md`, only with `claude` skills and `compose` in `skills` |
 
 ## When the tool is relevant
 
@@ -32,14 +32,30 @@ leaves out its build root (see "Scripts").
 
 ## What the tool ships
 
-| Path in the repository                         | Kind      | Use                                                                  |
-| ---------------------------------------------- | --------- | -------------------------------------------------------------------- |
-| `.config/mise/tasks/setup/deps/10-android.py`  | Synced    | The task `setup:deps:10-android`. Only with a Gradle settings file.  |
-| `.config/mise/tasks/code/check/10-android.py`  | Synced    | The task `code:check:10-android`. Only with a Gradle settings file.  |
-| `.config/mise/tasks/code/lint/10-android.py`   | Synced    | The task `code:lint:10-android`. Only with a Gradle settings file.   |
-| `.config/mise/tasks/test/e2e/40-android.py`    | Synced    | The part `test:e2e:40-android`. Only with a Gradle settings file.    |
-| `.config/mise/tasks/test/golden/40-android.py` | Synced    | The part `test:golden:40-android`. Only with a Gradle settings file. |
-| `.config/mise/conf.d/android/mise.<env>.toml`  | Generated | The mise config of this tool.                                        |
+| Path in the repository                             | Kind      | Use                                                                                                            |
+| -------------------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------- |
+| `.config/mise/tasks/setup/deps/10-android.py`      | Synced    | The task `setup:deps:10-android`. Only with a Gradle settings file.                                            |
+| `.config/mise/tasks/code/check/10-android.py`      | Synced    | The task `code:check:10-android`. Only with a Gradle settings file.                                            |
+| `.config/mise/tasks/code/lint/10-android.py`       | Synced    | The task `code:lint:10-android`. Only with a Gradle settings file.                                             |
+| `.config/mise/tasks/test/e2e/40-android.py`        | Synced    | The part `test:e2e:40-android`. Only with a Gradle settings file.                                              |
+| `.config/mise/tasks/test/golden/40-android.py`     | Synced    | The part `test:golden:40-android`. Only with a Gradle settings file.                                           |
+| `.config/mise/conf.d/android/mise.<env>.toml`      | Generated | The mise config of this tool.                                                                                  |
+| `.claude/skills/android/SKILL.md`                  | Template  | The Claude Code skill `android`. Only with `claude` skills and a Gradle settings file.                         |
+| `.claude/skills/android/references/conventions.md` | Synced    | The conventions of the skill `android`. Only with `claude` skills and a Gradle settings file.                  |
+| `.claude/skills/android/references/local.md`       | Seed      | The own rules of the repository for the skill `android`. Only with `claude` skills and a Gradle settings file. |
+| `.claude/skills/compose/SKILL.md`                  | Template  | The Claude Code skill `compose`. Only with `claude` skills and `compose` in `skills`.                          |
+| `.claude/skills/compose/references/conventions.md` | Synced    | The conventions of the skill `compose`. Only with `claude` skills and `compose` in `skills`.                   |
+| `.claude/skills/compose/references/local.md`       | Seed      | The own rules of the repository for the skill `compose`. Only with `claude` skills and `compose` in `skills`.  |
+
+The skill files have the condition `claude.skills`: the sync writes them only
+when the repository selects the `claude` tool and its value `skills` is `true`
+(the default). The `android` skill also has
+`requires_found = ["settings.gradle.kts", "settings.gradle"]`, as the tasks, so
+a Flutter app with an `android/` folder also gets it. The `compose` skill has
+the condition `android.skills:compose`: the repository selects it with
+`skills = ["compose"]` in `[tools.android]`. Each `SKILL.md` names its
+`references/conventions.md` and `references/local.md`. See
+[`claude-tool.md`](claude-tool.md).
 
 ## mise tools
 
@@ -254,6 +270,7 @@ The keys of `[tools.android]` in `.config/bootstrap/tools.toml`:
 | `env`         | The environments of the tool.                                                                                                           |
 | `projects`    | The declared projects of the tool (see "Tasks").                                                                                        |
 | `check_tests` | Whether `code:check:10-android` also compiles the unit tests and the device tests. The default is `true`. `code:lint` does not read it. |
+| `skills`      | A list of the optional skills of the tool. The one choice is `compose`. The default is `[]`.                                            |
 
 No questions. The keys of the values file are in
 [`docs/design/bootstrap-config.md`](../../design/bootstrap-config.md).
@@ -277,7 +294,10 @@ No questions. The keys of the values file are in
 3. If the test parts need another variant, managed device or the connected
    device, set `ANDROID_VARIANT`, `ANDROID_DEVICE` or `ANDROID_CONNECTED`
    there too.
-4. If the repository has more than one Android build, and the search to a
+4. If the app uses Jetpack Compose, ask the user whether to add `compose` to
+   `skills`. The pack `kotlin-compose` also does this: see
+   [`packs/stack-packs.md`](../packs/stack-packs.md).
+5. If the repository has more than one Android build, and the search to a
    depth of 4 does not find the correct builds, declare the projects
    (`bootstrap detect --add`), and give their names in the `projects` list of
    `[tools.android]`.
@@ -294,3 +314,6 @@ No questions. The keys of the values file are in
   [`kotlin-dsl.md`](../kotlin-dsl.md) when the user agrees.
 - `code:check:10-android` is a new gate. The tool step of `mise` asks about
   an own `code:check` task.
+- An own copy of the skill `android` or `compose`: the next sync writes
+  `SKILL.md` and `references/conventions.md` over it. Move the own rules to
+  `references/local.md`. The other files of the folder stay.

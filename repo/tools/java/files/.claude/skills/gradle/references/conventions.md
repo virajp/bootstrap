@@ -8,13 +8,6 @@ The next sync writes it again, and each change in this file is lost.
 Gradle is the one build tool and the one package manager. It runs from the
 committed wrapper, as `./gradlew`.
 
-**The Kotlin DSL only.** The repository has `settings.gradle.kts` and
-`build.gradle.kts`, and no Groovy build script.
-
-**The version catalog is the one place of a version.**
-`gradle/libs.versions.toml` holds each library and plugin version, as a range.
-A build script reads `libs.<alias>`.
-
 **The lockfiles are committed.** With the kotlin tool, the bootstrap tasks
 write them (`mise run setup --upgrade`) and check them (`mise run setup`).
 
@@ -22,9 +15,3 @@ write them (`mise run setup --upgrade`) and check them (`mise run setup`).
 versions, with the kotlin tool in each `mise run setup`. The report is a
 warning only: it never stops the setup. A move of a version is a catalog edit
 and new lockfiles, in one commit.
-
-**The build cache and the configuration cache are on** in
-`gradle.properties`.
-
-**The repositories are few**, declared one time in the settings, with
-`FAIL_ON_PROJECT_REPOS`.

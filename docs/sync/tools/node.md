@@ -3,13 +3,13 @@
 Node. A repository with a `package.json` also selects one package manager: the
 [`pnpm`](pnpm.md) tool or the [`aube`](aube.md) tool.
 
-| Property     | Value                                                                                                                                                                                             |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Root only    | No                                                                                                                                                                                                |
-| Depends      | None                                                                                                                                                                                              |
-| Parent       | None                                                                                                                                                                                              |
-| Default envs | dev, ci                                                                                                                                                                                           |
-| Seeds        | `.claude/skills/typescript/references/local.md`, only with `claude` skills and a `tsconfig.json`. `.claude/skills/effect/references/local.md`, only with `claude` skills and `effect` in `skills` |
+| Property     | Value                                                                                                                                                                                               |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Root only    | No                                                                                                                                                                                                  |
+| Depends      | None                                                                                                                                                                                                |
+| Parent       | None                                                                                                                                                                                                |
+| Default envs | dev, ci                                                                                                                                                                                             |
+| Seeds        | `.claude/skills/typescript/references/local.md`, only with `claude` skills and a `tsconfig.json`. `.claude/skills/<skill>/references/local.md` for each item of `skills`, only with `claude` skills |
 
 ## When the tool is relevant
 
@@ -32,20 +32,21 @@ are in [`docs/design/mise.md`](../../design/mise.md).
 
 ## What the tool ships
 
-| Path in the repository                                | Kind      | Use                                                                                                          |
-| ----------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------ |
-| `.config/mise/tasks/setup/deps/40-node.py`            | Synced    | The task `setup:deps:40-node`. Only with a `package.json` (`requires_found`).                                |
-| `.config/mise/tasks/code/check/80-tsc.py`             | Synced    | The gate `code:check:80-tsc`. Only with a `tsconfig.json` (`requires_found`).                                |
-| `.config/mise/tasks/code/lint/91-node.py`             | Synced    | The gate `code:lint:91-node`. Only with a `package.json` (`requires_found`).                                 |
-| `.config/mise/tasks/p/<project>/icons.py`             | Template  | The task `p:<project>:icons`, one for each project of `icons`.                                               |
-| `.config/mise/tasks/_scripts/icons.py`                | Library   | The steps of the icons tasks.                                                                                |
-| `.config/mise/conf.d/node/mise.<env>.toml`            | Generated | The mise config of this tool.                                                                                |
-| `.claude/skills/typescript/SKILL.md`                  | Template  | The Claude Code skill `typescript`. Only with `claude` skills and a `tsconfig.json`.                         |
-| `.claude/skills/typescript/references/conventions.md` | Synced    | The conventions of the skill `typescript`. Only with `claude` skills and a `tsconfig.json`.                  |
-| `.claude/skills/typescript/references/local.md`       | Seed      | The own rules of the repository for the skill `typescript`. Only with `claude` skills and a `tsconfig.json`. |
-| `.claude/skills/effect/SKILL.md`                      | Template  | The Claude Code skill `effect`. Only with `claude` skills and `effect` in `skills`.                          |
-| `.claude/skills/effect/references/conventions.md`     | Synced    | The conventions of the skill `effect`. Only with `claude` skills and `effect` in `skills`.                   |
-| `.claude/skills/effect/references/local.md`           | Seed      | The own rules of the repository for the skill `effect`. Only with `claude` skills and `effect` in `skills`.  |
+| Path in the repository                                | Kind      | Use                                                                                                           |
+| ----------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------- |
+| `.config/mise/tasks/setup/deps/40-node.py`            | Synced    | The task `setup:deps:40-node`. Only with a `package.json` (`requires_found`).                                 |
+| `.config/mise/tasks/code/check/80-tsc.py`             | Synced    | The gate `code:check:80-tsc`. Only with a `tsconfig.json` (`requires_found`).                                 |
+| `.config/mise/tasks/code/lint/91-node.py`             | Synced    | The gate `code:lint:91-node`. Only with a `package.json` (`requires_found`).                                  |
+| `.config/mise/tasks/p/<project>/icons.py`             | Template  | The task `p:<project>:icons`, one for each project of `icons`.                                                |
+| `.config/mise/tasks/_scripts/icons.py`                | Library   | The steps of the icons tasks.                                                                                 |
+| `.config/mise/conf.d/node/mise.<env>.toml`            | Generated | The mise config of this tool.                                                                                 |
+| `.claude/skills/typescript/SKILL.md`                  | Template  | The Claude Code skill `typescript`. Only with `claude` skills and a `tsconfig.json`.                          |
+| `.claude/skills/typescript/references/conventions.md` | Synced    | The conventions of the skill `typescript`. Only with `claude` skills and a `tsconfig.json`.                   |
+| `.claude/skills/typescript/references/local.md`       | Seed      | The own rules of the repository for the skill `typescript`. Only with `claude` skills and a `tsconfig.json`.  |
+| `.claude/skills/<skill>/SKILL.md`                     | Template  | The Claude Code skill `<skill>`, one for each item of `skills`. Only with `claude` skills.                    |
+| `.claude/skills/<skill>/references/conventions.md`    | Synced    | The conventions of the skill `<skill>`. Only with `claude` skills and `<skill>` in `skills`.                  |
+| `.claude/skills/astro/references/head.md`             | Synced    | The rules of the head of a page, for the skill `astro`. Only with `claude` skills and `astro` in `skills`.    |
+| `.claude/skills/<skill>/references/local.md`          | Seed      | The own rules of the repository for the skill `<skill>`. Only with `claude` skills and `<skill>` in `skills`. |
 
 The skill files have the condition `claude.skills`: the sync writes them only
 when the repository selects the `claude` tool and its value `skills` is
@@ -54,8 +55,11 @@ when the repository selects the `claude` tool and its value `skills` is
 
 - `typescript` has `requires_found = ["tsconfig.json"]`, as
   `code:check:80-tsc`. A repository with no TypeScript gets no skill.
-- `effect` has the condition `node.skills:effect`. The repository selects it
-  with `skills = ["effect"]` in `[tools.node]`.
+- Each other skill has the condition `node.skills:<skill>`. The repository
+  selects it with its name in `skills` of `[tools.node]`, for example
+  `skills = ["effect"]`. The choices are `astro`, `effect`, `hono`, `html`,
+  `npm-registry`, `plain-css`, `react`, `refine`, `stylex`, `tailwindcss` and
+  `turbo`.
 
 Each `SKILL.md` names its `references/conventions.md` and
 `references/local.md`. See [`claude-tool.md`](claude-tool.md).
@@ -230,7 +234,7 @@ The keys of `[tools.node]` in `.config/bootstrap/tools.toml`:
 | ---------- | ------------------------------------------------------------------------------------------------------ |
 | `env`      | The environments of the tool.                                                                          |
 | `projects` | The run folders of `setup:deps:40-node` and `code:lint:91-node` (see "Tasks").                         |
-| `skills`   | A list of the optional skills of the tool. The one choice is `effect`. The default is `[]`.            |
+| `skills`   | A list of the optional skills of the tool (see "What the tool ships"). The default is `[]`.            |
 | `icons`    | A list of the names of `[projects.<name>]` that get the task `p:<project>:icons`. The default is `[]`. |
 
 No questions. The keys of the values file are in
@@ -259,8 +263,9 @@ step 4 of `bootstrap migrate` removes it.
    a folder with no `tsc` in `node_modules`.
 3. `code:check:80-tsc` runs `tsc --noEmit`, and not a `check` script of
    `package.json`. If such a script does more, tell the user.
-4. If a `package.json` has `effect`, ask the user whether to add `effect` to
-   `skills`. The pack `typescript-effect` also does this: see
+4. If a `package.json` has the package of a choice of `skills`, for example
+   `effect`, `astro`, `hono`, `react` or `tailwindcss`, ask the user whether to
+   add the skill to `skills`. The stack packs also do this: see
    [`packs/stack-packs.md`](../packs/stack-packs.md).
 5. If a project has `public/brand/favicon.svg`, ask the user whether to add the
    project to `icons`. When the repository has an own task `p:<project>:icons`,
@@ -286,8 +291,9 @@ exits 6, paste its prompt into an AI app. See
 - Do the "Migration" items of the package manager that the repository selects.
 - The tool step of `claude` deletes the old stackgen copy of
   `.claude/skills/typescript/`, or asks about it.
-- An own copy of the skill `effect`: the next sync with `effect` in `skills`
-  writes `SKILL.md` and `references/conventions.md` over it. Move the own rules
+- An own copy of a skill of `skills`, for example `effect`: the next sync with
+  the skill in `skills` writes `SKILL.md` and `references/conventions.md` over
+  it. Move the own rules
   to `references/local.md`. The other files of the folder stay.
 - An own type check of the repository, for example `code:check` with `tsc`:
   `code:check:80-tsc` replaces it. The tool step of `mise` asks about it.
