@@ -13,3 +13,20 @@ question = "Which datastore holds the audit records?"
 
 [choices]
 datastore = [ "d1", "postgres" ]
+
+# The files of the tool, below files/.
+# The audit-store skill, only with the claude tool and its skills = true.
+[files.".claude/skills/audit-store/SKILL.md"]
+mode = "template"
+source = ".claude/skills/audit-store/SKILL.md.tmpl"
+when = "claude.skills"
+
+[files.".claude/skills/audit-store/references/conventions.md"]
+source = ".claude/skills/audit-store/references/conventions.md"
+when = "claude.skills"
+
+# A seed: the repository writes its own rules here.
+[files.".claude/skills/audit-store/references/local.md"]
+mode = "seed"
+source = ".claude/skills/audit-store/references/local.md"
+when = "claude.skills"

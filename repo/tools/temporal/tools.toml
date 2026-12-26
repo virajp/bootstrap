@@ -5,3 +5,20 @@ depends = []
 description = "The rules for Temporal workflows. The tool gives rules, not an install."
 root_only = false
 summary = "The rules for Temporal workflows"
+
+# The files of the tool, below files/.
+# The temporal skill, only with the claude tool and its skills = true.
+[files.".claude/skills/temporal/SKILL.md"]
+mode = "template"
+source = ".claude/skills/temporal/SKILL.md.tmpl"
+when = "claude.skills"
+
+[files.".claude/skills/temporal/references/conventions.md"]
+source = ".claude/skills/temporal/references/conventions.md"
+when = "claude.skills"
+
+# A seed: the repository writes its own rules here.
+[files.".claude/skills/temporal/references/local.md"]
+mode = "seed"
+source = ".claude/skills/temporal/references/local.md"
+when = "claude.skills"

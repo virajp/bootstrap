@@ -5,3 +5,20 @@ depends = []
 description = "The rules for OpenTelemetry with the Grafana LGTM stack. The tool gives rules, not an install."
 root_only = false
 summary = "The rules for OpenTelemetry and Grafana LGTM"
+
+# The files of the tool, below files/.
+# The otel-lgtm skill, only with the claude tool and its skills = true.
+[files.".claude/skills/otel-lgtm/SKILL.md"]
+mode = "template"
+source = ".claude/skills/otel-lgtm/SKILL.md.tmpl"
+when = "claude.skills"
+
+[files.".claude/skills/otel-lgtm/references/conventions.md"]
+source = ".claude/skills/otel-lgtm/references/conventions.md"
+when = "claude.skills"
+
+# A seed: the repository writes its own rules here.
+[files.".claude/skills/otel-lgtm/references/local.md"]
+mode = "seed"
+source = ".claude/skills/otel-lgtm/references/local.md"
+when = "claude.skills"

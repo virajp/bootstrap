@@ -5,3 +5,20 @@ depends = []
 description = "The rules for container images. The tool gives rules, not an install."
 root_only = false
 summary = "The rules for container images"
+
+# The files of the tool, below files/.
+# The container-image skill, only with the claude tool and its skills = true.
+[files.".claude/skills/container-image/SKILL.md"]
+mode = "template"
+source = ".claude/skills/container-image/SKILL.md.tmpl"
+when = "claude.skills"
+
+[files.".claude/skills/container-image/references/conventions.md"]
+source = ".claude/skills/container-image/references/conventions.md"
+when = "claude.skills"
+
+# A seed: the repository writes its own rules here.
+[files.".claude/skills/container-image/references/local.md"]
+mode = "seed"
+source = ".claude/skills/container-image/references/local.md"
+when = "claude.skills"
