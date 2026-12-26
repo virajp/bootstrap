@@ -304,19 +304,25 @@ A stack pack adds the tools and the values of one stack. Its `labels` hold the
 facts of the stack. A stack pack holds no other text: the knowledge is in the
 skills of its tools.
 
-| Pack                | Members                                       |
-| ------------------- | --------------------------------------------- |
-| `typescript-effect` | `node` with `skills = ["effect"]`, and `pnpm` |
-| `cloudflare-d1`     | `cloudflare` with `services = ["d1"]`         |
-| `dart-flutter`      | `flutter`                                     |
+`repo/packs.toml` has 61 stack packs. Each one replaces the bundle of stackgen
+with the same name (`stackgen-v9.0.0`), except five packs with a new name,
+because a tool has the old name: `secrets-fnox`, `datastore-postgres`,
+`identity-oidc`, `observability-otel-lgtm` and `orchestration-temporal`. The
+bundle `bun` has no pack, because `bootstrap` has no `bun` tool. Packs with
+equal members stay separate packs, for example `astro-csr` and `astro-ssg`,
+because their labels differ, and the labels tell a reader of the catalog which
+stack it is.
 
-- The labels are `title`, `axis`, `kind`, `platforms` and `os`. A pack has only
-  the labels that apply to it.
-- A repository with `aube` runs
+- The labels are `title`, `axis`, `kind`, `platforms`, `artifact`, `default`
+  and `os`. A pack has only the labels that apply to it.
+- A member value of a stack pack is an item of `skills` (`node`, `android`,
+  `swift`), an item of `services` (`cloudflare`, `gcloud`, `firebase`) or the
+  answer `datastore` of `audit-store`.
+- A repository with `aube` leaves out the member `pnpm`, for example
   `bootstrap add pack typescript-effect --exclude pnpm`.
 - The stack packs share the file
   [`docs/sync/packs/stack-packs.md`](../sync/packs/stack-packs.md), which has
-  the labels of each pack.
+  the members and the labels of each pack.
 
 ## The Flutter packs
 

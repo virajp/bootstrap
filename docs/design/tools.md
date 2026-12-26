@@ -358,8 +358,8 @@ The sync never copies the categories file.
 
 The last category of the repo side is `skills`: the tools that are only a Claude
 Code skill. They are `audit-store`, `container-image`, `oidc`, `otel-lgtm`,
-`postgres` and `temporal`. Each one has only a `tools.toml`, with no install, no
-task and no detect script. Their skills are not in `bootstrap` yet.
+`postgres` and `temporal`. Each one has a `tools.toml` and the files of its
+skill, with no install, no task and no detect script.
 
 ### The folder rules
 
@@ -913,10 +913,11 @@ three and `[choices]`. A template reads the values as `.config` (the values of
 its tool) and `.all` (the values of each selected tool, by tool name). The
 `pre-commit`, `dprint`, `vscode`, `mise` and `claude` tools of `repo/tools/` use
 `[defaults]`, and so do `go`, `rust`, `swift`, `kotlin` and `android` for
-`check_tests`, and `node` and `cloudflare` for their lists (`skills`, `icons`,
-`services` and `deploy`). `node` and `cloudflare` use `[choices]` for `skills`
-and `services`, and `audit-store` uses `[questions]` and `[choices]` for
-`datastore`. Many repo tools use `[contributes]` for the hooks of
+`check_tests`, and `node`, `android`, `swift`, `cloudflare`, `gcloud` and
+`firebase` for their lists (`skills`, `icons`, `services` and `deploy`). `node`,
+`android` and `swift` use `[choices]` for `skills`, `cloudflare`, `gcloud` and
+`firebase` for `services`, and `audit-store` uses `[questions]` and `[choices]`
+for `datastore`. Many repo tools use `[contributes]` for the hooks of
 `pre-commit`, the blocks of `dprint`, the extensions of `vscode` and the lines
 of the `CLAUDE.md` section of `claude` (`[contributes.claude.claude_md.deps]`
 and `[contributes.claude.claude_md.gates]`). A tool can also add `code_files`
@@ -1163,24 +1164,25 @@ A skill can have more reference files, each a `copy` entry
 `references/local.md`.
 
 The limits of the source files of a new skill are below. The frontmatter and the
-lines of the `Synced from bootstrap` header do not count. `effect`, `flutter`,
-`cloudflare` and `git-workflow` obey the limits, and an older skill can be
-longer.
+lines of the `Synced from bootstrap` header do not count. Each new skill obeys
+the limits, and an older skill can be longer.
 
-| File                        | Limit                                                              |
-| --------------------------- | ------------------------------------------------------------------ |
-| `SKILL.md`                  | 60 lines. `cloudflare` also has one pointer line for each service. |
-| `references/conventions.md` | 25 lines.                                                          |
-| `references/<service>.md`   | 40 lines.                                                          |
-| Each other reference file   | 40 lines.                                                          |
+| File                        | Limit                                                                               |
+| --------------------------- | ----------------------------------------------------------------------------------- |
+| `SKILL.md`                  | 60 lines. A tool with services also has one pointer line for each selected service. |
+| `references/conventions.md` | 25 lines.                                                                           |
+| `references/<service>.md`   | 40 lines.                                                                           |
+| Each other reference file   | 40 lines.                                                                           |
 
-A tool with services has one skill for the product. The list
-`services` of `[tools.cloudflare]` selects the services: `SKILL.md` gives one
-line for each, with a
-pointer to the documentation. A service with customisation also has a fourth
-kind of entry, `references/<service>.md` (mode `copy`), with
-`when = ["claude.skills", "cloudflare.services:<service>"]`. Today only `d1` has
-one.
+A tool with services has one skill for the product: `cloudflare`, `gcloud` and
+`firebase`. The list `services` of `[tools.<tool>]` selects the services:
+`SKILL.md` gives one line for each, with a pointer to its reference file (for
+`gcloud` and `firebase`, also to its documentation). A service with
+customisation has a fourth kind of entry,
+`references/<service>.md` (mode `copy`), with
+`when = ["claude.skills", "<tool>.services:<service>"]`. Today each choice of
+`services` of the three tools has one. A service with no customisation has no
+reference file, but its choice, its pointer line and its pack stay.
 
 An owner can have two skills: the Mac `git` tool owns `git-identity` and
 `git-workflow`. A contribution goes to one skill: `[defaults.skill.lines]` of
@@ -1199,8 +1201,11 @@ The seed `references/local.md` stays.
 Each skill entry has the condition `claude.skills`. An optional skill also has
 an item of a list of its tool, for example
 `when = ["claude.skills", "node.skills:effect"]`: `node` is in each repository
-as a dependency of `linter`, so the repository selects the skill. A skill can
-also have `requires_found`, for example `flutter` with `pubspec.yaml`.
+as a dependency of `linter`, so the repository selects the skill. The optional
+skills are the choices of `skills` of `node`, `android` (`compose`) and `swift`
+(`swiftui`). A skill can also have `requires_found`, for example `flutter` with
+`pubspec.yaml` and `android` with a Gradle settings file, or `requires`, for
+example `github-actions` with `.github/workflows`.
 
 The `claude` tool of each side
 has `[defaults] skills = true`, so a consumer without `claude`, or with
@@ -1212,20 +1217,44 @@ plugin, not a skill: it has a `.claude-plugin/plugin.json` and no `SKILL.md`.
 `setup:ai` of the `claude` tool writes it, and `skills = false` does not stop
 it. See [repo.md](repo.md#the-lsp-plugin).
 
-| Side | Skill          | Owner        | Contributors                                  | Target                               |
-| ---- | -------------- | ------------ | --------------------------------------------- | ------------------------------------ |
-| Repo | `typescript`   | `node`       | None                                          | The repository                       |
-| Repo | `pnpm`         | `pnpm`       | None                                          | The repository                       |
-| Repo | `kotlin`       | `kotlin`     | None                                          | The repository                       |
-| Repo | `gradle`       | `java`       | None                                          | The repository                       |
-| Repo | `swift`        | `swift`      | None                                          | The repository                       |
-| Repo | `effect`       | `node`       | None                                          | The repository                       |
-| Repo | `flutter`      | `flutter`    | None                                          | The repository                       |
-| Repo | `cloudflare`   | `cloudflare` | None                                          | The repository                       |
-| Mac  | `secrets`      | `fnox`       | `1password-cli`, `age`                        | `~/.claude/skills/`                  |
-| Mac  | `mac-setup`    | `mise`       | `homebrew`, `mas`, `setapp`, `macos-defaults` | The backup clone (`root = "backup"`) |
-| Mac  | `git-identity` | `git`        | `1password`, `bitwarden`, `ssh`, `gh`, `glab` | The backup clone (`root = "backup"`) |
-| Mac  | `git-workflow` | `git`        | None                                          | `~/.claude/skills/`                  |
+| Side | Skill             | Owner             | Contributors                                  | Target                               |
+| ---- | ----------------- | ----------------- | --------------------------------------------- | ------------------------------------ |
+| Repo | `typescript`      | `node`            | None                                          | The repository                       |
+| Repo | `pnpm`            | `pnpm`            | None                                          | The repository                       |
+| Repo | `kotlin`          | `kotlin`          | None                                          | The repository                       |
+| Repo | `gradle`          | `java`            | None                                          | The repository                       |
+| Repo | `swift`           | `swift`           | None                                          | The repository                       |
+| Repo | `swiftui`         | `swift`           | None                                          | The repository                       |
+| Repo | `android`         | `android`         | None                                          | The repository                       |
+| Repo | `compose`         | `android`         | None                                          | The repository                       |
+| Repo | `flutter`         | `flutter`         | None                                          | The repository                       |
+| Repo | `effect`          | `node`            | None                                          | The repository                       |
+| Repo | `astro`           | `node`            | None                                          | The repository                       |
+| Repo | `html`            | `node`            | None                                          | The repository                       |
+| Repo | `hono`            | `node`            | None                                          | The repository                       |
+| Repo | `react`           | `node`            | None                                          | The repository                       |
+| Repo | `refine`          | `node`            | None                                          | The repository                       |
+| Repo | `tailwindcss`     | `node`            | None                                          | The repository                       |
+| Repo | `stylex`          | `node`            | None                                          | The repository                       |
+| Repo | `plain-css`       | `node`            | None                                          | The repository                       |
+| Repo | `turbo`           | `node`            | None                                          | The repository                       |
+| Repo | `npm-registry`    | `node`            | None                                          | The repository                       |
+| Repo | `cloudflare`      | `cloudflare`      | None                                          | The repository                       |
+| Repo | `gcloud`          | `gcloud`          | None                                          | The repository                       |
+| Repo | `firebase`        | `firebase`        | None                                          | The repository                       |
+| Repo | `pulumi`          | `pulumi`          | None                                          | The repository                       |
+| Repo | `fnox`            | `fnox`            | None                                          | The repository                       |
+| Repo | `github-actions`  | `github`          | None                                          | The repository                       |
+| Repo | `audit-store`     | `audit-store`     | None                                          | The repository                       |
+| Repo | `container-image` | `container-image` | None                                          | The repository                       |
+| Repo | `oidc`            | `oidc`            | None                                          | The repository                       |
+| Repo | `otel-lgtm`       | `otel-lgtm`       | None                                          | The repository                       |
+| Repo | `postgres`        | `postgres`        | None                                          | The repository                       |
+| Repo | `temporal`        | `temporal`        | None                                          | The repository                       |
+| Mac  | `secrets`         | `fnox`            | `1password-cli`, `age`                        | `~/.claude/skills/`                  |
+| Mac  | `mac-setup`       | `mise`            | `homebrew`, `mas`, `setapp`, `macos-defaults` | The backup clone (`root = "backup"`) |
+| Mac  | `git-identity`    | `git`             | `1password`, `bitwarden`, `ssh`, `gh`, `glab` | The backup clone (`root = "backup"`) |
+| Mac  | `git-workflow`    | `git`             | None                                          | `~/.claude/skills/`                  |
 
 A skill keeps only customisation: the opinions of the owner and the ties to
 `bootstrap` (tasks, mise, seeds). For all that the documentation gives, a skill

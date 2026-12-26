@@ -2,13 +2,13 @@
 
 The secrets from `.config/fnox.toml`, checked by `setup:secrets:20-fnox`.
 
-| Property     | Value               |
-| ------------ | ------------------- |
-| Root only    | No                  |
-| Depends      | None                |
-| Parent       | None                |
-| Default envs | dev                 |
-| Seeds        | `.config/fnox.toml` |
+| Property     | Value                                                                                      |
+| ------------ | ------------------------------------------------------------------------------------------ |
+| Root only    | No                                                                                         |
+| Depends      | None                                                                                       |
+| Parent       | None                                                                                       |
+| Default envs | dev                                                                                        |
+| Seeds        | `.config/fnox.toml`, `.claude/skills/fnox/references/local.md` (only with `claude` skills) |
 
 ## When the tool is relevant
 
@@ -24,11 +24,19 @@ one keeps the secrets of the repository.
 
 ## What the tool ships
 
-| Path in the repository                        | Kind           | Use                                                                            |
-| --------------------------------------------- | -------------- | ------------------------------------------------------------------------------ |
-| `.config/fnox.toml`                           | Seed, template | The fnox config, with a keychain provider and the empty profile `<repo_name>`. |
-| `.config/mise/tasks/setup/secrets/20-fnox.py` | Synced         | The task `setup:secrets:20-fnox`.                                              |
-| `.config/mise/conf.d/fnox/mise.dev.toml`      | Generated      | The mise config of this tool.                                                  |
+| Path in the repository                          | Kind           | Use                                                                              |
+| ----------------------------------------------- | -------------- | -------------------------------------------------------------------------------- |
+| `.config/fnox.toml`                             | Seed, template | The fnox config, with a keychain provider and the empty profile `<repo_name>`.   |
+| `.config/mise/tasks/setup/secrets/20-fnox.py`   | Synced         | The task `setup:secrets:20-fnox`.                                                |
+| `.config/mise/conf.d/fnox/mise.dev.toml`        | Generated      | The mise config of this tool.                                                    |
+| `.claude/skills/fnox/SKILL.md`                  | Template       | The Claude Code skill `fnox`. Only with `claude` skills.                         |
+| `.claude/skills/fnox/references/conventions.md` | Synced         | The conventions of the skill `fnox`. Only with `claude` skills.                  |
+| `.claude/skills/fnox/references/local.md`       | Seed           | The own rules of the repository for the skill `fnox`. Only with `claude` skills. |
+
+The skill files have the condition `claude.skills`: the sync writes them only
+when the repository selects the `claude` tool and its value `skills` is `true`
+(the default). `SKILL.md` names `references/conventions.md` and
+`references/local.md`. See [`claude-tool.md`](claude-tool.md).
 
 The seed has `root = true` and `env = "exec"`. Thus fnox does not search the
 parent directories, and the secrets go only to `fnox exec` subprocesses.
@@ -93,7 +101,8 @@ Only `env`. No questions. The seed reads the top-level keys `repo_name` and
 
 ## Files the repository supplies
 
-None. The seed supplies `.config/fnox.toml`. Add each secret with
+None. The seeds supply `.config/fnox.toml` and the own rules of the skill
+`fnox`. Add each secret with
 `mise x -- fnox -P <profile> set <NAME>`.
 
 ## Adapt to the repository
@@ -138,3 +147,6 @@ These items are for the adoption:
 5. Remove `fnox` from the repository-owned mise files.
 6. `setup:secrets:20-fnox` replaces an old `setup:secrets` task for fnox.
    The tool step of `mise` of `bootstrap migrate` deletes the old task.
+7. An own copy of the skill `fnox`: the next sync writes `SKILL.md` and
+   `references/conventions.md` over it. Move the own rules to
+   `references/local.md`. The other files of the folder stay.

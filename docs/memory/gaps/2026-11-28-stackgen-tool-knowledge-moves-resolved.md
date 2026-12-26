@@ -1,7 +1,9 @@
 GAP 2026-11-28 ★4 | repo:claude-plugins, plugin:stackgen,
 plan:2026-11-27-tool-skills | stackgen stops landing tool knowledge, and its
-skills point to the bootstrap section of CLAUDE.md | parked: a change plan in
-claude-plugins after plan 2026-11-27-tool-skills lands
+skills point to the bootstrap section of CLAUDE.md | resolved 2026-12-27: the
+handoff prompt
+docs/memory/gaps/2026-12-23-claude-plugins-retire-stackgen-parked.md takes its
+content (plan 2026-12-23-stack-knowledge-content, D11)
 
 **Source** The design of tool skills, 2026-11-27 and 2026-11-28 (plans
 `2026-11-27-tool-selection`, `2026-11-27-mac-backup-target` and

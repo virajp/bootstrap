@@ -47,14 +47,15 @@ the tools. See [`vwf.md`](vwf.md).
 
 ## Files in this folder
 
-| File                   | Use                                                                                                                             |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `index.md`             | This file: the general steps of an adoption.                                                                                    |
-| `kotlin-dsl.md`        | A static prompt that migrates a Gradle build from the Groovy DSL to the Kotlin DSL.                                             |
-| `./tools/<tool>.md`    | One file for each folder in `repo/tools/`: when the tool is relevant, and usage.                                                |
-| `packs/base.md`        | The `base` pack: the tools that it adds, and its questions.                                                                     |
-| `packs/stack-packs.md` | The stack packs, all the other packs of `repo/packs.toml`: their tools, values, labels and questions.                           |
-| `vwf.md`               | The entry point for the vwf and stackgen plugins: the `init`, `add`, `remove`, `add plugins` and `remove plugins` instructions. |
+| File                   | Use                                                                                                                                                                                         |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `index.md`             | This file: the general steps of an adoption.                                                                                                                                                |
+| `kotlin-dsl.md`        | A static prompt that migrates a Gradle build from the Groovy DSL to the Kotlin DSL.                                                                                                         |
+| `./tools/<tool>.md`    | One file for each folder in `repo/tools/`: when the tool is relevant, and usage.                                                                                                            |
+| `packs/base.md`        | The `base` pack: the tools that it adds, and its questions.                                                                                                                                 |
+| `packs/stack-packs.md` | The stack packs, all the other packs of `repo/packs.toml`: their tools, values, labels and questions.                                                                                       |
+| `vwf.md`               | The entry point for the vwf plugin: the `init`, `add`, `remove`, `add plugins` and `remove plugins` instructions.                                                                           |
+| `stackgen.md`          | A prompt that a user runs one time in a repository that the stackgen plugin shaped (with `.claude/stackgen/lock.yaml`): it moves the repository to the skills and the packs of `bootstrap`. |
 
 The tool files in `tools/` are `_security_base.md`, `android.md`, `apko.md`,
 `aube.md`, `audit-store.md`, `claude-tool.md`, `cloudflare.md`,

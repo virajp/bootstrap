@@ -4,14 +4,14 @@ Swift and SwiftPM from the host Xcode or Command Line Tools (macOS only), the
 SwiftLint and swift-format gates, the compile gate `code:check:60-swift`, and
 the Xcode and simulator lookup of the Xcode tasks.
 
-| Property     | Value                                                                                                                       |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| Root only    | No                                                                                                                          |
-| Depends      | None                                                                                                                        |
-| Parent       | None                                                                                                                        |
-| Default envs | dev                                                                                                                         |
-| Hosts        | macos                                                                                                                       |
-| Seeds        | `.config/swiftlint.yml`, `.config/swift-format.json`, `.claude/skills/swift/references/local.md`, only with `claude` skills |
+| Property     | Value                                                                                                                                                                                                                          |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Root only    | No                                                                                                                                                                                                                             |
+| Depends      | None                                                                                                                                                                                                                           |
+| Parent       | None                                                                                                                                                                                                                           |
+| Default envs | dev                                                                                                                                                                                                                            |
+| Hosts        | macos                                                                                                                                                                                                                          |
+| Seeds        | `.config/swiftlint.yml`, `.config/swift-format.json`, `.claude/skills/swift/references/local.md`, only with `claude` skills, `.claude/skills/swiftui/references/local.md`, only with `claude` skills and `swiftui` in `skills` |
 
 ## When the tool is relevant
 
@@ -34,24 +34,29 @@ each folder inside a Flutter app, for example `ios/` and `macos/` (see "Tasks").
 
 ## What the tool ships
 
-| Path in the repository                              | Kind      | Use                                                                               |
-| --------------------------------------------------- | --------- | --------------------------------------------------------------------------------- |
-| `.config/mise/tasks/setup/deps/60-swift.py`         | Synced    | The task `setup:deps:60-swift`.                                                   |
-| `.config/mise/tasks/code/check/60-swift.py`         | Synced    | The task `code:check:60-swift`.                                                   |
-| `.config/mise/tasks/code/lint/80-swiftlint.py`      | Synced    | The task `code:lint:80-swiftlint`.                                                |
-| `.config/mise/tasks/code/format/50-swift-format.py` | Synced    | The task `code:format:50-swift-format`.                                           |
-| `.config/mise/tasks/test/golden/40-swift.py`        | Synced    | The part `test:golden:40-swift`.                                                  |
-| `.config/mise/tasks/_scripts/xcode.py`              | Library   | The library `xcode.py`, with `require_xcode` and `find_xcodeproj`.                |
-| `.config/swiftlint.yml`                             | Seed      | The SwiftLint rules. The layout rules are off for swift-format.                   |
-| `.config/swift-format.json`                         | Seed      | The swift-format rules: 4 spaces, lines of 120 characters.                        |
-| `.config/mise/conf.d/swift/mise.<env>.toml`         | Generated | The mise config of this tool.                                                     |
-| `.claude/skills/swift/SKILL.md`                     | Template  | The Claude Code skill `swift`. Only with `claude` skills.                         |
-| `.claude/skills/swift/references/conventions.md`    | Synced    | The conventions of the skill `swift`. Only with `claude` skills.                  |
-| `.claude/skills/swift/references/local.md`          | Seed      | The own rules of the repository for the skill `swift`. Only with `claude` skills. |
+| Path in the repository                              | Kind      | Use                                                                                                           |
+| --------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------- |
+| `.config/mise/tasks/setup/deps/60-swift.py`         | Synced    | The task `setup:deps:60-swift`.                                                                               |
+| `.config/mise/tasks/code/check/60-swift.py`         | Synced    | The task `code:check:60-swift`.                                                                               |
+| `.config/mise/tasks/code/lint/80-swiftlint.py`      | Synced    | The task `code:lint:80-swiftlint`.                                                                            |
+| `.config/mise/tasks/code/format/50-swift-format.py` | Synced    | The task `code:format:50-swift-format`.                                                                       |
+| `.config/mise/tasks/test/golden/40-swift.py`        | Synced    | The part `test:golden:40-swift`.                                                                              |
+| `.config/mise/tasks/_scripts/xcode.py`              | Library   | The library `xcode.py`, with `require_xcode` and `find_xcodeproj`.                                            |
+| `.config/swiftlint.yml`                             | Seed      | The SwiftLint rules. The layout rules are off for swift-format.                                               |
+| `.config/swift-format.json`                         | Seed      | The swift-format rules: 4 spaces, lines of 120 characters.                                                    |
+| `.config/mise/conf.d/swift/mise.<env>.toml`         | Generated | The mise config of this tool.                                                                                 |
+| `.claude/skills/swift/SKILL.md`                     | Template  | The Claude Code skill `swift`. Only with `claude` skills.                                                     |
+| `.claude/skills/swift/references/conventions.md`    | Synced    | The conventions of the skill `swift`. Only with `claude` skills.                                              |
+| `.claude/skills/swift/references/local.md`          | Seed      | The own rules of the repository for the skill `swift`. Only with `claude` skills.                             |
+| `.claude/skills/swiftui/SKILL.md`                   | Template  | The Claude Code skill `swiftui`. Only with `claude` skills and `swiftui` in `skills`.                         |
+| `.claude/skills/swiftui/references/conventions.md`  | Synced    | The conventions of the skill `swiftui`. Only with `claude` skills and `swiftui` in `skills`.                  |
+| `.claude/skills/swiftui/references/local.md`        | Seed      | The own rules of the repository for the skill `swiftui`. Only with `claude` skills and `swiftui` in `skills`. |
 
 The skill files have `when = "claude.skills"`: the sync writes them only
 when the repository selects the `claude` tool and its value `skills` is
-`true` (the default). `SKILL.md` names `references/conventions.md` and
+`true` (the default). The `swiftui` skill also has the condition
+`swift.skills:swiftui`: the repository selects it with `skills = ["swiftui"]` in
+`[tools.swift]`. Each `SKILL.md` names its `references/conventions.md` and
 `references/local.md`. See [`claude-tool.md`](claude-tool.md).
 
 ## mise tools
@@ -253,6 +258,7 @@ The keys of `[tools.swift]` in `.config/bootstrap/tools.toml`:
 | `env`         | The environments of the tool.                                                                                   |
 | `projects`    | The declared projects of the tool (see "Tasks").                                                                |
 | `check_tests` | Whether `code:check:60-swift` also compiles the test code. The default is `true`. `code:lint` does not read it. |
+| `skills`      | A list of the optional skills of the tool. The one choice is `swiftui`. The default is `[]`.                    |
 
 No questions. The keys of the values file are in
 [`docs/design/bootstrap-config.md`](../../design/bootstrap-config.md).
@@ -289,7 +295,10 @@ No questions. The keys of the values file are in
 6. If the repository has its own SwiftLint or swift-format config, tell the
    user. SwiftLint and swift-format read only `.config/swiftlint.yml` and
    `.config/swift-format.json`.
-7. To run the gates in CI, set `env = ["dev", "ci"]` in `[tools.swift]`.
+7. If the app uses SwiftUI, ask the user whether to add `swiftui` to `skills`.
+   The pack `swift-swiftui` also does this: see
+   [`packs/stack-packs.md`](../packs/stack-packs.md).
+8. To run the gates in CI, set `env = ["dev", "ci"]` in `[tools.swift]`.
 
    **CAUTION:** With `swift` in ci, mise downloads macOS binaries for each
    tool in ci. Thus each CI job of the repository must run on a macOS runner,
@@ -313,3 +322,6 @@ No questions. The keys of the values file are in
   `.claude/skills/swift/`, or asks about it.
 - `code:check:60-swift` is a new gate. The tool step of `mise` asks about an
   own `code:check` task.
+- An own copy of the skill `swiftui`: the next sync with `swiftui` in `skills`
+  writes `SKILL.md` and `references/conventions.md` over it. Move the own rules
+  to `references/local.md`. The other files of the folder stay.
