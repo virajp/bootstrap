@@ -267,6 +267,8 @@ func TestMac(t *testing.T) {
 		{"brew: a good bundle install runs the cleanup", caseBrewCleanup},
 		{"brew: a failed bundle install exits 1 and skips the cleanup", caseBrewBundleFails},
 		{"updateall: exit 1 of upgrade:brew or upgrade:vscode does not stop the later steps", caseUpdateallBrewFails},
+		{"updateall: each step shows its time on a terminal, and the end the total", caseUpdateallTimes},
+		{"updateall: the text of a time", caseUpdateallTook},
 	}
 	// The last line of the old task. The cleanup runs after the parallel
 	// cases.
