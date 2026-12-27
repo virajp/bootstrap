@@ -94,11 +94,11 @@
         "U1"
       ],
       "waits": "It writes test files of the Go package e2e/mac, as U1 does.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-27T19:50:48.833Z",
+      "ended": "2026-12-27T19:55:13.644Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U3",
@@ -174,8 +174,8 @@
     },
     {
       "id": "W2",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-27T19:50:48.795Z",
       "ended": ""
     },
     {
@@ -337,7 +337,16 @@
       "ended": ""
     }
   },
-  "gaps": [],
+  "gaps": [
+    {
+      "id": "G1",
+      "unit": "U2",
+      "stage": "",
+      "text": "The Verification line UV_PYTHON=3.11 go test ./e2e/mac/ of U2 cannot pass on this Mac: uv finds no interpreter for the bare version, and main at 31623c1 fails with the same cause in 37 cases · corrected: the unit ran the package with UV_PYTHON as the full path of Python 3.11, as test:60-python does, and it was green. The plan gate runs that part again.",
+      "severity": "small",
+      "state": "closed"
+    }
+  ],
   "overrides": [],
   "run": {
     "worktree": ".worktrees/step-times",

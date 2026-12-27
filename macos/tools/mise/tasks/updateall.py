@@ -55,24 +55,66 @@ def run(*cmd, **kwargs):
     sys.exit(exit_code(rc))
 
 
+def time_since(start, suffix=""):
+  """The text " (<time><suffix>)" with the time since <start>, a value of
+  time.monotonic(). Without a terminal, the text is empty."""
+  if not sys.stdout.isatty():
+    return ""
+  return f" ({helpers.took(time.monotonic() - start)}{suffix})"
+
+
+def print_done(name, start):
+  """Print the line of a step that ended with no error: its name and its time.
+  Without a terminal, print nothing."""
+  text = time_since(start)
+  if text:
+    helpers.print_success(f"{name}{text}")
+
+
+def run_step(name, *cmd, title=helpers.print_subheader, **kwargs):
+  """Run the command as a step with the title "<name> ...". When it fails, stop
+  the task with its code."""
+  title(f"{name} ...")
+  start = time.monotonic()
+  run(*cmd, **kwargs)
+  print_done(name, start)
+
+
+def run_task(task, *args):
+  """Run the mise task as a step with the name of the task. When it fails, stop
+  the task with its code."""
+  start = time.monotonic()
+  run("mise", "run", task, *args)
+  print_done(task, start)
+
+
+def has_task(task):
+  """True when the mise task exists. Else print the skip line."""
+  if helpers.task_exists(task):
+    return True
+  helpers.print_warn(f"Skipping {task}: no such task (its tool is not selected)")
+  return False
+
+
 def run_task_if_exists(task, *args):
-  """Run the mise task when it exists. When it fails, stop the task with its
-  code."""
-  rc = helpers.run_task_if_exists(task, *args)
-  if rc:
-    sys.exit(exit_code(rc))
+  """Run the mise task as a step when it exists. When it fails, stop the task
+  with its code."""
+  if has_task(task):
+    run_task(task, *args)
 
 
-def has_errors(task, rc):
-  """Examine the return code of an upgrade task. Exit 1 prints an error and
-  returns True, and the later steps run. Another failure stops the task with
-  its code."""
-  rc = exit_code(rc)
+def has_errors(task, *cmd):
+  """Run the command of an upgrade task as a step with the name of the task.
+  Exit 1 prints an error and returns True, and the later steps run. Another
+  failure stops the task with its code."""
+  start = time.monotonic()
+  rc = exit_code(subprocess.run(cmd, check=False).returncode)
   if rc == 1:
-    helpers.print_error(f"{task} reported errors (exit 1): see its output above")
+    helpers.print_error(f"{task} reported errors (exit 1): see its output above{time_since(start)}")
     return True
   if rc:
     sys.exit(rc)
+  print_done(task, start)
   return False
 
 
@@ -84,7 +126,9 @@ def migrate():
   pending."""
   if not (sys.stdin.isatty() and sys.stdout.isatty()):
     return
-  helpers.print_header("Migrating the Mac setup ...")
+  name = "Migrating the Mac setup"
+  helpers.print_header(f"{name} ...")
+  start = time.monotonic()
   rc = exit_code(subprocess.run(["mise", "run", "updateall:configs", "--migrate"], check=False).returncode)
   if rc == 4:
     helpers.print_warn("open a new terminal, then run: mise run updateall")
@@ -97,10 +141,15 @@ def migrate():
   if rc >= 128:
     sys.exit(rc)
   if rc:
-    helpers.print_warn(f"bootstrap mac migrate failed (exit {rc}): the sync examines the Mac setup next")
+    helpers.print_warn(
+      f"bootstrap mac migrate failed (exit {rc}): the sync examines the Mac setup next{time_since(start)}"
+    )
+  else:
+    print_done(name, start)
 
 
 def main():
+  task_start = time.monotonic()
   run_weekly = True
   if os.environ.get("usage_force", "false") == "true":
     try:
@@ -119,8 +168,7 @@ def main():
   # gpgconf --kill all || true
 
   # Upgrade mise first to ensure we have the latest features and fixes.
-  helpers.print_header("Upgrading MISE ...")
-  run("mise", "self-update", "--yes")
+  run_step("Upgrading MISE", "mise", "self-update", "--yes", title=helpers.print_header)
 
   # Migrate before a task writes macos.toml: a migrate with a change to make
   # stops when macos.toml has a change that is not committed.
@@ -137,29 +185,30 @@ def main():
   # below. Exit 4: the rest needs a new terminal. Exit 1: the sync reported
   # errors; the later steps still run, upgrade:brew uninstalls nothing, and the
   # task exits 1 at the end.
-  helpers.print_subheader("Rendering the Mac tools ...")
+  render = "Rendering the Mac tools"
+  helpers.print_subheader(f"{render} ...")
+  render_start = time.monotonic()
   configs_rc = exit_code(subprocess.run(["mise", "run", "updateall:configs"], check=False).returncode)
   configs_failed = False
   if configs_rc == 4:
     helpers.print_warn("open a new terminal, then run: mise run updateall")
     sys.exit(4)
   elif configs_rc == 1:
-    helpers.print_error("updateall:configs reported errors (exit 1): see its output above")
+    helpers.print_error(f"updateall:configs reported errors (exit 1): see its output above{time_since(render_start)}")
     configs_failed = True
   elif configs_rc != 0:
     helpers.print_error(f"updateall:configs failed (exit {configs_rc})")
     sys.exit(configs_rc)
+  else:
+    print_done(render, render_start)
 
   # Install & upgrade mise
-  helpers.print_subheader("Install MISE tools ...")
-  run("mise", "install", "--yes", "--include-task-tools", "--jobs", "10")
+  run_step("Install MISE tools", "mise", "install", "--yes", "--include-task-tools", "--jobs", "10")
 
-  helpers.print_subheader("Upgrading mise tools ...")
-  run("mise", "upgrade", "--yes", "--jobs", "10")
+  run_step("Upgrading mise tools", "mise", "upgrade", "--yes", "--jobs", "10")
 
   # Prune all unused versions of tools
-  helpers.print_subheader("Pruning unused versions of tools ...")
-  run("mise", "prune", "--yes")
+  run_step("Pruning unused versions of tools", "mise", "prune", "--yes")
 
   # Update the plugins of the global dprint config (the dprint tool). The next
   # sync keeps the new versions.
@@ -174,8 +223,9 @@ def main():
     ).returncode
     == 0
   ):
-    helpers.print_subheader("Updating dprint plugins ...")
-    run("mise", "x", "--", "dprint", "config", "update", "--yes", "--config", dprint_config)
+    run_step(
+      "Updating dprint plugins", "mise", "x", "--", "dprint", "config", "update", "--yes", "--config", dprint_config
+    )
 
   # Upgrade Homebrew and install the packages of the Brewfile (the homebrew
   # tool), with the GitHub token of fnox's brew profile when fnox is there.
@@ -185,30 +235,26 @@ def main():
   brew_task = ["mise", "run", "upgrade:brew"]
   brew_args = ["--no-cleanup"] if configs_failed else []
   packages_failed = False
-  if not helpers.task_exists("upgrade:brew"):
-    helpers.print_warn("Skipping upgrade:brew: no such task (its tool is not selected)")
-  elif shutil.which("fnox"):
-    fnox_config = os.path.expanduser("~/.config/fnox/config.toml")
-    brew_cmd = ["fnox", "-c", fnox_config, "exec", "--profile", "brew", "--", *brew_task, *brew_args]
-    packages_failed = has_errors("upgrade:brew", subprocess.run(brew_cmd, check=False).returncode)
-  else:
-    helpers.print_warn("fnox is not on PATH: running upgrade:brew without its GitHub token")
-    packages_failed = has_errors("upgrade:brew", subprocess.run([*brew_task, *brew_args], check=False).returncode)
+  if has_task("upgrade:brew"):
+    brew_cmd = [*brew_task, *brew_args]
+    if shutil.which("fnox"):
+      fnox_config = os.path.expanduser("~/.config/fnox/config.toml")
+      brew_cmd = ["fnox", "-c", fnox_config, "exec", "--profile", "brew", "--", *brew_cmd]
+    else:
+      helpers.print_warn("fnox is not on PATH: running upgrade:brew without its GitHub token")
+    packages_failed = has_errors("upgrade:brew", *brew_cmd)
 
   # The VS Code extensions, after Homebrew installed VS Code.
-  if has_errors("upgrade:vscode", helpers.run_task_if_exists("upgrade:vscode")):
+  if has_task("upgrade:vscode") and has_errors("upgrade:vscode", "mise", "run", "upgrade:vscode"):
     packages_failed = True
 
-  helpers.print_subheader("Installing rest using mise ...")
-  run("mise", "bootstrap", "--skip", "macos-defaults,packages", "--yes")
+  run_step("Installing rest using mise", "mise", "bootstrap", "--skip", "macos-defaults,packages", "--yes")
 
   # Reshim mise to ensure all tools are available
-  helpers.print_subheader("Reshimming mise ...")
-  run("mise", "reshim")
+  run_step("Reshimming mise", "mise", "reshim")
 
   # Run mise doctor
-  helpers.print_subheader("Running mise doctor ...")
-  run("mise", "doctor", "--quiet", "--silent", stdout=subprocess.DEVNULL)
+  run_step("Running mise doctor", "mise", "doctor", "--quiet", "--silent", stdout=subprocess.DEVNULL)
 
   run_task_if_exists("upgrade:npm")
 
@@ -220,18 +266,25 @@ def main():
   # the macOS settings, `task` the pmset/nvram power profile.
   if run_weekly:
     # Apply macOS system settings
-    helpers.print_header("Applying macOS system settings ...")
-    run("mise", "bootstrap", "--only", "macos-defaults,defaults", "--yes")
+    run_step(
+      "Applying macOS system settings",
+      "mise",
+      "bootstrap",
+      "--only",
+      "macos-defaults,defaults",
+      "--yes",
+      title=helpers.print_header,
+    )
     os.makedirs(os.path.dirname(DEFAULTS_APPLIED), exist_ok=True)
     pathlib.Path(DEFAULTS_APPLIED).touch()
 
-    run("mise", "run", "upgrade:power")
+    run_task("upgrade:power")
 
     # Update the weekly stamp to indicate that the weekly steps have been run
     pathlib.Path(WEEKLY_STAMP).touch()
 
   # Upgrade macOS
-  run("mise", "run", "upgrade:macos:download")
+  run_task("upgrade:macos:download")
 
   # Clean up unnecessary .DS_Store files from the projects folder
   run_task_if_exists("cleanupDS", os.environ.get("PROJECTS_DIR", ""))
@@ -242,7 +295,7 @@ def main():
   if configs_failed or packages_failed:
     sys.exit(1)
 
-  helpers.print_header("Setup complete!")
+  helpers.print_header(f"Setup complete!{time_since(task_start, ' total')}")
 
 
 if __name__ == "__main__":

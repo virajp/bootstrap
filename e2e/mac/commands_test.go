@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -793,6 +794,27 @@ func caseEntryMigrate(c *mcase) {
 	c.lacks("engine: mac sync")
 }
 
+// updateallTask copies the task updateall and its library into the case, and
+// gives the path of the task. The weekly stamp of the copy is weekly.stamp of
+// the case folder, not the one of this Mac.
+func (c *mcase) updateallTask() string {
+	c.t.Helper()
+	task := filepath.Join(c.dir, "updateall.py")
+	for src, dst := range map[string]string{"updateall.py": task, "helpers.py": c.home + "/.config/mise/tasks/_scripts/helpers.py"} {
+		if err := copyFile(filepath.Join(entryTool, "tasks", src), dst); err != nil {
+			c.t.Fatal(err)
+		}
+	}
+	const stamp = `"/tmp/mise-updateall-weekly.stamp"`
+	text := harness.ReadFile(task)
+	if !strings.Contains(text, stamp) {
+		c.t.Fatal("updateall.py does not name the stamp " + stamp)
+	}
+	c.write(task, strings.Replace(text, stamp, strconv.Quote(c.dir+"/weekly.stamp"), 1))
+	c.chmod(task, 0o755)
+	return task
+}
+
 // caseUpdateallMigrate: updateall runs `updateall:configs --migrate` before
 // vorssaint:backup and the sync, only on a terminal. A fake mise logs each
 // call, gives the code MIGRATE_RC to the migrate, and stops updateall at the
@@ -816,24 +838,9 @@ exit 0
 	}
 	c.prependPath(bin)
 	c.setEnv("MISE_LOG="+log, "HARNESS_SHIM="+filepath.Join(harness.ShimDir, "mise"), "XDG_STATE_HOME="+c.dir+"/state")
-	// With this marker and no weekly stamp, the weekly backup runs. The copy of
-	// the task has its stamp in the case folder, not the one of this Mac.
+	// With this marker and no weekly stamp, the weekly backup runs.
 	c.write(c.dir+"/state/mise-updateall/defaults-applied", "")
-	task := filepath.Join(c.dir, "updateall.py")
-	for src, dst := range map[string]string{"updateall.py": task, "helpers.py": c.home + "/.config/mise/tasks/_scripts/helpers.py"} {
-		if err := copyFile(filepath.Join(entryTool, "tasks", src), dst); err != nil {
-			c.t.Fatal(err)
-		}
-	}
-	const stamp = `"/tmp/mise-updateall-weekly.stamp"`
-	text := harness.ReadFile(task)
-	if !strings.Contains(text, stamp) {
-		c.t.Fatal("updateall.py does not name the stamp " + stamp)
-	}
-	harness.WriteFile(c.t, task, strings.Replace(text, stamp, strconv.Quote(c.dir+"/weekly.stamp"), 1))
-	if err := os.Chmod(task, 0o755); err != nil {
-		c.t.Fatal(err)
-	}
+	task := c.updateallTask()
 	run := []string{"mise", "x", "uv@latest", "python@latest", "--", task}
 	const (
 		update  = "self-update --yes"
@@ -1235,20 +1242,8 @@ exit 0
 	}
 	c.prependPath(bin)
 	c.setEnv("MISE_LOG="+log, "HARNESS_SHIM="+filepath.Join(harness.ShimDir, "mise"), "XDG_STATE_HOME="+c.dir+"/state")
-	task := filepath.Join(c.dir, "updateall.py")
-	for src, dst := range map[string]string{"updateall.py": task, "helpers.py": c.home + "/.config/mise/tasks/_scripts/helpers.py"} {
-		if err := copyFile(filepath.Join(entryTool, "tasks", src), dst); err != nil {
-			c.t.Fatal(err)
-		}
-	}
-	const stamp = `"/tmp/mise-updateall-weekly.stamp"`
-	text := harness.ReadFile(task)
-	if !strings.Contains(text, stamp) {
-		c.t.Fatal("updateall.py does not name the stamp " + stamp)
-	}
-	c.write(task, strings.Replace(text, stamp, strconv.Quote(c.dir+"/weekly.stamp"), 1))
+	task := c.updateallTask()
 	c.write(c.dir+"/weekly.stamp", "")
-	c.chmod(task, 0o755)
 	run := func(rc string) []string {
 		_ = os.Remove(log)
 		c.setEnv("BREW_RC=" + rc)
@@ -1280,4 +1275,157 @@ exit 0
 	calls = run("130")
 	c.exit(130)
 	c.check("exit 130: no later step runs", !slices.Contains(calls, later) && !slices.Contains(calls, last))
+}
+
+// caseUpdateallTimes: on a terminal, each step of updateall that ran shows its
+// time after its last command, and the end shows the total. Without a
+// terminal, no line has a time. A fake mise names each call on stdout, gives
+// the exit codes of the variables, and has no task cleanupDS. No weekly stamp
+// is there, so the weekly steps run.
+func caseUpdateallTimes(c *mcase) {
+	bin := filepath.Join(c.dir, "fake", ".local", "bin")
+	c.write(bin+"/mise", `#!/usr/bin/env bash
+case "$*" in
+  "x uv@latest"*) exec "$HARNESS_SHIM" "$@" ;;
+  "tasks info cleanupDS") exit 1 ;;
+esac
+echo "ran: $*"
+case "$*" in
+  "run updateall:configs --migrate") exit "${MIGRATE_RC:-0}" ;;
+  "run updateall:configs") exit "${CONFIGS_RC:-0}" ;;
+  "run upgrade:brew"*) exit "${BREW_RC:-0}" ;;
+  "run upgrade:vscode") exit "${VSCODE_RC:-0}" ;;
+esac
+exit 0
+`)
+	c.write(bin+"/fnox", harness.Lines("#!/usr/bin/env bash",
+		`while [[ "$1" != -- ]]; do shift; done`, `shift`, `exec "$@"`))
+	for _, f := range []string{"mise", "fnox"} {
+		c.chmod(filepath.Join(bin, f), 0o755)
+	}
+	c.prependPath(bin)
+	c.setEnv("HARNESS_SHIM="+filepath.Join(harness.ShimDir, "mise"), "XDG_STATE_HOME="+c.dir+"/state")
+	c.write(c.dir+"/state/mise-updateall/defaults-applied", "")
+	c.write(c.home+"/.config/dprint/dprint.jsonc", "{}\n")
+	run := []string{"mise", "x", "uv@latest", "python@latest", "--", c.updateallTask()}
+	const skipped = "Skipping cleanupDS: no such task (its tool is not selected)"
+	// updateall runs the task with no weekly stamp, and gives its output without
+	// the escape sequences, and each line with a time, which becomes T.
+	updateall := func(args ...string) (text string, timed []string) {
+		_ = os.Remove(c.dir + "/weekly.stamp")
+		c.execIn(c.dir, c.env, args...)
+		text = ansiRe.ReplaceAllString(harness.ReadFile(c.log), "")
+		text = updateallTimeRe.ReplaceAllString(text, "(T$1)")
+		for l := range strings.Lines(text) {
+			if strings.Contains(l, "(T") {
+				timed = append(timed, strings.TrimSuffix(l, "\n"))
+			}
+		}
+		return text, timed
+	}
+	same := func(name string, got []string, want ...string) {
+		c.t.Helper()
+		if !slices.Equal(got, want) {
+			c.t.Logf("the lines with a time:\n%s", strings.Join(got, "\n"))
+		}
+		c.check(name+": the lines with a time", slices.Equal(got, want))
+	}
+
+	text, timed := updateall(run...)
+	c.exit(0)
+	same("no terminal", timed)
+	c.check("no terminal: no success line", !strings.Contains(text, "✅"))
+	c.check("no terminal: the title of the end", strings.HasSuffix(text, "🚀 Setup complete!\n"))
+	c.has(skipped)
+
+	if _, err := exec.LookPath("script"); err != nil {
+		c.t.Log("skip the terminal steps: script is not on PATH")
+		return
+	}
+	tty := append([]string{"script", "-q", "/dev/null"}, run...)
+	text, timed = updateall(tty...)
+	c.exit(0)
+	same("each step", timed,
+		"✅ Upgrading MISE (T)",
+		"✅ Migrating the Mac setup (T)",
+		"✅ vorssaint:backup (T)",
+		"✅ Rendering the Mac tools (T)",
+		"✅ Install MISE tools (T)",
+		"✅ Upgrading mise tools (T)",
+		"✅ Pruning unused versions of tools (T)",
+		"✅ Updating dprint plugins (T)",
+		"✅ upgrade:brew (T)",
+		"✅ upgrade:vscode (T)",
+		"✅ Installing rest using mise (T)",
+		"✅ Reshimming mise (T)",
+		"✅ Running mise doctor (T)",
+		"✅ upgrade:npm (T)",
+		"✅ upgrade:ai (T)",
+		"✅ Applying macOS system settings (T)",
+		"✅ upgrade:power (T)",
+		"✅ upgrade:macos:download (T)",
+		"✅ tailscale:daemon (T)",
+		"🚀 Setup complete! (T total)")
+	c.has(skipped)
+	c.check("the line of a step comes directly after its command", strings.Contains(text, harness.Lines(
+		"ran: bootstrap --only macos-defaults,defaults --yes",
+		"✅ Applying macOS system settings (T)",
+		"ran: run upgrade:power",
+		"✅ upgrade:power (T)")))
+
+	c.setEnv("MIGRATE_RC=2", "CONFIGS_RC=1", "BREW_RC=1", "VSCODE_RC=1")
+	text, timed = updateall(tty...)
+	c.exit(1)
+	same("each error that does not stop updateall", timed[:min(len(timed), 10)],
+		"✅ Upgrading MISE (T)",
+		"bootstrap mac migrate failed (exit 2): the sync examines the Mac setup next (T)",
+		"✅ vorssaint:backup (T)",
+		"🚫 updateall:configs reported errors (exit 1): see its output above (T)",
+		"✅ Install MISE tools (T)",
+		"✅ Upgrading mise tools (T)",
+		"✅ Pruning unused versions of tools (T)",
+		"✅ Updating dprint plugins (T)",
+		"🚫 upgrade:brew reported errors (exit 1): see its output above (T)",
+		"🚫 upgrade:vscode reported errors (exit 1): see its output above (T)")
+	for _, name := range []string{"Migrating the Mac setup", "Rendering the Mac tools", "upgrade:brew", "upgrade:vscode"} {
+		c.check("no success line names "+name, !strings.Contains(text, "✅ "+name))
+	}
+	c.check("exit 1: the last step has a time, and no end shows",
+		len(timed) > 0 && timed[len(timed)-1] == "✅ tailscale:daemon (T)" && !strings.Contains(text, "Setup complete!"))
+
+	c.setEnv("MIGRATE_RC=0", "CONFIGS_RC=3")
+	_, timed = updateall(tty...)
+	c.exit(3)
+	same("an error that stops updateall", timed,
+		"✅ Upgrading MISE (T)", "✅ Migrating the Mac setup (T)", "✅ vorssaint:backup (T)")
+}
+
+// updateallTimeRe is a time (took of helpers.py), or the total of the end.
+var updateallTimeRe = regexp.MustCompile(`\((?:\d+\.\ds|\d+m \d+s|\d+h \d+m)( total)?\)`)
+
+// caseUpdateallTook: took of helpers.py gives the values of TestTook of
+// cli/internal/report.
+func caseUpdateallTook(c *mcase) {
+	c.updateallTask()
+	probe := c.dir + "/took.py"
+	c.write(probe, `#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = []
+# ///
+import os
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.expanduser("~/.config/mise/tasks/_scripts"))
+import helpers
+
+for seconds in (0, 0.04, 12.46, 59.96, 60, 221.9, 3599.9, 3600, 3725):
+  print(helpers.took(seconds))
+`)
+	c.chmod(probe, 0o755)
+	c.execIn(c.dir, c.env, "mise", "x", "uv@latest", "python@latest", "--", probe)
+	c.exit(0)
+	c.check("the text of each time", strings.HasSuffix(harness.ReadFile(c.log), harness.Lines(
+		"0.0s", "0.0s", "12.4s", "59.9s", "1m 0s", "3m 41s", "59m 59s", "1h 0m", "1h 2m")))
 }

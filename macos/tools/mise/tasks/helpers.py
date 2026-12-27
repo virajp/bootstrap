@@ -178,6 +178,19 @@ def line_sep(pattern):
   _write(f"{(pattern * reps)[:width]}\n".encode("utf-8", "surrogateescape"))
 
 
+# The text of a time in seconds: 12.4s below 60 seconds, 3m 41s below 60
+# minutes, else 1h 2m. It drops the rest and never rounds up. It gives the same
+# text as Took of cli/internal/report.
+def took(seconds):
+  if seconds < 60:
+    tenths = int(seconds * 10)
+    return f"{tenths // 10}.{tenths % 10}s"
+  minutes, rest = divmod(int(seconds), 60)
+  if minutes < 60:
+    return f"{minutes}m {rest}s"
+  return f"{minutes // 60}h {minutes % 60}m"
+
+
 # True when the mise task <task> exists: the tool that ships it is selected
 def task_exists(task):
   try:
