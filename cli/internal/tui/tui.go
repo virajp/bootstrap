@@ -101,6 +101,8 @@ type Model struct {
 	detSeq    int
 	// planning tells that the dialog "Planning ..." shows.
 	planning bool
+	// plan plans the change list: planOf, or the function of a test.
+	plan func(sd core.Side, list core.List, noBootstrap bool) (*core.PlanResult, error)
 
 	tabs  []*tab
 	cur   int    // The tab that shows.
@@ -130,7 +132,7 @@ func newModel(o Options) *Model {
 	h.Styles.ShortKey, h.Styles.ShortDesc, h.Styles.ShortSeparator = stDim, stDim, stDim
 	h.Styles.FullKey, h.Styles.FullDesc, h.Styles.FullSeparator = stHint, stPlain, stDim
 	h.Styles.Ellipsis = stDim
-	m := &Model{opt: o, keys: newKeyMap(), help: h, list: core.List{}}
+	m := &Model{opt: o, keys: newKeyMap(), help: h, list: core.List{}, plan: planOf}
 	for _, n := range tabNames {
 		t := &tab{name: n}
 		t.left.title = "Categories"

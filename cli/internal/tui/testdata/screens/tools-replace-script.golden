@@ -1,0 +1,25 @@
+[38;2;77;87;83m bootstrap tui · repo · ~/repo                                                                      [m¶
+[38;2;77;87;83m [Tools] | Packs | Detected                                                       .config/bootstrap [m¶
+[38;2;77;87;83m──────────────────────────────┬─────────────────────────────────────────────────────────────────────[m¶
+[38;2;77;87;83m Categories                   │ Build                                                               [m¶
+[38;2;77;87;83m  Core                  2/4   │ vask · select one or none                                           [m¶
+[38;2;77;87;83m▸ Build                 2/4   │ (•) mott-east      The east planner of vask                         [m¶
+[38;2;77;87;83m  Checks                4/4   │     └─ vask        The build runner                                 [m¶
+[38;2;77;87;83m                              │ ( ) mott-north     The north planner of vask                        [m¶
+[38;2;77;87;83m              [m[1m┌─ [m[1;38;2;227;192;107mReplace mott-east with mott-west?[m[1m ──────────────────────────────────┐[m[38;2;77;87;83m              [m¶
+[38;2;77;87;83m              [m[1m│[m                                                                      [1m│[m[38;2;77;87;83m              [m¶
+[38;2;77;87;83m              [m[1m│ [mThe migrate script of mott-west for mott-east runs at apply.        [1m │[m[38;2;77;87;83m              [m¶
+[38;2;77;87;83m              [m[1m│ [m                                                                    [1m │[m[38;2;77;87;83m              [m¶
+[38;2;77;87;83m              [m[1m│ [m[38;2;141;153;146mSame as: bootstrap replace tool mott-east mott-west[m                 [1m │[m[38;2;77;87;83m              [m¶
+[38;2;77;87;83m              [m[1m│ [m                                                                    [1m │[m[38;2;77;87;83m              [m¶
+[38;2;77;87;83m              [m[1m│ [mReplace mott-east with mott-west? [1m[y/N][m                             [1m │[m[38;2;77;87;83m              [m¶
+[38;2;77;87;83m──────────────[m[1m│[m                                                                      [1m│[m[38;2;77;87;83m──────────────[m¶
+[38;2;77;87;83m mott-west    [m[1m└──────────────────────────────────────────────────────────────────────┘[m[38;2;77;87;83m              [m¶
+[38;2;77;87;83m                                                                                                    [m¶
+[38;2;77;87;83m Status     not selected                          Category   Build                                  [m¶
+[38;2;77;87;83m Needs      vask                                  Packs      none                                   [m¶
+[38;2;77;87;83m Parent     vask                                  Envs       dev                                    [m¶
+[38;2;77;87;83m                                                                                                    [m¶
+[38;2;77;87;83m                                                                                                    [m¶
+[38;2;77;87;83m────────────────────────────────────────────────────────────────────────────────────────────────────[m¶
+[38;2;141;153;146m y replace  any other key cancels[m¶

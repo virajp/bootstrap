@@ -97,9 +97,9 @@ func (m *Model) startPlan(then func(m *Model, p *core.PlanResult) tea.Cmd) tea.C
 			return nil
 		},
 	}
-	sd, list, nb := m.opt.Side, m.list, m.opt.NoBootstrap
+	plan, sd, list, nb := m.plan, m.opt.Side, m.list, m.opt.NoBootstrap
 	return func() tea.Msg {
-		p, err := planOf(sd, list, nb)
+		p, err := plan(sd, list, nb)
 		return planMsg{p: p, err: err, then: then}
 	}
 }

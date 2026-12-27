@@ -803,7 +803,7 @@ func (m *Model) cascadeModal(t string, gone, deps, extra []string, items []core.
 		}
 		body = append(body, line{text("No other tool needs these dependencies. They leave too:")}, line{})
 		for _, d := range extra {
-			body = append(body, line{styled("- ", stRemove), text(fit(d, nameW)), styled("a dependency of "+t, stDim)})
+			body = append(body, line{styled("- ", stRemove), text(fit(d, nameW)), styled("a dependency of "+m.parentOf(d, t, gone, append(slices.Clone(deps), extra...)), stDim)})
 		}
 	}
 	n := len(deps) + len(extra)
@@ -822,6 +822,24 @@ func (m *Model) cascadeModal(t string, gone, deps, extra []string, items []core.
 			return nil
 		},
 	}
+}
+
+// parentOf gives the name that the cascade dialog shows as the parent of the
+// dependency <d>: <t>, the removed tool or pack, when a tool of <gone> needs
+// <d> directly, else the first tool of <others> that does, else a tool that
+// they need and that has no line in the dialog (selectable = false).
+func (m *Model) parentOf(d, t string, gone, others []string) string {
+	needs := func(n string) bool { return slices.Contains(m.manifest(n).Depends, d) }
+	if slices.ContainsFunc(gone, needs) {
+		return t
+	}
+	leave := m.state.Closure(append(slices.Clone(gone), others...))
+	for _, n := range append(slices.Clone(others), m.state.Sel.Idx.Names...) {
+		if leave[n] && needs(n) {
+			return n
+		}
+	}
+	return t
 }
 
 // these gives "this tool" or "these <n> tools".
