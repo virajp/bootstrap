@@ -61,7 +61,6 @@
       "model": "opus",
       "owns": [
         "cli/internal/tui/tui.go",
-        "cli/internal/tui/review.go",
         "cli/internal/tui/tools.go",
         "cli/internal/tui/screens_test.go",
         "cli/internal/tui/screens_tools_test.go",
@@ -110,6 +109,7 @@
       "kind": "edit",
       "model": "opus",
       "owns": [
+        "cli/internal/tui/review.go",
         "cli/internal/tui/screens_review_test.go",
         "cli/internal/tui/testdata/screens/review-*.golden",
         "cli/internal/tui/testdata/screens/applied-*.golden",
@@ -120,11 +120,11 @@
         "U2"
       ],
       "waits": "It uses the helper and the field plan of U1, and it writes test files of the same Go package as U2.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-27T18:41:21.450Z",
+      "ended": "2026-12-27T18:49:15.434Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U4",
@@ -205,8 +205,8 @@
     },
     {
       "id": "W3",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-27T18:41:21.415Z",
       "ended": ""
     },
     {
@@ -423,6 +423,24 @@
         "U2",
         "U3"
       ]
+    },
+    {
+      "id": "D20",
+      "decision": "U3: The key line of the review always shows f all files, also when f goes back to the short list or changes nothing.",
+      "ruling": "Taken from D19, the user was not asked again: a defect, correct it here. The key line shows f all files only when the short list hides a file, f fewer files after f, and no f otherwise. The scroll key stays. U3 stores the screens. One more exception to D6 and to Out of scope.",
+      "rejected": "It is a defect, for a later plan; The screens are correct",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D21",
+      "decision": "U3: The review with one missing answer says The questions of dapple have no answer yet. Apply asks them.",
+      "ruling": "Taken from D19, the user was not asked again: a defect, correct it here. For one question, the text is: The question of dapple has no answer yet. Apply asks it, then plans the files. U3 stores the screen. One more exception to D6 and to Out of scope.",
+      "rejected": "It is a defect, for a later plan; The text is correct",
+      "units": [
+        "U3"
+      ]
     }
   ],
   "stages": {
@@ -491,6 +509,22 @@
       "text": "The fixes of D13, D14 and D15 need keys.go, packs.go and form.go of cli/internal/tui, which no unit owned · the owns of U2 has them now",
       "severity": "medium",
       "state": "closed"
+    },
+    {
+      "id": "G6",
+      "unit": "U3",
+      "stage": "",
+      "text": "The fixes of D20 and D21 need cli/internal/tui/review.go, which U1 owned · U3 owns the file now, after the commit of U1",
+      "severity": "medium",
+      "state": "closed"
+    },
+    {
+      "id": "G7",
+      "unit": "U3",
+      "stage": "",
+      "text": "afterApply in cli/internal/tui/review.go: on the Mac, a sync whose only failures are errors of feature scripts keeps the written macos.toml, but the TUI says The sync failed. Your changes are kept. and keeps the change list, which is already in the file. The same text shows when Apply stops before the sync, for example at a migrate script. A later plan reads the values again after such a sync, and says Apply failed when no sync ran. Found by reading the code, not by a run.",
+      "severity": "medium",
+      "state": "open"
     }
   ],
   "overrides": [],

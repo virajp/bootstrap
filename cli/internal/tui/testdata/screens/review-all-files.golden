@@ -1,0 +1,25 @@
+[1m bootstrap tui · repo · ~/repo[m                                                            [1;38;2;155;227;127m3 changes [m¶
+ [38;2;141;153;146mTools[m[38;2;141;153;146m | [m[1m[Packs][m[38;2;141;153;146m | [m[38;2;141;153;146mDetected[m                                                       [38;2;141;153;146m.config/bootstrap [m¶
+[38;2;141;153;146m────────────────────────────────────────────────────────────────────────────────────────────────────[m¶
+[1;38;2;155;227;127m   + [mglim              [38;2;141;153;146m[m                                                                            [38;2;227;192;107m▲[m¶
+[38;2;141;153;146m     └─ [m[1;38;2;155;227;127mwend            [m[38;2;141;153;146mdependency[m                                                                  ¶
+[1;38;2;240;138;122m   - [mhobb              [38;2;141;153;146m[m                                                                             ¶
+[1m Warnings[m                                                                                           ¶
+[38;2;227;192;107m   ! [mcolor of quill is set in [overrides.tools] of .config/bootstrap/tools.toml, which wins over    ¶
+[38;2;227;192;107m     [mthe value of the pack ink                                                                      ¶
+                                                                                                    ¶
+[1m Files[m[38;2;141;153;146m   same as bootstrap sync --dry-run[m                                                           ¶
+[38;2;141;153;146m   change [m.config/bootstrap/tools.toml                                                              ¶
+[38;2;141;153;146m   change [m.config/bootstrap/repo.toml                                                               ¶
+[1;38;2;155;227;127m   write  [m.config/glim.toml[38;2;141;153;146m   new file[m                                                              ¶
+[1;38;2;240;138;122m   remove [m.config/hobb.toml                                                                         ¶
+[1;38;2;155;227;127m   write  [m.config/quill.toml[38;2;141;153;146m   seed[m                                                                 ¶
+[1;38;2;155;227;127m   write  [m.config/quill/nibs.txt[38;2;141;153;146m   new file[m                                                         ¶
+[1;38;2;155;227;127m   write  [m.config/wend.toml[38;2;141;153;146m   new file[m                                                              ¶
+[1;38;2;155;227;127m   write  [mmott-east.conf                                                                            ¶
+                                                                                                    ¶
+[38;2;141;153;146m Next: fenn run setup[m                                                                               ¶
+                                                                                                    ¶
+   [38;2;213;221;216;48;2;42;58;58m Apply [m     Back                                                                                 ¶
+[38;2;141;153;146m────────────────────────────────────────────────────────────────────────────────────────────────────[m¶
+ [1;38;2;155;227;127menter apply[m  [38;2;141;153;146mf fewer files  ↑↓ scroll  esc back[m¶

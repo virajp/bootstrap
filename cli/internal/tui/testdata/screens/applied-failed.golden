@@ -1,0 +1,5 @@
+[1;38;2;240;138;122m  ✗ [mbootstrap sync: exit code 1¶
+[38;2;227;192;107m  ↺ [mput .config/bootstrap/tools.toml back as it was before Apply¶
+¶
+[38;2;227;192;107mThe sync failed. Your 1 change is kept. Press any key to go back.[m¶
+¶

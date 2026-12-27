@@ -1,0 +1,25 @@
+[1m bootstrap tui · repo · ~/repo[m                                                             [1;38;2;155;227;127m1 change [m¶
+ [1m[Tools][m[38;2;141;153;146m | [m[38;2;141;153;146mPacks[m[38;2;141;153;146m | [m[38;2;141;153;146mDetected[m                                                       [38;2;141;153;146m.config/bootstrap [m¶
+[38;2;141;153;146m────────────────────────────────────────────────────────────────────────────────────────────────────[m¶
+[1m Review · 1 change[m                                                                                  ¶
+                                                                                                    ¶
+[1m Tools[m                                                                                              ¶
+[1;38;2;155;227;127m   + [mglim              [38;2;141;153;146m[m                                                                             ¶
+                                                                                                    ¶
+[1m Not committed[m                                                                                      ¶
+[38;2;227;192;107m   ! [mmott-east.conf[38;2;141;153;146m has changes that are not committed[m                                              ¶
+[38;2;227;192;107m   Apply writes nothing. Commit or discard the changes of these targets, then review again.[m         ¶
+                                                                                                    ¶
+[1m Files[m[38;2;141;153;146m   same as bootstrap sync --dry-run[m                                                           ¶
+[38;2;141;153;146m   change [m.config/bootstrap/tools.toml                                                              ¶
+[1;38;2;155;227;127m   write  [m.config/glim.toml[38;2;141;153;146m   new file[m                                                              ¶
+[1;38;2;155;227;127m   write  [mmott-east.conf                                                                            ¶
+                                                                                                    ¶
+[38;2;141;153;146m Next: fenn run setup[m                                                                               ¶
+                                                                                                    ¶
+    Apply      Back                                                                                 ¶
+                                                                                                    ¶
+                                                                                                    ¶
+                                                                                                    ¶
+[38;2;141;153;146m────────────────────────────────────────────────────────────────────────────────────────────────────[m¶
+ [38;2;141;153;146m↑↓ scroll  esc back[m¶
