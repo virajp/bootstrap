@@ -11,8 +11,8 @@
   ],
   "execution": "teams",
   "status": {
-    "state": "APPROVED",
-    "detail": "APPROVED 2026-12-27 by the user"
+    "state": "RUNNING",
+    "detail": "RUNNING since 2026-12-27T20:57:40+0530 in .worktrees/project-packs"
   },
   "consent": {
     "merge": true,
@@ -76,11 +76,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-27T15:28:39.230Z",
+      "ended": "2026-12-27T15:37:49.295Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U2",
@@ -103,11 +103,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-27T15:28:39.305Z",
+      "ended": "2026-12-27T15:37:49.370Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U3",
@@ -260,8 +260,8 @@
   "waves": [
     {
       "id": "W1",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-27T15:28:39.191Z",
       "ended": ""
     },
     {

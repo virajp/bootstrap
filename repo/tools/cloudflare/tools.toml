@@ -8,8 +8,9 @@ root_only = false
 summary = "The Cloudflare CLI, skill and deploy task"
 
 # services: the services of Cloudflare that the repository uses. The skill has
-# one line and one reference file for each. deploy: the names of [projects.<name>] that get the task
-# p:<project>:deploy; scripts/check examines them.
+# one line and one reference file for each. deploy: the names of
+# [projects.<name>] that get the task p:<project>:deploy; scripts/check examines
+# them.
 [defaults]
 deploy = []
 services = []
@@ -41,7 +42,8 @@ services = [
   "zero-trust-access",
 ]
 
-# The mise config, generated into .config/mise/conf.d/cloudflare/mise.<env>.toml.
+# The mise config, generated into
+# .config/mise/conf.d/cloudflare/mise.<env>.toml.
 [install."npm:cf"]
 allow_builds = [ "workerd" ]
 envs = [ "dev", "ci" ]
