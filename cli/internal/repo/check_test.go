@@ -311,3 +311,33 @@ func TestCheckOwnPacksLoop(t *testing.T) {
 		})
 	}
 }
+
+// TestCheckRecordedPacks: a recorded name that is not a pack is an error of the
+// scripts stage; with no clone, check examines no name (D5).
+func TestCheckRecordedPacks(t *testing.T) {
+	clone := declaredClone(t, "")
+	for _, c := range []struct{ name, packs, own, clone, want string }{
+		{"a catalog pack, broken own packs", "base", "[pack.p\n", clone, ""},
+		{"an own pack that is not valid", "p", "[pack.p]\nnope = {}\n", clone, ""},
+		{"an unknown name", "x", "", clone, "bootstrap/repo.toml names x, which is not a pack of bootstrap or of this repository - remove it, or add the own pack"},
+		{"an unknown name, broken own packs", "p", "[pack.p\n", clone, "bootstrap/packs.toml: toml: "},
+		{"an unknown name, no clone", "x", "", "", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			root := checkRepo(t, repoHead+"environments = [\"base\"]\n[projects.web]\nfolder = \".\"\npacks = [ \""+c.packs+"\" ]\n", "format = 4\n")
+			t.Setenv("BOOTSTRAP_CLONE", c.clone)
+			writeFile(t, values.PacksFile(values.FolderOf(root)), c.own)
+			stages, _, code, errText := runCheck(t)
+			s := stageOf(t, stages, "scripts")
+			if c.want == "" {
+				if code != fail.OK || s.Status != StagePass {
+					t.Errorf("code %d, stage %+v, stderr %q", code, s, errText)
+				}
+				return
+			}
+			if code != fail.Usage || s.Status != StageFail || len(s.Findings) != 1 || !strings.Contains(s.Findings[0].Message, c.want) {
+				t.Errorf("code %d, stage %+v, stderr %q", code, s, errText)
+			}
+		})
+	}
+}

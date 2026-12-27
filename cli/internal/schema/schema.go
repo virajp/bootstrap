@@ -92,6 +92,7 @@ var Repo = []Key{
 	{Path: "projects", Type: Table, Sync: true},
 	{Path: "projects.*", Type: Table, Sync: true},
 	{Path: "projects.*.folder", Type: String, Sync: true},
+	{Path: "projects.*.packs", Type: StringList, Sync: true},
 	{Path: "release", Type: Table, Sync: true},
 	{Path: "release.*", Type: Table, Sync: true},
 	{Path: "release.*.*", Type: Table, Sync: true},

@@ -224,3 +224,47 @@ func TestConfigPacksComment(t *testing.T) {
 		t.Errorf("packs.toml:\n%s", b)
 	}
 }
+
+// TestConfigUnsetRecordedPack: config unset keeps an own pack that a project
+// records, but not when the catalog has a pack of that name (D6).
+func TestConfigUnsetRecordedPack(t *testing.T) {
+	dir, clone, run := valuesRepoClone(t)
+	writeFile(t, filepath.Join(clone, "repo", "packs.toml"), "[pack.base]\na = { required = true }\n[pack.cat]\na = {}\n", 0o644)
+	file := filepath.Join(dir, "packs.toml")
+	const text = "[pack.cat]\nb = {}\n[pack.free]\na = {}\n[pack.mine]\nnope = {}\n"
+	writeFile(t, file, text, 0o644)
+	repo, err := os.ReadFile(filepath.Join(dir, "repo.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(dir, "repo.toml"), string(repo)+"\n[projects.web]\nfolder = \"web\"\npacks = [ \"mine\", \"cat\" ]\n\n[projects.api]\nfolder = \"api\"\npacks = [ \"mine\" ]\n", 0o644)
+	stays := func(want string) {
+		t.Helper()
+		if b, _ := os.ReadFile(file); string(b) != want {
+			t.Errorf("packs.toml:\n%s", b)
+		}
+	}
+	code, _, errs := run("config", "unset", "packs.mine")
+	if code != fail.Usage || !strings.Contains(errs, "the own pack mine is in the packs of the projects api, web, so config unset cannot remove it") ||
+		!strings.Contains(errs, "Remove mine from projects.<project>.packs of each of them first") {
+		t.Errorf("a recorded pack: code %d, %s", code, errs)
+	}
+	stays(text)
+	if code, _, errs := run("config", "unset", "packs.cat"); code != fail.OK {
+		t.Errorf("a recorded pack with the name of a catalog pack: code %d, %s", code, errs)
+	}
+	after := strings.TrimPrefix(text, "[pack.cat]\nb = {}\n")
+	stays(after)
+
+	// With no readable clone, only a recorded name stops.
+	if err := os.RemoveAll(clone); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, errs := run("config", "unset", "packs.mine"); code == fail.OK || strings.Contains(errs, "in the packs of the projects") {
+		t.Errorf("no clone, a recorded pack: code %d, %s", code, errs)
+	}
+	stays(after)
+	if code, _, errs := run("config", "unset", "packs.free"); code != fail.OK {
+		t.Errorf("no clone, another pack: code %d, %s", code, errs)
+	}
+}

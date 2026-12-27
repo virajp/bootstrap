@@ -763,8 +763,8 @@ func copyOverrides(file, to string) {
 // layout writes the values of the plan into the temp folder <tmp>, all but
 // the edited file, and gives the values there (macos.toml, or the values
 // folder) and the path of the edited file. On the Mac, the overrides file
-// comes along; on the repo side, repo.toml (RepoNew when init creates it) and
-// releases.toml.
+// comes along; on the repo side, repo.toml (RepoNew when init creates it),
+// releases.toml and packs.toml.
 func (p *PlanResult) layout(tmp string) (string, string, error) {
 	sd := p.Side
 	if sd.Mac {
@@ -782,7 +782,7 @@ func (p *PlanResult) layout(tmp string) (string, string, error) {
 	if err := os.MkdirAll(dir, 0o777); err != nil {
 		return "", "", problem(fail.Other, "cannot create a temp folder", "")
 	}
-	// repo.toml and releases.toml after the changes of the plan.
+	// repo.toml, releases.toml and packs.toml after the changes of the plan.
 	repoText, ok := p.content(values.RepoFile(sd.Values))
 	if !ok {
 		return "", "", problem(fail.Usage, "cannot read "+sd.Show(values.RepoFile(sd.Values)), "run bootstrap migrate")
@@ -792,6 +792,9 @@ func (p *PlanResult) layout(tmp string) (string, string, error) {
 	}
 	if b, ok := p.content(values.ReleasesFile(sd.Values)); ok {
 		_ = os.WriteFile(values.ReleasesFile(dir), b, 0o644)
+	}
+	if b, ok := p.content(values.PacksFile(sd.Values)); ok {
+		_ = os.WriteFile(values.PacksFile(dir), b, 0o644)
 	}
 	p.copyManifest(dir)
 	return dir, values.ToolsFile(dir), nil

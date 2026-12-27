@@ -1,9 +1,9 @@
 // Package config tests the values of a repository and the config files of the
 // tools: the overrides, requires_found, the [files] tables of the python tool,
 // the conf files of kotlin and swift, .gitignore, fnox, the landing of the
-// core branches, `bootstrap check`, the values folder, the parse of a
-// rendered file and the header detection. The cases came from test:repo,
-// lines 561 to 1359.
+// core branches, `bootstrap check`, the packs of a project, the values folder,
+// the parse of a rendered file and the header detection. The cases came from
+// test:repo, lines 561 to 1359.
 package config
 
 import (
@@ -999,4 +999,89 @@ func TestOwnPacks(t *testing.T) {
 	check(t, rc.Spec{Name: "check: broken own packs are a warning", Values: devValues,
 		Change: func(c *rc.Case) { harness.WriteFile(c.T, file(c), "[pack.mine\n") }, Message: "the own packs are left out",
 		Check: func(c *rc.Case) { c.CheckThat("check: the values are valid", c.LogHas(checkValid)) }})
+}
+
+// The packs of a project in repo.toml: config set, get and unset of the list,
+// and the rule that each name is a pack, for check, the sync and a command that
+// plans a sync.
+func TestProjectPacks(t *testing.T) {
+	const web = devValues + "\n[projects.web]\nfolder = \".\""
+	const notPack = "/.config/bootstrap/repo.toml names nope, which is not a pack of bootstrap or of this repository - remove it, or add the own pack"
+	recorded := func(name string) string { return web + "\npacks = [ \"" + name + "\" ]" }
+	own := func(text string) func(c *rc.Case) {
+		return func(c *rc.Case) { harness.WriteFile(c.T, filepath.Join(c.Values, "packs.toml"), text) }
+	}
+	seq := func(calls ...[]string) func(c *rc.Case) int {
+		return func(c *rc.Case) int {
+			for _, a := range calls {
+				if code := c.Engine(a...); code != 0 {
+					return code
+				}
+			}
+			return 0
+		}
+	}
+	clean := func(c *rc.Case) {
+		c.CheckThat("no written file", harness.Git(c.T, c.Consumer, "status", "--porcelain") == "")
+	}
+	refused := func(c *rc.Case) {
+		clean(c)
+		c.CheckThat("the message names the project", c.LogHas("[projects.web].packs in "))
+	}
+	unset := []string{"config", "unset", "repo.projects.web.packs"}
+
+	rc.Run(t, rc.Spec{Name: "config set of the packs of a project, then get and unset", Values: web,
+		Call: seq([]string{"config", "set", "repo.projects.web.packs", `["base"]`}, []string{"config", "get", "repo.projects.web.packs"},
+			unset, []string{"config", "get", "repo.projects.web"}),
+		Message: `{"key":"repo.projects.web.packs","value":["base"],"source":"file"}`,
+		Check: func(c *rc.Case) {
+			c.CheckThat("config unset: the project stays, with no packs", c.LogHas(`{"key":"repo.projects.web","value":{"folder":"."},"source":"file"}`))
+		}})
+	for _, k := range []struct{ name, pack, own string }{
+		{"a catalog pack", "base", ""},
+		{"a catalog pack, broken own packs", "base", "[pack.mine\n"},
+		{"an own pack", "mine", "[pack.mine]\ngo = {}\n"},
+		{"an own pack that is not valid", "mine", "[pack.mine]\nnope = {}\n"},
+	} {
+		check(t, rc.Spec{Name: "check: a project with " + k.name, Values: recorded(k.pack), Change: own(k.own), Message: checkValid})
+		rc.Run(t, rc.Spec{Name: "sync: a project with " + k.name, Values: recorded(k.pack), Change: own(k.own),
+			Call: seq([]string{"sync"}), Message: "Synced: "})
+	}
+	check(t, rc.Spec{Name: "check: a project with an unknown pack", Code: 2, Values: recorded("nope"), Message: notPack, Check: refused})
+	rc.Run(t, rc.Spec{Name: "sync: a project with an unknown pack", Code: 2, Values: recorded("nope"), Call: seq([]string{"sync"}),
+		Message: notPack, Check: refused})
+	rc.Run(t, rc.Spec{Name: "config unset of a list with an unknown pack, then check and sync", Values: recorded("nope"),
+		Call: seq(unset, []string{"check"}, []string{"sync"}), Message: "Synced: "})
+	rc.Run(t, rc.Spec{Name: "config unset of a project with packs", Values: recorded("base"),
+		Call: seq([]string{"config", "unset", "repo.projects.web"}),
+		Check: func(c *rc.Case) {
+			c.CheckThat("config unset: the table goes", !strings.Contains(harness.ReadFile(c.RepoValues), "projects"))
+		}})
+	rc.Run(t, rc.Spec{Name: "check: a project with an unknown pack, no catalog", Values: recorded("nope"),
+		Call: func(c *rc.Case) int {
+			if err := os.RemoveAll(c.ClonePath("repo")); err != nil {
+				c.T.Fatal(err)
+			}
+			return c.Engine("check")
+		}, Message: "no clone of bootstrap - the check scripts of the tools", Check: lacks("check, no catalog", "nope")})
+	for _, cmd := range []string{"check", "sync"} {
+		rc.Run(t, rc.Spec{Name: cmd + ": a project with an unknown pack, broken own packs", Code: 2, Values: recorded("mine"),
+			Change: own("[pack.mine\n"), Call: seq([]string{cmd}), Message: "[ERROR] cannot read ",
+			Check: func(c *rc.Case) {
+				clean(c)
+				c.CheckThat(cmd+", broken own packs: the parse error", c.LogHas("/.config/bootstrap/packs.toml: toml: "))
+				checkLogLacks(c, cmd+", broken own packs", "which is not a pack of bootstrap")
+			}})
+	}
+	rc.Run(t, rc.Spec{Name: "add tool with a recorded own pack", Values: recorded("mine"), Change: own("[pack.mine]\ngo = {}\n"),
+		Call:  seq([]string{"add", "tool", "go", "--yes"}),
+		Check: func(c *rc.Case) { c.CheckThat("add tool: go", c.TomlQ(`.tools | has("go")`, "")) }})
+	rc.Run(t, rc.Spec{Name: "add tool with a recorded unknown pack", Code: 2, Values: recorded("nope"),
+		Call: seq([]string{"add", "tool", "go", "--yes"}), Message: notPack, Check: refused})
+	rc.Run(t, rc.Spec{Name: "config unset of an own pack that a project records", Code: 2, Values: recorded("mine"),
+		Change: own("[pack.mine]\ngo = {}\n"), Call: seq([]string{"config", "unset", "packs.mine"}),
+		Message: "the own pack mine is in the packs of the projects web, so config unset cannot remove it", Check: clean})
+	rc.Run(t, rc.Spec{Name: "config unset of an own pack that a project records, no clone", Code: 5, Values: recorded("mine"),
+		Change: own("[pack.mine]\ngo = {}\n"), NoClone: true, BootstrapURL: filepath.Join(harness.Tmp, "no-such-repo"),
+		Call: seq([]string{"config", "unset", "packs.mine"}), Message: "Cannot clone", Check: clean})
 }

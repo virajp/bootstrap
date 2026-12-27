@@ -20,7 +20,7 @@ const (
 	RepoName     = "repo.toml"     // The repo-level facts.
 	ToolsName    = "tools.toml"    // The tool selection, the tool values and the overrides.
 	ReleasesName = "releases.toml" // The release level of each project.
-	PacksName    = "packs.toml"    // The own packs. A sync does not read it.
+	PacksName    = "packs.toml"    // The own packs. A sync reads it only for a recorded pack.
 	ManifestName = "repo-generated.tsv"
 	// Format is the value of the key format of each TOML file of the folder,
 	// except packs.toml, which has no format.

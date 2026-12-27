@@ -211,6 +211,9 @@ func TestFind(t *testing.T) {
 	if k := Find(Repo, []string{"release", "web", "prod", "tag"}); k == nil || !k.Sync {
 		t.Errorf("release: a sync reads it: %+v", k)
 	}
+	if k := Find(Repo, []string{"projects", "web", "packs"}); k == nil || !k.Sync || k.Required {
+		t.Errorf("projects.*.packs = %+v", k)
+	}
 	for _, path := range []string{"topology", "topology_reason", "bootstrap_commit", "format"} {
 		if k := Find(Repo, strings.Split(path, ".")); k == nil || k.Sync {
 			t.Errorf("%s: a sync does not read it (D90): %+v", path, k)
@@ -282,6 +285,9 @@ func TestProjectRules(t *testing.T) {
 		{"no folder", head + "[projects.web]\n", "[projects.web] in repo.toml has no folder - set folder to its folder, relative to the root of the repo (. is the root)"},
 		{"outside", head + "[projects.web]\nfolder = \"../x\"\n", `[projects.web].folder = "../x" in repo.toml is not a folder of the repo - give it relative to the root of the repo (. is the root)`},
 		{"same folder", head + "[projects.a]\nfolder = \"x\"\n[projects.b]\nfolder = \"./x\"\n", "[projects.a] and [projects.b] in repo.toml have the same folder x - a folder is one project"},
+		{"packs", head + "[projects.web]\nfolder = \"a\"\npacks = [ \"x\", \"x\" ]\n[projects.api]\nfolder = \"b\"\npacks = []\n", ""},
+		{"packs, not a list", head + "[projects.web]\nfolder = \"a\"\npacks = \"x\"\n", "projects.web.packs in repo.toml must be a list of strings"},
+		{"packs with a number", head + "[projects.web]\nfolder = \"a\"\npacks = [ \"x\", 1 ]\n", "projects.web.packs in repo.toml must be a list of strings"},
 		{"unknown key", head + "[projects.web]\nfolder = \"a\"\nplatforms = [\"ios\"]\n", "projects.web.platforms in repo.toml is not a key of repo.toml"},
 	}
 	for _, c := range cases {

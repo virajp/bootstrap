@@ -971,7 +971,7 @@ func TestPlanOwnPacks(t *testing.T) {
 
 // TestPlanOwnPacksStops: add pack of an own pack that is not valid, and of an
 // unknown name with a file that does not parse, is code 2. Another item, and
-// migrate, do not read the file.
+// migrate, do not read the file, but the temporary values have it.
 func TestPlanOwnPacksStops(t *testing.T) {
 	sd := valueFixture(t, "")
 	(&fakeSync{}).install(t, sd)
@@ -1009,5 +1009,28 @@ func TestPlanOwnPacksStops(t *testing.T) {
 	ownPacks(t, rd, "[pack.own\n")
 	if p, err := Plan(rd, List{Init: true}, Options{}); strings.Contains(strings.Join(append(problems(err), p.Warnings...), "|"), "packs.toml") {
 		t.Errorf("migrate: %v %q", problems(err), p.Warnings)
+	}
+}
+
+// TestLayoutPacks: the temporary values of a plan have the own packs, so the
+// dry run of the sync finds a recorded own pack.
+func TestLayoutPacks(t *testing.T) {
+	sd := valueFixture(t, "")
+	packs := func() (string, error) {
+		t.Helper()
+		dir, _, err := (&PlanResult{Side: sd}).layout(t.TempDir())
+		if err != nil {
+			t.Fatal(problems(err))
+		}
+		b, err := os.ReadFile(values.PacksFile(dir))
+		return string(b), err
+	}
+	if _, err := packs(); !os.IsNotExist(err) {
+		t.Errorf("no file: %v", err)
+	}
+	const text = "[pack.own]\nm = {}\n"
+	ownPacks(t, sd, text)
+	if got, err := packs(); err != nil || got != text {
+		t.Errorf("%v %q", err, got)
 	}
 }
