@@ -1,0 +1,28 @@
+# Security review: branch `project-packs`
+
+**No findings.** The review found no HIGH or MEDIUM vulnerability newly added by this branch, and no candidate at a confidence of 0.7 or above. With no candidate, no false-positive filter pass was needed.
+
+This was a static review: no tests and no exploit attempts were run.
+
+## Trust model
+
+- The operator's CLI flags and the catalog clone are trusted.
+- The least trusted input is a consumer repository's committed `.config/bootstrap/{repo,tools,packs}.toml`. Its text was treated as attacker-controlled.
+
+## What was traced
+
+1. **`--project` and pack names into TOML writes** (`core/plan.go`: `knownProjects`, `recordPack`; `yqedit`; `tomledit`). Each `--project` value must equal an existing `[projects.<name>]` table before any edit, and the pack name must resolve as a catalog or own pack. The edit uses the existing `yqedit.SetEdit` / `AddEdit`; the yq fallback quotes every key and value and escapes `\(`, and `onlyEdit` refuses a result that changes any other value. No yq-expression or TOML key injection.
+2. **File paths and writes.** The write target is always `values.RepoFile(p.Values)`. No pack or project name becomes part of a path, and the new temporary files have fixed names. Real writes go through the existing `WriteChanges` / `migrate.Apply`, which the branch does not change.
+3. **New schema key `projects.*.packs`** (`schema.go`). It is typed as a list of strings. The existing rules for the project name (kebab-case) and the folder (relative, no `..`) still apply on every `ReadFolder`.
+4. **`CheckRecorded` / `RecordedBy`** (`selection/recorded.go`, `repo/resolve.go`). They only compare names and build error messages. A recorded name selects no tool, runs no script and renders no file. Unknown names are printed through `ShowName`, which escapes control characters.
+5. **`config unset packs.<name>`** (`cli/ownpacks.go`: `packInUse`). It adds a refusal, so it is stricter than before. No repository value goes into the call that opens the clone.
+6. **CLI parsing** (`cli.go`, `select.go`). `--project` is refused outside the repo-side `add pack`, and an empty value is refused. The changed code adds no subprocess call.
+7. **TUI** (`packs.go`, `review.go`, `tools.go`). Project names reach the screen and the displayed command only after the kebab-case rule. Folders are shown through `ShowText`. The command text is displayed, never executed.
+8. **Template and catalog data.** `cloudflare/SKILL.md.tmpl` adds a constant dictionary indexed by the `services` values, which are keys, not templates. `repo/packs.toml` holds names, labels and tool members only. The `cloudflare/tools.toml` and `node/tools.toml` changes only re-wrap comments.
+9. **Secrets, crypto, authentication, deserialization.** The diff adds none of these.
+
+## Coverage
+
+- Diff: read end to end; the test hunks and the plan `index.json` were only skimmed.
+- Surrounding code: the non-test `yqedit` code in full; excerpts of `core/plan.go`, `core/apply.go`, `core/changes.go`, `core/state.go`, `schema.go`, `projects.go`, `values.go`, `source/packs.go`, `source/msg.go`, `tomledit.go` and `tui/text.go`.
+- Not read: the rest of the changed Go files outside those excerpts and the diff hunks; the internals of `migrate.Apply`, the clone and fetch code, and the choice validation in `values/merge.go` (the branch changes none of these); `docs/design/`; the install definitions of the existing tools that the new packs name.
