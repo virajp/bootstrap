@@ -2587,6 +2587,19 @@ other kind that is not zero, with `changed` after `failed`. For example:
 ✗ The sync failed with code 1 · 1 failed · 1 changed · 60 unchanged
 ```
 
+On a terminal, the last line of `sync` and `mac sync` ends with the time of the
+command, for example `✔ Synced: no file changed · 161 unchanged (12.4s)`:
+
+- **The time:** It starts with the command, so it includes the fetch of the
+  clone and the plan.
+- **The format:** `12.4s` below 60 seconds, `3m 41s` below 60 minutes, else
+  `1h 2m`. Each form drops the rest and never rounds up.
+- **When it shows:** Only when stderr is a terminal, and never with `--json`. It
+  also shows with `--dry-run` and on a failure. `NO_COLOR` does not remove it.
+- **No time:** A sync that runs the `migrate` first shows no time, because the
+  `migrate` can ask questions. The last line of each other command shows no
+  time.
+
 **The change list.** The change list of `migrate`, `add`, `remove`, `replace`
 and
 `detect --add` has the header `Changes`. Each line is `  <glyph> <path>` with

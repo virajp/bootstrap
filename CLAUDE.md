@@ -333,8 +333,9 @@ differs in these points:
   `func:claude`, `func:code` and `keychain:delete` use no function of it, so
   they do not import it. The Mac library has the print functions
   (`print_header`, `print_subheader`, `print_wait`, `print_newline`,
-  `print_error`, `print_success`, `print_warn`, `line_sep`) and
-  `task_exists` and `run_task_if_exists`, and no `tool` or `has_tool`. A
+  `print_error`, `print_success`, `print_warn`, `line_sep`), `took` (the text
+  of a time in seconds), `task_exists` and `run_task_if_exists`, and no `tool`
+  or `has_tool`. A
   Mac task calls a mise tool with `mise x --` (`dprint` in `updateall`), and
   finds each other command with `shutil.which`, for example `brew`, `claude`
   and `security`.
@@ -700,14 +701,17 @@ task that runs only commands.
    `print_error`) go under a header or a subheader. They never replace one.
 5. An orchestrator prints nothing for a `mise run`. The subtask prints its own
    header. Exception: before `mise run --cd <member>`, it prints a header that
-   names the member, because a member is a separate repository.
+   names the member, because a member is a separate repository. Exception: on
+   a terminal, the Mac `updateall` prints the time line of a step after its
+   `mise run`, for example `upgrade:brew (3m 41s)`.
 6. A group of commands in an orchestrator is its own subtask, for example
    `setup:linter`. A single direct command in an orchestrator gets a
    `print_header`, because it is at the level of the sibling subtasks.
 7. The top-level orchestrator ends with `helpers.line_sep1()` and
    `helpers.print_success("<Done message>")`, not with a header. The Mac
    library has no `line_sep1`, so the Mac `updateall` ends with
-   `helpers.print_header("Setup complete!")`.
+   `helpers.print_header`: "Setup complete!", and on a terminal
+   "Setup complete! (<time> total)".
 8. Header and subheader text is an "-ing" verb phrase with " ..." at the end,
    for example "Installing pre-commit hooks ...".
 9. A task that runs only inside a git hook (`code:git-config`) prints status
@@ -775,7 +779,11 @@ the module of the test (see "The test cache" below).
 - `e2e/repo/sync`, `config`, `files`, `migrate`, `selection`, `detect` and
   `commands`: the repo cases. They run `bootstrap sync --dry-run`,
   `bootstrap check` and, for a case that compares a written file,
-  `bootstrap sync`; the migrate cases run `bootstrap migrate` on a new values
+  `bootstrap sync`; the time cases (`TestTime` of `e2e/repo/sync`) run
+  `bootstrap sync` with and without `--dry-run` on a terminal of
+  `script -q /dev/null` (the last line ends with the time), and a sync without a
+  terminal and a `check` (no time); the migrate cases run `bootstrap migrate` on
+  a new values
   folder (`format = 4`), on an old values file and on its migration to
   `.config/bootstrap/`, a file at `format = 2` with a `[packs.*]` table (the
   step 2 runs again), a step that needs a decision (code 6 and the prompt,
@@ -1040,7 +1048,14 @@ the module of the test (see "The test cache" below).
   `yes` and `no` (one warning line), and with a failed `brew bundle install`
   (exit 1, no cleanup). The `updateall` brew case runs `updateall` with a fake
   mise and fnox: exit 1 of `upgrade:brew` or `upgrade:vscode` runs the later
-  steps and exits 1 at the end, and another code stops it. The pick cases run
+  steps and exits 1 at the end, and another code stops it. The `updateall`
+  time cases run `updateall` with a fake mise, with and without a terminal. They
+  examine the time line of each step, the time on an error line, and the total.
+  One case runs `took` of `helpers.py` with the values of the Go test
+  `TestTook`. The time cases (`TestTime`) run the engine on a terminal of
+  `script -q /dev/null`. The last line of `mac sync` ends with the time, also
+  with `--dry-run`. `mac check`, `mac add tool` and a sync without a terminal
+  show no time. The pick cases run
   the `{ from }` pick
   rule with 1 and 2 candidates and a wrong pick, a plan and a terminal answer
   of `mac add tool`, `mac remove tool` with a wrong pick of the values file,

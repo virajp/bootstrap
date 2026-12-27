@@ -156,7 +156,7 @@ removes `.py` from the task name. Each task has
 and the Mac config of the tool
 `mise` sets `task.run_auto_install = false`, so `mise` depends on `python` and
 `uv`. A task that uses a function of the library `helpers.py` of the tool
-`mise` (the print functions of the Mac tasks, `task_exists` and
+`mise` (the print functions of the Mac tasks, `took`, `task_exists` and
 `run_task_if_exists`) imports it with this preamble:
 
 ```python
@@ -1444,6 +1444,14 @@ pick exists. The place of `macos.toml` is fixed, at
      `upgrade:power`.
   9. `upgrade:macos:download`, `cleanupDS` of `PROJECTS_DIR`, and
      `tailscale:daemon`.
+
+  On a terminal, a success line shows the time of each command or task of these
+  steps after it ends, for example `✅ upgrade:brew (3m 41s)`. When `updateall`
+  continues after an error, the time is at the end of the error line or the
+  warning line. The last line shows the total:
+  `Setup complete! (<time> total)`. A run that exits 1 at the end does not show
+  that line. The wait for a password or an answer is part of a time. See
+  [mac.md](../design/mac.md#the-entry-tasks).
 
   The weekly steps run when the stamp `/tmp/mise-updateall-weekly.stamp` is
   missing or older than one week, and `--force` runs them now. They come

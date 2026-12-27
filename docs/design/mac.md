@@ -124,6 +124,21 @@ example, a package that does not install) has the same effect: the later steps
 run, and `updateall`
 exits 1 at the end.
 
+When stdout is a terminal, `updateall` shows the time of each step and the
+total, in the format of the [last line](cli.md#the-output-of-a-run) of a sync:
+
+- After the last command of a step, a success line shows the name of the step
+  and its time, for example `✅ upgrade:brew (3m 41s)`. The name is the title of
+  the step, or the name of its task.
+- When `updateall` continues after an error of a step, the time is at the end of
+  the error line or the warning line. That step has no success line. An error
+  that stops `updateall` shows no time.
+- The end is `Setup complete! (<time> total)`. A run that exits 1 at the end
+  does not show it.
+
+A time includes the wait for a password or an answer. Without a terminal, no
+time and no success line of a step shows.
+
 A new Mac has no mise and no clone. The script `macos/setup` of bootstrap
 prepares it:
 
@@ -492,7 +507,9 @@ the Mac:
   stays as it is. With a `bootstrap` of `[runner]`, the step line names the
   whole command, and the other lines name its arguments before the first one
   that starts with `-`.
-- The run has one last line. A return of exit 4 has no last line.
+- The run has one last line. A return of exit 4 has no last line. On a
+  terminal, the last line of `mac sync` ends with the time of the command. See
+  "The last line" in [cli.md](cli.md#the-output-of-a-run).
 - `FAILED: <list>` stays by default, before the last line.
 - `log` of the entry task is an info line, and `log_error` is an error line.
   With the style rule on, they show the glyphs `·` and `✗`. Otherwise they have
