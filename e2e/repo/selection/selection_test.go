@@ -778,17 +778,17 @@ func TestStackPacks(t *testing.T) {
 			return 0
 		}
 	}
-	rc.Run(t, rc.Spec{Name: "add pack typescript-effect, then cloudflare-d1", Values: values,
-		Call: add([]string{"typescript-effect"}, []string{"cloudflare-d1"}),
+	rc.Run(t, rc.Spec{Name: "add pack typescript-library-effect, then cloudflare-d1", Values: values,
+		Call: add([]string{"typescript-library-effect"}, []string{"cloudflare-d1"}),
 		Check: func(c *rc.Case) {
-			c.CheckThat("typescript-effect: node gets the skill effect", c.TomlQ(`(.tools.node.skills | join(",")) == "effect"`, ""))
-			c.CheckThat("typescript-effect: pnpm is selected", c.TomlQ(`.tools | has("pnpm")`, ""))
-			c.CheckThat("typescript-effect: the effect skill", rc.FileHas(c.Path(".claude/skills/effect/SKILL.md"), "name: effect"))
+			c.CheckThat("typescript-library-effect: node gets the skill effect", c.TomlQ(`(.tools.node.skills | join(",")) == "effect"`, ""))
+			c.CheckThat("typescript-library-effect: pnpm is selected", c.TomlQ(`.tools | has("pnpm")`, ""))
+			c.CheckThat("typescript-library-effect: the effect skill", rc.FileHas(c.Path(".claude/skills/effect/SKILL.md"), "name: effect"))
 			c.CheckThat("cloudflare-d1: cloudflare gets the service d1", c.TomlQ(`(.tools.cloudflare.services | join(",")) == "d1"`, ""))
 			c.CheckThat("cloudflare-d1: the d1 reference", !rc.NoFile(c.Path(".claude/skills/cloudflare/references/d1.md")))
 		}})
-	rc.Run(t, rc.Spec{Name: "add pack typescript-effect --exclude pnpm, with aube", Values: values + "\n[tools.aube]",
-		Call: add([]string{"typescript-effect", "--exclude", "pnpm"}),
+	rc.Run(t, rc.Spec{Name: "add pack typescript-library-effect --exclude pnpm, with aube", Values: values + "\n[tools.aube]",
+		Call: add([]string{"typescript-library-effect", "--exclude", "pnpm"}),
 		Check: func(c *rc.Case) {
 			c.CheckThat("--exclude pnpm: node gets the skill effect", c.TomlQ(`(.tools.node.skills | join(",")) == "effect"`, ""))
 			c.CheckThat("--exclude pnpm: aube and no pnpm", c.TomlQ(`(.tools | has("aube")) and (.tools | has("pnpm") | not)`, ""))
@@ -808,5 +808,43 @@ func TestEachCatalogPack(t *testing.T) {
 		name := m[1]
 		rc.Run(t, rc.Spec{Name: "add pack " + name + " --dry-run", Values: devValues + rootProject,
 			Call: func(c *rc.Case) int { return c.Engine("add", "pack", name, "--project", "root", "--dry-run") }})
+	}
+}
+
+// TestPackNames: each pack of repo/packs.toml follows the convention
+// <tool>[-<type>] (<tech>). The label title is the shown name, and the name of
+// the pack is the title with " (" changed to "-" and ")" removed. Only base has
+// no labels.
+func TestPackNames(t *testing.T) {
+	cmd := &harness.Cmd{Args: []string{"yq", "-p", "toml", "-o", "json", ".pack", filepath.Join(harness.Root, "repo", "packs.toml")}}
+	code, out := cmd.Run()
+	if code != 0 {
+		t.Fatalf("yq: code %d: %s", code, out)
+	}
+	var packs map[string]struct {
+		Labels map[string]any `json:"labels"`
+	}
+	if err := json.Unmarshal([]byte(out), &packs); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := packs["base"]; !ok {
+		t.Error("repo/packs.toml has no pack base")
+	}
+	form := regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*( \([a-z0-9]+(-[a-z0-9]+)*\))?$`)
+	command := strings.NewReplacer(" (", "-", ")", "")
+	for name, p := range packs {
+		if name == "base" || p.Labels == nil {
+			if (name == "base") != (p.Labels == nil) {
+				t.Errorf("[pack.%s]: only base has no labels", name)
+			}
+			continue
+		}
+		title, _ := p.Labels["title"].(string)
+		if !form.MatchString(title) {
+			t.Errorf("[pack.%s]: the title %q does not have the form <tool>[-<type>] (<tech>)", name, title)
+		}
+		if got := command.Replace(title); got != name {
+			t.Errorf("[pack.%s]: the title %q is the name %s", name, title, got)
+		}
 	}
 }
