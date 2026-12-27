@@ -73,25 +73,6 @@
         "B29"
       ],
       "backlog_pieces": []
-    },
-    {
-      "id": "2026-12-27-step-times",
-      "folder": "docs/plans/2026-12-27-step-times",
-      "kind": "change",
-      "title": "Times of the updateall steps and of the sync",
-      "target_repo": null,
-      "status": "RUNNING",
-      "started": "2026-12-27T19:42:35.507Z",
-      "ended": "",
-      "gaps": null,
-      "requires": [
-        "2026-12-27-project-packs",
-        "2026-12-27-tui-screen-tests"
-      ],
-      "backlog": [
-        "B26"
-      ],
-      "backlog_pieces": []
     }
   ]
 }
