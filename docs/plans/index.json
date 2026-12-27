@@ -80,8 +80,8 @@
       "kind": "change",
       "title": "Times of the updateall steps and of the sync",
       "target_repo": null,
-      "status": "APPROVED",
-      "started": "",
+      "status": "RUNNING",
+      "started": "2026-12-27T19:42:35.507Z",
       "ended": "",
       "gaps": null,
       "requires": [
