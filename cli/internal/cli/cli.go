@@ -50,7 +50,8 @@ Repository
   add tool <tool...>   select the tools and their dependencies, ask their
                        questions, then sync
   add pack <pack...>   select each member of the packs that is not selected,
-                       and their dependencies, ask their questions, then sync
+                       and their dependencies, ask their questions, record
+                       the packs on each project of --project, then sync
   remove tool <tool...>
                        remove the tools and the dependencies that no other
                        tool needs, then sync
@@ -102,6 +103,9 @@ Flags
                        after the consent
   --exclude <member>   add pack: leave out a member of the pack, as
                        packs.toml writes it (repeatable; one pack only)
+  --project <name>     add pack, required: a [projects.<name>] table of
+                       repo.toml that records the packs (repeatable); mac
+                       add pack does not have it
   --backup <path>      mac migrate: the backup clone, the key backup of
                        macos.toml
   --answer <tool>.<key>=<value>
@@ -140,8 +144,8 @@ var argsOf = map[string]string{
 // flagUsage gives each flag of a usage line, by the name of the flag.
 var flagUsage = map[string]string{
 	"answer": "[--answer <tool>.<key>=<value>]", "jobs": "[--jobs <n>]",
-	"exclude": "[--exclude <member>]", "backup": "[--backup <path>]",
-	"format": "[--format json|yaml|toml]",
+	"exclude": "[--exclude <member>]", "project": "[--project <name>]",
+	"backup": "[--backup <path>]", "format": "[--format json|yaml|toml]",
 }
 
 // usageLine gives the usage line of a command: its arguments and its own
@@ -172,7 +176,7 @@ var allowed = map[string]string{
 	"sync":      "dry-run answer jobs verbose json",
 	"check":     "jobs verbose json",
 	"questions": "json",
-	"add":       "dry-run yes exclude answer jobs verbose json",
+	"add":       "dry-run yes exclude project answer jobs verbose json",
 	"remove":    "dry-run yes jobs verbose json",
 	"replace":   "dry-run yes answer jobs verbose json",
 	"detect":    "dry-run add yes answer jobs verbose json",
@@ -311,6 +315,7 @@ type opts struct {
 	kind      string            // add, remove, replace: the kind word, tool or pack.
 	names     []string          // The names after the kind word.
 	exclude   []string          // add pack: the members of --exclude.
+	projects  []string          // add pack: the projects of --project.
 	values    map[string]string // The value flags of the settings, by flag name.
 	format    string            // config get, config show: --format.
 }
@@ -400,6 +405,10 @@ func (a *app) run(args []string) fail.Code {
 		flags = withoutWord(flags, "json")
 	}
 	own := flags
+	if mac {
+		// kindWord names the kind of the command that has no --project.
+		own = withoutWord(own, "project")
+	}
 	if mac && cmd != "questions" {
 		flags += " no-bootstrap"
 	}
@@ -497,7 +506,8 @@ func (a *app) run(args []string) fail.Code {
 // kindWord takes the kind word of add, remove and replace from the names of
 // <o>: add takes tool or pack, remove and replace take tool. A name with no
 // kind word is the old form (code 2, with the hint of the new form).
-// --exclude is only for add pack.
+// --exclude is only for add pack. --project is only for add pack of the repo
+// side, which needs it.
 func (a *app) kindWord(mac bool, cmd, own string, o *opts) fail.Code {
 	if cmd != "add" && cmd != "remove" && cmd != "replace" {
 		return fail.OK
@@ -525,8 +535,20 @@ func (a *app) kindWord(mac bool, cmd, own string, o *opts) fail.Code {
 		a.usageErr("--exclude is only for "+cmdWord(mac, "add pack"), usage)
 		return fail.Usage
 	}
+	if len(o.projects) > 0 && (mac || o.kind != "pack") {
+		msg := "--project is only for add pack"
+		if mac {
+			msg = cmdWord(mac, cmd+" "+o.kind) + " has no flag --project"
+		}
+		a.usageErr(msg, usage)
+		return fail.Usage
+	}
 	if len(o.names) == 0 && cmd != "replace" {
 		a.usageErr(cmdWord(mac, cmd+" "+o.kind)+" needs at least one "+o.kind, usage)
+		return fail.Usage
+	}
+	if o.kind == "pack" && !mac && len(o.projects) == 0 {
+		a.fail("add pack needs --project <name>", `name the project of the pack, or the project of the root (folder = ".") for a pack of the whole repository`)
 		return fail.Usage
 	}
 	return fail.OK
@@ -560,7 +582,7 @@ func parse(cmd string, args []string, flags string, names bool) (opts, error) {
 		if !has[name] {
 			return o, fmt.Errorf("%s has no flag %s", cmd, arg)
 		}
-		takes := name == "answer" || name == "exclude" || name == "jobs" || name == "config" || name == "cache-dir" ||
+		takes := name == "answer" || name == "exclude" || name == "project" || name == "jobs" || name == "config" || name == "cache-dir" ||
 			name == "url" || name == "clone" || name == "format" || name == "backup"
 		if takes && !withValue {
 			if i+1 >= len(args) {
@@ -584,6 +606,11 @@ func parse(cmd string, args []string, flags string, names bool) (opts, error) {
 				return o, fmt.Errorf("--exclude needs a value")
 			}
 			o.exclude = append(o.exclude, value)
+		case "project":
+			if value == "" {
+				return o, fmt.Errorf("--project needs a value")
+			}
+			o.projects = append(o.projects, value)
 		case "json":
 			o.json = true
 		case "format":

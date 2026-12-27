@@ -21,7 +21,8 @@ import (
 func cmdName(mac bool, verb string) string { return core.CmdName(mac, verb) }
 
 // add is `bootstrap [mac] add tool <tool...>` and `bootstrap [mac] add pack
-// <pack...> [--exclude <member>]...`.
+// <pack...> [--exclude <member>]...`, on the repo side with
+// `--project <name>...`.
 func (a *app) add(mac bool, o opts) fail.Code { return a.change(mac, o, itemOf("add", o)) }
 
 // itemOf gives the item of the change list of the command <cmd> (add,
@@ -29,7 +30,7 @@ func (a *app) add(mac bool, o opts) fail.Code { return a.change(mac, o, itemOf("
 func itemOf(cmd string, o opts) core.Item {
 	switch {
 	case cmd == "add" && o.kind == "pack":
-		return core.Item{Kind: core.AddPack, Names: o.names, Exclude: o.exclude}
+		return core.Item{Kind: core.AddPack, Names: o.names, Exclude: o.exclude, Projects: o.projects}
 	case cmd == "add":
 		return core.Item{Kind: core.AddTool, Names: o.names}
 	case cmd == "remove":

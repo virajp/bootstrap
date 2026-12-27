@@ -14,6 +14,7 @@ import (
 	"github.com/virajp/bootstrap/cli/internal/core"
 	"github.com/virajp/bootstrap/cli/internal/fail"
 	"github.com/virajp/bootstrap/cli/internal/report"
+	"github.com/virajp/bootstrap/cli/internal/selection"
 )
 
 // The review and Apply (screen 8 of the design): a full screen with one line
@@ -408,8 +409,9 @@ func changeLine(sign string, st lipgloss.Style, name, note string) line {
 }
 
 // changeLines gives the lines of the items of the change list: a pack is
-// one line with the values that it writes under it, a tool has its new
-// dependencies under it, and an own package is one line.
+// one line with the values that it writes and its new records on projects
+// under it, a tool has its new dependencies under it, and an own package is
+// one line.
 func (m *Model) changeLines() (packs, tools, pkgs []line) {
 	items := m.list.Items
 	prev := &core.Effect{Added: map[string]bool{}, Removed: map[string]bool{}}
@@ -441,6 +443,14 @@ func (m *Model) changeLines() (packs, tools, pkgs []line) {
 			packs = append(packs, changeLine("+", stAdd, strings.Join(it.Names, ", "), note))
 			for _, v := range vals {
 				packs = append(packs, line{styled("     └─ ", stDim), styled(v.String(), stAdd)})
+			}
+			for _, n := range it.Names {
+				have := selection.RecordedBy(m.state.Raw, n)
+				for _, p := range it.Projects {
+					if !slices.Contains(have, p) {
+						packs = append(packs, line{styled("     └─ ", stDim), styled("record the pack "+n+" on the project "+p, stAdd)})
+					}
+				}
 			}
 		case it.Kind == core.RemoveTool && it.Pack != "":
 			packs = append(packs, changeLine("-", stRemove, it.Pack, "removes "+listOr(removed)))

@@ -38,14 +38,21 @@ func packsValues(items string) func(c *rc.Case) {
 	}
 }
 
-// addPack syncs and commits the consumer, then runs
-// `bootstrap add pack --yes <args>`.
+// addProject adds the project of the root, which records each pack, to
+// repo.toml.
+func addProject(c *rc.Case) {
+	harness.AppendFile(c.T, c.RepoValues, harness.Lines("", "[projects.root]", `folder = "."`))
+}
+
+// addPack adds a project, syncs and commits the consumer, then runs
+// `bootstrap add pack --yes --project root <args>`.
 func addPack(args ...string) func(c *rc.Case) int {
 	return func(c *rc.Case) int {
+		addProject(c)
 		if code := c.Synced(); code != 0 {
 			return code
 		}
-		return c.Engine(append([]string{"add", "pack", "--yes"}, args...)...)
+		return c.Engine(append([]string{"add", "pack", "--yes", "--project", "root"}, args...)...)
 	}
 }
 
@@ -171,13 +178,22 @@ skills = [ "three", "two" ]`, Change: packsValues(`"one", "two"`),
 		}})
 	rc.Run(t, rc.Spec{Name: "add pack: no new value", Values: fixtureValues + `
 kind = "k"
-skills = [ "two", "one" ]`, Change: packsValues(`"one", "two"`), Call: addPack("vals"), Message: "vals is already selected"})
+skills = [ "two", "one" ]`, Change: packsValues(`"one", "two"`), Call: func(c *rc.Case) int {
+		if code := addPack("vals")(c); code != 0 {
+			return code
+		}
+		c.CommitConsumer()
+		return c.Engine("add", "pack", "--yes", "vals", "--project", "root")
+	}, Message: "vals is already selected"})
 	rc.Run(t, rc.Spec{Name: "add pack: a value that is not a list", Code: 2, Values: fixtureValues + `
 skills = "one"`, Change: func(c *rc.Case) {
 		fixtureTool(c)
 		fixtureToml(c, "[defaults]", "skills = []")
 		packsLines("[pack.vals]", `fixture = { skills = [ "two" ] }`)(c)
-	}, Call: func(c *rc.Case) int { return c.Engine("add", "pack", "--yes", "vals") },
+		addProject(c)
+	}, Call: func(c *rc.Case) int {
+		return c.Engine("add", "pack", "--yes", "vals", "--project", "root")
+	},
 		Message: "but the pack vals gives a list - make it a list there"})
 	rc.Run(t, rc.Spec{Name: "add pack --exclude of a name that is not a member", Code: 2, Values: devValues, Change: packsExtra,
 		Call: addPack("extra", "--exclude", "nope"), Message: "nope is not a member of the pack extra", Check: checkAddPackKept})

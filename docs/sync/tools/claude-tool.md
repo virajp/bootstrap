@@ -6,7 +6,7 @@ the language servers of the selected tools into the Claude Code plugin
 `bootstrap-lsp` of the repository,
 installs the listed Claude Code plugins, uninstalls the project plugins that it
 installed and that left the list, and updates the plugins with `--upgrade`. The
-stack pack `claude-code-plugin` adds it; else select it with `[tools.claude]`.
+stack pack `plugin-claude-code` adds it; else select it with `[tools.claude]`.
 
 | Property     | Value |
 | ------------ | ----- |

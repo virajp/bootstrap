@@ -563,7 +563,11 @@ func (m *Model) cliOf(it core.Item) string {
 	case core.AddTool:
 		return core.CmdName(mac, "add tool") + " " + strings.Join(it.Names, " ")
 	case core.AddPack:
-		return core.CmdName(mac, "add pack") + " " + strings.Join(it.Names, " ")
+		cmd := core.CmdName(mac, "add pack") + " " + strings.Join(it.Names, " ")
+		for _, p := range it.Projects {
+			cmd += " --project " + p
+		}
+		return cmd
 	case core.RemoveTool:
 		return core.CmdName(mac, "remove tool") + " " + strings.Join(it.Names, " ")
 	case core.Replace:

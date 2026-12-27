@@ -206,8 +206,8 @@ mode = "seed"
 source = ".claude/skills/html/references/local.md"
 when = [ "claude.skills", "node.skills:html" ]
 
-# The tailwindcss skill, only with the claude tool and its skills = true, and only
-# with "tailwindcss" in skills of [tools.node].
+# The tailwindcss skill, only with the claude tool and its skills = true, and
+# only with "tailwindcss" in skills of [tools.node].
 [files.".claude/skills/tailwindcss/SKILL.md"]
 mode = "template"
 source = ".claude/skills/tailwindcss/SKILL.md.tmpl"
@@ -325,8 +325,8 @@ mode = "seed"
 source = ".claude/skills/turbo/references/local.md"
 when = [ "claude.skills", "node.skills:turbo" ]
 
-# The npm-registry skill, only with the claude tool and its skills = true, and only
-# with "npm-registry" in skills of [tools.node].
+# The npm-registry skill, only with the claude tool and its skills = true, and
+# only with "npm-registry" in skills of [tools.node].
 [files.".claude/skills/npm-registry/SKILL.md"]
 mode = "template"
 source = ".claude/skills/npm-registry/SKILL.md.tmpl"

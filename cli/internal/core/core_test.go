@@ -13,6 +13,7 @@ import (
 
 	"github.com/virajp/bootstrap/cli/internal/fail"
 	"github.com/virajp/bootstrap/cli/internal/macos"
+	"github.com/virajp/bootstrap/cli/internal/projects"
 	"github.com/virajp/bootstrap/cli/internal/report"
 	"github.com/virajp/bootstrap/cli/internal/source"
 	"github.com/virajp/bootstrap/cli/internal/target"
@@ -971,7 +972,7 @@ func TestPlanOwnPacks(t *testing.T) {
 
 // TestPlanOwnPacksStops: add pack of an own pack that is not valid, and of an
 // unknown name with a file that does not parse, is code 2. Another item, and
-// migrate, do not read the file.
+// migrate, do not read the file, but the temporary values have it.
 func TestPlanOwnPacksStops(t *testing.T) {
 	sd := valueFixture(t, "")
 	(&fakeSync{}).install(t, sd)
@@ -1009,5 +1010,136 @@ func TestPlanOwnPacksStops(t *testing.T) {
 	ownPacks(t, rd, "[pack.own\n")
 	if p, err := Plan(rd, List{Init: true}, Options{}); strings.Contains(strings.Join(append(problems(err), p.Warnings...), "|"), "packs.toml") {
 		t.Errorf("migrate: %v %q", problems(err), p.Warnings)
+	}
+}
+
+// TestLayoutPacks: the temporary values of a plan have the own packs, so the
+// dry run of the sync finds a recorded own pack.
+func TestLayoutPacks(t *testing.T) {
+	sd := valueFixture(t, "")
+	packs := func() (string, error) {
+		t.Helper()
+		dir, _, err := (&PlanResult{Side: sd}).layout(t.TempDir())
+		if err != nil {
+			t.Fatal(problems(err))
+		}
+		b, err := os.ReadFile(values.PacksFile(dir))
+		return string(b), err
+	}
+	if _, err := packs(); !os.IsNotExist(err) {
+		t.Errorf("no file: %v", err)
+	}
+	const text = "[pack.own]\nm = {}\n"
+	ownPacks(t, sd, text)
+	if got, err := packs(); err != nil || got != text {
+		t.Errorf("%v %q", err, got)
+	}
+}
+
+// TestPlanPackProjects: add pack records each named pack at the end of the
+// list of each project (D2, D4). The rest of repo.toml stays, and the plan has
+// one change of it with a note for each record.
+func TestPlanPackProjects(t *testing.T) {
+	const head = "format = 4\nrepo_name = \"x\"\ncore_branches = [ \"main\" ]\n"
+	const text = head + "\n# The site.\n[projects.web]\nfolder = \"web\" # here\n\n[projects.api]\nfolder = \"api\"\npacks = [\n  \"base\", # one\n]\n"
+	web := func(packs string) string {
+		return strings.Replace(text, "# here\n", "# here\npacks = [ "+packs+" ]\n", 1)
+	}
+	for _, c := range []struct {
+		name, tools string
+		list        List
+		want        string // The new repo.toml, or "" with no change.
+		note        string
+		notes       []string
+		reasons     []string
+	}{
+		{name: "a pack and its tools", list: List{Items: []Item{{Kind: AddPack, Names: []string{"other"}, Projects: []string{"web"}}}, Answers: []Answer{FlagAnswer("n.who=me")}},
+			want: web(`"other"`), note: "record the pack other on the project web",
+			notes: []string{"select n", `set n.kind = "other"`, `add "y" to n.skills`, "answer n.who"}},
+		{name: "only the record", tools: "[tools.n]\nkind = \"other\"\nskills = [ \"y\" ]\n",
+			list: List{Items: []Item{{Kind: AddPack, Names: []string{"other"}, Projects: []string{"web", "web"}}}},
+			want: web(`"other"`), note: "record the pack other on the project web"},
+		{name: "a record that is there", list: List{Items: []Item{{Kind: AddPack, Names: []string{"base"}, Projects: []string{"api"}}}},
+			reasons: []string{"base is already selected"}},
+		{name: "a nested pack is not recorded, and an excluded member changes no record",
+			list: List{Items: []Item{{Kind: AddPack, Names: []string{"web"}, Exclude: []string{"n"}, Projects: []string{"web"}}}},
+			want: web(`"web"`), note: "record the pack web on the project web",
+			notes: []string{"select m", `add "i" to m.items`}},
+		{name: "two packs and two projects", tools: "[tools.n]\nkind = \"other\"\nskills = [ \"y\" ]\n",
+			list: List{Items: []Item{{Kind: AddPack, Names: []string{"other", "base"}, Projects: []string{"web", "api"}}}},
+			want: strings.Replace(web(`"other", "base"`), "  \"base\", # one\n", "  \"base\", # one\n  \"other\",\n", 1),
+			note: "record the pack other on the project web; record the pack other on the project api; record the pack base on the project web"},
+		{name: "a new project of the plan", tools: "[tools.n]\nkind = \"other\"\nskills = [ \"y\" ]\n",
+			list: List{Projects: []projects.Project{{Name: "cli", Folder: "cli"}}, Items: []Item{{Kind: AddPack, Names: []string{"other"}, Projects: []string{"cli"}}}},
+			want: text + "\n[projects.cli]\nfolder = \"cli\"\npacks = [ \"other\" ]\n",
+			note: "add the projects cli; record the pack other on the project cli"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			sd := valueFixture(t, c.tools)
+			repoFile := values.RepoFile(sd.Values)
+			if err := os.WriteFile(repoFile, []byte(text), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			(&fakeSync{}).install(t, sd)
+			// The dry run of the sync sees the new repo.toml.
+			saw, fake := "", frontEnd(false)
+			frontEnd = func(bool) FrontEnd {
+				return func(args []string, stdout, stderr io.Writer) ([]target.Planned, []report.Result, fail.Code) {
+					b, _ := os.ReadFile(values.RepoFile(os.Getenv("BOOTSTRAP_VALUES")))
+					saw = string(b)
+					return fake(args, stdout, stderr)
+				}
+			}
+			p, err := Plan(sd, c.list, Options{})
+			if err != nil {
+				t.Fatal(problems(err))
+			}
+			var got []Change
+			for _, ch := range p.Changes {
+				if ch.Path == repoFile {
+					got = append(got, ch)
+				}
+			}
+			if c.want == "" {
+				if len(got) != 0 || saw != text {
+					t.Errorf("changes %+v, the sync saw\n%s", got, saw)
+				}
+			} else if len(got) != 1 || string(got[0].Content) != c.want || got[0].Note != c.note || saw != c.want {
+				t.Errorf("changes %+v\nwant %q\n%s\nthe sync saw\n%s", got, c.note, c.want, saw)
+			}
+			if !slices.Equal(p.Notes, c.notes) || !slices.Equal(p.Reasons, c.reasons) {
+				t.Errorf("notes %q, reasons %q", p.Notes, p.Reasons)
+			}
+		})
+	}
+}
+
+// TestPlanPackProjectsStops: an unknown project is code 2 with the command
+// that adds it (D8), and a failed sync puts repo.toml back.
+func TestPlanPackProjectsStops(t *testing.T) {
+	sd := valueFixture(t, "")
+	repoFile := values.RepoFile(sd.Values)
+	const text = "format = 4\nrepo_name = \"x\"\ncore_branches = [ \"main\" ]\n[projects.web]\nfolder = \"web\"\n"
+	if err := os.WriteFile(repoFile, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	(&fakeSync{code: fail.Other}).install(t, sd)
+	item := func(ps ...string) List {
+		return List{Items: []Item{{Kind: AddPack, Names: []string{"other"}, Projects: ps}}}
+	}
+	_, err := Plan(sd, item("web", "nope"), Options{})
+	want := []string{"nope is not a project of .config/bootstrap/repo.toml - add it with bootstrap config set repo.projects.nope.folder <folder>"}
+	if got := problems(err); fail.CodeOf(err) != fail.Usage || !slices.Equal(got, want) {
+		t.Errorf("code %d problems %q, want %q", fail.CodeOf(err), got, want)
+	}
+	p, err := Plan(sd, item("web"), Options{})
+	if err != nil {
+		t.Fatal(problems(err))
+	}
+	if _, putBack, _, err := Apply(p, Options{}); !putBack || err != nil {
+		t.Fatalf("put back %v err %v", putBack, err)
+	}
+	if after, _ := os.ReadFile(repoFile); string(after) != text {
+		t.Errorf("repo.toml %q", after)
 	}
 }

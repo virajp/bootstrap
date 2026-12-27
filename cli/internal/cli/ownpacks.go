@@ -11,6 +11,7 @@ import (
 	"github.com/virajp/bootstrap/cli/internal/selection"
 	"github.com/virajp/bootstrap/cli/internal/source"
 	"github.com/virajp/bootstrap/cli/internal/tomledit"
+	"github.com/virajp/bootstrap/cli/internal/values"
 	"github.com/virajp/bootstrap/cli/internal/yqedit"
 )
 
@@ -26,7 +27,8 @@ func (a *app) packKey(k *valuesKey) fail.Code {
 // setPack writes the JSON object <v> as the whole own pack of the key <k>,
 // after the checks of an own pack. The name of a catalog pack or of a tool,
 // and a pack that is not valid, are code 2, and nothing is written. A sync
-// does not read the file, so the change needs no sync.
+// reads the file only to find a pack that a project records, so the change
+// needs no sync.
 func (a *app) setPack(sd core.Side, k *valuesKey, v string) fail.Code {
 	if code := a.packKey(k); code != fail.OK {
 		return code
@@ -103,8 +105,8 @@ func (a *app) setPack(sd core.Side, k *valuesKey, v string) fail.Code {
 }
 
 // unsetPack removes the own pack of the key <k>, also one that is not valid.
-// A pack that another own pack names stays, with code 2. A file with no key
-// goes.
+// A pack that another own pack names, or that a project records (packInUse),
+// stays, with code 2. A file with no key goes.
 func (a *app) unsetPack(sd core.Side, k *valuesKey) fail.Code {
 	if code := a.packKey(k); code != fail.OK {
 		return code
@@ -130,6 +132,9 @@ func (a *app) unsetPack(sd core.Side, k *valuesKey) fail.Code {
 		a.fail("the own pack "+source.ShowName(name)+" is in the own packs "+strings.Join(users, ", ")+", so config unset cannot remove it", "remove "+source.ShowName("pack:"+name)+" from each of them first")
 		return fail.Usage
 	}
+	if code := a.packInUse(sd, name); code != fail.OK {
+		return code
+	}
 	path := k.filePath(sd)
 	change := core.Change{Path: path, Remove: raw.Len() == 1 && packs.Len() == 1}
 	if !change.Remove {
@@ -151,4 +156,33 @@ func (a *app) unsetPack(sd core.Side, k *valuesKey) fail.Code {
 	}
 	a.setData(k.text, nil)
 	return fail.OK
+}
+
+// packInUse stops the unset of the own pack <name> with code 2 while a
+// project records it: the error names those projects (D6). With a catalog pack
+// of that name, the name stays a pack, so the unset goes on. It opens the
+// clone only when a project records the name.
+func (a *app) packInUse(sd core.Side, name string) fail.Code {
+	raw, code := a.readValues(sd, values.RepoFile(sd.Values))
+	if code != fail.OK {
+		return code
+	}
+	users := selection.RecordedBy(raw, name)
+	if len(users) == 0 {
+		return fail.OK
+	}
+	c, idx, code := a.catalogIndex()
+	defer c.Cleanup()
+	if code != fail.OK {
+		return code
+	}
+	catalog, err := idx.Source.ReadPacks()
+	if err != nil {
+		return a.logErr(err)
+	}
+	if catalog.HasPack(name) {
+		return fail.OK
+	}
+	a.fail("the own pack "+source.ShowName(name)+" is in the packs of the projects "+strings.Join(users, ", ")+", so config unset cannot remove it", "remove "+source.ShowName(name)+" from projects.<project>.packs of each of them first")
+	return fail.Usage
 }

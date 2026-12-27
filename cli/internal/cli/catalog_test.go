@@ -87,6 +87,11 @@ func TestPackValuesJSON(t *testing.T) {
 	dir, clone, run := valuesRepoClone(t)
 	writeFile(t, filepath.Join(clone, "repo", "packs.toml"), "[pack.base]\na = { required = true }\n\n"+
 		"[pack.p]\nlabels = { one = \"x\", two = [ \"y\", \"z\" ], three = { four = true } }\na = { count = 2, flag = true, list = [ \"x\", \"y\" ] }\nb = {}\n", 0o644)
+	repo, err := os.ReadFile(filepath.Join(dir, "repo.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(dir, "repo.toml"), string(repo)+"\n[projects.web]\nfolder = \"web\"\n", 0o644)
 	code, out, errText := run("catalog", "--json")
 	e := readEnvelope(t, out)
 	for _, want := range []string{
@@ -108,7 +113,7 @@ func TestPackValuesJSON(t *testing.T) {
 			t.Fatalf("git %v: %s", args, out)
 		}
 	}
-	code, out, errText = run("add", "pack", "p", "--dry-run", "--json", "--answer", "a.name=n")
+	code, out, errText = run("add", "pack", "p", "--project", "web", "--dry-run", "--json", "--answer", "a.name=n")
 	e = readEnvelope(t, out)
 	var d struct {
 		Plan planData `json:"plan"`
@@ -124,8 +129,13 @@ func TestPackValuesJSON(t *testing.T) {
 		t.Errorf("no warning %q in %s", want, out)
 	}
 
+	if ch := d.Plan.Changes; len(ch) != 2 || ch[1].Path != filepath.Join(dir, "repo.toml") || ch[1].Note != "record the pack p on the project web" ||
+		!strings.HasSuffix(ch[1].Content, "\npacks = [ \"p\" ]\n") {
+		t.Errorf("changes %+v", ch)
+	}
+
 	// The text plan shows each value too.
-	code, out, errText = run("add", "pack", "p", "--dry-run", "--answer", "a.name=n")
+	code, out, errText = run("add", "pack", "p", "--project", "web", "--dry-run", "--answer", "a.name=n")
 	if code != fail.OK || !strings.Contains(out, `set a.count = 2; add "x", "y" to a.list`) || !strings.Contains(errText, "the value of the file stays") {
 		t.Errorf("code %d, stdout %q, stderr %q", code, out, errText)
 	}

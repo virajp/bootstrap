@@ -37,7 +37,9 @@ various tools that it supports.
   questions. Then it runs `bootstrap migrate --answer …`, which writes the
   values
   folder `.config/bootstrap/` with the `base` pack, and
-  `bootstrap add tool <tool…> --answer …`, which adds the other tools. Each
+  `bootstrap add tool <tool…> --answer …`, which adds the other tools, and
+  `bootstrap add pack <pack…> --project <name>`, which adds each stack pack and
+  records it on its projects. Each
   command syncs.
 - **CLI, for the deterministic part.** After the adoption, the repository has
   the `setup:configs` task in mise. The task runs `bootstrap sync`, which reads

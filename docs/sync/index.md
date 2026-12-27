@@ -41,7 +41,8 @@ A repository uses `bootstrap` in two ways, in this sequence:
 The adoption makes sure that the repository is ready for the sync. The sync
 then keeps the repository equal to `bootstrap`, without an agent.
 
-After the adoption, `bootstrap add tool <tool…>`, `bootstrap add pack <pack…>`,
+After the adoption, `bootstrap add tool <tool…>`,
+`bootstrap add pack <pack…> --project <name>`,
 `bootstrap remove tool <tool…>` and `bootstrap replace tool <old> <new>` change
 the tools. See [`vwf.md`](vwf.md).
 
@@ -108,10 +109,12 @@ This file holds the instructions. Each rule of the sync has one place in
   `repo/tools/<tool>/` in `bootstrap`. Its `tools.toml` gives the path in the
   consumer repository of each file of its `files/` and `tasks/` folders.
 - The values are in the folder `.config/bootstrap/`: `repo.toml` holds the
-  facts of the repository (names, branches, commits, members), and
-  `tools.toml` has one `[tools.<name>]` table for each tool of the repository,
+  facts of the repository (names, branches, commits, members, and the projects
+  with their packs), and `tools.toml` has one `[tools.<name>]` table for each
+  tool of the repository,
   and no pack. An optional `packs.toml` holds the own packs of the repository,
-  which a sync does not read. Read and write a value with `bootstrap config
+  which a sync reads only when a project records a pack that `bootstrap` does
+  not have. Read and write a value with `bootstrap config
   get|set|unset`.
   `bootstrap sync` always adds the
   required tools of the `base` pack, and it syncs all the files of these
@@ -285,8 +288,8 @@ The base repository has the members as git submodules, for example
    one writes its `[home]`.
 
 A tool with `root_only = true` is for the base repository only. The sync refuses
-it in a submodule member. `bootstrap migrate` and `bootstrap add pack <pack…>`
-skip
+it in a submodule member. `bootstrap migrate` and
+`bootstrap add pack <pack…> --project <name>` skip
 a
 `root_only` member of a pack in a submodule, for example `vscode` of `base`.
 When a submodule is in its root checkout, mise also loads the tools of the root.
@@ -461,9 +464,15 @@ environments, and the sync examines it. Ask whether the repository needs
 `vscode`. See [`packs/base.md`](packs/base.md).
 
 The other packs of `repo/packs.toml` are the stack packs, for example
-`typescript-effect`. Each one adds the tools and the values of one stack. When
-one is relevant, ask the user whether to add it with
-`bootstrap add pack <pack>`. See [`packs/stack-packs.md`](packs/stack-packs.md).
+`typescript-library-effect`. Each one adds the tools and the values of one
+stack. When one is relevant, ask the user whether to add it, and to which
+projects of the repository. Step 5 adds it with
+`bootstrap add pack <pack> --project <name>`. See
+[`packs/stack-packs.md`](packs/stack-packs.md).
+
+`bootstrap add pack --project` needs `bootstrap` 8.0.0 or newer
+(`bootstrap --version`). With an older one, stop, and tell the user to update
+it.
 
 A repository with a `package.json` must select one package manager: `pnpm` or
 `aube`. If it selects none, or both, `setup:deps:40-node` stops the setup. See
@@ -653,7 +662,7 @@ update, and the add of a tool.
 The format step 4 of `bootstrap migrate` does this itself only for `test`,
 `test:e2e` and `test:golden`.
 
-## Step 5: Run `bootstrap migrate` and `bootstrap add tool <tool…>`
+## Step 5: Run `bootstrap migrate`, `bootstrap add tool` and `bootstrap add pack`
 
 1. If mise says that the config files are not trusted, ask the user to run
    `mise trust`.
@@ -678,15 +687,47 @@ The format step 4 of `bootstrap migrate` does this itself only for `test`,
    changes for review.
 6. If the user agrees, run the same command with `--yes` in place of
    `--dry-run`.
-7. Do items 3 to 6 again with `bootstrap add tool <tool…>`, the other selected
+7. Commit the result of item 6 first. Each `bootstrap add` and
+   `bootstrap remove` stops with code 2 when a file that it writes has a change
+   that is not committed, also a value that `bootstrap config set` wrote. Thus
+   commit each result and each written value before the next of these commands.
+   Commit only when the user agreed to commits in item 5. Else ask the user to
+   commit, and wait.
+
+   Then do items 3 to 6 again with `bootstrap add tool <tool…>`, the other
+   selected
    tools of step 1, and their answers of step 3:
 
    ```text
    bootstrap add tool <tool…> --answer <tool>.<key>=<value> --dry-run
    ```
 
-   If the repository does not need `vscode`, also run
+   If the repository does not need `vscode`, commit the result, then also run
    `bootstrap remove tool vscode`.
+8. If step 1 selected a stack pack, record the projects first, then add the
+   packs. Do not use `bootstrap detect --add --yes` for this, because it also
+   selects tools.
+
+   1. Read the projects from `data.projects` of `bootstrap detect --json`, and
+      the listed projects from `bootstrap config get repo.projects`. Ask the
+      user for each other project of a pack. A pack of the whole repository goes
+      on the project of the root (see below).
+   2. Write all the missing project tables before the first pack:
+      `bootstrap config set repo.projects.<name>.folder <folder>` for each one.
+   3. Commit the result of item 7 and the project tables, as item 7 tells you:
+      `bootstrap add pack` writes `repo.toml` and `tools.toml`.
+   4. Do items 3 to 6 again with this command, for the packs with the same
+      projects in one command:
+
+      ```text
+      bootstrap add pack <pack…> --project <name> --answer <tool>.<key>=<value> --dry-run
+      ```
+
+      Repeat `--project` for each project. Commit the result of each command
+      before the next one, as in item 3 of this list.
+
+   An adopted repository records the packs of its projects with the same
+   commands.
 
 Without values, `bootstrap migrate` writes `.config/bootstrap/repo.toml` with
 `format = 4`, `core_branches`, `environments` and `repo_name`, the name of the
@@ -698,6 +739,24 @@ the stale files, writes `.config/bootstrap/repo-generated.tsv` and sets
 `bootstrap_commit` in `repo.toml`. The manifest also gets a version row for
 each selected tool. A new tool gets its current version, and no tool step runs
 for it.
+
+### The project of the root
+
+A pack of the whole repository, for example `ci-github-actions` or
+`workspace-pnpm`, goes on the `[projects.<name>]` table with `folder = "."`. A
+repository that has such a table keeps its name. When the repository has none,
+add it with `bootstrap config set repo.projects.<name>.folder .`. Find `<name>`
+in this order:
+
+1. The name that `bootstrap detect --json` proposes for the folder `.`.
+2. The last part of the path of `origin` without `.git`, else the folder name of
+   the main checkout. Write it in lower case, change each other character than
+   `a` to `z` and `0` to `9` to a hyphen, and remove each double, first and last
+   hyphen.
+3. When a project with another folder has that name, or no character stays, ask
+   the user for the name.
+
+A root project that no tool lists in its `projects` changes no task.
 
 ## Step 6: Write the other values and sync again
 
@@ -713,6 +772,7 @@ for it.
    | `tools.<tool>.env`               | Step 1.                                                                                                             |
    | `repo.branches.<branch>.landing` | Step 2. Without a sign, no key: the default is `direct-merge`.                                                      |
    | `repo.members.<name>`            | `.gitmodules`, the member folders of a monorepo, and the siblings (see "A product with more than one repository").  |
+   | `repo.projects.<name>`           | Step 5 for the packs, else `bootstrap detect --add` in step 8.                                                      |
    | `repo.commits.scopes`            | The scopes of the existing commits, `git log --format=%s`. Else the names of the members.                           |
    | `repo.worktree.files`            | Gitignored files that a new worktree needs, for example `.config/mise.local.toml`.                                  |
    | `tools.claude.plugins.<scope>`   | The plugins of `.claude/settings.json` (project scope).                                                             |
@@ -820,23 +880,24 @@ If a command of `bootstrap` fails, read its messages and its exit code. A
 failure does not change an existing file. The full list is in
 [`docs/design/cli.md`](../design/cli.md).
 
-| Code | Cause                                                                                                                                               | Action                                                                               |
-| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| 2    | An old form of the values, also the old file `.config/bootstrap.toml`, or no `.config/bootstrap/`. The message ends with `run bootstrap migrate`    | Run `bootstrap migrate` (step 5)                                                     |
-| 2    | An older format of the values, or a tool step that did not run. The hint is `run bootstrap migrate, then bootstrap sync`                            | Run `bootstrap migrate`, then `bootstrap sync`                                       |
-| 2    | A key of a `tools.toml` of the clone that the engine does not know, for example `install`, `installers` or `version`                                | Run `mise upgrade github:virajp/bootstrap`                                           |
-| 2    | A migration step failed. The real files do not change                                                                                               | Read the message of the step, and tell the `bootstrap` owner                         |
-| 2    | A target has changes that are not committed                                                                                                         | Commit or discard the changes of the target                                          |
-| 2    | A question without an answer, or a group without an answer that is not empty, with `--yes` or without a terminal                                    | Give the answer with `--answer <tool>.<key>=<value>` (step 3)                        |
-| 2    | `changes need --yes`                                                                                                                                | Ask the user, then run the command with `--yes`                                      |
-| 2    | An unknown key, or a bad key or value of the values, a root-only tool in a submodule, or a check script that failed. The message names the cause    | Correct the value with `bootstrap config set`, or the repository                     |
-| 2    | A bad `tools.toml`, packs file or merge spec of `bootstrap`                                                                                         | Tell the `bootstrap` owner                                                           |
-| 2    | `bootstrap` is older than the version that the clone needs                                                                                          | Run `mise use -g github:virajp/bootstrap`                                            |
-| 2    | Not a git repository, or mise is not available                                                                                                      | Run `git init`, or install mise                                                      |
-| 3    | A tool or a pack that is not in `bootstrap`                                                                                                         | Correct the `[tools.*]` entries, or the names of the command                         |
-| 5    | The clone or the fetch failed, or `cli/VERSION` of the clone is not `MAJOR.MINOR.PATCH`                                                             | Examine the network and the access                                                   |
-| 6    | A migration step of `bootstrap migrate` needs a decision. The prompt is on stdout; with `--json`, in `.data.prompt`, and the items in `.data.items` | Paste the prompt into an AI app, or do its steps, then run `bootstrap migrate` again |
-| 1    | A local file system error. `bootstrap detect` also exits 1 for a detected tool that is not selected                                                 | Read the `bootstrap:` lines on stderr                                                |
+| Code | Cause                                                                                                                                               | Action                                                                                |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| 2    | An old form of the values, also the old file `.config/bootstrap.toml`, or no `.config/bootstrap/`. The message ends with `run bootstrap migrate`    | Run `bootstrap migrate` (step 5)                                                      |
+| 2    | An older format of the values, or a tool step that did not run. The hint is `run bootstrap migrate, then bootstrap sync`                            | Run `bootstrap migrate`, then `bootstrap sync`                                        |
+| 2    | A key of a `tools.toml` of the clone that the engine does not know, for example `install`, `installers` or `version`                                | Run `mise upgrade github:virajp/bootstrap`                                            |
+| 2    | A migration step failed. The real files do not change                                                                                               | Read the message of the step, and tell the `bootstrap` owner                          |
+| 2    | A target has changes that are not committed                                                                                                         | Commit or discard the changes of the target                                           |
+| 2    | A question without an answer, or a group without an answer that is not empty, with `--yes` or without a terminal                                    | Give the answer with `--answer <tool>.<key>=<value>` (step 3)                         |
+| 2    | `changes need --yes`                                                                                                                                | Ask the user, then run the command with `--yes`                                       |
+| 2    | An unknown key, or a bad key or value of the values, a root-only tool in a submodule, or a check script that failed. The message names the cause    | Correct the value with `bootstrap config set`, or the repository                      |
+| 2    | A bad `tools.toml`, packs file or merge spec of `bootstrap`                                                                                         | Tell the `bootstrap` owner                                                            |
+| 2    | `bootstrap` is older than the version that the clone needs                                                                                          | Run `mise use -g github:virajp/bootstrap`                                             |
+| 2    | Not a git repository, or mise is not available                                                                                                      | Run `git init`, or install mise                                                       |
+| 2    | A project records a pack that is not a pack of `bootstrap` or of the repository                                                                     | Correct `repo.projects.<name>.packs` with `bootstrap config set`, or add the own pack |
+| 3    | A tool or a pack that is not in `bootstrap`                                                                                                         | Correct the `[tools.*]` entries, or the names of the command                          |
+| 5    | The clone or the fetch failed, or `cli/VERSION` of the clone is not `MAJOR.MINOR.PATCH`                                                             | Examine the network and the access                                                    |
+| 6    | A migration step of `bootstrap migrate` needs a decision. The prompt is on stdout; with `--json`, in `.data.prompt`, and the items in `.data.items` | Paste the prompt into an AI app, or do its steps, then run `bootstrap migrate` again  |
+| 1    | A local file system error. `bootstrap detect` also exits 1 for a detected tool that is not selected                                                 | Read the `bootstrap:` lines on stderr                                                 |
 
 ## Step 7: Supply the files that `bootstrap` does not have
 

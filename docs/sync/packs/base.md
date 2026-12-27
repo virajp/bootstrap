@@ -11,8 +11,8 @@ Code.
 ## When the pack is relevant
 
 Always. `bootstrap migrate` writes a `[tools.<name>]` table for each member in a
-new values file, as `bootstrap add pack base` does. The values file keeps no
-record of the pack: do not write `[packs.base]`.
+new values file. It needs no project, and it records the pack on no project. Do
+not write `[packs.base]`.
 
 ## What the pack adds
 

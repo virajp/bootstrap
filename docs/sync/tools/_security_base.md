@@ -16,7 +16,8 @@ pack has it in its `depends`, so each repository gets it.
 
 Always. A scanner (`gitleaks`, `grype` or `osv-scanner`) adds this tool. The
 tool has `selectable = false`: `bootstrap add tool <tool…>` refuses it by name
-with code 2, `bootstrap add pack <pack…>` writes no table for it, and
+with code 2, `bootstrap add pack <pack…> --project <name>` writes no table for
+it, and
 `bootstrap detect` does not propose it. Select a scanner instead. `sync` accepts
 a values file with a `[tools._security_base]` table, and `check` shows a warning
 for it. The format step 4 of `bootstrap migrate` deletes an empty table, and

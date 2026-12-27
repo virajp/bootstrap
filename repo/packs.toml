@@ -1,11 +1,12 @@
 # The packs of the repository. A pack has no files of its own; it is a shortcut
-# of `bootstrap add pack`, and the values file keeps no record of it. Each key
-# of its table is a member, `<tool> = {}`, and each member is a default; a
-# nested pack is `"pack:<name>" = {}`. A tool of a pack other than
-# `base` can get values, `<tool> = { <key> = <value> }`, which `add pack`
-# writes. In `base` only, `required = true` marks a member that a repository
-# cannot remove. The key `description` is the text of the pack, and the table
-# `labels` its labels. See docs/design/packs.md.
+# of `bootstrap add pack`, and a project of the repository can record it, with
+# `add pack --project <name>`. Each key of its table is a member,
+# `<tool> = {}`, and each member is a default; a nested pack is
+# `"pack:<name>" = {}`. A tool of a pack other than `base` can get values,
+# `<tool> = { <key> = <value> }`, which `add pack` writes. In `base` only,
+# `required = true` marks a member that a repository cannot remove. The key
+# `description` is the text of the pack, and the table `labels` its labels. See
+# docs/design/packs.md.
 [pack.base]
 description = "The tools of each repository: mise, git, pre-commit, dprint, the linter, the security scanners and Python with uv, which a repository cannot remove, and VS Code."
 mise = {required = true }
@@ -21,328 +22,367 @@ vscode = {}
 
 # The packs of a stack. labels has the facts of the stack, for a reader of the
 # catalog.
-[pack.typescript-effect]
+[pack.typescript-library-effect]
 description = "TypeScript with Effect: Node, pnpm and the effect skill."
-labels = { title = "TypeScript · Effect", axis = "project", kind = "language-bundle", platforms = [ "packages" ] }
+labels = { title = "typescript-library (effect)", axis = "project", kind = "language-bundle", platforms = [ "packages" ] }
 node = { skills = [ "effect" ] }
 pnpm = {}
 
 [pack.cloudflare-d1]
 description = "Cloudflare D1, a SQL database for Workers: the Cloudflare CLI and the cloudflare skill with the D1 rules."
-labels = { title = "Cloudflare D1", axis = "backing", kind = "cloud-provider" }
+labels = { title = "cloudflare (d1)", axis = "backing", kind = "cloud-provider" }
 cloudflare = { services = [ "d1" ] }
 
-[pack.dart-flutter]
-description = "Dart with Flutter, for a phone, tablet, desktop or car app."
-labels = { title = "Dart · Flutter", axis = "project", kind = "app-framework", platforms = [ "mobile", "tablet", "desktop", "auto" ], os = { mobile = [ "ios", "android" ], tablet = [ "ios", "android" ], desktop = [ "macos", "windows", "linux" ], auto = [ "carplay", "androidauto" ] } }
+[pack.flutter-mobile]
+description = "Dart with Flutter, for a phone, tablet or car app."
+labels = { title = "flutter (mobile)", axis = "project", kind = "app-framework", platforms = [ "mobile", "tablet", "auto" ], os = { mobile = [ "ios", "android" ], tablet = [ "ios", "android" ], auto = [ "carplay", "androidauto" ] } }
 flutter = {}
 
 [pack.android-library]
 description = "An Android library in Kotlin: the Kotlin and Android tools and the android skill."
-labels = { title = "Android · library", axis = "project", kind = "language-bundle", platforms = [ "packages" ] }
+labels = { title = "android-library", axis = "project", kind = "language-bundle", platforms = [ "packages" ] }
 kotlin = {}
 android = {}
 
-[pack.astro-csr]
-description = "An Astro site that renders in the browser, with React: Node, pnpm and the astro and react skills."
-labels = { title = "Astro (CSR)", axis = "project", kind = "language-bundle", platforms = [ "site" ] }
-node = { skills = [ "astro", "react" ] }
-pnpm = {}
-
-[pack.astro-hybrid]
-description = "An Astro site with static and server pages, React and Effect: Node, pnpm and the astro, react and effect skills."
-labels = { title = "Astro (Hybrid)", axis = "project", kind = "language-bundle", platforms = [ "site" ] }
-node = { skills = [ "astro", "effect", "react" ] }
-pnpm = {}
-
-[pack.astro-ssg]
-description = "A static Astro site, with React: Node, pnpm and the astro and react skills."
-labels = { title = "Astro (SSG)", axis = "project", kind = "language-bundle", default = true, platforms = [ "site" ] }
-node = { skills = [ "astro", "react" ] }
-pnpm = {}
-
-[pack.astro-ssr]
-description = "An Astro site that renders on the server, with React and Effect: Node, pnpm and the astro, react and effect skills."
-labels = { title = "Astro (SSR)", axis = "project", kind = "language-bundle", platforms = [ "site" ] }
-node = { skills = [ "astro", "effect", "react" ] }
-pnpm = {}
-
 [pack.audit-store-d1]
 description = "An audit store in Cloudflare D1: the audit-store skill with the D1 rules."
-labels = { title = "Audit store · Cloudflare D1", axis = "backing", kind = "capability-provider" }
+labels = { title = "audit-store (d1)", axis = "backing", kind = "capability-provider" }
 audit-store = { datastore = "d1" }
 
 [pack.audit-store-postgres]
 description = "An audit store in PostgreSQL: the audit-store skill with the PostgreSQL rules."
-labels = { title = "Audit store · PostgreSQL", axis = "backing", kind = "capability-provider" }
+labels = { title = "audit-store (postgres)", axis = "backing", kind = "capability-provider" }
 audit-store = { datastore = "postgres" }
 
-[pack.claude-code-plugin]
-description = "A Claude Code plugin: the claude tool."
-labels = { title = "Claude Code plugin", axis = "project", kind = "language-bundle", platforms = [ "plugin" ] }
-claude = {}
+[pack.ci-github-actions]
+description = "CI on GitHub Actions: the github tool and the github-actions skill."
+labels = { title = "ci (github-actions)", axis = "cicd", kind = "ci-system" }
+github = {}
+
+[pack.ci-gitlab]
+description = "CI on GitLab: the gitlab tool."
+labels = { title = "ci (gitlab)", axis = "cicd", kind = "ci-system" }
+gitlab = {}
+
+[pack.client-site-astro]
+description = "An Astro site that renders in the browser, with React: Node, pnpm and the astro and react skills."
+labels = { title = "client-site (astro)", axis = "project", kind = "language-bundle", platforms = [ "site" ] }
+node = { skills = [ "astro", "react" ] }
+pnpm = {}
 
 [pack.cloudflare-ai-gateway]
 description = "Cloudflare AI Gateway: the Cloudflare CLI and the cloudflare skill with the AI Gateway rules."
-labels = { title = "Cloudflare AI Gateway", axis = "backing", kind = "cloud-provider" }
+labels = { title = "cloudflare (ai-gateway)", axis = "backing", kind = "cloud-provider" }
 cloudflare = { services = [ "ai-gateway" ] }
 
 [pack.cloudflare-ai-search]
 description = "Cloudflare AI Search: the Cloudflare CLI and the cloudflare skill with the AI Search rules."
-labels = { title = "Cloudflare AI Search", axis = "backing", kind = "cloud-provider" }
+labels = { title = "cloudflare (ai-search)", axis = "backing", kind = "cloud-provider" }
 cloudflare = { services = [ "ai-search" ] }
 
 [pack.cloudflare-analytics-engine]
 description = "Cloudflare Analytics Engine: the Cloudflare CLI and the cloudflare skill with the Analytics Engine rules."
-labels = { title = "Cloudflare Analytics Engine", axis = "backing", kind = "cloud-provider" }
+labels = { title = "cloudflare (analytics-engine)", axis = "backing", kind = "cloud-provider" }
 cloudflare = { services = [ "analytics-engine" ] }
 
 [pack.cloudflare-browser-rendering]
 description = "Cloudflare Browser Rendering: the Cloudflare CLI and the cloudflare skill with the Browser Rendering rules."
-labels = { title = "Cloudflare Browser Rendering", axis = "backing", kind = "cloud-provider" }
+labels = { title = "cloudflare (browser-rendering)", axis = "backing", kind = "cloud-provider" }
 cloudflare = { services = [ "browser-rendering" ] }
 
 [pack.cloudflare-containers]
 description = "A container image on Cloudflare Containers: the Cloudflare CLI and the cloudflare skill with the Containers rules."
-labels = { title = "Cloudflare Containers", axis = "deploy", kind = "cloud-provider", artifact = "container-image" }
+labels = { title = "cloudflare (containers)", axis = "deploy", kind = "cloud-provider", artifact = "container-image" }
 cloudflare = { services = [ "containers" ] }
 
 [pack.cloudflare-durable-objects]
 description = "Cloudflare Durable Objects: the Cloudflare CLI and the cloudflare skill with the Durable Objects rules."
-labels = { title = "Cloudflare Durable Objects", axis = "backing", kind = "cloud-provider" }
+labels = { title = "cloudflare (durable-objects)", axis = "backing", kind = "cloud-provider" }
 cloudflare = { services = [ "durable-objects" ] }
 
 [pack.cloudflare-email-service]
 description = "Cloudflare Email Service: the Cloudflare CLI and the cloudflare skill with the Email Service rules."
-labels = { title = "Cloudflare Email Service", axis = "backing", kind = "cloud-provider" }
+labels = { title = "cloudflare (email-service)", axis = "backing", kind = "cloud-provider" }
 cloudflare = { services = [ "email-service" ] }
 
 [pack.cloudflare-hyperdrive]
 description = "Cloudflare Hyperdrive: the Cloudflare CLI and the cloudflare skill with the Hyperdrive rules."
-labels = { title = "Cloudflare Hyperdrive", axis = "backing", kind = "cloud-provider" }
+labels = { title = "cloudflare (hyperdrive)", axis = "backing", kind = "cloud-provider" }
 cloudflare = { services = [ "hyperdrive" ] }
 
 [pack.cloudflare-images]
 description = "Cloudflare Images: the Cloudflare CLI and the cloudflare skill with the Images rules."
-labels = { title = "Cloudflare Images", axis = "backing", kind = "cloud-provider" }
+labels = { title = "cloudflare (images)", axis = "backing", kind = "cloud-provider" }
 cloudflare = { services = [ "images" ] }
 
 [pack.cloudflare-kv]
 description = "Cloudflare Workers KV: the Cloudflare CLI and the cloudflare skill with the KV rules."
-labels = { title = "Cloudflare Workers KV", axis = "backing", kind = "cloud-provider" }
+labels = { title = "cloudflare (kv)", axis = "backing", kind = "cloud-provider" }
 cloudflare = { services = [ "kv" ] }
 
 [pack.cloudflare-pipelines]
 description = "Cloudflare Pipelines: the Cloudflare CLI and the cloudflare skill with the Pipelines rules."
-labels = { title = "Cloudflare Pipelines", axis = "backing", kind = "cloud-provider" }
+labels = { title = "cloudflare (pipelines)", axis = "backing", kind = "cloud-provider" }
 cloudflare = { services = [ "pipelines" ] }
 
 [pack.cloudflare-queues]
 description = "Cloudflare Queues: the Cloudflare CLI and the cloudflare skill with the Queues rules."
-labels = { title = "Cloudflare Queues", axis = "backing", kind = "cloud-provider" }
+labels = { title = "cloudflare (queues)", axis = "backing", kind = "cloud-provider" }
 cloudflare = { services = [ "queues" ] }
 
 [pack.cloudflare-r2]
 description = "Cloudflare R2: the Cloudflare CLI and the cloudflare skill with the R2 rules."
-labels = { title = "Cloudflare R2", axis = "backing", kind = "cloud-provider" }
+labels = { title = "cloudflare (r2)", axis = "backing", kind = "cloud-provider" }
 cloudflare = { services = [ "r2" ] }
 
 [pack.cloudflare-realtime]
 description = "Cloudflare Realtime: the Cloudflare CLI and the cloudflare skill with the Realtime rules."
-labels = { title = "Cloudflare Realtime", axis = "backing", kind = "cloud-provider" }
+labels = { title = "cloudflare (realtime)", axis = "backing", kind = "cloud-provider" }
 cloudflare = { services = [ "realtime" ] }
 
 [pack.cloudflare-secrets-store]
 description = "Cloudflare Secrets Store: the Cloudflare CLI and the cloudflare skill with the Secrets Store rules."
-labels = { title = "Cloudflare Secrets Store", axis = "backing", kind = "cloud-provider" }
+labels = { title = "cloudflare (secrets-store)", axis = "backing", kind = "cloud-provider" }
 cloudflare = { services = [ "secrets-store" ] }
 
 [pack.cloudflare-vectorize]
 description = "Cloudflare Vectorize: the Cloudflare CLI and the cloudflare skill with the Vectorize rules."
-labels = { title = "Cloudflare Vectorize", axis = "backing", kind = "cloud-provider" }
+labels = { title = "cloudflare (vectorize)", axis = "backing", kind = "cloud-provider" }
 cloudflare = { services = [ "vectorize" ] }
 
 [pack.cloudflare-workers-ai]
 description = "Cloudflare Workers AI: the Cloudflare CLI and the cloudflare skill with the Workers AI rules."
-labels = { title = "Cloudflare Workers AI", axis = "backing", kind = "cloud-provider" }
+labels = { title = "cloudflare (workers-ai)", axis = "backing", kind = "cloud-provider" }
 cloudflare = { services = [ "workers-ai" ] }
 
 [pack.cloudflare-workers-ssr]
 description = "A Worker that renders on the server: the Cloudflare CLI and the cloudflare skill with the Workers SSR rules."
-labels = { title = "Cloudflare Workers SSR", axis = "deploy", kind = "cloud-provider", artifact = "worker-script" }
+labels = { title = "cloudflare (workers-ssr)", axis = "deploy", kind = "cloud-provider", artifact = "worker-script" }
 cloudflare = { services = [ "workers-ssr" ] }
 
 [pack.cloudflare-workers-static]
 description = "A static site on Workers Static Assets: the Cloudflare CLI and the cloudflare skill with the static assets rules."
-labels = { title = "Cloudflare Workers Static Assets", axis = "deploy", kind = "cloud-provider", artifact = "static-assets" }
+labels = { title = "cloudflare (workers-static)", axis = "deploy", kind = "cloud-provider", artifact = "static-assets" }
 cloudflare = { services = [ "workers-static-assets" ] }
 
 [pack.cloudflare-workflows]
 description = "Cloudflare Workflows: the Cloudflare CLI and the cloudflare skill with the Workflows rules."
-labels = { title = "Cloudflare Workflows", axis = "backing", kind = "cloud-provider" }
+labels = { title = "cloudflare (workflows)", axis = "backing", kind = "cloud-provider" }
 cloudflare = { services = [ "workflows" ] }
 
 [pack.cloudflare-zero-trust]
 description = "Cloudflare Zero Trust Access in front of an app: the Cloudflare CLI and the cloudflare skill with the Access rules."
-labels = { title = "Cloudflare Zero Trust Access", axis = "deploy", kind = "cloud-provider", artifact = "n/a" }
+labels = { title = "cloudflare (zero-trust)", axis = "deploy", kind = "cloud-provider", artifact = "n/a" }
 cloudflare = { services = [ "zero-trust-access" ] }
+
+[pack.container-apko]
+description = "An OCI image from apk packages with apko: the apko, melange, cosign and crane tools."
+labels = { title = "container (apko)", axis = "deploy", kind = "deploy-target", artifact = "container-image" }
+apko = {}
+melange = {}
+cosign = {}
+crane = {}
 
 [pack.container-generic]
 description = "An OCI image for any container host: the container-image skill."
-labels = { title = "OCI image · any container host", axis = "deploy", kind = "deploy-target", artifact = "container-image" }
+labels = { title = "container (generic)", axis = "deploy", kind = "deploy-target", artifact = "container-image" }
 container-image = {}
+
+[pack.css-plain]
+description = "Plain CSS for the styles: Node and the plain-css skill."
+labels = { title = "css (plain)", axis = "stylesheet", kind = "stylesheet" }
+node = { skills = [ "plain-css" ] }
+
+[pack.css-stylex]
+description = "StyleX for the styles: Node and the stylex skill."
+labels = { title = "css (stylex)", axis = "stylesheet", kind = "stylesheet" }
+node = { skills = [ "stylex" ] }
+
+[pack.css-tailwindcss]
+description = "Tailwind CSS for the styles: Node and the tailwindcss skill."
+labels = { title = "css (tailwindcss)", axis = "stylesheet", kind = "stylesheet" }
+node = { skills = [ "tailwindcss" ] }
 
 [pack.datastore-postgres]
 description = "PostgreSQL as the database: the postgres skill."
-labels = { title = "PostgreSQL", axis = "backing", kind = "database" }
+labels = { title = "datastore (postgres)", axis = "backing", kind = "database" }
 postgres = {}
 
 [pack.gcp-cloud-run]
-description = "A container on Cloud Run, with Artifact Registry: the gcloud CLI and the gcloud skill with the Cloud Run rules."
-labels = { title = "Google Cloud · Cloud Run · Artifact Registry", axis = "deploy", kind = "cloud-provider", artifact = "container-image" }
+description = "A container on Cloud Run of Google Cloud, with Artifact Registry: the gcloud CLI and the gcloud skill with the Cloud Run rules."
+labels = { title = "gcp (cloud-run)", axis = "deploy", kind = "cloud-provider", artifact = "container-image" }
 gcloud = { services = [ "cloud-run" ] }
 
 [pack.gcp-cloud-sql]
-description = "Cloud SQL with Firebase Auth and Cloud Storage for Firebase: the gcloud and firebase tools and their skills."
-labels = { title = "Google Cloud · Cloud SQL", axis = "backing", kind = "cloud-provider" }
+description = "Cloud SQL of Google Cloud, with Firebase Auth and Cloud Storage for Firebase: the gcloud and firebase tools and their skills."
+labels = { title = "gcp (cloud-sql)", axis = "backing", kind = "cloud-provider" }
 gcloud = { services = [ "cloud-sql" ] }
 firebase = { services = [ "auth", "storage" ] }
 
 [pack.gcp-firebase]
-description = "Firebase with Firestore, Auth, Storage and Cloud Messaging: the gcloud and firebase tools and their skills."
-labels = { title = "Google Cloud · Firebase", axis = "backing", kind = "cloud-provider" }
+description = "Firebase on Google Cloud, with Firestore, Auth, Storage and Cloud Messaging: the gcloud and firebase tools and their skills."
+labels = { title = "gcp (firebase)", axis = "backing", kind = "cloud-provider" }
 gcloud = {}
 firebase = { services = [ "auth", "firestore", "messaging", "storage" ] }
 
 [pack.gcp-gke]
-description = "A container on GKE Autopilot, with Artifact Registry: the gcloud CLI and the gcloud skill with the GKE rules."
-labels = { title = "Google Cloud · GKE Autopilot · Artifact Registry", axis = "deploy", kind = "cloud-provider", artifact = "container-image" }
+description = "A container on GKE Autopilot of Google Cloud, with Artifact Registry: the gcloud CLI and the gcloud skill with the GKE rules."
+labels = { title = "gcp (gke)", axis = "deploy", kind = "cloud-provider", artifact = "container-image" }
 gcloud = { services = [ "gke" ] }
 
-[pack.github-actions]
-description = "CI on GitHub Actions: the github tool and the github-actions skill."
-labels = { title = "GitHub Actions", axis = "cicd", kind = "ci-system" }
-github = {}
+[pack.go-cli-bubbletea]
+description = "A command line tool in Go with Bubble Tea: the go tool."
+labels = { title = "go-cli (bubbletea)", axis = "project", kind = "language-bundle", platforms = [ "cli" ] }
+go = {}
 
-[pack.html]
-description = "A site in plain HTML: Node, pnpm and the html skill."
-labels = { title = "HTML", axis = "project", kind = "language-bundle", platforms = [ "site" ] }
-node = { skills = [ "html" ] }
+[pack.hybrid-site-astro]
+description = "An Astro site with static and server pages, React and Effect: Node, pnpm and the astro, react and effect skills."
+labels = { title = "hybrid-site (astro)", axis = "project", kind = "language-bundle", platforms = [ "site" ] }
+node = { skills = [ "astro", "effect", "react" ] }
 pnpm = {}
+
+[pack.iac-pulumi]
+description = "Infrastructure as code in TypeScript with Pulumi: Node, pnpm and the pulumi tool and skill."
+labels = { title = "iac (pulumi)", axis = "project", kind = "language-bundle", platforms = [ "iac" ] }
+node = {}
+pnpm = {}
+pulumi = {}
 
 [pack.identity-oidc]
 description = "An OIDC issuer for the identity of users: the oidc skill."
-labels = { title = "OIDC issuer", axis = "backing", kind = "capability-provider" }
+labels = { title = "identity (oidc)", axis = "backing", kind = "capability-provider" }
 oidc = {}
 
-[pack.kotlin-compose]
+[pack.kotlin-app-compose]
 description = "An Android app in Kotlin with Jetpack Compose: the Kotlin and Android tools and the android and compose skills."
-labels = { title = "Kotlin · Compose", axis = "project", kind = "app-framework", platforms = [ "mobile", "tablet", "watch", "tv", "auto" ], os = { mobile = [ "android" ], tablet = [ "android" ], watch = [ "wearos" ], tv = [ "androidtv" ], auto = [ "androidauto" ] } }
+labels = { title = "kotlin-app (compose)", axis = "project", kind = "app-framework", platforms = [ "mobile", "tablet", "watch", "tv", "auto" ], os = { mobile = [ "android" ], tablet = [ "android" ], watch = [ "wearos" ], tv = [ "androidtv" ], auto = [ "androidauto" ] } }
 kotlin = {}
 android = { skills = [ "compose" ] }
 
 [pack.kotlin-library]
 description = "A Kotlin library: the kotlin tool."
-labels = { title = "Kotlin · library", axis = "project", kind = "language-bundle", platforms = [ "packages" ] }
+labels = { title = "kotlin-library", axis = "project", kind = "language-bundle", platforms = [ "packages" ] }
 kotlin = {}
-
-[pack.npm-package]
-description = "A package on the npm registry: Node and the npm-registry skill."
-labels = { title = "Package registry · npm", axis = "deploy", kind = "deploy-target", artifact = "npm-package" }
-node = { skills = [ "npm-registry" ] }
 
 [pack.observability-otel-lgtm]
 description = "OpenTelemetry with the Grafana OTel-LGTM stack: the otel-lgtm skill."
-labels = { title = "OpenTelemetry · Grafana OTel-LGTM", axis = "backing", kind = "capability-provider" }
+labels = { title = "observability (otel-lgtm)", axis = "backing", kind = "capability-provider" }
 otel-lgtm = {}
 
 [pack.orchestration-temporal]
 description = "Temporal for durable workflows: the temporal skill."
-labels = { title = "Temporal", axis = "backing", kind = "capability-provider" }
+labels = { title = "orchestration (temporal)", axis = "backing", kind = "capability-provider" }
 temporal = {}
 
-[pack.plain-css]
-description = "Plain CSS for the styles: Node and the plain-css skill."
-labels = { title = "Plain CSS", axis = "stylesheet", kind = "stylesheet" }
-node = { skills = [ "plain-css" ] }
+[pack.package-npm]
+description = "A package on the npm registry: Node and the npm-registry skill."
+labels = { title = "package (npm)", axis = "deploy", kind = "deploy-target", artifact = "npm-package" }
+node = { skills = [ "npm-registry" ] }
 
-[pack.pnpm-turbo]
-description = "A pnpm workspace with Turborepo: pnpm and the turbo skill."
-labels = { title = "pnpm · Turborepo", axis = "repo", kind = "workspace" }
-pnpm = {}
-node = { skills = [ "turbo" ] }
+[pack.plugin-claude-code]
+description = "A Claude Code plugin: the claude tool."
+labels = { title = "plugin (claude-code)", axis = "project", kind = "language-bundle", platforms = [ "plugin" ] }
+claude = {}
 
-[pack.pnpm-workspace]
-description = "A pnpm workspace: the pnpm tool and its skill."
-labels = { title = "pnpm · workspace", axis = "repo", kind = "workspace" }
-pnpm = {}
+[pack.python-cli]
+description = "A command line tool in Python: the python tool."
+labels = { title = "python-cli", axis = "project", kind = "language-bundle", platforms = [ "cli" ] }
+python = {}
+
+[pack.rust-cli]
+description = "A command line tool in Rust: the rust tool."
+labels = { title = "rust-cli", axis = "project", kind = "language-bundle", platforms = [ "cli" ] }
+rust = {}
 
 [pack.secrets-fnox]
 description = "Secrets with fnox: the fnox tool and its skill."
-labels = { title = "fnox", axis = "backing", kind = "capability-provider" }
+labels = { title = "secrets (fnox)", axis = "backing", kind = "capability-provider" }
 fnox = {}
 
-[pack.stylex]
-description = "StyleX for the styles: Node and the stylex skill."
-labels = { title = "StyleX", axis = "stylesheet", kind = "stylesheet" }
-node = { skills = [ "stylex" ] }
+[pack.server-site-astro]
+description = "An Astro site that renders on the server, with React and Effect: Node, pnpm and the astro, react and effect skills."
+labels = { title = "server-site (astro)", axis = "project", kind = "language-bundle", platforms = [ "site" ] }
+node = { skills = [ "astro", "effect", "react" ] }
+pnpm = {}
 
-[pack.swift-package]
-description = "A Swift package: the swift tool and its skill."
-labels = { title = "Swift · package", axis = "project", kind = "language-bundle", platforms = [ "packages" ] }
-swift = {}
+[pack.static-site-astro]
+description = "A static Astro site, with React: Node, pnpm and the astro and react skills."
+labels = { title = "static-site (astro)", axis = "project", kind = "language-bundle", default = true, platforms = [ "site" ] }
+node = { skills = [ "astro", "react" ] }
+pnpm = {}
 
-[pack.swift-swiftui]
+[pack.static-site-html]
+description = "A site in plain HTML: Node, pnpm and the html skill."
+labels = { title = "static-site (html)", axis = "project", kind = "language-bundle", platforms = [ "site" ] }
+node = { skills = [ "html" ] }
+pnpm = {}
+
+[pack.static-site-zola]
+description = "A static site with Zola: the rust tool, which installs Zola."
+labels = { title = "static-site (zola)", axis = "project", kind = "language-bundle", platforms = [ "site" ] }
+rust = {}
+
+[pack.swift-app-swiftui]
 description = "An Apple app in Swift with SwiftUI: the swift tool and the swift and swiftui skills."
-labels = { title = "Swift · SwiftUI", axis = "project", kind = "app-framework", platforms = [ "mobile", "tablet", "desktop", "auto", "watch", "tv", "spatial" ], os = { mobile = [ "ios" ], tablet = [ "ios" ], desktop = [ "macos" ], auto = [ "carplay" ], watch = [ "watchos" ], tv = [ "tvos" ], spatial = [ "visionos" ] } }
+labels = { title = "swift-app (swiftui)", axis = "project", kind = "app-framework", platforms = [ "mobile", "tablet", "desktop", "auto", "watch", "tv", "spatial" ], os = { mobile = [ "ios" ], tablet = [ "ios" ], desktop = [ "macos" ], auto = [ "carplay" ], watch = [ "watchos" ], tv = [ "tvos" ], spatial = [ "visionos" ] } }
 swift = { skills = [ "swiftui" ] }
 
-[pack.tailwindcss]
-description = "Tailwind CSS for the styles: Node and the tailwindcss skill."
-labels = { title = "Tailwind CSS", axis = "stylesheet", kind = "stylesheet" }
-node = { skills = [ "tailwindcss" ] }
+[pack.swift-library]
+description = "A Swift package: the swift tool and its skill."
+labels = { title = "swift-library", axis = "project", kind = "language-bundle", platforms = [ "packages" ] }
+swift = {}
 
-[pack.typescript-cloudflare-agents]
+[pack.typescript-agent-cloudflare]
 description = "Cloudflare Agents in TypeScript with Effect: Node, pnpm, the effect skill and the cloudflare skill with the Agents rules."
-labels = { title = "TypeScript · Cloudflare Agents · Effect", axis = "project", kind = "language-bundle", platforms = [ "service" ] }
+labels = { title = "typescript-agent (cloudflare)", axis = "project", kind = "language-bundle", platforms = [ "service" ] }
 node = { skills = [ "effect" ] }
 pnpm = {}
 cloudflare = { services = [ "agents" ] }
 
-[pack.typescript-effect-cli]
+[pack.typescript-cli-effect]
 description = "A command line tool in TypeScript with Effect: Node, pnpm and the effect skill."
-labels = { title = "TypeScript · Effect CLI", axis = "project", kind = "language-bundle", platforms = [ "cli" ] }
+labels = { title = "typescript-cli (effect)", axis = "project", kind = "language-bundle", platforms = [ "cli" ] }
 node = { skills = [ "effect" ] }
 pnpm = {}
 
-[pack.typescript-effect-hono]
+[pack.typescript-cli-parseargs]
+description = "A command line tool in TypeScript with parseArgs of Node: Node and pnpm."
+labels = { title = "typescript-cli (parseargs)", axis = "project", kind = "language-bundle", platforms = [ "cli" ] }
+node = {}
+pnpm = {}
+
+[pack.typescript-service-effect]
+description = "An HTTP service in TypeScript with Effect: Node, pnpm and the effect skill."
+labels = { title = "typescript-service (effect)", axis = "project", kind = "language-bundle", platforms = [ "service" ] }
+node = { skills = [ "effect" ] }
+pnpm = {}
+
+[pack.typescript-service-hono]
 description = "An HTTP service in TypeScript with Hono and Effect: Node, pnpm and the effect and hono skills."
-labels = { title = "TypeScript · Hono · Effect", axis = "project", kind = "language-bundle", platforms = [ "service" ] }
+labels = { title = "typescript-service (hono)", axis = "project", kind = "language-bundle", platforms = [ "service" ] }
 node = { skills = [ "effect", "hono" ] }
 pnpm = {}
 
-[pack.typescript-effect-temporal]
+[pack.typescript-webapp-refine]
+description = "A Hono and Effect service with a React and Refine web app: Node, pnpm and the effect, hono, react and refine skills."
+labels = { title = "typescript-webapp (refine)", axis = "project", kind = "language-bundle", platforms = [ "service", "webapp" ] }
+node = { skills = [ "effect", "hono", "react", "refine" ] }
+pnpm = {}
+
+[pack.typescript-worker-temporal]
 description = "A Temporal worker in TypeScript with Effect: Node, pnpm, the effect skill and the temporal skill."
-labels = { title = "TypeScript · Temporal · Effect", axis = "project", kind = "language-bundle", platforms = [ "worker" ] }
+labels = { title = "typescript-worker (temporal)", axis = "project", kind = "language-bundle", platforms = [ "worker" ] }
 node = { skills = [ "effect" ] }
 pnpm = {}
 temporal = {}
 
-[pack.typescript-hono-refine]
-description = "A Hono and Effect service with a React and Refine web app: Node, pnpm and the effect, hono, react and refine skills."
-labels = { title = "TypeScript · Hono + Effect · React + Refine", axis = "project", kind = "language-bundle", platforms = [ "service", "webapp" ] }
-node = { skills = [ "effect", "hono", "react", "refine" ] }
+[pack.workspace-pnpm]
+description = "A pnpm workspace: the pnpm tool and its skill."
+labels = { title = "workspace (pnpm)", axis = "repo", kind = "workspace" }
 pnpm = {}
 
-[pack.typescript-parseargs-cli]
-description = "A command line tool in TypeScript with parseArgs of Node: Node and pnpm."
-labels = { title = "TypeScript · parseArgs CLI", axis = "project", kind = "language-bundle", platforms = [ "cli" ] }
-node = {}
+[pack.workspace-turbo]
+description = "A pnpm workspace with Turborepo: pnpm and the turbo skill."
+labels = { title = "workspace (turbo)", axis = "repo", kind = "workspace" }
 pnpm = {}
-
-[pack.typescript-pulumi]
-description = "Infrastructure as code in TypeScript with Pulumi: Node, pnpm and the pulumi tool and skill."
-labels = { title = "TypeScript · Pulumi", axis = "project", kind = "language-bundle", platforms = [ "iac" ] }
-node = {}
-pnpm = {}
-pulumi = {}
+node = { skills = [ "turbo" ] }

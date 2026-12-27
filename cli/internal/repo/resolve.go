@@ -8,6 +8,7 @@ import (
 	"github.com/virajp/bootstrap/cli/internal/schema"
 	"github.com/virajp/bootstrap/cli/internal/selection"
 	"github.com/virajp/bootstrap/cli/internal/source"
+	"github.com/virajp/bootstrap/cli/internal/values"
 )
 
 // resolve is `_rs_resolve`: the tools of the values file, packs expanded and
@@ -22,6 +23,9 @@ func (s *state) resolve() fail.Code {
 		return s.logAll(err)
 	}
 	if err := schema.CheckProjects(s.idx, s.vals.Raw, s.vals.Raw, s.showTools); err != nil {
+		return s.logAll(err)
+	}
+	if err := selection.CheckRecorded(s.idx, s.vals.Raw, s.showRepo, values.PacksFile(s.values), values.PacksFile(s.show)); err != nil {
 		return s.logAll(err)
 	}
 	if code := s.envRules(sel); code != fail.OK {

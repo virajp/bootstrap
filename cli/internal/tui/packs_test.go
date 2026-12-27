@@ -1,8 +1,10 @@
 package tui
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -10,7 +12,8 @@ import (
 )
 
 // packsModel gives the Packs tab of a repository with the tools.toml lines
-// <tools>, with the cursor on the pack p, which gives values to the tool n.
+// <tools> and the project web, with the cursor on the pack p, which gives
+// values to the tool n.
 func packsModel(t *testing.T, tools string) *Model {
 	t.Helper()
 	root := dirtyRepo(t)
@@ -21,7 +24,7 @@ func packsModel(t *testing.T, tools string) *Model {
 		filepath.Join(clone, "repo/packs.toml"):             "[pack.p]\nn = { kind = \"web\", skills = [ \"x\" ], who = \"pack\" }\no = {}\n",
 		filepath.Join(clone, "repo/tools/n/tools.toml"):     keys + "[defaults]\nkind = \"\"\nskills = []\n[questions.who]\nquestion = \"Who?\"\n",
 		filepath.Join(clone, "repo/tools/o/tools.toml"):     keys,
-		filepath.Join(root, ".config/bootstrap/repo.toml"):  "format = 4\nrepo_name = \"x\"\ncore_branches = [ \"main\" ]\n",
+		filepath.Join(root, ".config/bootstrap/repo.toml"):  "format = 4\nrepo_name = \"x\"\ncore_branches = [ \"main\" ]\n[projects.web]\nfolder = \"apps/web\"\n",
 		filepath.Join(root, ".config/bootstrap/tools.toml"): "format = 4\n" + tools,
 	} {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -41,6 +44,44 @@ func packsModel(t *testing.T, tools string) *Model {
 	m.state, m.phase, m.cur = st, ready, packsTab
 	m.refreshAll()
 	return m
+}
+
+// projectsModel gives packsModel(t, "") with the lines <projects> in place of
+// the project web.
+func projectsModel(t *testing.T, projects string) *Model {
+	t.Helper()
+	m := packsModel(t, "")
+	text := "format = 4\nrepo_name = \"x\"\ncore_branches = [ \"main\" ]\n" + projects
+	if err := os.WriteFile(filepath.Join(m.opt.Side.Values, "repo.toml"), []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	st, err := core.Open(m.opt.Side)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.state, m.eff = st, nil
+	m.refreshAll()
+	return m
+}
+
+// pressAll gives each key of <ks> to the dialog, else to the Packs tab.
+func pressAll(m *Model, ks ...string) {
+	for _, k := range ks {
+		if m.modal != nil {
+			m.modal.key(m, press(k))
+			continue
+		}
+		m.packsKey(press(k))
+	}
+}
+
+// plainLines gives the text of <lines>, with one space between the words.
+func plainLines(lines []line) string {
+	var out []string
+	for _, l := range lines {
+		out = append(out, strings.Join(strings.Fields(l.plain()), " "))
+	}
+	return strings.Join(out, "|")
 }
 
 func packMarkOf(t *testing.T, m *Model) (string, string) {
@@ -84,7 +125,7 @@ func TestPackValues(t *testing.T) {
 	for _, l := range packs {
 		lines = append(lines, strings.Join(strings.Fields(l.plain()), " "))
 	}
-	if got := strings.Join(lines, "|"); got != `+ p gives values|└─ add "x" to n.skills` {
+	if got := strings.Join(lines, "|"); got != `+ p gives values|└─ add "x" to n.skills|└─ record the pack p on the project web` {
 		t.Errorf("review: %s", got)
 	}
 	m.packSpace()
@@ -159,5 +200,201 @@ func TestOwnPacks(t *testing.T) {
 	own(m, "[pack.p\n")
 	if got := strings.Join(m.packNames(), " "); got != "p" || !strings.Contains(bottom(m), "the own packs are left out") {
 		t.Errorf("broken: %s: %s", got, bottom(m))
+	}
+}
+
+// TestPackProjects: the select of a pack asks for its projects, which go on
+// the change of the pack (D10).
+func TestPackProjects(t *testing.T) {
+	const two = "[projects.web]\nfolder = \"apps/web\"\n[projects.api]\nfolder = \"apps/api\"\n"
+	added := func(m *Model, where, same string, want ...string) {
+		t.Helper()
+		if m.modal != nil {
+			t.Fatalf("%s: the dialog %s", where, m.modal.title)
+		}
+		if n := len(m.list.Items); n != 1 || !slices.Equal(m.list.Items[0].Projects, want) {
+			t.Fatalf("%s: items %+v, want the projects %v", where, m.list.Items, want)
+		}
+		if b := plainLines(m.packsBottom()); !strings.Contains(b, "|Same as: "+same) {
+			t.Errorf("%s: bottom %s", where, b)
+		}
+		if got := m.cliOf(m.list.Items[0]); got != same {
+			t.Errorf("%s: command %q, want %q", where, got, same)
+		}
+	}
+	none := func(m *Model, where string) {
+		t.Helper()
+		if len(m.list.Items) != 0 {
+			t.Errorf("%s: items %+v", where, m.list.Items)
+		}
+		if b := plainLines(m.packsBottom()); strings.Contains(b, "Same as:") {
+			t.Errorf("%s: bottom %s", where, b)
+		}
+	}
+
+	// Two projects: the window lists them by name, with the folder.
+	m := projectsModel(t, two)
+	pressAll(m, "space")
+	if m.modal == nil {
+		t.Fatal("two projects: no window")
+	}
+	if got := plainLines(m.modal.body); got != "▸ [ ] api apps/api|[ ] web apps/web" {
+		t.Errorf("window: %s", got)
+	}
+	none(m, "the window")
+	// Enter with no mark does nothing.
+	pressAll(m, "enter")
+	if m.modal == nil {
+		t.Fatal("enter with no mark closes the window")
+	}
+	none(m, "enter with no mark")
+	pressAll(m, "down", "space")
+	if got := plainLines(m.modal.body); got != "[ ] api apps/api|▸ [x] web apps/web" {
+		t.Errorf("one mark: %s", got)
+	}
+	pressAll(m, "enter")
+	added(m, "one mark", "bootstrap add pack p --project web", "web")
+	// The undo takes the record off with the pack.
+	pressAll(m, "space")
+	none(m, "undo")
+
+	// Two marks go on in the order of the window; the review names each.
+	pressAll(m, "space", "down", "space", "up", "space", "enter")
+	added(m, "two marks", "bootstrap add pack p --project api --project web", "api", "web")
+	packs, _, _ := m.changeLines()
+	if got := plainLines(packs); !strings.HasSuffix(got, "|└─ record the pack p on the project api|└─ record the pack p on the project web") {
+		t.Errorf("review: %s", got)
+	}
+
+	// A second space takes a mark off. Esc closes the window with no change.
+	m = projectsModel(t, two)
+	pressAll(m, "space", "space", "space", "enter")
+	if m.modal == nil {
+		t.Fatal("a mark taken off: enter closes the window")
+	}
+	pressAll(m, "space", "esc")
+	if m.modal != nil {
+		t.Error("esc keeps the window")
+	}
+	none(m, "esc")
+
+	// One project: no window.
+	m = projectsModel(t, "[projects.root]\nfolder = \".\"\n")
+	pressAll(m, "space")
+	added(m, "one project", "bootstrap add pack p --project root", "root")
+
+	// A project that has the record already gets no new one.
+	m = projectsModel(t, "[projects.web]\nfolder = \"apps/web\"\npacks = [ \"p\" ]\n")
+	pressAll(m, "space")
+	if packs, _, _ := m.changeLines(); strings.Contains(plainLines(packs), "record the pack") {
+		t.Errorf("recorded: %s", plainLines(packs))
+	}
+
+	// No project: the window shows the command, and any key closes it.
+	m = projectsModel(t, "")
+	pressAll(m, "space")
+	if m.modal == nil || !strings.Contains(plainLines(m.modal.body), "|bootstrap config set repo.projects.<name>.folder <folder>|") {
+		t.Fatalf("no project: %+v", m.modal)
+	}
+	pressAll(m, "enter")
+	if m.modal != nil {
+		t.Error("no project: the window stays")
+	}
+	none(m, "no project")
+}
+
+// TestPackDeselectText: a pack that the change list removes keeps its text, with
+// no --project (D24).
+func TestPackDeselectText(t *testing.T) {
+	m := packsModel(t, "[tools.o]\n")
+	if err := os.WriteFile(filepath.Join(m.opt.Side.Values, "packs.toml"), []byte("[pack.a]\no = {}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	st, err := core.Open(m.opt.Side)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.state, m.eff = st, nil
+	m.refreshAll()
+	m.tabs[packsTab].left.move(1)
+	m.refreshPacks()
+	pressAll(m, "space")
+	if mk, _ := packMarkOf(t, m); mk != packRemove || m.modal != nil {
+		t.Fatalf("mark %s, a dialog %v", mk, m.modal != nil)
+	}
+	if b := plainLines(m.packsBottom()); !strings.HasSuffix(b, "|Same as: one bootstrap remove tool for each member (no remove pack).") {
+		t.Errorf("bottom %s", b)
+	}
+}
+
+// TestPackProjectsScroll: the window scrolls with its cursor when it has more
+// projects than lines, and fits in the smallest terminal.
+func TestPackProjectsScroll(t *testing.T) {
+	var b strings.Builder
+	for i := range 30 {
+		fmt.Fprintf(&b, "[projects.p%02d]\nfolder = \"apps/p%02d\"\n", i, i)
+	}
+	m := projectsModel(t, b.String())
+	pressAll(m, "space")
+	if n := len(m.modal.box()); n > modalMax {
+		t.Errorf("the window has %d lines", n)
+	}
+	shows := func(name string) {
+		t.Helper()
+		if !strings.Contains(plainLines(m.modal.box()), "▸ [ ] "+name) {
+			t.Errorf("the cursor row %s does not show: %s", name, plainLines(m.modal.box()))
+		}
+	}
+	shows("p00")
+	for range 40 {
+		pressAll(m, "down")
+	}
+	shows("p29")
+	for range 5 {
+		pressAll(m, "up")
+	}
+	shows("p24")
+	for range 40 {
+		pressAll(m, "up")
+	}
+	shows("p00")
+}
+
+// TestMacPackProjects: the Mac side has no projects, so the select of a pack
+// opens no window and its command has no --project.
+func TestMacPackProjects(t *testing.T) {
+	root, clone := t.TempDir(), t.TempDir()
+	vals := filepath.Join(root, "macos.toml")
+	for path, text := range map[string]string{
+		filepath.Join(clone, "macos/categories.toml"):    "[category.core]\ntitle = \"Core\"\n",
+		filepath.Join(clone, "macos/packs.toml"):         "[pack.p]\no = {}\n",
+		filepath.Join(clone, "macos/tools/o/tools.toml"): "summary = \"A tool\"\ncategory = \"core\"\ndepends = []\n",
+		vals: "format = 3\n",
+	} {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sd := core.Side{Mac: true, Root: root, Values: vals, Clone: clone, Pwd: root}
+	st, err := core.Open(sd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := newModel(Options{Side: sd})
+	m.lay = layoutFor(screenW, screenH)
+	m.state, m.phase, m.cur = st, ready, packsTab
+	m.refreshAll()
+	pressAll(m, "space")
+	if m.modal != nil {
+		t.Fatalf("a window: %s", m.modal.title)
+	}
+	if len(m.list.Items) != 1 || m.list.Items[0].Projects != nil {
+		t.Fatalf("items %+v", m.list.Items)
+	}
+	if b := plainLines(m.packsBottom()); !strings.HasSuffix(b, "|Same as: bootstrap mac add pack p") {
+		t.Errorf("bottom %s", b)
 	}
 }

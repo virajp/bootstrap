@@ -43,7 +43,8 @@ const (
 	// AddTool selects the tools of Names and their new dependencies.
 	AddTool ItemKind = iota + 1
 	// AddPack selects the members of the packs of Names, without the members
-	// of Exclude, and their new dependencies.
+	// of Exclude, and their new dependencies, and records the packs on the
+	// projects of Projects.
 	AddPack
 	// RemoveTool removes the tools of Names, and each dependency that no
 	// other tool needs.
@@ -63,6 +64,7 @@ type Item struct {
 	Kind     ItemKind
 	Names    []string // AddTool, RemoveTool: the tools; AddPack: the packs.
 	Exclude  []string // AddPack: the member keys that the pack does not add.
+	Projects []string // AddPack, repo side: the projects that record the packs.
 	Old, New string   // Replace.
 	Package  Package  // AddPackage.
 	// Key and Value: SetValue.
@@ -333,6 +335,12 @@ func Plan(sd Side, l List, o Options) (_ *PlanResult, planErr error) {
 		for _, it := range items {
 			if err := pl.item(it); err != nil {
 				return p, err
+			}
+		}
+		if pl.recorded {
+			text, _ := p.content(values.RepoFile(sd.Values))
+			if err := os.WriteFile(values.RepoFile(tmpValues), text, 0o644); err != nil {
+				return p, problem(fail.Other, "cannot write a temp file", "")
 			}
 		}
 		dropped = sortedKeys(pl.removed)
@@ -727,6 +735,61 @@ func (p *PlanResult) addProjects(ps []projects.Project) error {
 	return nil
 }
 
+// recordPack adds the pack <pack> at the end of the packs list of each project
+// of <names> that does not have it, in the one change of repo.toml of the
+// plan. It tells if it adds a record. A failed sync puts the file back.
+func (p *PlanResult) recordPack(pack string, names []string) (bool, error) {
+	repoFile := values.RepoFile(p.Values)
+	cur, raw, err := p.repoValues()
+	if err != nil {
+		return false, err
+	}
+	have := selection.RecordedBy(raw, pack)
+	var edits []yqedit.Edit
+	var notes []string
+	for _, n := range names {
+		if slices.Contains(have, n) {
+			continue
+		}
+		have = append(have, n)
+		e := yqedit.SetEdit([]any{pack}, "projects", n, "packs")
+		if _, ok := keyOf(raw.Get("projects"), n, "packs").([]any); ok {
+			// The name goes into the list of the file, so its comments stay.
+			e = yqedit.AddEdit([]any{pack}, "projects", n, "packs")
+		}
+		edits = append(edits, e)
+		notes = append(notes, "record the pack "+pack+" on the project "+n)
+	}
+	if len(edits) == 0 {
+		return false, nil
+	}
+	next, err := yqedit.Apply(cur, edits)
+	if err != nil {
+		return false, err
+	}
+	note := strings.Join(notes, "; ")
+	for i := range p.Changes {
+		if ch := &p.Changes[i]; ch.Path == repoFile {
+			ch.Content, ch.Note = next, ch.Note+"; "+note
+			return true, nil
+		}
+	}
+	p.Changes = append(p.Changes, Change{Path: repoFile, Content: next, Note: note})
+	return true, nil
+}
+
+// repoValues gives the text and the keys of repo.toml after the changes of
+// the plan.
+func (p *PlanResult) repoValues() ([]byte, *source.Obj, error) {
+	shown := p.Show(values.RepoFile(p.Values))
+	text, ok := p.content(values.RepoFile(p.Values))
+	if !ok {
+		return nil, nil, problem(fail.Usage, "cannot read "+shown, "run bootstrap migrate")
+	}
+	raw, err := rawTOML(text, shown)
+	return text, raw, err
+}
+
 // requiredTables adds to p.Next an empty [tools.<name>] table for each
 // required member of base that has no table in the selection <sel>, as the
 // sync does, and writes the temporary copy again with <write>.
@@ -763,8 +826,8 @@ func copyOverrides(file, to string) {
 // layout writes the values of the plan into the temp folder <tmp>, all but
 // the edited file, and gives the values there (macos.toml, or the values
 // folder) and the path of the edited file. On the Mac, the overrides file
-// comes along; on the repo side, repo.toml (RepoNew when init creates it) and
-// releases.toml.
+// comes along; on the repo side, repo.toml (RepoNew when init creates it),
+// releases.toml and packs.toml.
 func (p *PlanResult) layout(tmp string) (string, string, error) {
 	sd := p.Side
 	if sd.Mac {
@@ -782,7 +845,7 @@ func (p *PlanResult) layout(tmp string) (string, string, error) {
 	if err := os.MkdirAll(dir, 0o777); err != nil {
 		return "", "", problem(fail.Other, "cannot create a temp folder", "")
 	}
-	// repo.toml and releases.toml after the changes of the plan.
+	// repo.toml, releases.toml and packs.toml after the changes of the plan.
 	repoText, ok := p.content(values.RepoFile(sd.Values))
 	if !ok {
 		return "", "", problem(fail.Usage, "cannot read "+sd.Show(values.RepoFile(sd.Values)), "run bootstrap migrate")
@@ -792,6 +855,9 @@ func (p *PlanResult) layout(tmp string) (string, string, error) {
 	}
 	if b, ok := p.content(values.ReleasesFile(sd.Values)); ok {
 		_ = os.WriteFile(values.ReleasesFile(dir), b, 0o644)
+	}
+	if b, ok := p.content(values.PacksFile(sd.Values)); ok {
+		_ = os.WriteFile(values.PacksFile(dir), b, 0o644)
 	}
 	p.copyManifest(dir)
 	return dir, values.ToolsFile(dir), nil
@@ -1055,6 +1121,8 @@ type planner struct {
 	// the key, and given the first pack value of each key.
 	written map[string]map[string]any
 	given   map[string]map[string]packValue
+	// recorded: an item recorded a pack on a project, so repo.toml changes.
+	recorded bool
 }
 
 func newPlanner(st *State, p *PlanResult, o Options, answers []Answer) *planner {
@@ -1125,7 +1193,7 @@ func (pl *planner) item(it Item) error {
 		}
 		pl.add(it.Names, true)
 	case AddPack:
-		return pl.addPack(it.Names, it.Exclude)
+		return pl.addPack(it.Names, it.Exclude, it.Projects)
 	case RemoveTool:
 		if err := st.Known(it.Names); err != nil {
 			return err
@@ -1266,8 +1334,9 @@ func (pl *planner) packs(name string) (*source.Packs, error) {
 // without the members of <exclude>, and their new dependencies, and writes
 // the values that the packs give to their members (giveValue). It leaves out
 // a member whose hosts leave out this host, a member with selectable =
-// false, and in a submodule a member with root_only.
-func (pl *planner) addPack(names, exclude []string) error {
+// false, and in a submodule a member with root_only. It records each pack of
+// <names>, not a nested pack, on each project of <projs>.
+func (pl *planner) addPack(names, exclude, projs []string) error {
 	st := pl.st
 	if len(names) > 1 && len(exclude) > 0 {
 		return problem(fail.Usage, "--exclude needs exactly one pack name", "run "+CmdName(st.Mac, "add pack")+" once for each pack")
@@ -1279,6 +1348,7 @@ func (pl *planner) addPack(names, exclude []string) error {
 		sets[n] = set
 		errs = append(errs, err)
 	}
+	errs = append(errs, pl.knownProjects(projs))
 	if err := join(errs); err != nil {
 		return err
 	}
@@ -1370,11 +1440,39 @@ func (pl *planner) addPack(names, exclude []string) error {
 		if err := join(errs); err != nil {
 			return err
 		}
-		if len(news) == 0 && len(pl.p.PackValues) == before {
+		recorded := false
+		if len(projs) > 0 {
+			var err error
+			if recorded, err = pl.p.recordPack(name, projs); err != nil {
+				return err
+			}
+			pl.recorded = pl.recorded || recorded
+		}
+		if len(news) == 0 && len(pl.p.PackValues) == before && !recorded {
 			pl.p.Reasons = append(pl.p.Reasons, name+" is already selected")
 		}
 	}
 	return nil
+}
+
+// knownProjects gives a problem for each name of <names> with no
+// [projects.<name>] table in repo.toml.
+func (pl *planner) knownProjects(names []string) error {
+	if len(names) == 0 {
+		return nil
+	}
+	_, raw, err := pl.p.repoValues()
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, n := range names {
+		if !slices.ContainsFunc(projects.Listed(raw), func(pr projects.Project) bool { return pr.Name == n }) {
+			errs = append(errs, problem(fail.Usage, source.ShowName(n)+" is not a project of "+pl.p.Show(values.RepoFile(pl.p.Values)),
+				"add it with bootstrap config set repo.projects."+source.ShowName(n)+".folder <folder>"))
+		}
+	}
+	return join(errs)
 }
 
 // giveValue writes the value <v> of a pack into the table of its tool. A list

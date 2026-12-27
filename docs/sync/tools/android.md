@@ -295,7 +295,7 @@ No questions. The keys of the values file are in
    device, set `ANDROID_VARIANT`, `ANDROID_DEVICE` or `ANDROID_CONNECTED`
    there too.
 4. If the app uses Jetpack Compose, ask the user whether to add `compose` to
-   `skills`. The pack `kotlin-compose` also does this: see
+   `skills`. The pack `kotlin-app-compose` also does this: see
    [`packs/stack-packs.md`](../packs/stack-packs.md).
 5. If the repository has more than one Android build, and the search to a
    depth of 4 does not find the correct builds, declare the projects

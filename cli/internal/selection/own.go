@@ -8,7 +8,8 @@ import (
 )
 
 // Own is the own packs of a repository, the file packs.toml of its values
-// folder. A sync does not read them.
+// folder. A sync reads them only when a project records a pack that the
+// catalog does not have (CheckRecorded).
 type Own struct {
 	// Packs holds the packs that are valid. Its Catalog holds the packs of the
 	// clone.

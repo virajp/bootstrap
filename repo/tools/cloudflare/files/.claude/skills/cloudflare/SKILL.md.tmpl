@@ -8,6 +8,32 @@ description: The Cloudflare rules of this repository, for the cf CLI, the
   you select a Cloudflare service.
 user-invocable: false
 ---
+<%- /* The docs of each choice of services: one line for each. */ -%>
+<%- $docs := dict
+  "agents" "read `references/agents.md`, then https://developers.cloudflare.com/agents/ (Context7 `/cloudflare/agents`)"
+  "ai-gateway" "read `references/ai-gateway.md`, then https://developers.cloudflare.com/ai-gateway/ (Context7 `/llmstxt/developers_cloudflare_ai-gateway_llms-full_txt`)"
+  "ai-search" "read `references/ai-search.md`, then https://developers.cloudflare.com/ai-search/ (Context7 `/websites/developers_cloudflare_ai-search`)"
+  "analytics-engine" "read `references/analytics-engine.md`, then https://developers.cloudflare.com/analytics/analytics-engine/ (Context7 `/websites/developers_cloudflare_analytics`)"
+  "browser-rendering" "read `references/browser-rendering.md`, then https://developers.cloudflare.com/browser-run/ (Context7 `/websites/developers_cloudflare_browser-run`)"
+  "containers" "read `references/containers.md`, then https://developers.cloudflare.com/containers/ (Context7 `/llmstxt/developers_cloudflare_containers_llms-full_txt`)"
+  "d1" "read `references/d1.md`, then https://developers.cloudflare.com/d1/ (Context7 `/llmstxt/developers_cloudflare_d1_llms-full_txt`)"
+  "durable-objects" "read `references/durable-objects.md`, then https://developers.cloudflare.com/durable-objects/ (Context7 `/websites/developers_cloudflare_durable-objects`)"
+  "email-service" "read `references/email-service.md`, then https://developers.cloudflare.com/email-service/ (Context7 `/websites/developers_cloudflare_email-service`)"
+  "hyperdrive" "read `references/hyperdrive.md`, then https://developers.cloudflare.com/hyperdrive/ (Context7 `/websites/developers_cloudflare_hyperdrive`)"
+  "images" "read `references/images.md`, then https://developers.cloudflare.com/images/ (Context7 `/llmstxt/developers_cloudflare_images_llms-full_txt`)"
+  "kv" "read `references/kv.md`, then https://developers.cloudflare.com/kv/ (Context7 `/llmstxt/developers_cloudflare_kv_llms_txt`)"
+  "pipelines" "read `references/pipelines.md`, then https://developers.cloudflare.com/pipelines/ (Context7 `/cloudflare/cloudflare-docs`)"
+  "queues" "read `references/queues.md`, then https://developers.cloudflare.com/queues/ (Context7 `/websites/developers_cloudflare_queues`)"
+  "r2" "read `references/r2.md`, then https://developers.cloudflare.com/r2/ (Context7 `/websites/developers_cloudflare_r2`)"
+  "realtime" "read `references/realtime.md`, then https://developers.cloudflare.com/realtime/ (Context7 `/websites/developers_cloudflare_realtime`)"
+  "secrets-store" "read `references/secrets-store.md`, then https://developers.cloudflare.com/secrets-store/ (Context7 `/cloudflare/cloudflare-docs`)"
+  "vectorize" "read `references/vectorize.md`, then https://developers.cloudflare.com/vectorize/ (Context7 `/llmstxt/developers_cloudflare_vectorize_llms-full_txt`)"
+  "workers-ai" "read `references/workers-ai.md`, then https://developers.cloudflare.com/workers-ai/ (Context7 `/llmstxt/developers_cloudflare_workers-ai_llms-full_txt`)"
+  "workers-ssr" "read `references/workers-ssr.md`, then https://developers.cloudflare.com/workers/framework-guides/ (Context7 `/llmstxt/developers_cloudflare_workers_llms-full_txt`)"
+  "workers-static-assets" "read `references/workers-static-assets.md`, then https://developers.cloudflare.com/workers/static-assets/ (Context7 `/llmstxt/developers_cloudflare_workers_llms-full_txt`)"
+  "workflows" "read `references/workflows.md`, then https://developers.cloudflare.com/workflows/ (Context7 `/websites/developers_cloudflare_workflows`)"
+  "zero-trust-access" "read `references/zero-trust-access.md`, then https://developers.cloudflare.com/cloudflare-one/access-controls/ (Context7 `/cloudflare/cloudflare-docs`)"
+%>
 
 # Cloudflare
 
@@ -39,7 +65,7 @@ Read the docs before you write a command, a binding or a limit: Context7
 <% if .config.services %>
 This repository uses these services:
 <% range .config.services %>
-- `<% . %>`: read `references/<% . %>.md`.
+- `<% . %>`: <% index $docs . %>
 <%- end %>
 <% else %>
 No service is selected.

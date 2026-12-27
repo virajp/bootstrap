@@ -8,6 +8,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/virajp/bootstrap/cli/internal/core"
+	"github.com/virajp/bootstrap/cli/internal/projects"
 	"github.com/virajp/bootstrap/cli/internal/selection"
 	"github.com/virajp/bootstrap/cli/internal/source"
 )
@@ -17,7 +18,8 @@ import (
 // read-only, and the details of the item under the cursor in the bottom
 // pane. A pack is a shortcut: select is one AddPack item, and deselect is
 // one RemoveTool item of its members. A pack that gives values has no
-// deselect: the values file can have them from another source. Each text of a
+// deselect: the values file can have them from another source. On the repo
+// side, the select asks for the projects that record the pack. Each text of a
 // pack comes from the data.
 
 // packsTab is the index of the Packs tab.
@@ -313,7 +315,13 @@ func (m *Model) packsBottom() []line {
 	})
 	switch p.mark {
 	case packAdd:
-		out = append(out, line{styled(" Same as: "+core.CmdName(m.opt.Side.Mac, "add pack")+" "+p.name, stDim)})
+		for i, l := range wrap("Same as: "+m.cliOf(m.list.Items[m.packItem(p.name)]), m.lay.w-5) {
+			mark := " "
+			if i > 0 {
+				mark = "   "
+			}
+			out = append(out, line{styled(mark+l, stDim)})
+		}
 	case packRemove:
 		out = append(out, line{styled(" Same as: one "+core.CmdName(m.opt.Side.Mac, "remove tool")+" for each member (no remove pack).", stDim)})
 	}
@@ -423,7 +431,117 @@ func (m *Model) packSpace() tea.Cmd {
 		}
 		return m.packDeselect(p.name)
 	}
-	return m.selectHook(core.Item{Kind: core.AddPack, Names: []string{p.name}})
+	if m.opt.Side.Mac {
+		return m.selectHook(core.Item{Kind: core.AddPack, Names: []string{p.name}})
+	}
+	return m.packProjects(p.name)
+}
+
+// packProjects selects the pack <name> with the projects that record it: the
+// one project of repo.toml, else the projects that the user marks in a
+// dialog. With no project, a dialog shows the command that adds one, and the
+// pack is not added.
+func (m *Model) packProjects(name string) tea.Cmd {
+	ps := projects.Listed(m.state.Raw)
+	switch len(ps) {
+	case 0:
+		m.modal = noProjectModal(name)
+		return nil
+	case 1:
+		return m.selectHook(core.Item{Kind: core.AddPack, Names: []string{name}, Projects: []string{ps[0].Name}})
+	}
+	m.modal = projectsModal(name, ps)
+	return nil
+}
+
+// noProjectModal says that the pack <name> needs a project, with the command
+// that adds one. Any key closes it.
+func noProjectModal(name string) *modal {
+	return &modal{
+		title: "Cannot add " + name,
+		warn:  true,
+		width: 72,
+		body: []line{
+			{text("A pack needs a project, and this repository has none. Add one with:")},
+			{},
+			{text(core.CmdName(false, "config set") + " repo.projects.<name>.folder <folder>")},
+			{},
+			{styled("Press any key to close.", stDim)},
+		},
+		keys: "any key closes",
+	}
+}
+
+// projectsModal asks for the projects of the pack <name>: one row for each
+// project of <ps>, with its mark, its name and its folder. Enter adds the pack
+// with the marked projects, and does nothing with no mark. Esc closes the
+// dialog with no change.
+func projectsModal(name string, ps []projects.Project) *modal {
+	const width = 72
+	marked := make([]bool, len(ps))
+	cursor, nameCol := 0, nameW
+	for _, p := range ps {
+		nameCol = min(max(nameCol, len(p.Name)), width/2)
+	}
+	body := func() []line {
+		out := make([]line, len(ps))
+		for i, p := range ps {
+			cur, mk, st := "  ", packOff, stPlain
+			if i == cursor {
+				cur = "▸ "
+			}
+			if marked[i] {
+				mk, st = packOn, stSel
+			}
+			l := line{text(cur), styled(mk, st), text(" " + fit(p.Name, nameCol) + " "), styled(source.ShowText(p.Folder), stDim)}
+			if i == cursor {
+				l = clip(l, width-5).pad(width - 5).cursorRow()
+			}
+			out[i] = l
+		}
+		return out
+	}
+	return &modal{
+		title: "The projects of " + name,
+		width: width,
+		body:  body(),
+		keys:  "↑↓ move  space mark  enter add the pack  esc cancel",
+		onKey: func(m *Model, k tea.KeyPressMsg) tea.Cmd {
+			d := m.modal
+			switch k.String() {
+			case "esc", "ctrl+c":
+				m.modal = nil
+				return nil
+			case "up":
+				cursor = max(cursor-1, 0)
+			case "down":
+				cursor = min(cursor+1, len(ps)-1)
+			case "space":
+				marked[cursor] = !marked[cursor]
+			case "enter":
+				var names []string
+				for i, p := range ps {
+					if marked[i] {
+						names = append(names, p.Name)
+					}
+				}
+				if len(names) == 0 {
+					return nil
+				}
+				m.modal = nil
+				return m.selectHook(core.Item{Kind: core.AddPack, Names: []string{name}, Projects: names})
+			}
+			d.body = body()
+			// The cursor row stays in view.
+			if cursor < d.top {
+				d.top = cursor
+			}
+			if n := d.rows(); cursor >= d.top+n {
+				d.top = cursor - n + 1
+			}
+			return nil
+		},
+	}
 }
 
 // packDeselect removes the selected members of the pack <name>, except a

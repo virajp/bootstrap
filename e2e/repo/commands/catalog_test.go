@@ -85,7 +85,7 @@ func TestCatalogPackValues(t *testing.T) {
 		Call:    engine("catalog", "--json"),
 		Message: `"odd":{"one":"x","three":{"four":1},"two":["y"]}`,
 		Check: func(c *rc.Case) {
-			c.CheckThat("catalog --json: no label", c.LogHas(`"labels":{`) && c.LogHas(`,"base":{},`))
+			c.CheckThat("catalog --json: no label", c.LogHas(`"base":{},"ci-github-actions":`))
 			c.CheckThat("catalog --json: the values", c.LogHas(`"key":"vtest","state":"","values":{"items":["i"]}`))
 			c.CheckThat("catalog --json: no value", c.LogHas(`{"pack":"odd","key":"go","state":"","values":{}}`))
 		}})
@@ -117,15 +117,17 @@ func TestDescribeOwnPacks(t *testing.T) {
 		Check: func(c *rc.Case) { c.CheckThat("catalog --json: no own pack", c.LogLacks(`"mine"`)) }})
 }
 
-// The scratch tools and the calls of the hosts and selectable cases.
+// The scratch tools and the calls of the hosts and selectable cases. packVtest
+// also adds the project that records the pack.
 func packVtest(c *rc.Case) {
 	appendClone(c, "repo/packs.toml", "[pack.extra]", "vtest = {}", "go = {}")
+	harness.AppendFile(c.T, c.RepoValues, harness.Lines("", "[projects.root]", `folder = "."`))
 }
 
 var (
 	addVtest         = synced(engine("add", "tool", "--yes", "vtest"))
 	replacePnpmVtest = synced(engine("replace", "tool", "--yes", "pnpm", "vtest"))
-	addPackExtra     = synced(engine("add", "pack", "--yes", "extra"))
+	addPackExtra     = synced(engine("add", "pack", "--yes", "extra", "--project", "root"))
 )
 
 func checkVtestKept(c *rc.Case) {
