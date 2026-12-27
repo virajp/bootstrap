@@ -1,0 +1,28 @@
+# Security review: `step-times` against `origin/main`
+
+**No HIGH or MEDIUM findings.** The review was by reading the code only; nothing was run. With no candidate finding, there was no false-positive pass to do.
+
+## What was examined
+
+**`macos/tools/mise/tasks/updateall.py`** (the only changed file that runs commands)
+
+- Commands: each subprocess call still uses an argument list, with no `shell=True`. The commands, their arguments and their order are the same as before.
+- `upgrade:brew`: the restructured branch builds the same command, with and without fnox. `--no-cleanup` is still passed after a sync with errors.
+- GitHub token: it still reaches only the child process of `fnox exec`. `has_errors` prints the fixed task name and the time, never the command or its environment.
+- Exit codes: `run`, `run_step` and `run_task` stop on each failure. `has_errors` continues only on exit 1. The codes of the migrate and of `updateall:configs` are handled as before.
+- Weekly and privileged steps: the condition, the order and the marker and stamp writes are the same.
+
+**`macos/tools/mise/tasks/helpers.py`**
+
+- `took()` only does arithmetic on a time difference. The new print calls pass fixed step names, integer exit codes and this time text.
+
+**`cli/internal/cli/cli.go`, `cli/internal/report/report.go`, `cli/internal/report/took.go`**
+
+- The change adds a start time and the package variable `Since`, which a `defer` resets. The new text is integers formatted from a `time.Duration`, through the existing printers.
+- No file, git, script, template or parsing path and no exit code changes.
+
+**Out of scope by the review rules**
+
+- The Go test files (test-only) and `docs/plans/2026-12-27-step-times/index.json` (plan state).
+
+The change adds no new input source, secret, network access, deserialization, path built from input, or privilege boundary.

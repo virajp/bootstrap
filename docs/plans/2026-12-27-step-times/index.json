@@ -113,14 +113,14 @@
         "U2"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-27T19:58:41.928Z",
+      "ended": "2026-12-27T20:00:11.123Z",
       "commit": "",
-      "rounds": 0,
+      "rounds": 1,
       "range": {
-        "from": "",
-        "to": ""
+        "from": "31623c1088c5d356a87c555d402ba5d39db2cf6f",
+        "to": "44c601f21bdf252ea3bf11962e224b5c97a08c93"
       }
     },
     {
@@ -180,9 +180,9 @@
     },
     {
       "id": "W3",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-27T19:58:41.889Z",
+      "ended": "2026-12-27T20:00:35.058Z"
     },
     {
       "id": "W4",
