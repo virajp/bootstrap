@@ -183,11 +183,11 @@
         "U5"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-27T18:58:07.132Z",
+      "ended": "2026-12-27T19:35:42.076Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     }
   ],
   "waves": [
@@ -223,9 +223,9 @@
     },
     {
       "id": "W6",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-27T18:58:07.090Z",
+      "ended": "2026-12-27T19:36:10.889Z"
     }
   ],
   "shared_files": [
@@ -524,6 +524,22 @@
       "stage": "",
       "text": "afterApply in cli/internal/tui/review.go: on the Mac, a sync whose only failures are errors of feature scripts keeps the written macos.toml, but the TUI says The sync failed. Your changes are kept. and keeps the change list, which is already in the file. The same text shows when Apply stops before the sync, for example at a migrate script. A later plan reads the values again after such a sync, and says Apply failed when no sync ran. Found by reading the code, not by a run.",
       "severity": "medium",
+      "state": "open"
+    },
+    {
+      "id": "G8",
+      "unit": "U5",
+      "stage": "",
+      "text": "CLAUDE.md:1203: the edit leaves TestEngineNamesNoTool alone on its line, although the next words fit in 80 columns. dprint accepts it.",
+      "severity": "small",
+      "state": "open"
+    },
+    {
+      "id": "G9",
+      "unit": "U6",
+      "stage": "",
+      "text": ".config/mise/tasks/test/50-local.py:66 and 60-python.py:150 set no -timeout for go test. On a machine with a high load, e2e/repo/commands passes the default limit of 10 minutes and the gate is red with no failed check. It happened in two of three runs of this plan. This plan did not cause it.",
+      "severity": "small",
       "state": "open"
     }
   ],
