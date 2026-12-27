@@ -1,0 +1,343 @@
+{
+  "format": 1,
+  "type": "vwf-change-plan",
+  "title": "Times of the updateall steps and of the sync",
+  "requires": [
+    "docs/plans/2026-12-27-project-packs",
+    "docs/plans/2026-12-27-tui-screen-tests"
+  ],
+  "source": [
+    "B26"
+  ],
+  "backlog": [
+    "B26"
+  ],
+  "backlog_pieces": [],
+  "gaps_of": [],
+  "execution": "teams",
+  "status": {
+    "state": "APPROVED",
+    "detail": "APPROVED 2026-12-27 by the user"
+  },
+  "consent": {
+    "merge": true,
+    "end_all_run": false
+  },
+  "gates": {
+    "unit": [
+      "mise x -- mise run code:format --all"
+    ],
+    "wave": [
+      "mise x -- mise run code:lint --all"
+    ],
+    "plan": [
+      "mise x -- mise run code:precommit --all",
+      "mise x -- mise run test"
+    ],
+    "keeps": []
+  },
+  "after_landing": [
+    {
+      "id": "A1",
+      "step": "plan-management archive docs/plans/2026-12-27-step-times, only when the gaps list of this folder has no open entry",
+      "mode": "run",
+      "notes": "The standing consent to archive a finished plan."
+    }
+  ],
+  "release_levels": [
+    {
+      "id": "bootstrap",
+      "level": "MINOR",
+      "reason": "The last line of sync and mac sync shows a time on a terminal: new output, and no old use breaks."
+    }
+  ],
+  "dependencies": [],
+  "units": [
+    {
+      "id": "U1",
+      "title": "The time in the last line of the sync",
+      "wave": 1,
+      "file": "01-engine-time.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "cli/internal/report/report.go",
+        "cli/internal/report/took.go",
+        "cli/internal/report/took_test.go",
+        "cli/internal/report/report_test.go",
+        "cli/internal/cli/cli.go",
+        "e2e/mac/time_test.go",
+        "e2e/repo/sync/time_test.go"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U2",
+      "title": "The times of updateall",
+      "wave": 2,
+      "file": "02-updateall-times.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "macos/tools/mise/tasks/updateall.py",
+        "macos/tools/mise/tasks/helpers.py",
+        "e2e/mac/commands_test.go",
+        "e2e/mac/mac_test.go"
+      ],
+      "depends_on": [
+        "U1"
+      ],
+      "waits": "It writes test files of the Go package e2e/mac, as U1 does.",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U3",
+      "title": "Review: the times",
+      "wave": 3,
+      "file": "03-review.md",
+      "kind": "review",
+      "model": "opus",
+      "owns": [],
+      "depends_on": [
+        "U1",
+        "U2"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0,
+      "range": {
+        "from": "",
+        "to": ""
+      }
+    },
+    {
+      "id": "U4",
+      "title": "Docs",
+      "wave": 4,
+      "file": "04-docs.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "docs/design/cli.md",
+        "docs/design/mac.md",
+        "docs/setup/tools.md",
+        "CLAUDE.md"
+      ],
+      "depends_on": [
+        "U3"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U5",
+      "title": "Gates",
+      "wave": 5,
+      "file": "05-gates.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [],
+      "depends_on": [
+        "U4"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    }
+  ],
+  "waves": [
+    {
+      "id": "W1",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W2",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W3",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W4",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W5",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    }
+  ],
+  "shared_files": [
+    {
+      "id": "S1",
+      "file": "docs/design/, docs/setup/tools.md, CLAUDE.md",
+      "why": "each unit falsifies passages",
+      "owner": "U4"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "decision": "Which steps show their time?",
+      "ruling": "The user ruled: the steps of updateall, and not the lines of mise bootstrap. Each step of updateall shows its time after it ends, and the end of updateall shows the total. bootstrap sync and bootstrap mac sync show the time of the whole command in their last line. No other line gets a time: not the clone line, not a list line, and not a line of BOOTSTRAP_VERBOSE=1. The output of mise, Homebrew and the other tools goes directly to the terminal, as before.",
+      "rejected": "A time on each line of mise bootstrap, which only the first setup of a Mac (mac migrate) runs, and which needs a pipe that can remove the colors and progress bars of mise.",
+      "units": [
+        "U1",
+        "U2"
+      ]
+    },
+    {
+      "id": "D2",
+      "decision": "When does a time show?",
+      "ruling": "Only on a terminal. The engine shows it when a.progress is true: stderr is a terminal, and the command has no --json. updateall shows it when sys.stdout.isatty() is true. In each other case the output has the same bytes as before. There is no setting, no flag and no variable. NO_COLOR does not remove a time.",
+      "rejected": "A key timings of the config file, or a time in each run.",
+      "units": [
+        "U1",
+        "U2"
+      ]
+    },
+    {
+      "id": "D3",
+      "decision": "Which commands of the engine show a time?",
+      "ruling": "sync and mac sync, also with --dry-run, and also with a last line that reports a failure. A sync that runs the migrate first (need is true in func sync of cli.go) shows no time, because the migrate can ask questions. add, remove, replace, detect --add, migrate, check, mac check and the TUI show no time.",
+      "rejected": "Each command that has a last line of the sync.",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D4",
+      "decision": "How does the last line get the time?",
+      "ruling": "internal/report gets the variable Since of type time.Time, beside CloneShown, with the zero value for no time. Summary adds the text \" (<time>)\" at the end of its line when Since is not zero. func Run of cli.go keeps the start time of the command in the app. func sync sets Since to that start time immediately before the first call of run after the branch of need, when D2 and D3 permit it, and sets it to the zero value when it returns. The time thus includes the fetch of the clone and the plan.",
+      "rejected": "The time from the start of the file loop, which hides a slow fetch.",
+      "units": [
+        "U1"
+      ]
+    },
+    {
+      "id": "D5",
+      "decision": "Which format has a time?",
+      "ruling": "Below 60 seconds: 12.4s, with one digit after the point. Below 60 minutes: 3m 41s. Else: 1h 2m. Each form drops the rest and never rounds up, so 59.96 seconds is 59.9s. The Go function is Took of internal/report, and the Python function is took of macos/tools/mise/tasks/helpers.py. Both have tests with the same values: 0, 0.04, 12.46, 59.96, 60, 221.9, 3599.9, 3600 and 3725 seconds, which give 0.0s, 0.0s, 12.4s, 59.9s, 1m 0s, 3m 41s, 59m 59s, 1h 0m and 1h 2m.",
+      "rejected": "The text of time.Duration, for example 3m41.234s.",
+      "units": [
+        "U1",
+        "U2"
+      ]
+    },
+    {
+      "id": "D6",
+      "decision": "What is a step of updateall, and what does its line say?",
+      "ruling": "A step is each title of print_header or print_subheader in updateall.py that a command follows, and each mise task that updateall runs with no title of its own. Its line comes directly after its last command: print_success with \"<name> (<time>)\". The name is the title without \" ...\", or the name of the task, for example upgrade:brew. The render of the Mac tools is the step \"Rendering the Mac tools\". The migrate is the step \"Migrating the Mac setup\". Under \"Applying macOS system settings\", upgrade:power is a step of its own. A task that does not exist prints only its skip line. Without a terminal, no success line prints.",
+      "rejected": "A table of all steps at the end.",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D7",
+      "decision": "What does a step with an error show?",
+      "ruling": "When updateall continues after the error (exit 1 of updateall:configs, upgrade:brew or upgrade:vscode, and the warning of a failed migrate), \" (<time>)\" goes at the end of that error or warning line, and no success line prints. When the error stops updateall, no time shows.",
+      "rejected": "A separate line with the time.",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D8",
+      "decision": "What does the end of updateall show?",
+      "ruling": "The title is \"Setup complete! (<time> total)\" on a terminal, else \"Setup complete!\". A run that exits 1 at the end prints no last line, as before. The time of a step and the total include the time that updateall waits for a password or an answer. The clock is time.monotonic().",
+      "rejected": "A total without the wait of the user.",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D9",
+      "decision": "Which plans come first?",
+      "ruling": "docs/plans/2026-12-27-project-packs, which changes cli/internal/cli/ and docs/design/, and docs/plans/2026-12-27-tui-screen-tests, which changes docs/design/cli.md and CLAUDE.md. Two plans that own the same path do not run at the same time.",
+      "rejected": "Only the packs plan.",
+      "units": [
+        "U1",
+        "U4"
+      ]
+    },
+    {
+      "id": "D10",
+      "decision": "Is there a review unit?",
+      "ruling": "Yes, U3, because the plan lands code that ships. It covers U1 and U2.",
+      "rejected": "Only the wave review.",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D11",
+      "decision": "Which mode of execution?",
+      "ruling": "teams, the default. U1 and U2 run one after the other, because both write test files of the Go package e2e/mac, and a file that is half written stops each test of the package.",
+      "rejected": "solo.",
+      "units": [
+        "U1",
+        "U2"
+      ]
+    }
+  ],
+  "stages": {
+    "renders": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "acceptance": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "ux": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "reconcile": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    }
+  },
+  "gaps": [],
+  "overrides": [],
+  "run": {}
+}
