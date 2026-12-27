@@ -16,8 +16,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "RUNNING",
-    "detail": "RUNNING since 2026-12-28 01:15 in .worktrees/step-times"
+    "state": "COMPLETE",
+    "detail": "COMPLETE 2026-12-28 — 9d8f337, 6136238, 2754749"
   },
   "consent": {
     "merge": true,
