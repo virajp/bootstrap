@@ -209,7 +209,7 @@
       "status": "running",
       "started": "2026-12-27T16:45:40.596Z",
       "ended": "",
-      "commit": "",
+      "commit": "7773e00",
       "rounds": 1
     },
     {
@@ -290,9 +290,9 @@
     },
     {
       "id": "W6",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-27T16:45:40.558Z",
-      "ended": ""
+      "ended": "2026-12-27T17:28:08.933Z"
     }
   ],
   "shared_files": [
