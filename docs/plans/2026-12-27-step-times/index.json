@@ -339,5 +339,8 @@
   },
   "gaps": [],
   "overrides": [],
-  "run": {}
+  "run": {
+    "worktree": ".worktrees/step-times",
+    "log": "~/Library/Caches/vwf/bootstrap/2026-12-27-step-times.jsonl"
+  }
 }
