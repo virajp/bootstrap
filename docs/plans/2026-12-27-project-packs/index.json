@@ -226,11 +226,11 @@
         "U3"
       ],
       "waits": "It uses the field Projects of the item AddPack, which U3 adds.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-27T16:06:49.070Z",
+      "ended": "2026-12-27T16:16:30.520Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U8",
@@ -250,11 +250,11 @@
         "U3"
       ],
       "waits": "It edits repo/packs.toml and the tests after U1 and U3.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-27T16:06:49.184Z",
+      "ended": "2026-12-27T16:15:21.094Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     }
   ],
   "waves": [
@@ -272,8 +272,8 @@
     },
     {
       "id": "W3",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-27T16:06:49.010Z",
       "ended": ""
     },
     {
@@ -534,6 +534,15 @@
       "units": [
         "U5"
       ]
+    },
+    {
+      "id": "D24",
+      "decision": "Q1: On the repo side of the TUI, does a pack with the mark [-] (a deselect) keep its text of today, Same as: one bootstrap remove tool for each member (no remove pack)?",
+      "ruling": "Keep it (Recommended). So the sentence No other mark gets the text of D10 is only about the command with --project, and the deselect stays as today.",
+      "rejected": "Remove it on the repo side, so that only [+] has a Same as: line there.",
+      "units": [
+        "U7"
+      ]
     }
   ],
   "stages": {
@@ -568,6 +577,14 @@
       "unit": "U3",
       "stage": "",
       "text": "cli/internal/cli/init.go:276 (RestoredFile, cli/internal/core/apply.go): after a failed sync the line Put back names only tools.toml, also when an add pack wrote only repo.toml. The files themselves go back correctly.",
+      "severity": "small",
+      "state": "open"
+    },
+    {
+      "id": "G2",
+      "unit": "U8",
+      "stage": "",
+      "text": "repo/packs.toml:367: the description of typescript-webapp-refine does not name TypeScript, a fact of its old title (08-pack-names.md, edit 2).",
       "severity": "small",
       "state": "open"
     }
