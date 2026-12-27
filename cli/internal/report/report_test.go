@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The golden files in testdata/ hold the expected output of each case. The
@@ -218,6 +220,30 @@ func TestCount(t *testing.T) {
 	for kind, want := range map[Kind]int{Failed: 1, Removed: 1, Unchanged: 2, Changed: 0} {
 		if got := r.Count(kind); got != want {
 			t.Errorf("Count(%d) = %d, want %d", kind, got, want)
+		}
+	}
+}
+
+// TestSummarySince: the last line ends with a time only when Since is set, for
+// a success and for a failure.
+func TestSummarySince(t *testing.T) {
+	defer func() { Since = time.Time{} }()
+	summary := func(rc int) string {
+		var b bytes.Buffer
+		r := NewReport(&b, Options{})
+		r.Outcome(Unchanged, "u", "", "")
+		r.Summary(rc)
+		return strings.TrimSuffix(b.String(), "\n")
+	}
+	for _, rc := range []int{0, 2} {
+		Since = time.Time{}
+		plain := summary(rc)
+		if !strings.HasSuffix(plain, " · 1 unchanged") {
+			t.Errorf("code %d, no Since: %q", rc, plain)
+		}
+		Since = time.Now().Add(-221 * time.Second)
+		if got := summary(rc); !regexp.MustCompile(`^` + regexp.QuoteMeta(plain) + ` \(3m 4\ds\)$`).MatchString(got) {
+			t.Errorf("code %d, with Since: %q", rc, got)
 		}
 	}
 }

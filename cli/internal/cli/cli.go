@@ -274,6 +274,7 @@ func withoutWord(list, w string) string {
 // app is the state of one command.
 type app struct {
 	version        string
+	start          time.Time // The start of the command: sync shows its time.
 	stdin          io.Reader
 	stdout, stderr io.Writer
 	getenv         func(string) string
@@ -324,7 +325,7 @@ type opts struct {
 // --json anywhere in <args>, it prints the envelope of the command on stdout,
 // also for a usage error, and its exit code is the code of the envelope.
 func Run(version string, args []string, stdin io.Reader, stdout, stderr io.Writer) fail.Code {
-	a := &app{version: version, stdin: stdin, stdout: stdout, stderr: stderr, getenv: os.Getenv}
+	a := &app{version: version, start: time.Now(), stdin: stdin, stdout: stdout, stderr: stderr, getenv: os.Getenv}
 	for _, arg := range args {
 		a.json = a.json || arg == "--json"
 	}
@@ -935,6 +936,12 @@ func (a *app) sync(mac bool, o opts) fail.Code {
 	if len(o.answers) > 0 {
 		a.fail("sync --answer is only for a question of a migrate", "use: "+cmdName(mac, "config set")+" tools.<tool>.<key> <value>")
 		return fail.Usage
+	}
+	// The last line shows the time of the command, only on a terminal. A sync
+	// after a migrate shows none, because the migrate can ask questions.
+	if a.progress && !need {
+		report.Since = a.start
+		defer func() { report.Since = time.Time{} }()
 	}
 	run := core.FrontEndOf(mac)
 	args := core.SyncArgs(mac, o.dryRun, o.noBootstrap)

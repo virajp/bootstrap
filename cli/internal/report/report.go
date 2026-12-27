@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/virajp/bootstrap/cli/internal/source"
 )
@@ -90,6 +91,10 @@ var kinds = [nKinds]struct {
 // clone line of a front-end does not print again, so a command shows one clone
 // line. internal/cli sets it.
 var CloneShown bool
+
+// Since is the start time of the command whose last line shows its time. The
+// zero value shows no time. internal/cli sets it.
+var Since time.Time
 
 // Clone prints the clone line of a front-end, unless CloneShown.
 func (r *Report) Clone(text string) {
@@ -281,7 +286,8 @@ func (r *Report) Changes() int {
 
 // Summary prints the last line of a run that ended with <rc>: the headline
 // and, after it, the count of each kind that is not zero. A run that failed
-// lists the failed count first.
+// lists the failed count first. When Since is set, the line ends with the time
+// from Since.
 func (r *Report) Summary(rc int) {
 	n := r.Changes()
 	files := "files"
@@ -309,6 +315,9 @@ func (r *Report) Summary(rc int) {
 		if c := r.counts[kind]; c > 0 {
 			fmt.Fprintf(&b, " · %d %s", c, kinds[kind].label)
 		}
+	}
+	if !Since.IsZero() {
+		fmt.Fprintf(&b, " (%s)", Took(time.Since(Since)))
 	}
 	if rc != 0 {
 		r.Error(b.String())
