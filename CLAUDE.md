@@ -1198,7 +1198,9 @@ The tasks:
   runs each test again.
 - `test:10-go` runs `go vet` and a `gofmt` check in the two modules. Some unit
   tests compare a case with a golden file in `testdata/`; see
-  `docs/design/cli.md` ("The files of `cli/`"). `TestEngineNamesNoTool`
+  `docs/design/cli.md` ("The files of `cli/`"). The screens of the TUI also have
+  golden files, in `cli/internal/tui/testdata/screens/`: see the same section.
+  `TestEngineNamesNoTool`
   fails when a string literal of the engine code names a tool, outside its
   allow list, and `TestEngineNamesNoGitValue` when it names a value of the
   `git` tool or the via of an `[installers.<via>]` table. The task runs the Go

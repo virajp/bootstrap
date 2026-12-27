@@ -105,10 +105,22 @@ task `test:10-go`, a part of `test` that runs before `test:50-local`, runs
 `go vet` and a `gofmt` check. Some unit tests compare the
 output of a case with a
 golden file in `testdata/`. `UPDATE_GOLDEN=1 go test ./internal/<package>`
-writes the golden files of `selection`, `misegen`, `source`, `tmpl`, `manifest`
-and `report` again.
+writes the golden files of `selection`, `misegen`, `source`, `tmpl`, `manifest`,
+`report` and `tui` again.
 The golden files of `internal/tmpl` hold the output of the gomplate CLI for the
 template functions and the inline templates.
+
+The golden files of `internal/tui` are the screens of the TUI, one file for
+each screen: `cli/internal/tui/testdata/screens/<name>.golden`. A file holds
+the text and the color codes of the screen, so `cat` in a terminal shows it in
+color. Each line ends with the mark `¶`, because a pre-commit hook removes the
+spaces at the end of a line. The tests use a small catalog of their own, so a
+change of `repo/` or `macos/` changes no screen.
+
+A change of a screen changes its golden file in the same commit. Write the files
+again with `UPDATE_GOLDEN=1 go test ./internal/tui` in `cli/`, and read each
+changed file before the commit. The command deletes no file: delete the file of
+a removed screen by hand, because a test fails for a file that no case names.
 
 ## The command line
 
@@ -562,7 +574,8 @@ search and the help, and refuses each key that changes the change list
   right edge. The columns of a row of the right pane keep their proportions.
 - The key line starts with `r apply`, bright green when the change list has a
   change. `r` opens the review, and the review starts its key line with
-  `enter apply`, also bright green.
+  `enter apply`, also bright green. When a target has a change that is not
+  committed, the key line of the review has no `enter apply`.
 - A slow step shows a spinner. Before the TUI opens, the fetch of the clone
   shows `Updating the clone of bootstrap ...` on stderr, as in each command
   (see [The progress](#the-progress)). The plan of the review, and the plan

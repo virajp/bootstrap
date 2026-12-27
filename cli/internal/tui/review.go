@@ -97,9 +97,9 @@ func (m *Model) startPlan(then func(m *Model, p *core.PlanResult) tea.Cmd) tea.C
 			return nil
 		},
 	}
-	sd, list, nb := m.opt.Side, m.list, m.opt.NoBootstrap
+	plan, sd, list, nb := m.plan, m.opt.Side, m.list, m.opt.NoBootstrap
 	return func() tea.Msg {
-		p, err := planOf(sd, list, nb)
+		p, err := plan(sd, list, nb)
 		return planMsg{p: p, err: err, then: then}
 	}
 }
@@ -143,8 +143,10 @@ func (m *Model) reviewKey(k tea.KeyPressMsg) tea.Cmd {
 	case "enter":
 		return m.apply()
 	case "f":
-		r.all = !r.all
-		r.top = 0
+		if len(m.planLines()) > filesMax {
+			r.all = !r.all
+			r.top = 0
+		}
 	case "up":
 		r.top = max(r.top-1, 0)
 	case "down":
@@ -350,7 +352,15 @@ func (m *Model) reviewScreen() []line {
 	if len(r.dirty) == 0 {
 		keys = append(keys, styled("enter apply", stAdd), text("  "))
 	}
-	return append(out, append(keys, styled("f all files  ↑↓ scroll  esc back", stDim)))
+	files := ""
+	switch {
+	case len(m.planLines()) <= filesMax:
+	case r.all:
+		files = "f fewer files  "
+	default:
+		files = "f all files  "
+	}
+	return append(out, append(keys, styled(files+"↑↓ scroll  esc back", stDim)))
 }
 
 // reviewBody gives the lines of the body of the review.
@@ -566,19 +576,41 @@ func listOr(l []string) string {
 	return strings.Join(l, ", ")
 }
 
-// fileLines gives the lines of the files of the plan: the script before the
-// writes, the changes of the values file, then the files of the dry run.
-// Without f, only the first filesMax show, with the count of the others.
+// fileLines gives the lines of the section Files: the lines of planLines, or
+// the text of a plan with no answer for a question, or with no file. Without
+// f, only the first filesMax show, with the count of the others.
 func (m *Model) fileLines() []line {
 	r := m.review
-	p := r.plan
-	sd := m.opt.Side
-	if len(p.Pending) > 0 {
+	if n := len(r.plan.Pending); n > 0 {
 		var tools []string
-		for _, g := range byTool(p.Pending) {
+		for _, g := range byTool(r.plan.Pending) {
 			tools = append(tools, g[0].Tool)
 		}
-		return []line{{styled("   The questions of "+strings.Join(tools, ", ")+" have no answer yet. Apply asks them, then plans the files.", stDim)}}
+		msg := "The questions of " + strings.Join(tools, ", ") + " have no answer yet. Apply asks them, then plans the files."
+		if n == 1 {
+			msg = "The question of " + tools[0] + " has no answer yet. Apply asks it, then plans the files."
+		}
+		return []line{{styled("   "+msg, stDim)}}
+	}
+	out := m.planLines()
+	if len(out) == 0 {
+		return []line{{styled("   No file changes.", stDim)}}
+	}
+	if !r.all && len(out) > filesMax {
+		more := len(out) - filesMax
+		out = append(out[:filesMax-1:filesMax-1], append(out[filesMax-1], styled("   + "+itoa(more)+" more", stDim)))
+	}
+	return out
+}
+
+// planLines gives a line for each file of the plan: the script before the
+// writes, the changes of the values file, then the files of the dry run. A
+// plan with no answer for a question has no line.
+func (m *Model) planLines() []line {
+	p := m.review.plan
+	sd := m.opt.Side
+	if len(p.Pending) > 0 {
+		return nil
 	}
 	var out []line
 	if b := p.Before; b != nil {
@@ -605,13 +637,6 @@ func (m *Model) fileLines() []line {
 			op, st = "remove", stRemove
 		}
 		out = append(out, fileLine(op, st, sd.Show(f.Path), note))
-	}
-	if len(out) == 0 {
-		return []line{{styled("   No file changes.", stDim)}}
-	}
-	if !r.all && len(out) > filesMax {
-		more := len(out) - filesMax
-		out = append(out[:filesMax-1:filesMax-1], append(out[filesMax-1], styled("   + "+itoa(more)+" more", stDim)))
 	}
 	return out
 }

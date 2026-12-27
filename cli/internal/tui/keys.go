@@ -18,8 +18,9 @@ func newKeyMap() keyMap {
 		// AcceptAll is a key of the Detected tab only (keysFor).
 		AcceptAll: key.NewBinding(key.WithKeys("a"), key.WithHelp("a", "accept all"), key.WithDisabled()),
 		// Edit is a key of the Tools tab only (keysFor).
-		Edit:   key.NewBinding(key.WithKeys("e"), key.WithHelp("e", "values")),
-		Tab:    key.NewBinding(key.WithKeys("tab"), key.WithHelp("tab", "next tab")),
+		Edit: key.NewBinding(key.WithKeys("e"), key.WithHelp("e", "values")),
+		Tab:  key.NewBinding(key.WithKeys("tab"), key.WithHelp("tab", "next tab")),
+		// Search is a key of the Tools tab only (keysFor).
 		Search: key.NewBinding(key.WithKeys("/"), key.WithHelp("/", "search")),
 		Review: key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "apply")),
 		Help:   key.NewBinding(key.WithKeys("?"), key.WithHelp("?", "help")),
@@ -39,10 +40,12 @@ func (k keyMap) FullHelp() [][]key.Binding {
 }
 
 // keysFor gives the keys of the tab <tab>: on the Detected tab, space
-// accepts a proposal and a accepts all of them; e is a key of the Tools tab.
+// accepts a proposal and a accepts all of them; e and / are keys of the Tools
+// tab.
 // Read-only mode <ro> has no key that changes the change list, and no r.
 func (k keyMap) keysFor(tab int, ro bool) keyMap {
 	k.Edit.SetEnabled(tab == toolsTab && !ro)
+	k.Search.SetEnabled(tab == toolsTab)
 	if tab == detectedTab {
 		k.Space.SetHelp("space", "accept")
 		k.AcceptAll.SetEnabled(!ro)
