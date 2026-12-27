@@ -297,7 +297,7 @@ func (m *Model) packsBottom() []line {
 			return nil
 		}
 		out := m.toolDetail(r.tool)
-		return append(out, line{styled(" The right pane is read-only. To remove "+r.tool+", use the Tools tab.", stDim)})
+		return append(out, line{styled(" The right pane is read-only."+m.memberHint(r.tool), stDim)})
 	}
 	p, ok := m.curPack()
 	if !ok {
@@ -335,6 +335,36 @@ func (m *Model) packsBottom() []line {
 		}
 	}
 	return out
+}
+
+// memberHint tells what space on the Tools tab does with the member <t> of a
+// pack: it removes a tool with the mark [x] or [+], and adds a tool with the
+// mark [ ] or [-], also a tool that is only a dependency. A tool that space
+// cannot change has no hint: a required tool, a tool with the mark [x] that a
+// required tool needs, a tool that is not available here, and a tool that is not
+// selectable.
+func (m *Model) memberHint(t string) string {
+	mk, _ := m.markOf(t)
+	switch {
+	case mk == markLocked || mk == markNotHere || !m.manifest(t).Selectable:
+		return ""
+	case mk == markOn && m.requiredNeeds(t):
+		return ""
+	case mk == markOn || mk == markAdd:
+		return " To remove " + t + ", use the Tools tab."
+	}
+	return " To add " + t + ", use the Tools tab."
+}
+
+// requiredNeeds tells if a selected required tool needs <t>: unselect then
+// refuses to remove <t>.
+func (m *Model) requiredNeeds(t string) bool {
+	for _, n := range m.state.Sel.Idx.Names {
+		if n != t && m.selected(n) && m.requiredBy(n) != "" && m.state.Closure([]string{n})[t] {
+			return true
+		}
+	}
+	return false
 }
 
 // packStatus gives the status of the pack <name> with the mark <mk>.

@@ -1,0 +1,25 @@
+[38;2;77;87;83m bootstrap tui · repo · ~/repo                                                             1 change [m¶
+[38;2;77;87;83m [Tools] | Packs | Detected                                                       .config/bootstrap [m¶
+[38;2;77;87;83m──────────────────────────────┬─────────────────────────────────────────────────────────────────────[m¶
+[38;2;77;87;83m Categories                   │ Core                                                                [m¶
+[38;2;77;87;83m▸ Core                  3/4   │ [=] fenn           The frame of the repository                      [m¶
+[38;2;77;87;83m  Build                 2/4   │     └─ orrin       The config reader of fenn                        [m¶
+[38;2;77;87;83m  Checks                4/4   │ [+] glim           A lamp for the logs                              [m¶
+[38;2;77;87;83m                              │     └─ pell        The shared parser                                [m¶
+[38;2;77;87;83m                              │ [x] orrin          The config reader of fenn                        [m¶
+[38;2;77;87;83m                              │ [·] tarn           A lake of cached files                           [m¶
+[38;2;77;87;83m                         [m[1m┌─ [m[1mQuit[m[1m ─────────────────────────────────────────┐[m[38;2;77;87;83m                         [m¶
+[38;2;77;87;83m                         [m[1m│[m                                                [1m│[m[38;2;77;87;83m                         [m¶
+[38;2;77;87;83m                         [m[1m│ [mDiscard 1 change? [y/N]                       [1m │[m[38;2;77;87;83m                         [m¶
+[38;2;77;87;83m                         [m[1m│[m                                                [1m│[m[38;2;77;87;83m                         [m¶
+[38;2;77;87;83m                         [m[1m└────────────────────────────────────────────────┘[m[38;2;77;87;83m                         [m¶
+[38;2;77;87;83m──────────────────────────────┴─────────────────────────────────────────────────────────────────────[m¶
+[38;2;77;87;83m glim                                                                                               [m¶
+[38;2;77;87;83m A lamp for the logs: it colors each line of a log by its level.                                    [m¶
+[38;2;77;87;83m                                                                                                    [m¶
+[38;2;77;87;83m Status     will add                              Category   Core                                   [m¶
+[38;2;77;87;83m Needs      pell (not selectable)                 Packs      kit                                    [m¶
+[38;2;77;87;83m Envs       dev                                                                                     [m¶
+[38;2;77;87;83m Same as: bootstrap add tool glim                                                                   [m¶
+[38;2;77;87;83m────────────────────────────────────────────────────────────────────────────────────────────────────[m¶
+[38;2;141;153;146m y discard and quit  any other key goes back[m¶

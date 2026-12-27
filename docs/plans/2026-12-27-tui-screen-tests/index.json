@@ -47,7 +47,7 @@
     {
       "id": "bootstrap",
       "level": "PATCH",
-      "reason": "A fix of one text of the TUI: the parent that the dialog of a removal names (D11). The rest is tests, and a field of the model with no effect for a user."
+      "reason": "Fixes of texts, keys and tags on the screens of the TUI (D11, D13 to D17 and D19). The rest is tests, and a field of the model with no effect for a user."
     }
   ],
   "dependencies": [],
@@ -83,6 +83,9 @@
       "kind": "edit",
       "model": "opus",
       "owns": [
+        "cli/internal/tui/keys.go",
+        "cli/internal/tui/packs.go",
+        "cli/internal/tui/form.go",
         "cli/internal/tui/screens_packs_test.go",
         "cli/internal/tui/testdata/screens/packs-*.golden",
         "cli/internal/tui/testdata/screens/detected-*.golden",
@@ -93,11 +96,11 @@
         "U1"
       ],
       "waits": "It uses the helper of U1.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-27T18:14:33.491Z",
+      "ended": "2026-12-27T18:40:11.750Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 3
     },
     {
       "id": "U3",
@@ -196,8 +199,8 @@
     },
     {
       "id": "W2",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-27T18:14:33.441Z",
       "ended": ""
     },
     {
@@ -356,6 +359,70 @@
       "units": [
         "U1"
       ]
+    },
+    {
+      "id": "D13",
+      "decision": "Q3: The key line of the Packs tab and of the Detected tab shows / search, but the key / does nothing there. Is that a defect, and where does its fix land?",
+      "ruling": "Defect, correct it here (Recommended). keysFor in keys.go shows / search only on the Tools tab, and U2 stores the 11 screens. This is one more exception to D6 and to Out of scope, for this one key only.",
+      "rejected": "It is a defect, for a later plan; The screens are correct",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D14",
+      "decision": "Q4: On the Packs tab, a member that is not selected shows To remove glim, use the Tools tab. Is that text correct for a tool that is not selected?",
+      "ruling": "Defect, correct it here (Recommended). packsBottom says To add glim, use the Tools tab. for a tool that is not selected, and U2 stores packs-member. This is one more exception to D6 and to Out of scope, for this one text only.",
+      "rejected": "It is a defect, for a later plan; The screen is correct",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D15",
+      "decision": "Q5: In a form, the empty field with the focus shows only the caret and not its example. Is that a defect, and where does its fix land?",
+      "ruling": "Defect, correct it here (Recommended). fieldLine in form.go also shows the example dim in the empty field with the focus, and U2 stores the three screens. This is one more exception to D6 and to Out of scope, for this one point only.",
+      "rejected": "It is a defect, for a later plan; The screens are correct",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D16",
+      "decision": "Q6: In a form, the tag at the right of a field does not follow the typed text. Is that a defect, and where does its fix land?",
+      "ruling": "Defect, correct it here (Recommended). formInput in form.go sets the tag again after each edit, with a test. This is one more exception to D6 and to Out of scope, for this one point only.",
+      "rejected": "It is a defect, for a later plan; It is correct",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D17",
+      "decision": "Q7: U2 removed the hint of the bottom pane of the Packs tab for a required tool, a tool that is not available and a tool that is not selectable, which D14 does not name. A tool that the change list adds only as a dependency still gets To remove. Is the wider correction accepted?",
+      "ruling": "Accept, fix the fourth too (Recommended). The pane shows only The right pane is read-only. for the three cases, and a tool that the change list adds only as a dependency gets To add. This widens D14, as one more exception to D6 and to Out of scope.",
+      "rejected": "Keep only the literal text of D14, and record a gap for a later plan",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D18",
+      "decision": "Q8: In a form, an optional field with two or more candidates shows the tag optional, but ctrl+n and ctrl+p change it to detected, and the next typed character changes it back. Which tag must ctrl+n give there?",
+      "ruling": "detected, as today. The tag of an optional field differs between ctrl+n and typed text, and nextCandidate does not change.",
+      "rejected": "optional, the same rule as in the other two places; A gap for a later plan",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D19",
+      "decision": "Q9: On the Packs tab, a selected member that a required tool needs shows To remove orrin, use the Tools tab., but the Tools tab cannot remove it. Which text must the pane show?",
+      "ruling": "Please go ahead with your recommendations. I will test TUI and ask for changes if needed. For Q9: show only The right pane is read-only., as for a required tool, with a test case. The run also reads this answer as the ruling for a later question of this plan about a small defect of a TUI screen: it takes its recommendation, records it here and names it in the final report. It does not cover a change of behaviour beyond the screen, a security point or the landing.",
+      "rejected": "Keep the hint, correct the comment of memberHint, and record a gap for a later plan",
+      "units": [
+        "U2",
+        "U3"
+      ]
     }
   ],
   "stages": {
@@ -416,6 +483,14 @@
       "text": "cli/internal/tui/tools.go:830 — the comment of parentOf is too narrow: it says that a parent with no line in the dialog has selectable = false, but each dependency with no table in tools.toml has no line. The parent that the dialog names is true.",
       "severity": "small",
       "state": "open"
+    },
+    {
+      "id": "G5",
+      "unit": "U2",
+      "stage": "",
+      "text": "The fixes of D13, D14 and D15 need keys.go, packs.go and form.go of cli/internal/tui, which no unit owned · the owns of U2 has them now",
+      "severity": "medium",
+      "state": "closed"
     }
   ],
   "overrides": [],

@@ -86,18 +86,29 @@ func (m *Model) newForm(title, tool string, qs []questions.Question, current fun
 		in.SetValue(v)
 		in.CursorEnd()
 		fd.in = in
-		switch {
-		case q.Optional:
-			fd.tag = "optional"
-		case fd.detect != "" && v == fd.detect:
-			fd.tag = "detected"
-		case v == "":
-			fd.tag = "empty"
-		}
+		fd.setTag()
 		f.fields = append(f.fields, fd)
 	}
 	f.setFocus(0)
 	return f
+}
+
+// setTag sets the tag of the text of the field: optional for an optional
+// question, detected for the value of a candidate, empty for no text, else no
+// tag.
+func (fd *formField) setTag() {
+	v := strings.TrimSpace(fd.in.Value())
+	isValue := func(c questions.Candidate) bool { return c.Value == v }
+	switch {
+	case fd.q.Optional:
+		fd.tag = "optional"
+	case v == "":
+		fd.tag = "empty"
+	case v == fd.detect || slices.ContainsFunc(fd.cands, isValue):
+		fd.tag = "detected"
+	default:
+		fd.tag = ""
+	}
 }
 
 // setFocus moves the focus to <i>: a field, Accept or Cancel.
@@ -157,7 +168,8 @@ func (f *form) body() ([]line, []int) {
 }
 
 // fieldLine gives the line of the text of field <i> with its tag. The
-// field with the focus has the background of the cursor and the caret ▏.
+// field with the focus has the background of the cursor and the caret ▏,
+// and shows its example dim after the caret when it is empty.
 func (f *form) fieldLine(i int) line {
 	fd := f.fields[i]
 	tag := styled(fd.tag, stDim)
@@ -167,6 +179,9 @@ func (f *form) fieldLine(i int) line {
 			return line{styled(fit(fd.in.Placeholder, fieldW), stDim), text(" "), tag}
 		}
 		return line{text(fit(v, fieldW)), text(" "), tag}
+	}
+	if v == "" && fd.in.Placeholder != "" {
+		return line{styled("▏", stButton), styled(fit(fd.in.Placeholder, fieldW-1), stDim.Background(colCursor)), text(" "), tag}
 	}
 	r := []rune(v)
 	pos := min(fd.in.Position(), len(r))
@@ -368,8 +383,9 @@ func (m *Model) formInput(f *form, msg tea.Msg) tea.Cmd {
 	before := fd.in.Value()
 	var cmd tea.Cmd
 	fd.in, cmd = fd.in.Update(msg)
-	if fd.cand >= 0 && fd.in.Value() != before {
+	if fd.in.Value() != before {
 		fd.cand = -1
+		fd.setTag()
 	}
 	if f.value(f.focus) != "" {
 		fd.need = false
