@@ -16,10 +16,14 @@ needs, with its `depends`. If several packs share config, tasks or files, they
 are in one tool that each of these packs names as a member, or in a common
 tool `_<name>`.
 
-The values file keeps no record of a pack. `bootstrap add pack <pack>` (or
-`bootstrap mac add pack <pack>`) writes a `[tools.<name>]` table for each
-member and the values of the pack, and the sync reads only these tables. Thus a
-later change of a pack other than `base` reaches no values file.
+`bootstrap add pack <pack> --project <name>` (or `bootstrap mac add pack
+<pack>`) writes a `[tools.<name>]` table for each
+member and the values of the pack, and the sync selects only the tools of these
+tables. Thus a later change of a pack other than `base` reaches no values file.
+
+On the repo side, the command also records the pack on each named project: see
+[The packs of a project](#the-packs-of-a-project). The Mac has no projects, so
+`macos.toml` keeps no record of a pack.
 
 ## The packs files
 
@@ -122,6 +126,25 @@ pack gives its values too, after the pack that names it.
   of the Mac) stays: `add pack` writes the value, and warns that the override
   wins.
 
+## The packs of a project
+
+Each project of a repository has the list `packs` in its `[projects.<name>]`
+table of `repo.toml`. It names the packs of the project, so a reader, for
+example vwf, finds their labels. `add pack --project <name>` writes it, and
+`--project` is mandatory on the repo side, also in a repository with one
+project. `migrate` adds the pack `base` with no project and no record.
+
+- A pack of the whole repository, for example `ci-github-actions` or
+  `workspace-pnpm`, goes on the project of the root (`folder = "."`).
+- Only a pack that the command names gets a record, not a nested pack.
+- The record selects no tool and gives no value.
+- Each recorded name must be a pack: see
+  [bootstrap-config.md](bootstrap-config.md#the-packs-of-a-project).
+- When a change renames or removes a pack of `repo/packs.toml`, the same change
+  must have a migration step that corrects the `packs` lists. Else the next sync
+  of each repository that records the pack stops with code 2. See
+  [cli.md](cli.md#add-a-step).
+
 ## The own packs of a repository
 
 A repository can have its own packs in `.config/bootstrap/packs.toml`, in the
@@ -143,8 +166,11 @@ An own pack with the name of a pack of the catalog wins, with a warning.
 `config set` refuses such a name, so only an edit by hand or a new pack of the
 catalog makes one.
 
-A sync and `migrate` never read the file. `add pack`, `config`, `describe`,
-`check` and the TUI read it:
+`add pack`, `config`, `describe`, `check` and the TUI read the file. A sync, and
+each command that plans a sync, reads it only when a project records a pack that
+the catalog does not have. Then a table `[pack.<name>]` in the file is
+sufficient, also one that is not valid, and a file that does not parse stops the
+command with code 2.
 
 - An own pack that is not valid is left out with a warning, and so is an own
   pack that names it. `add pack` of such a pack stops with code 2.
@@ -154,7 +180,11 @@ A sync and `migrate` never read the file. `add pack`, `config`, `describe`,
 - `config set` and `add pack` refuse a loop with code 2.
 - With a file that is not valid TOML, `config` stops with code 2 for a key of
   the own packs, and so does `add pack` for a name that is not in the catalog.
+  So does each command that reads the file for a recorded pack, as above.
   Each other reader gives a warning and continues without the own packs.
+- `config unset packs.<name>` stops with code 2 while a project records the
+  pack, and names the projects. When the catalog has a pack of that name, the
+  unset is permitted.
 
 ## The questions
 
@@ -304,14 +334,32 @@ A stack pack adds the tools and the values of one stack. Its `labels` hold the
 facts of the stack. A stack pack holds no other text: the knowledge is in the
 skills of its tools.
 
-`repo/packs.toml` has 61 stack packs. Each one replaces the bundle of stackgen
-with the same name (`stackgen-v9.0.0`), except five packs with a new name,
-because a tool has the old name: `secrets-fnox`, `datastore-postgres`,
-`identity-oidc`, `observability-otel-lgtm` and `orchestration-temporal`. The
-bundle `bun` has no pack, because `bootstrap` has no `bun` tool. Packs with
-equal members stay separate packs, for example `astro-csr` and `astro-ssg`,
-because their labels differ, and the labels tell a reader of the catalog which
-stack it is.
+`repo/packs.toml` has 68 stack packs. 61 of them replace the bundles of stackgen
+(`stackgen-v9.0.0`), and 7 have no bundle: `go-cli-bubbletea`, `rust-cli`,
+`python-cli`, `static-site-zola`, `typescript-service-effect`,
+`container-apko` and `ci-gitlab`. The table of the bundles in
+[`docs/sync/stackgen.md`](../sync/stackgen.md) gives the pack of each bundle.
+The bundle `bun` has no pack of its own, because `bootstrap` has no `bun` tool:
+`workspace-pnpm` replaces it. Packs with
+equal members stay separate packs, for example `client-site-astro` and
+`static-site-astro`, because their labels differ, and the labels tell a reader
+of the catalog which stack it is.
+
+Each name follows one convention, `<tool>[-<type>] (<tech>)`, for example
+`go-cli (bubbletea)`, `rust-cli` and `static-site (zola)`:
+
+- This shown name is the label `title`. The name of the pack is the shown name
+  with ` (` changed to `-` and `)` removed: `go-cli (bubbletea)` is
+  `go-cli-bubbletea`. A pack name cannot have a space.
+- `<tool>` is the language, the tool or the purpose. `<type>` is the kind of
+  program: `cli`, `library`, `service`, `worker`, `webapp`, `app`, `agent` or
+  `site`. `<tech>` is the framework, the product or the target that makes the
+  pack different. A pack with no such thing has no parentheses.
+- Each part is lower case with hyphens.
+- The convention is not for `base`, the Mac packs and the own packs of a
+  repository. `TestPackNames` refuses a stack pack that does not follow it.
+
+The other rules:
 
 - The labels are `title`, `axis`, `kind`, `platforms`, `artifact`, `default`
   and `os`. A pack has only the labels that apply to it.
@@ -319,26 +367,22 @@ stack it is.
   `swift`), an item of `services` (`cloudflare`, `gcloud`, `firebase`) or the
   answer `datastore` of `audit-store`.
 - A repository with `aube` leaves out the member `pnpm`, for example
-  `bootstrap add pack typescript-effect --exclude pnpm`.
+  `bootstrap add pack typescript-library-effect --exclude pnpm --project
+  <name>`.
 - The stack packs share the file
   [`docs/sync/packs/stack-packs.md`](../sync/packs/stack-packs.md), which has
   the members and the labels of each pack.
 
 ## The Flutter packs
 
-These packs are a plan, not in `repo/packs.toml`. The stack pack `dart-flutter`
-is not one of them. The tools of each Flutter pack
-are
-not decided.
+The stack pack `flutter-mobile` (`flutter (mobile)`) is for a phone, tablet or
+car app. The packs of the table are a plan, not in `repo/packs.toml`, and their
+tools are not decided.
 
-| Pack              | Use                   |
-| ----------------- | --------------------- |
-| `flutter-ios`     | Develop iOS apps.     |
-| `flutter-android` | Develop Android apps. |
-| `flutter-web`     | Develop web apps.     |
-| `flutter-macos`   | Develop macOS apps.   |
-| `flutter-win`     | Develop Windows apps. |
-| `flutter-linux`   | Develop Linux apps.   |
+| Pack                | Use                                    |
+| ------------------- | -------------------------------------- |
+| `flutter (desktop)` | Develop an app for a desktop computer. |
+| `flutter (site)`    | Develop a site.                        |
 
 ## Generated folders
 

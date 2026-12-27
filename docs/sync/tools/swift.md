@@ -17,7 +17,8 @@ the Xcode and simulator lookup of the Xcode tasks.
 
 The tool has `hosts = ["macos"]`. `bootstrap add tool <tool…>` and the new tool
 of `bootstrap replace tool <old> <new>` refuse it on a host that is not macOS,
-`bootstrap add pack <pack…>` leaves it out there, and `bootstrap detect` does
+`bootstrap add pack <pack…> --project <name>` leaves it out there, and
+`bootstrap detect` does
 not propose it there. `sync` and `check` do not examine `hosts`, so a Linux CI
 job still syncs a repository that has the tool.
 
@@ -296,7 +297,7 @@ No questions. The keys of the values file are in
    user. SwiftLint and swift-format read only `.config/swiftlint.yml` and
    `.config/swift-format.json`.
 7. If the app uses SwiftUI, ask the user whether to add `swiftui` to `skills`.
-   The pack `swift-swiftui` also does this: see
+   The pack `swift-app-swiftui` also does this: see
    [`packs/stack-packs.md`](../packs/stack-packs.md).
 8. To run the gates in CI, set `env = ["dev", "ci"]` in `[tools.swift]`.
 

@@ -15,11 +15,12 @@ claude-plugins (`$HOME/Projects/github.com/virajp/claude-plugins`).
 - Each skill of the 52 stackgen packs of `stackgen-v9.0.0` is a skill of a
   bootstrap tool, in `.claude/skills/<skill>/` of a consumer, with only the
   customisation of the owner and a pointer to the docs for the rest.
-- Each of the 62 bundles is a pack of `repo/packs.toml` of bootstrap, with
-  `labels` from the frontmatter of the bundle. `bun` has no pack:
-  `pnpm-workspace` replaces it. Five packs have a new name: `secrets-fnox`,
-  `identity-oidc`, `observability-otel-lgtm`, `datastore-postgres` and
-  `orchestration-temporal`.
+- Each of the 62 bundles has a pack in `repo/packs.toml` of bootstrap, with
+  `labels` from the frontmatter of the bundle. `bun` has no pack of its own:
+  `workspace-pnpm` replaces it. Many packs have a new name, by one convention
+  (`docs/memory/decisions/2026-12-27-pack-names.md`): the table of the bundles
+  in `docs/sync/stackgen.md` gives the pack of each bundle. Seven packs have no
+  bundle.
 - A repository that stackgen shaped moves with the prompt
   `docs/sync/stackgen.md` of bootstrap, after the release of the new vwf.
 
@@ -31,7 +32,11 @@ claude-plugins (`$HOME/Projects/github.com/virajp/claude-plugins`).
    - Menu: `bootstrap catalog --json` (the packs with `labels`), and `packs`
      of `bootstrap describe --json` for the own packs of the repository.
    - Compose: `bootstrap config set packs.<name> '<JSON>'`.
-   - Land: `bootstrap add pack <name>`.
+   - Land: `bootstrap add pack <name> --project <project>`. `--project` is
+     mandatory. In an instruction for `docs/sync/vwf.md`, vwf gives the line
+     `project: <name>[, <name>]` directly after the `reason:` line of an `add`
+     with a pack, and the list `packs` of `[projects.<name>]` in an init block.
+     One message can cause only one `add pack` command.
    - Conventions: `.claude/skills/<skill>/SKILL.md`, and for `cloudflare`,
      `gcloud` and `firebase` also `references/<service>.md` for each service
      of the pack that has the file; without the file, the pointer in
@@ -45,20 +50,22 @@ claude-plugins (`$HOME/Projects/github.com/virajp/claude-plugins`).
      skill, and the repository owns it.
    - vwf keeps no stack pin of its own (D19 of the plan, which replaces the
      pin line of D7). The stack of a project is only in the config of
-     bootstrap: the selected tools, their values (`skills`, `services`,
-     `projects`) and the own packs, which vwf reads with
+     bootstrap: the packs of the project, the selected tools, their values
+     (`skills`, `services`, `projects`) and the own packs, which vwf reads with
      `bootstrap describe --json` and `bootstrap config get`. Remove the stack
      pins from the schema of `.config/vwf.yaml` (`stacks: [stackgen]`,
      `stack.template`, `stack.services`, `stack.deploy`, `cicd`, `stylesheet`
      and the like) and from each skill that reads or writes them. The prompt
      `docs/sync/stackgen.md` removes the old pins of a consumer. The table of
-     old pin names in `docs/sync/vwf.md` maps an old pin to its pack.
+     the bundles in `docs/sync/stackgen.md` maps an old pin to its pack.
    - Dependency: vwf needs the packs of each project for their labels
-     (`platforms`, `axis`, `kind`, `artifact`, `os`). A later bootstrap
-     change plan adds the packs value of a project, which `bootstrap add pack`
-     writes (D21 and D23 of the plan). Until it lands, vwf works from the tools
-     and the values. The part of vwf that reads the labels of a project waits
-     for that plan.
+     (`platforms`, `axis`, `kind`, `artifact`, `os`). The value exists: the
+     list `packs` of `[projects.<name>]` in `repo.toml`, which
+     `bootstrap add pack --project` writes (the plan
+     `docs/plans/2026-12-27-project-packs`, and
+     `docs/memory/decisions/2026-12-27-project-packs.md`). vwf needs the first
+     engine release that has it, 8.0.0: an older engine refuses `--project` and
+     the key `packs` with code 2.
 2. **These go to vwf:** the generator
    (`skills/stackgen-stack-template/references/generator.md`), the agent
    `stackgen-skill-reviewer`, the skill `stackgen-reputation` (with

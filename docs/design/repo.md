@@ -735,7 +735,10 @@ shows at once.
    rule are the `dispatches` and the `part_pattern` of the catalog (see
    [tools.md](tools.md#the-task-keys)). This warning needs the catalog: with
    no clone, `check` skips it.
-2. With a clone, the rules of the clone: the selection, the values of the tools
+2. With a clone, the rules of the clone: the selection, the packs that each
+   project records (see
+   [bootstrap-config.md](bootstrap-config.md#the-packs-of-a-project)), the
+   values of the tools
    (with the derive scripts), the questions without an answer, the check
    script of each selected tool, and the `projects` list of each tool: its
    detect script runs one time, in the root, and a link that no longer matches

@@ -186,11 +186,11 @@
         "U4"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-27T16:29:21.569Z",
       "ended": "",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U6",
@@ -284,8 +284,8 @@
     },
     {
       "id": "W5",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-27T16:29:21.531Z",
       "ended": ""
     },
     {
@@ -585,6 +585,14 @@
       "unit": "U8",
       "stage": "",
       "text": "repo/packs.toml:367: the description of typescript-webapp-refine does not name TypeScript, a fact of its old title (08-pack-names.md, edit 2).",
+      "severity": "small",
+      "state": "open"
+    },
+    {
+      "id": "G3",
+      "unit": "U5",
+      "stage": "",
+      "text": "docs/sync/vwf.md:501: the text says that repo.toml and tools.toml must both be committed before the next add, remove or replace. The engine examines only the files that the command writes. The effect is an unnecessary commit or wait. docs/sync/index.md, step 5, item 7 has the correct form.",
       "severity": "small",
       "state": "open"
     }

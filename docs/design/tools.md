@@ -1176,8 +1176,8 @@ the limits, and an older skill can be longer.
 
 A tool with services has one skill for the product: `cloudflare`, `gcloud` and
 `firebase`. The list `services` of `[tools.<tool>]` selects the services:
-`SKILL.md` gives one line for each, with a pointer to its reference file (for
-`gcloud` and `firebase`, also to its documentation). A service with
+`SKILL.md` gives one line for each, with a pointer to its reference file and to
+its documentation. A service with
 customisation has a fourth kind of entry,
 `references/<service>.md` (mode `copy`), with
 `when = ["claude.skills", "<tool>.services:<service>"]`. Today each choice of

@@ -21,21 +21,22 @@ The Cloudflare CLI (`npm:cf`), the skill `cloudflare` and the task
 
 ## What the tool ships
 
-| Path in the repository                                | Kind      | Use                                                                                                                                        |
-| ----------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `.config/mise/conf.d/cloudflare/mise.<env>.toml`      | Generated | The mise config of this tool.                                                                                                              |
-| `.config/mise/tasks/p/<project>/deploy.py`            | Template  | The task `p:<project>:deploy`, one for each project of `deploy`.                                                                           |
-| `.config/mise/tasks/_scripts/cloudflare.py`           | Library   | The steps of the deploy tasks.                                                                                                             |
-| `.claude/skills/cloudflare/SKILL.md`                  | Template  | The Claude Code skill `cloudflare`, with one line for each service of `services` that names its reference file. Only with `claude` skills. |
-| `.claude/skills/cloudflare/references/conventions.md` | Synced    | The conventions of the skill. Only with `claude` skills.                                                                                   |
-| `.claude/skills/cloudflare/references/<service>.md`   | Synced    | The rules of one service, one file for each service of `services`. Only with `claude` skills and the service in `services`.                |
-| `.claude/skills/cloudflare/references/local.md`       | Seed      | The own rules of the repository for the skill. Only with `claude` skills.                                                                  |
+| Path in the repository                                | Kind      | Use                                                                                                                                                                                   |
+| ----------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.config/mise/conf.d/cloudflare/mise.<env>.toml`      | Generated | The mise config of this tool.                                                                                                                                                         |
+| `.config/mise/tasks/p/<project>/deploy.py`            | Template  | The task `p:<project>:deploy`, one for each project of `deploy`.                                                                                                                      |
+| `.config/mise/tasks/_scripts/cloudflare.py`           | Library   | The steps of the deploy tasks.                                                                                                                                                        |
+| `.claude/skills/cloudflare/SKILL.md`                  | Template  | The Claude Code skill `cloudflare`, with one line for each service of `services` that names its reference file, its documentation URL and its Context7 id. Only with `claude` skills. |
+| `.claude/skills/cloudflare/references/conventions.md` | Synced    | The conventions of the skill. Only with `claude` skills.                                                                                                                              |
+| `.claude/skills/cloudflare/references/<service>.md`   | Synced    | The rules of one service, one file for each service of `services`. Only with `claude` skills and the service in `services`.                                                           |
+| `.claude/skills/cloudflare/references/local.md`       | Seed      | The own rules of the repository for the skill. Only with `claude` skills.                                                                                                             |
 
 The skill files have the condition `claude.skills`: the sync writes them only
 when the repository selects the `claude` tool and its value `skills` is `true`
 (the default). The reference file of a service also has the condition
 `cloudflare.services:<service>`. Each choice of `services` has a reference
-file, and the line of each selected service in `SKILL.md` names it. See
+file, and the line of each selected service in `SKILL.md` names it and the
+documentation of the service. See
 [`claude-tool.md`](claude-tool.md).
 
 ## mise tools

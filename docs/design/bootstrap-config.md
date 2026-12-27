@@ -31,7 +31,9 @@ a block of its own: a blank line follows it, because the dprint `sortKeys` of a
 consumer sorts only the keys of one block. `bootstrap_commit` goes in the next
 block. `packs.toml`, the manifest and
 `config-files.toml` have no format line. The engine never reads
-`config-files.toml` as a values file, and a sync does not read `packs.toml`.
+`config-files.toml` as a values file. A sync reads `packs.toml` only when a
+project records a pack that the catalog does not have: see
+[`[projects.<name>]`](#projectsname).
 
 ## Example
 
@@ -143,6 +145,7 @@ web = "PATCH"
 | `[home]`                            | Table           | No        | The sync writes it; `git:worktree:list`                                                                                      |
 | `[projects.<name>]`                 | Table           | No        | `detect`, `check`, `describe`; the sync, for a task entry with `each = "projects.{project}"`; vwf through `bootstrap config` |
 | `[projects.<name>].folder`          | String          | Yes       | `detect`, `check`; the sync, as `[projects.<name>]`                                                                          |
+| `[projects.<name>].packs`           | List of strings | No        | The sync, `check`, `describe`, `config unset packs.<name>`; `add pack` writes it; vwf through `bootstrap config`             |
 | `[release.<project>.<kind>]`        | Table           | No        | The sync: one `release:<project>:<kind>` task for each table                                                                 |
 | `[release.<project>.<kind>].<key>`  | See below       | No        | `release:<project>:<kind>`                                                                                                   |
 | `[migrations].keep`                 | List of strings | No        | The migration steps; the AI writes it                                                                                        |
@@ -218,9 +221,13 @@ and the message names the key and the file.
 - The rule between the two files: each name of a `[tools.<folder>].projects`
   is a `[projects.<name>]` of `repo.toml`, and a `root_only` tool has no
   `projects`.
+- The rule of the recorded packs: each name of a `[projects.<name>].packs` is a
+  pack of the catalog or an own pack of `packs.toml`. See
+  [`[projects.<name>]`](#projectsname).
 
 `bootstrap config set` and `unset` refuse, with code 2, a change whose result
-breaks a rule, and write nothing.
+breaks a rule, and write nothing. They do not examine the rule of the recorded
+packs, except `config unset packs.<name>`.
 
 ## The keys of `repo.toml`
 
@@ -502,21 +509,50 @@ folder = "apps/web"
 
 [projects.api]
 folder = "services/api"
+packs = [ "typescript-service-hono", "cloudflare-d1" ]
 ```
 
 - The name is lowercase kebab case, for example `my-app`.
 - `folder` is the path of the folder from the root of the repository, without
   `..`. `.` is the root. Two projects cannot have one folder.
+- `packs` is the list of the packs of the project, by name. It is optional: a
+  missing key and an empty list are the same. It records the packs, and it
+  selects no tool. See [The packs of a project](#the-packs-of-a-project).
 - `bootstrap detect` proposes the tables, and `detect --add` writes them. vwf
   writes a new one with `bootstrap config set repo.projects.<name>`. See
   [cli.md](cli.md#the-projects-of-detect).
 - `bootstrap check` stops with code 2 when the folder is not there.
 - `bootstrap config unset repo.projects.<name>` stops with code 2 while a tool
-  lists the name.
+  lists the name. Else it also removes the `packs` of the project, with no stop.
 
 The library `helpers.py` of the `mise` tool reads the projects of a tool with
 `helpers.tool_projects(tool)`. The tasks of the language tools use the
 projects: see [`[tools.<folder>].projects`](#toolsfolderprojects).
+
+#### The packs of a project
+
+`bootstrap add pack <pack…> --project <name>` writes the names into `packs`. A
+reader, for example vwf, finds the labels of each pack in `bootstrap catalog`
+and `bootstrap describe`. See [cli.md](cli.md#add-and-remove).
+
+- The project of the root (`folder = "."`) has the packs of the whole
+  repository, for example `ci-github-actions` or `workspace-pnpm`.
+- Each name is a pack of `repo/packs.toml` of the clone, or a `[pack.<name>]`
+  table of `packs.toml`, also one that is not valid. Else `bootstrap check`, the
+  sync and each command that plans a sync stop with code 2, before a write:
+  `[projects.<project>].packs in <file> names <pack>, which is not a pack of
+  bootstrap or of this repository - remove it, or add the own pack`.
+- These commands read `packs.toml` for this rule only when the catalog does not
+  have a recorded name. When the file does not parse then, the message is its
+  parse error. `check` with no clone examines no recorded name.
+- To change the list by hand, use
+  `bootstrap config set repo.projects.<name>.packs '<JSON list>'` or
+  `bootstrap config unset repo.projects.<name>.packs`. They examine only the
+  form of the list, so they need no clone, and they also work when a wrong name
+  stops the sync.
+- A name that is two times in a list is valid and has no effect.
+- `remove tool` changes no `packs` list, and the removal of a name from the list
+  removes no tool.
 
 ### `[release.<project>.<kind>]`
 
@@ -589,7 +625,7 @@ The form of the file. The value is `4`, as in `repo.toml`.
 One table for each selected tool of the repository, also for each required
 member of the `base` pack and each dependency, so that a user can write values
 in it. Each key is a folder `repo/tools/<folder>/` of `bootstrap`.
-`bootstrap add tool <tool…>`, `bootstrap add pack <pack…>` and
+`bootstrap add tool <tool…>`, `bootstrap add pack <pack…> --project <name>` and
 `bootstrap remove tool <tool…>` change these tables. The sync writes an empty
 table for each required member of `base` that has none, also when the user
 deleted it by hand. See [cli.md](cli.md#the-tables-of-the-required-members). An
@@ -815,7 +851,8 @@ key: another top-level key gets a warning and has no effect.
 
 `bootstrap config` names a pack `packs.<name>`, and reads and writes it as a
 whole. `config set` makes the file, and `config unset` of the last pack removes
-it.
+it. `config unset` stops with code 2 while a project records the pack, except
+when the catalog has a pack of that name.
 
 ## Reserved names
 

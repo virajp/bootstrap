@@ -227,7 +227,9 @@ consumer in sync.
 - `docs/sync/index.md`: the adoption prompt. It runs
   `bootstrap questions --json` (the questions are in `.data` of the
   envelope), then `bootstrap migrate --answer …` and
-  `bootstrap add tool <tool…> --answer …`, and it brings an adopted
+  `bootstrap add tool <tool…> --answer …`, and
+  `bootstrap add pack <pack…> --project <name>` for each stack pack, which also
+  records the packs of an adopted repository. It also brings an adopted
   repository up to date with `bootstrap migrate`.
 - `docs/sync/kotlin-dsl.md`: the static prompt that migrates a Gradle build
   from the Groovy DSL to the Kotlin DSL. `vwf.md` and the "Migration"
@@ -788,7 +790,8 @@ the module of the test (see "The test cache" below).
   0; a check script that fails after the writes puts the repository back, with
   code 2;
   the selection cases run `bootstrap add tool <tool…>`,
-  `bootstrap add pack <pack…>`, `bootstrap remove tool <tool…>` (also with
+  `bootstrap add pack <pack…> --project <name>`,
+  `bootstrap remove tool <tool…>` (also with
   the `migrations/remove.py` of the tool, and the decision loop of a removal
   script with no commit, a case of `e2e/repo/detect`: code 6, the keep answer,
   then code 0),
@@ -799,11 +802,26 @@ the module of the test (see "The test cache" below).
   list value; the pack cases (`TestPackRules`, `TestCatalogPackValues`) examine
   the rules, the labels and the member values of a pack, and `add pack` with
   values; the stack pack case (`TestStackPacks`) runs `add pack` with
-  `typescript-effect`, then `cloudflare-d1`, and with
-  `typescript-effect --exclude pnpm` in a repository with `aube`, and examines
+  `typescript-library-effect`, then `cloudflare-d1`, and with
+  `typescript-library-effect --exclude pnpm` in a repository with `aube`, and
+  examines
   the values and the skill files; the catalog pack case
   (`TestEachCatalogPack`) reads each pack name of `repo/packs.toml` and runs
-  `bootstrap add pack <pack> --dry-run` with code 0; the own pack cases
+  `bootstrap add pack <pack> --project root --dry-run` with code 0; the pack
+  name
+  case (`TestPackNames`) reads each `title` of `repo/packs.toml` and fails for a
+  pack that does not follow "The name of a pack"; the pack project cases
+  (`TestPackProjects`) run `add pack --project` and compare `repo.toml` and
+  `tools.toml`: two packs on two projects, the same command again, only the
+  record, a nested pack, an own pack, the project of the root, a dry run (also
+  with `--json`), each refused form (code 2), a `repo.toml` with a change that
+  is
+  not committed, and a sync that fails (both files go back); the project packs
+  cases of `e2e/repo/config` (`TestProjectPacks`) run `config set|get|unset` of
+  `repo.projects.<name>.packs`, and `check`, `sync` and `add tool` with a
+  recorded catalog pack, own pack and unknown pack (code 2), with a `packs.toml`
+  that does not parse and with no catalog, and `config unset` of a recorded own
+  pack (code 2, and code 5 with no clone); the own pack cases
   (`TestOwnPacks`, `TestDescribeOwnPacks`) run `config`, `add pack`, `describe`
   and `check` with `.config/bootstrap/packs.toml`; the config verb cases run
   `bootstrap config get|set|unset|show`; the settings cases point
@@ -844,7 +862,10 @@ the module of the test (see "The test cache" below).
   skill cases (`TestValueSkills`) run `bootstrap sync` and examine that the
   skills `effect`, `flutter` and `cloudflare` come and go with their value or
   their tool, that `flutter` needs a `pubspec.yaml`, that `cloudflare` names
-  only the services of `services` and has `references/d1.md` only with `d1`, and
+  only the services of `services` and has `references/d1.md` only with `d1`,
+  that
+  its line of `d1`, and the line of each choice of `services`, names the
+  reference file and the documentation, and
   that a skill name that is not a choice stops the sync with code 2. The stack
   skill cases (`TestStackSkills`) run `bootstrap sync` with the skills of the
   stack packs: `gcloud` and `firebase` with only the reference files of their
@@ -1188,6 +1209,28 @@ The tasks:
 
 No hook and no `git:merge:<branch>` task runs a test, because a consumer does
 not have the tests. Run `mise run test` by hand before you commit.
+
+## The name of a pack
+
+Each pack of `repo/packs.toml`, except `base`, follows the convention
+`<tool>[-<type>] (<tech>)`, for example `go-cli (bubbletea)`, `rust-cli` and
+`static-site (zola)`:
+
+- This is the shown name, the label `title` of the pack. The command name, the
+  key `[pack.<name>]`, is the shown name with ` (` changed to `-` and `)`
+  removed, because a pack name cannot have a space: `go-cli (bubbletea)` is
+  `go-cli-bubbletea`.
+- `<tool>` is the language, the tool or the purpose. `<type>` is the kind of
+  program: `cli`, `library`, `service`, `worker`, `webapp`, `app`, `agent` or
+  `site`. `<tech>` is the framework, the product or the target that makes the
+  pack different. A pack with no such thing has no parentheses.
+- Each part is lower case with hyphens.
+
+A new or a renamed pack follows the convention, and the user approves each new
+name. `TestPackNames` refuses a pack that does not follow it. The convention is
+not for the Mac packs and the own packs of a repository. A change that renames
+or removes a pack also needs a migration step: see `docs/design/packs.md` ("The
+packs of a project").
 
 ## Change a shared file
 

@@ -15,6 +15,10 @@ lockfile, with its `path`, `slug`, `component`, `source` and `hash`.
 
 ## Before you start
 
+`bootstrap add pack --project` needs `bootstrap` 8.0.0 or newer
+(`bootstrap --version`). With an older one, stop, and tell the user to update
+it.
+
 Do these checks first. If a check stops, change nothing, and tell the user.
 
 | Condition                                                                                                | Message                                                                               |
@@ -27,6 +31,9 @@ Do these checks first. If a check stops, change nothing, and tell the user.
 Then open a work branch from the default branch with the `git-workflow` skill,
 or with `mise run git:worktree:create <branch>`. Do each step below on that
 branch.
+
+Ask the user whether you can commit on that branch. Without a yes, ask the user
+to commit at each place that tells you to commit, and wait.
 
 ## The table
 
@@ -107,19 +114,22 @@ source is `bundle/<slug>`, or `generated` for an older entry, and its
 component is `bundle` or `bundle/<slug>`. Its `slug` names the bundle that a
 project pinned, and this table gives the pack that replaces the bundle. The
 members are the tools and, in parentheses, the items of `skills` or
-`services`.
+`services`. The pack `flutter-mobile` has no platform `desktop`: when a project
+with the platform `desktop` pinned `dart-flutter`, tell the user that no pack
+has the desktop now. The tool `flutter` is the same, so the project loses no
+file and no task.
 
 | Bundle (`slug`)                | Pack                           | Members of the pack                                        |
 | ------------------------------ | ------------------------------ | ---------------------------------------------------------- |
 | `android-library`              | `android-library`              | `kotlin`, `android`                                        |
-| `astro-csr`                    | `astro-csr`                    | `node` (astro, react), `pnpm`                              |
-| `astro-hybrid`                 | `astro-hybrid`                 | `node` (astro, effect, react), `pnpm`                      |
-| `astro-ssg`                    | `astro-ssg`                    | `node` (astro, react), `pnpm`                              |
-| `astro-ssr`                    | `astro-ssr`                    | `node` (astro, effect, react), `pnpm`                      |
+| `astro-csr`                    | `client-site-astro`            | `node` (astro, react), `pnpm`                              |
+| `astro-hybrid`                 | `hybrid-site-astro`            | `node` (astro, effect, react), `pnpm`                      |
+| `astro-ssg`                    | `static-site-astro`            | `node` (astro, react), `pnpm`                              |
+| `astro-ssr`                    | `server-site-astro`            | `node` (astro, effect, react), `pnpm`                      |
 | `audit-store-d1`               | `audit-store-d1`               | `audit-store` (datastore = d1)                             |
 | `audit-store-postgres`         | `audit-store-postgres`         | `audit-store` (datastore = postgres)                       |
-| `bun`                          | `pnpm-workspace`               | `pnpm` (bootstrap has no `bun` tool)                       |
-| `claude-code-plugin`           | `claude-code-plugin`           | `claude`                                                   |
+| `bun`                          | `workspace-pnpm`               | `pnpm` (bootstrap has no `bun` tool)                       |
+| `claude-code-plugin`           | `plugin-claude-code`           | `claude`                                                   |
 | `cloudflare-ai-gateway`        | `cloudflare-ai-gateway`        | `cloudflare` (ai-gateway)                                  |
 | `cloudflare-ai-search`         | `cloudflare-ai-search`         | `cloudflare` (ai-search)                                   |
 | `cloudflare-analytics-engine`  | `cloudflare-analytics-engine`  | `cloudflare` (analytics-engine)                            |
@@ -143,36 +153,36 @@ members are the tools and, in parentheses, the items of `skills` or
 | `cloudflare-workflows`         | `cloudflare-workflows`         | `cloudflare` (workflows)                                   |
 | `cloudflare-zero-trust`        | `cloudflare-zero-trust`        | `cloudflare` (zero-trust-access)                           |
 | `container-generic`            | `container-generic`            | `container-image`                                          |
-| `dart-flutter`                 | `dart-flutter`                 | `flutter`                                                  |
+| `dart-flutter`                 | `flutter-mobile`               | `flutter`                                                  |
 | `fnox`                         | `secrets-fnox`                 | `fnox`                                                     |
 | `gcp-cloud-run`                | `gcp-cloud-run`                | `gcloud` (cloud-run)                                       |
 | `gcp-cloud-sql`                | `gcp-cloud-sql`                | `gcloud` (cloud-sql), `firebase` (auth, storage)           |
 | `gcp-firebase`                 | `gcp-firebase`                 | `gcloud`, `firebase` (auth, firestore, messaging, storage) |
 | `gcp-gke`                      | `gcp-gke`                      | `gcloud` (gke)                                             |
-| `github-actions`               | `github-actions`               | `github`                                                   |
-| `html`                         | `html`                         | `node` (html), `pnpm`                                      |
-| `kotlin-compose`               | `kotlin-compose`               | `kotlin`, `android` (compose)                              |
+| `github-actions`               | `ci-github-actions`            | `github`                                                   |
+| `html`                         | `static-site-html`             | `node` (html), `pnpm`                                      |
+| `kotlin-compose`               | `kotlin-app-compose`           | `kotlin`, `android` (compose)                              |
 | `kotlin-library`               | `kotlin-library`               | `kotlin`                                                   |
-| `npm-package`                  | `npm-package`                  | `node` (npm-registry)                                      |
+| `npm-package`                  | `package-npm`                  | `node` (npm-registry)                                      |
 | `oidc`                         | `identity-oidc`                | `oidc`                                                     |
 | `otel-lgtm`                    | `observability-otel-lgtm`      | `otel-lgtm`                                                |
-| `plain-css`                    | `plain-css`                    | `node` (plain-css)                                         |
-| `pnpm-turbo`                   | `pnpm-turbo`                   | `pnpm`, `node` (turbo)                                     |
-| `pnpm-workspace`               | `pnpm-workspace`               | `pnpm`                                                     |
+| `plain-css`                    | `css-plain`                    | `node` (plain-css)                                         |
+| `pnpm-turbo`                   | `workspace-turbo`              | `pnpm`, `node` (turbo)                                     |
+| `pnpm-workspace`               | `workspace-pnpm`               | `pnpm`                                                     |
 | `postgres`                     | `datastore-postgres`           | `postgres`                                                 |
-| `stylex`                       | `stylex`                       | `node` (stylex)                                            |
-| `swift-package`                | `swift-package`                | `swift`                                                    |
-| `swift-swiftui`                | `swift-swiftui`                | `swift` (swiftui)                                          |
-| `tailwindcss`                  | `tailwindcss`                  | `node` (tailwindcss)                                       |
+| `stylex`                       | `css-stylex`                   | `node` (stylex)                                            |
+| `swift-package`                | `swift-library`                | `swift`                                                    |
+| `swift-swiftui`                | `swift-app-swiftui`            | `swift` (swiftui)                                          |
+| `tailwindcss`                  | `css-tailwindcss`              | `node` (tailwindcss)                                       |
 | `temporal`                     | `orchestration-temporal`       | `temporal`                                                 |
-| `typescript-cloudflare-agents` | `typescript-cloudflare-agents` | `node` (effect), `pnpm`, `cloudflare` (agents)             |
-| `typescript-effect-cli`        | `typescript-effect-cli`        | `node` (effect), `pnpm`                                    |
-| `typescript-effect-hono`       | `typescript-effect-hono`       | `node` (effect, hono), `pnpm`                              |
-| `typescript-effect-temporal`   | `typescript-effect-temporal`   | `node` (effect), `pnpm`, `temporal`                        |
-| `typescript-effect`            | `typescript-effect`            | `node` (effect), `pnpm`                                    |
-| `typescript-hono-refine`       | `typescript-hono-refine`       | `node` (effect, hono, react, refine), `pnpm`               |
-| `typescript-parseargs-cli`     | `typescript-parseargs-cli`     | `node`, `pnpm`                                             |
-| `typescript-pulumi`            | `typescript-pulumi`            | `node`, `pnpm`, `pulumi`                                   |
+| `typescript-cloudflare-agents` | `typescript-agent-cloudflare`  | `node` (effect), `pnpm`, `cloudflare` (agents)             |
+| `typescript-effect-cli`        | `typescript-cli-effect`        | `node` (effect), `pnpm`                                    |
+| `typescript-effect-hono`       | `typescript-service-hono`      | `node` (effect, hono), `pnpm`                              |
+| `typescript-effect-temporal`   | `typescript-worker-temporal`   | `node` (effect), `pnpm`, `temporal`                        |
+| `typescript-effect`            | `typescript-library-effect`    | `node` (effect), `pnpm`                                    |
+| `typescript-hono-refine`       | `typescript-webapp-refine`     | `node` (effect, hono, react, refine), `pnpm`               |
+| `typescript-parseargs-cli`     | `typescript-cli-parseargs`     | `node`, `pnpm`                                             |
+| `typescript-pulumi`            | `iac-pulumi`                   | `node`, `pnpm`, `pulumi`                                   |
 
 A `slug` that is not in this table is an own bundle of the repository when
 `.claude/stackgen/bundles/<slug>.md` exists (step 4). Else it is an old bundle
@@ -270,13 +280,22 @@ target that has a change that is not committed.
 
 ## Step 5: Select the tools and the values
 
-1. For each pack of the template entries, and each own pack of step 4, do "Add"
-   of [`vwf.md`](vwf.md) for a stack pack:
-   `bootstrap add pack <pack> --dry-run`, then with `--yes`.
+1. Find the projects of each pack of the template entries, and of each own pack
+   of step 4, as "The projects of the packs" below tells you. Write each project
+   table that is missing, all of them before the first `add pack`, with
+   `bootstrap config set repo.projects.<name>.folder <folder>`. Commit
+   `.config/bootstrap/repo.toml` on the work branch. Then do "Add" of
+   [`vwf.md`](vwf.md) for a stack pack:
+   `bootstrap add pack <pack…> --project <name> --dry-run`, then with `--yes`,
+   with one `--project` for each project of the packs. Put the packs with the
+   same projects in one command, and commit the result of each command before
+   the next one.
 2. For each tool and value of a pack row that the packs did not give, run
    `bootstrap add tool <tool> --dry-run`, then with `--yes`, and write a value
    with `bootstrap config set tools.<tool>.<key> '<JSON>' --json`. Write a list
-   value with each item that it had before.
+   value with each item that it had before. Commit the result of each `add tool`
+   and each written value before the next `bootstrap add`: it stops with code 2
+   when `tools.toml` has a change that is not committed.
 3. A row of `.config/mise/tasks/p/<id>/deploy` or `icons`, with or without
    `.py`, names a project that had a stackgen task. The task file stays. Ask the
    user whether the
@@ -285,7 +304,8 @@ target that has a change that is not committed.
    task at that path, so the user removes the old file first, or keeps it and
    leaves the project off the list. See `docs/sync/tools/cloudflare.md` and
    `docs/sync/tools/node.md` of the clone.
-4. Remove the old stack pins from the vwf config, `.config/vwf.yaml`: vwf
+4. Only in the repository that has `.config/vwf.yaml`, after item 1: remove the
+   old stack pins from this vwf config. vwf
    keeps no stack pin, and reads the stack of a project from the config of
    `bootstrap`. Remove the item `stackgen` of `stacks:`, and each value that
    names a bundle of the table or an own bundle, or that is `unresolved` in
@@ -295,6 +315,37 @@ target that has a change that is not committed.
    the user the change.
 5. Commit on the work branch. Then run `mise run setup:configs`, which needs a
    clean tree, and commit again.
+
+### The projects of the packs
+
+The pins of `.config/vwf.yaml` give the projects of a pack. Read them before
+item 4 removes them. The table of the bundles gives the pack of each pin, and a
+pin of an own bundle gives the own pack of step 4.
+
+| Pin                                                                                            | Project                                                                                     |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `projects.<name>`: `stack.template`, `stack.services`, `stack.deploy`, `cicd` and `stylesheet` | `<name>`                                                                                    |
+| `repo.stack`                                                                                   | The project of the root: see "The project of the root" in step 5 of [`index.md`](index.md). |
+| None names the pack, or the repository has no such file                                        | Ask the user for the project.                                                               |
+
+A pin and a project agree by their folder, not by their name. The name in
+`repo.toml` wins, then the name that `bootstrap detect --json` proposes
+(`data.projects`), then the name of the pin. When you do not know the folder of
+a pin, ask the user.
+
+In a product with more than one repository, the pins are in the base repository,
+and `projects.<name>.repo` names the member that holds the project:
+
+- Do the members first, then the base repository, because the run in the base
+  repository removes the pins.
+- The run in a member reads the pins from `.config/vwf.yaml` of its base
+  repository, the folder of `bootstrap config get repo.home`. It uses only the
+  pins of its own projects, and changes no file of the base repository.
+- A member with the type `folder` is a folder of the base repository, so its
+  projects are projects of the run in the base repository.
+- The run in the base repository does not add a pack that only projects of a
+  submodule or a sibling pin. It reports the pack, and the run in that member
+  adds it.
 
 ## Step 6: The generated skills
 
@@ -326,7 +377,8 @@ Each item must be true:
   and a generated skill that step 6 kept. stackgen writes no header of its
   own, so the paths of the lockfile are the test.
 
-Then give the user the report: the tools and the values of step 5, the stack
+Then give the user the report: the tools and the values of step 5, the packs
+with their projects, each pack that a member must add, the stack
 pins removed from the vwf config, the own
 packs of step 4 and the bundles that you did not convert, the generated skills
 that stay, each file outside `.claude/` that stays, and the settings keys, MCP

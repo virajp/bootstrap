@@ -66,18 +66,18 @@ level (`NONE`, `PATCH`, `MINOR` or `MAJOR`), and `packs.<name>` for an own pack.
 The keys a plugin uses
 most:
 
-| Key                            | Value                                                                                                                                                            |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `repo.core_branches`           | The core branches, in order, for example `["main", "develop"]`.                                                                                                  |
-| `repo.branches.<b>.landing`    | How a branch lands on `<b>`: `pr`, `direct-merge` (the default) or `direct-commit`. Under `pr` of the default branch, `git:worktree:create` pushes a new branch. |
-| `repo.commits.scopes`          | The commit scopes. The default is the names of the members.                                                                                                      |
-| `repo.members.<name>`          | A member: `type` (`submodule`, `folder` or `sibling`), `folder`, `url`, `label`.                                                                                 |
-| `repo.projects.<name>`         | A project: its `folder` from the root, `.` for the root. `bootstrap detect --add` writes it.                                                                     |
-| `tools.<tool>.projects`        | The projects that the tool serves; its tasks run in them. `bootstrap detect --add` writes them.                                                                  |
-| `repo.home`                    | In a member: the back-link to its home, `folder`, `type` and `url`. The sync writes it.                                                                          |
-| `repo.topology`                | `repo`, `monorepo` or `multi-repo`, with `repo.topology_reason`. Bootstrap does not read them.                                                                   |
-| `packs.<name>`                 | An own pack of the repository, one JSON object: its members with their values, `description` and `labels`.                                                       |
-| `tools.claude.plugins.<scope>` | The Claude Code plugins of the scope `user` or `project`, with the contributed entries.                                                                          |
+| Key                            | Value                                                                                                                                                                   |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `repo.core_branches`           | The core branches, in order, for example `["main", "develop"]`.                                                                                                         |
+| `repo.branches.<b>.landing`    | How a branch lands on `<b>`: `pr`, `direct-merge` (the default) or `direct-commit`. Under `pr` of the default branch, `git:worktree:create` pushes a new branch.        |
+| `repo.commits.scopes`          | The commit scopes. The default is the names of the members.                                                                                                             |
+| `repo.members.<name>`          | A member: `type` (`submodule`, `folder` or `sibling`), `folder`, `url`, `label`.                                                                                        |
+| `repo.projects.<name>`         | A project: its `folder` from the root, `.` for the root, and its optional list `packs`. `bootstrap detect --add` writes the folder, and `bootstrap add pack` the packs. |
+| `tools.<tool>.projects`        | The projects that the tool serves; its tasks run in them. `bootstrap detect --add` writes them.                                                                         |
+| `repo.home`                    | In a member: the back-link to its home, `folder`, `type` and `url`. The sync writes it.                                                                                 |
+| `repo.topology`                | `repo`, `monorepo` or `multi-repo`, with `repo.topology_reason`. Bootstrap does not read them.                                                                          |
+| `packs.<name>`                 | An own pack of the repository, one JSON object: its members with their values, `description` and `labels`.                                                              |
+| `tools.claude.plugins.<scope>` | The Claude Code plugins of the scope `user` or `project`, with the contributed entries.                                                                                 |
 
 `get` of a `repo.*` or `releases.*` key that is not set exits 0 and prints its
 default with `"source": "default"`, or `null`. `get` of a `tools.*` key prints
@@ -306,8 +306,37 @@ One message can hold several instructions. Each instruction has its own
 
 ```text
 bootstrap: add [flutter]
-reason: the app project uses the pack dart-flutter
+reason: the repository has a new Flutter app
 ```
+
+A tools instruction that adds a pack also has a `project:` line, directly after
+its `reason:` line. Each pack of the instruction goes on each named project. An
+instruction with a tool and no pack has no such line:
+
+```text
+bootstrap: add [<pack>, …]
+reason: <why>
+project: <name>[, <name>]
+```
+
+For example:
+
+```text
+bootstrap: add [flutter-mobile]
+reason: the project app is a Flutter app
+project: app
+```
+
+The project is always from the caller: do not guess one. A pack of the whole
+repository names the project of the root, the `[projects.<name>]` table with
+`folder = "."`. The caller commits the result of a tools instruction, so one
+message can cause only one `add pack` command. An instruction with a pack is
+thus alone in its message, or only with other instructions that add only packs
+and that have the same projects.
+
+`bootstrap add pack --project` needs `bootstrap` 8.0.0 or newer
+(`bootstrap --version`). With an older one, stop, and tell the user to update
+it.
 
 A plugins instruction names the scope, `user` or `project`. In `add`, each
 item is `<name>@<marketplace>=<source>`, where `<source>` is the source of the
@@ -339,8 +368,11 @@ block is the draft of the values of that repository in one TOML document: the
 keys of `repo.toml` at the top level and in their tables (`[branches.*]`,
 `[commits]`, `[members.*]`), and the tools and the plugins as `[tools.*]` and
 `[tools.claude.plugins.*]` tables, in the format of `repo.toml` and
-`tools.toml` of `repo/examples/` of the clone. A `[packs.*]` table of a block
-names a pack to add with `bootstrap add pack <pack…>`. It has no `format` and
+`tools.toml` of `repo/examples/` of the clone. The packs of a project are the
+list `packs` of its `[projects.<name>]` table, the form of `repo.toml`: the
+agent
+adds them with `bootstrap add pack <pack…> --project <name>`. A block has no
+`[packs.*]` table. It has no `format` and
 no `bootstrap_commit`: `bootstrap` writes them:
 
 ````text
@@ -383,6 +415,14 @@ product_name = "acme"
 repo_name = "acme-api"
 repo_url = "https://github.com/example/acme-api"
 
+[projects.acme-api]
+folder = "."
+packs = [ "ci-github-actions" ]
+
+[projects.cli]
+folder = "tools/cli"
+packs = [ "python-cli" ]
+
 [tools.python]
 
 [tools.claude.plugins.user]
@@ -404,28 +444,33 @@ questions, and the values of the blocks are the defaults.
 Do these checks for all the instructions of the message before you change a
 file. If a check stops, change nothing, and give its message to the caller.
 
-| Condition                                                                                                                                                              | Message                                                                 |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| A tools or a plugins instruction, and the repository has no `.config/bootstrap/`.                                                                                      | The repository did not adopt `bootstrap`. Send `bootstrap: init` first. |
-| A name is not a folder in `repo/tools/` of the clone, not a pack of `repo/packs.toml`, and not an own pack of the repository (`packs` of `bootstrap describe --json`). | `<name>` is not a tool or a pack of `bootstrap`.                        |
-| A name of `add` is `base`, or a required tool of the `base` pack.                                                                                                      | `<tool>` is in the `base` pack. The sync always adds it.                |
-| A name of `remove` is a pack.                                                                                                                                          | `<name>` is a pack. `bootstrap` has no remove pack: name its tools.     |
+| Condition                                                                                                                                                              | Message                                                                                                                                                           |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A tools or a plugins instruction, and the repository has no `.config/bootstrap/`.                                                                                      | The repository did not adopt `bootstrap`. Send `bootstrap: init` first.                                                                                           |
+| A name is not a folder in `repo/tools/` of the clone, not a pack of `repo/packs.toml`, and not an own pack of the repository (`packs` of `bootstrap describe --json`). | `<name>` is not a tool or a pack of `bootstrap`.                                                                                                                  |
+| A name of `add` is `base`, or a required tool of the `base` pack.                                                                                                      | `<tool>` is in the `base` pack. The sync always adds it.                                                                                                          |
+| A tools instruction has a pack and no `project:` line.                                                                                                                 | `<pack>` needs a project. Add the line `project: <name>` after the `reason:` line. A pack of the whole repository names the project of the root (`folder = "."`). |
+| A name of a `project:` line has no `[projects.<name>]` table in `repo.toml` of the repository.                                                                         | `<name>` is not a project of the repository. Add it with `bootstrap config set repo.projects.<name>.folder <folder>`, commit it, and send the instruction again.  |
+| An instruction has a `project:` line and no pack.                                                                                                                      | Only an instruction that adds a pack has a `project:` line. Remove the line.                                                                                      |
+| A message has a tools instruction with a pack, and also a tool to add, a tool to remove, a plugins instruction, or a pack with another `project:` line.                | One message can cause only one `add pack` command. Send the instructions one at a time, and commit between them.                                                  |
+| A name of `remove` is a pack.                                                                                                                                          | `<name>` is a pack. `bootstrap` has no remove pack: name its tools.                                                                                               |
 
-`bootstrap add tool <tool…>`, `bootstrap add pack <pack…>` and
+`bootstrap add tool <tool…>`, `bootstrap add pack <pack…> --project <name>` and
 `bootstrap remove tool <tool…>` do the other checks. For example,
 `bootstrap remove tool <tool…>` refuses a tool that another selected tool needs,
 and names that tool. Give each message of a command that stops to the caller.
 
 An init instruction has these checks too:
 
-| Condition                                                                                  | Message                                                                   |
-| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
-| The base repository is not a git work tree.                                                | `bootstrap` needs a git repository. Run `git init` first.                 |
-| The instruction has no `repository:` line, or a block has no `repository:` line before it. | Each values block needs a `repository: <path>` line before it.            |
-| Two blocks have the same path.                                                             | `<path>` has more than one values block. Keep one.                        |
-| A path exists, but it is not the root of a git work tree.                                  | `<path>` is not the root of a git repository.                             |
-| A block is not valid TOML.                                                                 | The values block of `<path>` is not valid TOML: `<error>`.                |
-| A `[tools.*]` or `[packs.*]` name of a block is not a tool or a pack of the clone.         | `<name>` in the block of `<path>` is not a tool or a pack of `bootstrap`. |
+| Condition                                                                                                                                           | Message                                                                                                                   |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| The base repository is not a git work tree.                                                                                                         | `bootstrap` needs a git repository. Run `git init` first.                                                                 |
+| The instruction has no `repository:` line, or a block has no `repository:` line before it.                                                          | Each values block needs a `repository: <path>` line before it.                                                            |
+| Two blocks have the same path.                                                                                                                      | `<path>` has more than one values block. Keep one.                                                                        |
+| A path exists, but it is not the root of a git work tree.                                                                                           | `<path>` is not the root of a git repository.                                                                             |
+| A block is not valid TOML.                                                                                                                          | The values block of `<path>` is not valid TOML: `<error>`.                                                                |
+| A block has a `[packs.*]` table.                                                                                                                    | The block of `<path>` has a `[packs.*]` table. Give each pack in `packs` of the `[projects.<name>]` table of its project. |
+| A `[tools.*]` name of a block is not a tool of the clone, or a name in a `packs` list is not a pack of the clone or an own pack of that repository. | `<name>` in the block of `<path>` is not a tool or a pack of `bootstrap`.                                                 |
 
 A plugins instruction has one more check:
 
@@ -451,6 +496,13 @@ These cases are not a stop:
 `bootstrap` writes no target that has changes that are not committed. It
 stops with code 2, names each file, and writes nothing. Give that message to
 the caller. Do not commit or discard the changes yourself.
+
+A value that `bootstrap config set` or `bootstrap config unset` wrote is also
+such a change. Thus `repo.toml` and `tools.toml` must be committed before the
+next `bootstrap add`, `bootstrap remove` or `bootstrap replace`. For a tools or
+a
+plugins instruction, the caller commits. For an init instruction, do as item 7
+of step 5 of `index.md` tells you.
 
 Each command that writes needs `--yes`, because the agent has no terminal.
 The instruction is the consent, so give `--yes` after the dry run.
@@ -484,8 +536,14 @@ committed before the command, so tell the caller when they are not.
    each question of `index.md`, also when the block has the
    answer. Only the user can skip a question.
 4. In step 5 of `index.md`, give the `[tools.*]` names of the block that are
-   not in the `base` pack to `bootstrap add tool <tool…>`, and the
-   `[packs.*]` names to `bootstrap add pack <pack…>`. Write the other values
+   not in the `base` pack to `bootstrap add tool <tool…>`. Then write the
+   `folder` of each `[projects.<name>]` table of the block, commit it with the
+   result of `add tool`, and run
+   `bootstrap add pack <pack…> --project <name>` for the `packs` of the
+   projects, as item 8 of that step tells you. Packs with the same projects go
+   in one command, and the result of each command is committed before the next
+   one. `add pack` writes the lists `packs`: do not write them yourself. Write
+   the other values
    of the block in its step 6. Do not write a `[packs.*]` table: it is an old
    form. Write each value with `bootstrap config set`: a top-level key or a
    table of `repo.toml` as `repo.<key>`, a tool value as `tools.<tool>.<key>`.
@@ -496,7 +554,12 @@ committed before the command, so tell the caller when they are not.
 
 ## Add
 
-1. For each tool of the instruction, read `docs/sync/tools/<tool>.md` in the
+Put the tools of all the `add` instructions of one message in one
+`bootstrap add tool` command, and the packs of all of them in one
+`bootstrap add pack` command. A second command stops, because the result of the
+first one is not committed.
+
+1. For each tool of these instructions, read `docs/sync/tools/<tool>.md` in the
    clone. Do the items of its "Adapt to the repository" and "Migration"
    sections.
 2. Get the questions of the tools, and find each answer as step 3 of
@@ -513,11 +576,26 @@ committed before the command, so tell the caller when they are not.
 
 For a stack pack, read `docs/sync/packs/stack-packs.md`, and do its items. Then
 do steps
-3 and 4 with `bootstrap add pack <pack> --answer <tool>.<key>=<value>`. It
-writes a `[tools.<name>]` table for each member of the pack that is not
+3 and 4 with
+`bootstrap add pack <pack…> --project <name> --answer <tool>.<key>=<value>`,
+with
+one `--project` for each name of the `project:` line, which is the same in each
+of these instructions. For example, the
+instruction for `flutter-mobile` above gives:
+
+```bash
+bootstrap add pack flutter-mobile --project app --dry-run
+```
+
+The command writes a `[tools.<name>]` table for each member of the pack that is
+not
 selected, and for each new dependency. It also writes the values that the pack
 gives, also for a member that is already selected: `data.plan.values` lists
-them. The values file keeps no record of the pack. Each new tool gets its
+them. It records each named pack at the end of `packs` of each named project,
+in `repo.toml`: `data.plan.changes` has that change, with a note. A repository
+that has the tools and the values of a pack already gets only the record, with
+the same command.
+Each new tool gets its
 `default_envs`. An own pack of the repository has no file in `docs/sync/packs/`.
 
 ## Remove
@@ -543,8 +621,11 @@ writes".
 another selected tool needs. Give its message to the caller. To remove a tool
 that another tool needs, put both tools in one instruction.
 
-`bootstrap` has no remove pack: the values file keeps no record of a pack.
-Remove the tools of the pack with `bootstrap remove tool <tool…>`.
+`bootstrap` has no remove pack. Remove the tools of the pack with
+`bootstrap remove tool <tool…>`. It changes no `packs` list. Remove the
+pack from the list of the project with
+`bootstrap config set repo.projects.<name>.packs '<JSON list>'` and the shorter
+list, or with `bootstrap config unset repo.projects.<name>.packs`.
 
 ## Add plugins
 
@@ -579,23 +660,27 @@ vwf reads the stack of a project directly from `bootstrap`. No payload file
 and no template file is between them. A stack is a pack: a pack of
 `repo/packs.toml` of the clone, or an own pack of the repository. vwf keeps no
 stack pin in its own config. The stack of a project is only in the config of
-`bootstrap`: the selected tools, their values (for example `skills`,
+`bootstrap`: the packs of the project, the selected tools, their values (for
+example `skills`,
 `services` and `projects`) and the own packs. vwf reads it with
-`bootstrap describe --json` and `bootstrap config get`. Today the values file
-keeps no record of the pack that added a tool, so vwf works from the tools and
-the values. A later bootstrap plan adds the packs value of a project, which
-`bootstrap add pack` writes. vwf then reads the packs of each project, and so
-their labels (`platforms`, `axis`, `kind`, `artifact` and `os`), from that
-value.
+`bootstrap describe --json` and `bootstrap config get`. The list `packs` of
+`repo.projects.<project>` names the packs of the project, and
+`bootstrap add pack --project` writes it. vwf finds the labels of each name
+(`platforms`, `axis`, `kind`, `artifact` and `os`) in `data.packs.labels` of
+`bootstrap catalog --json`, and those of an own pack in `data.packs.labels` of
+`bootstrap describe --json`. The packs of the whole repository are on the
+project of the root (`folder = "."`).
 
 | Job                         | Command                                                                                                                                                                                                                                                                           |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Read the menu               | `bootstrap catalog --json`: each pack with `labels` is a stack of the menu. `packs` of `bootstrap describe --json` gives the own packs of the repository.                                                                                                                         |
 | Compose a stack             | `bootstrap config set packs.<name> '<JSON>' --json` writes an own pack of the repository (example below).                                                                                                                                                                         |
-| Land a stack                | `bootstrap add pack <name>`: do "Add" for a stack pack.                                                                                                                                                                                                                           |
+| Land a stack                | `bootstrap add pack <name> --project <project>`: do "Add" for a stack pack.                                                                                                                                                                                                       |
+| Read the packs of a project | `bootstrap config get repo.projects.<project>.packs --json`: the list is `data.value`, or `null` with no recorded pack. For the labels, `bootstrap catalog --json` and `bootstrap describe --json`.                                                                               |
 | Read the conventions        | `.claude/skills/<skill>/SKILL.md` of each skill that the pack gives. For `cloudflare`, `gcloud` and `firebase`, also `references/<service>.md` for each service of the pack that has the file. A service without the file has only its pointer in `SKILL.md`, and that is enough. |
 | Update the stack            | `mise run setup:configs`.                                                                                                                                                                                                                                                         |
 | Remove a part of a stack    | `bootstrap remove tool <tool…>` for a tool. For a skill or a service, `bootstrap config set tools.<tool>.<key> '<JSON list>'` with the shorter list.                                                                                                                              |
+| Remove a pack of a project  | `bootstrap config set repo.projects.<project>.packs '<JSON list>'` with the shorter list, or `bootstrap config unset repo.projects.<project>.packs`. It removes the record, and no tool.                                                                                          |
 | Give a project its tasks    | `bootstrap config set tools.cloudflare.deploy '<JSON list>'` for `p:<project>:deploy`, and `bootstrap config set tools.node.icons '<JSON list>'` for `p:<project>:icons`. Each item is a name of `repo.projects`.                                                                 |
 | Add a product with no skill | `bootstrap` does not know the product: the generator of vwf writes its skill, and the repository owns that skill. `bootstrap` does not write it and does not remove it.                                                                                                           |
 
@@ -608,24 +693,15 @@ An own pack has the form of a pack of `repo/packs.toml`: each member is a key
 with its values, and `"pack:<name>"` names a pack in the pack. For example:
 
 ```bash
-bootstrap config set packs.edge-api '{"description": "An HTTP service on Cloudflare Workers with Effect and D1.", "labels": {"title": "TypeScript · Effect · Workers", "axis": "project", "kind": "language-bundle", "platforms": ["service"]}, "pack:typescript-effect": {}, "cloudflare": {"services": ["workers-ssr", "d1"]}}' --json
+bootstrap config set packs.edge-api '{"description": "An HTTP service on Cloudflare Workers with Effect and D1.", "labels": {"title": "TypeScript · Effect · Workers", "axis": "project", "kind": "language-bundle", "platforms": ["service"]}, "pack:typescript-service-effect": {}, "cloudflare": {"services": ["workers-ssr", "d1"]}}' --json
 ```
 
 The packs replace the stackgen bundles of `stackgen-v9.0.0`. An old vwf
 config can still hold a stack pin with the name of a bundle. The bundle has the
-pack of the same name, except these names:
-
-| Old pin (bundle) | Pack                      |
-| ---------------- | ------------------------- |
-| `bun`            | `pnpm-workspace`          |
-| `fnox`           | `secrets-fnox`            |
-| `oidc`           | `identity-oidc`           |
-| `otel-lgtm`      | `observability-otel-lgtm` |
-| `postgres`       | `datastore-postgres`      |
-| `temporal`       | `orchestration-temporal`  |
-
-A bundle that has no pack gives no pack. Today each bundle has a pack or, for
-`bun`, a replacement. `docs/sync/stackgen.md` of the clone moves a repository
+pack that the table of the bundles in `docs/sync/stackgen.md` of the clone
+gives:
+many packs have a new name.
+`docs/sync/stackgen.md` of the clone moves a repository
 that stackgen shaped to the packs, and removes the old stack pins from the vwf
 config.
 
