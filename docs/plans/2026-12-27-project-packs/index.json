@@ -129,11 +129,11 @@
         "U2"
       ],
       "waits": "It edits cli/internal/core/ after U2, its tests need the key and the rule of U2, and it edits e2e/repo/commands/catalog_test.go after U1.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-27T15:49:25.267Z",
+      "ended": "2026-12-27T16:03:59.348Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U4",
@@ -266,8 +266,8 @@
     },
     {
       "id": "W2",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-27T15:49:25.229Z",
       "ended": ""
     },
     {
@@ -562,7 +562,16 @@
       "ended": ""
     }
   },
-  "gaps": [],
+  "gaps": [
+    {
+      "id": "G1",
+      "unit": "U3",
+      "stage": "",
+      "text": "cli/internal/cli/init.go:276 (RestoredFile, cli/internal/core/apply.go): after a failed sync the line Put back names only tools.toml, also when an add pack wrote only repo.toml. The files themselves go back correctly.",
+      "severity": "small",
+      "state": "open"
+    }
+  ],
   "overrides": [],
   "run": {
     "worktree": ".worktrees/project-packs",

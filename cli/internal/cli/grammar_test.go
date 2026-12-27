@@ -15,7 +15,8 @@ import (
 
 // TestGrammar: add takes the kind word tool or pack, remove and replace take
 // tool (D1). A name with no kind word is the old form, with the hint of the
-// new form (D8). --exclude is for add pack only (D2). migrate takes no names
+// new form (D8). --exclude is for add pack only (D2). add pack of the repo side
+// needs --project, which no other command takes. migrate takes no names
 // (D17 i). detect has no --no, and --yes and --answer need --add (D7, D17 d).
 func TestGrammar(t *testing.T) {
 	cases := []struct {
@@ -38,6 +39,15 @@ func TestGrammar(t *testing.T) {
 		{"exclude of add tool", []string{"add", "tool", "a", "--exclude", "b"}, []string{"--exclude is only for add pack"}},
 		{"exclude of remove", []string{"remove", "tool", "a", "--exclude", "b"}, []string{"remove has no flag --exclude"}},
 		{"exclude with no value", []string{"add", "pack", "a", "--exclude="}, []string{"--exclude needs a value"}},
+		{"add pack with no project", []string{"add", "pack", "a"}, []string{"add pack needs --project <name>", "-> Name the project of the pack, or the project of the root (folder = \".\") for a pack of the whole repository"}},
+		{"add pack with no project, a dry run", []string{"add", "pack", "a", "--dry-run"}, []string{"add pack needs --project <name>"}},
+		{"add pack with no project, --json", []string{"add", "pack", "a", "--json", "--yes"}, []string{"add pack needs --project <name>"}},
+		{"project with no value", []string{"add", "pack", "a", "--project="}, []string{"--project needs a value", "[--exclude <member>] [--project <name>]"}},
+		{"project of add tool", []string{"add", "tool", "a", "--project", "b"}, []string{"--project is only for add pack"}},
+		{"project of remove", []string{"remove", "tool", "a", "--project", "b"}, []string{"remove has no flag --project"}},
+		{"project of replace", []string{"replace", "tool", "a", "b", "--project", "c"}, []string{"replace has no flag --project"}},
+		{"project of mac add pack", []string{"mac", "add", "pack", "a", "--project", "b"}, []string{"mac add pack has no flag --project"}},
+		{"project of mac add tool", []string{"mac", "add", "tool", "a", "--project", "b"}, []string{"mac add tool has no flag --project"}},
 		{"init, the alias of migrate, with names", []string{"init", "node", "uv"}, []string{"migrate takes no tool names", "-> Use: bootstrap add tool node uv"}},
 		{"mac migrate with names", []string{"mac", "migrate", "a"}, []string{"-> Use: bootstrap mac add tool a"}},
 		{"detect --no", []string{"detect", "--no"}, []string{"detect has no flag --no"}},
@@ -60,19 +70,19 @@ func TestGrammar(t *testing.T) {
 	}
 }
 
-// TestParseKind: the kind word, the names after it, --exclude and the flags
-// of init and detect.
+// TestParseKind: the kind word, the names after it, --exclude, --project and
+// the flags of init and detect.
 func TestParseKind(t *testing.T) {
 	var stderr bytes.Buffer
 	a := &app{stderr: &stderr}
-	o, err := parse("add", []string{"pack", "dev", "--exclude", "uv", "--exclude=pack:security"}, "dry-run yes exclude answer jobs verbose", true)
+	o, err := parse("add", []string{"pack", "dev", "--exclude", "uv", "--exclude=pack:security", "--project", "web", "--project=api"}, "dry-run yes exclude project answer jobs verbose", true)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if code := a.kindWord(false, "add", "", &o); code != fail.OK {
 		t.Fatalf("code %d: %s", code, stderr.String())
 	}
-	want := core.Item{Kind: core.AddPack, Names: []string{"dev"}, Exclude: []string{"uv", "pack:security"}}
+	want := core.Item{Kind: core.AddPack, Names: []string{"dev"}, Exclude: []string{"uv", "pack:security"}, Projects: []string{"web", "api"}}
 	if got := itemOf("add", o); !reflect.DeepEqual(got, want) {
 		t.Errorf("item %+v, want %+v", got, want)
 	}
@@ -95,6 +105,18 @@ func TestParseKind(t *testing.T) {
 		if got := itemOf(c.cmd, o); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: item %+v, want %+v", c.cmd, got, c.want)
 		}
+	}
+	// mac add pack needs no --project, and its usage line does not have it.
+	o, err = parse("mac add", []string{"pack", "dev"}, "exclude project", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code := a.kindWord(true, "add", "", &o); code != fail.OK {
+		t.Errorf("mac add pack: code %d: %s", code, stderr.String())
+	}
+	var usage bytes.Buffer
+	if Run("dev", []string{"mac", "add"}, strings.NewReader(""), &usage, &usage); strings.Contains(usage.String(), "--project") {
+		t.Errorf("mac add: %s", usage.String())
 	}
 	// --no-tui of migrate is an old flag that does nothing.
 	if _, err = parse("migrate", []string{"--no-tui"}, "dry-run yes no-tui", false); err != nil {

@@ -117,15 +117,17 @@ func TestDescribeOwnPacks(t *testing.T) {
 		Check: func(c *rc.Case) { c.CheckThat("catalog --json: no own pack", c.LogLacks(`"mine"`)) }})
 }
 
-// The scratch tools and the calls of the hosts and selectable cases.
+// The scratch tools and the calls of the hosts and selectable cases. packVtest
+// also adds the project that records the pack.
 func packVtest(c *rc.Case) {
 	appendClone(c, "repo/packs.toml", "[pack.extra]", "vtest = {}", "go = {}")
+	harness.AppendFile(c.T, c.RepoValues, harness.Lines("", "[projects.root]", `folder = "."`))
 }
 
 var (
 	addVtest         = synced(engine("add", "tool", "--yes", "vtest"))
 	replacePnpmVtest = synced(engine("replace", "tool", "--yes", "pnpm", "vtest"))
-	addPackExtra     = synced(engine("add", "pack", "--yes", "extra"))
+	addPackExtra     = synced(engine("add", "pack", "--yes", "extra", "--project", "root"))
 )
 
 func checkVtestKept(c *rc.Case) {

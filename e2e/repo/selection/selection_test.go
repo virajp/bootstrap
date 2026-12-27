@@ -22,6 +22,9 @@ func TestMain(m *testing.M) { rc.Main(m) }
 
 const devValues = `environments = [ "dev" ]`
 
+// rootProject is the project of the root, for add pack.
+const rootProject = "\n[projects.root]\nfolder = \".\"\n"
+
 const dirtyLine = "# a change that is not committed"
 
 // engineSeq runs the engine with each argument list in order. It stops at the
@@ -513,7 +516,9 @@ func TestOwnPacks(t *testing.T) {
 		}
 	}
 	add := func(args ...string) func(c *rc.Case) int {
-		return func(c *rc.Case) int { return c.Engine(append([]string{"add", "pack"}, args...)...) }
+		return func(c *rc.Case) int {
+			return c.Engine(append([]string{"add", "pack", "--project", "root"}, args...)...)
+		}
 	}
 	has := func(tool string, want bool) func(c *rc.Case) {
 		return func(c *rc.Case) {
@@ -523,34 +528,34 @@ func TestOwnPacks(t *testing.T) {
 	both := func(c *rc.Case) {
 		harness.AppendFile(c.T, c.ClonePath("repo/packs.toml"), harness.Lines("", "[pack.extra]", "go = {}"))
 	}
-	rc.Run(t, rc.Spec{Name: "add pack of an own pack, a dry run", Values: devValues, Change: own("[pack.mine]", "go = {}"),
+	rc.Run(t, rc.Spec{Name: "add pack of an own pack, a dry run", Values: devValues + rootProject, Change: own("[pack.mine]", "go = {}"),
 		Call: add("mine", "--dry-run"), Message: "select go", Check: has("go", false)})
-	rc.Run(t, rc.Spec{Name: "add pack of an own pack", Values: devValues, Change: own("[pack.mine]", "go = {}"),
+	rc.Run(t, rc.Spec{Name: "add pack of an own pack", Values: devValues + rootProject, Change: own("[pack.mine]", "go = {}"),
 		Call: add("mine", "--yes"), Message: "select go",
 		Check: func(c *rc.Case) {
 			has("go", true)(c)
 			c.CheckThat("the own packs stay", harness.ReadFile(filepath.Join(c.Values, "packs.toml")) == "[pack.mine]\ngo = {}\n")
 		}})
-	rc.Run(t, rc.Spec{Name: "add pack of an own pack that names a catalog pack", Values: devValues,
+	rc.Run(t, rc.Spec{Name: "add pack of an own pack that names a catalog pack", Values: devValues + rootProject,
 		Change: func(c *rc.Case) { both(c); own("[pack.mine]", `"pack:extra" = {}`)(c) },
 		Call:   add("mine", "--yes"), Message: "select go", Check: has("go", true)})
-	rc.Run(t, rc.Spec{Name: "add pack of a name that both have", Values: devValues,
+	rc.Run(t, rc.Spec{Name: "add pack of a name that both have", Values: devValues + rootProject,
 		Change: func(c *rc.Case) { both(c); own("[pack.extra]", "rust = {}")(c) },
 		Call:   add("extra", "--dry-run"), Message: "the own pack extra has the name of a catalog pack - the own pack wins",
 		Check: func(c *rc.Case) {
 			c.CheckThat("add pack: the own pack", c.LogHas("select rust") && c.LogLacks("select go"))
 			c.CheckThat("add pack: one warning", strings.Count(c.LogText(), "the own pack wins") == 1)
 		}})
-	rc.Run(t, rc.Spec{Name: "add pack of an own pack that is not valid", Code: 2, Values: devValues, Change: own("[pack.mine]", "nope = {}"),
+	rc.Run(t, rc.Spec{Name: "add pack of an own pack that is not valid", Code: 2, Values: devValues + rootProject, Change: own("[pack.mine]", "nope = {}"),
 		Call: add("mine", "--yes"), Message: "nope is not a bootstrap tool (named in pack mine)"})
-	rc.Run(t, rc.Spec{Name: "add pack of an own pack with a value that yq can read as an expression", Values: devValues,
+	rc.Run(t, rc.Spec{Name: "add pack of an own pack with a value that yq can read as an expression", Values: devValues + rootProject,
 		Change: own("[pack.mine]", `vscode = { extensions = [ 'a\(strenv(HOME))', 'b\\(strenv(HOME))' ] }`),
 		Call:   add("mine", "--yes"),
 		Check: func(c *rc.Case) {
 			c.CheckThat("add pack: each text exactly", strings.Contains(harness.ReadFile(filepath.Join(c.Values, "tools.toml")), `[ "a\\(strenv(HOME))", "b\\\\(strenv(HOME))" ]`))
 		}})
 	const list = "[tools.go]\n\n[tools.vscode]\nextensions = [\n  \"a.b\", # one\n  # two\n"
-	rc.Run(t, rc.Spec{Name: "add pack that adds to a list with comments, two times", Values: devValues,
+	rc.Run(t, rc.Spec{Name: "add pack that adds to a list with comments, two times", Values: devValues + rootProject,
 		Change: func(c *rc.Case) {
 			harness.WriteFile(c.T, filepath.Join(c.Values, "tools.toml"), "format = 4\n\n"+list+"] # three\n")
 			own("[pack.mine]", `vscode = { extensions = [ "c.d" ] }`)(c)
@@ -567,10 +572,10 @@ func TestOwnPacks(t *testing.T) {
 			c.CheckThat("add pack: the comments stay", strings.Contains(text, list+"  \"c.d\",\n] # three\n"))
 			c.CheckThat("add pack: the second time changes nothing", text == harness.ReadFile(filepath.Join(c.Dir, "tools.before")))
 		}})
-	rc.Run(t, rc.Spec{Name: "add pack of an own pack with a folder of a tool", Code: 2, Values: devValues, Change: own("[pack.mine]", `"node/tasks" = {}`),
+	rc.Run(t, rc.Spec{Name: "add pack of an own pack with a folder of a tool", Code: 2, Values: devValues + rootProject, Change: own("[pack.mine]", `"node/tasks" = {}`),
 		Call: add("mine", "--yes"), Message: `"node/tasks" is not a bootstrap tool (named in pack mine)`})
 	for _, name := range []string{"one", "outside"} {
-		rc.Run(t, rc.Spec{Name: "add pack of an own pack with a loop: " + name, Code: 2, Values: devValues,
+		rc.Run(t, rc.Spec{Name: "add pack of an own pack with a loop: " + name, Code: 2, Values: devValues + rootProject,
 			Change: own("[pack.one]", "go = {}", `"pack:two" = {}`, "[pack.two]", `"pack:one" = {}`, "[pack.outside]", "go = {}", `"pack:one" = {}`),
 			Call: func(c *rc.Case) int {
 				c.CommitConsumer()
@@ -580,9 +585,9 @@ func TestOwnPacks(t *testing.T) {
 				c.CheckThat("add pack: nothing written", harness.Git(c.T, c.Consumer, "status", "--porcelain") == "")
 			}})
 	}
-	rc.Run(t, rc.Spec{Name: "add pack of an unknown name with broken own packs", Code: 2, Values: devValues, Change: own("[pack.mine"),
+	rc.Run(t, rc.Spec{Name: "add pack of an unknown name with broken own packs", Code: 2, Values: devValues + rootProject, Change: own("[pack.mine"),
 		Call: add("mine", "--yes"), Message: "packs.toml: toml: "})
-	rc.Run(t, rc.Spec{Name: "add pack of a catalog pack with broken own packs", Values: devValues,
+	rc.Run(t, rc.Spec{Name: "add pack of a catalog pack with broken own packs", Values: devValues + rootProject,
 		Change: func(c *rc.Case) { both(c); own("[pack.mine")(c) },
 		Call:   add("extra", "--dry-run"), Message: "the own packs are left out",
 		Check: func(c *rc.Case) { c.CheckThat("add pack: the catalog pack", c.LogHas("select go")) }})
@@ -598,10 +603,165 @@ func TestOwnPacks(t *testing.T) {
 		}})
 }
 
+// TestPackProjects: add pack --project records each named pack at the end of the
+// packs list of each project (D2, D4, D8, D21).
+func TestPackProjects(t *testing.T) {
+	const values = devValues + "\n\n# The site.\n[projects.web]\nfolder = \"web\" # here\n\n[projects.api]\nfolder = \"api\"\npacks = [\n  \"base\", # one\n]\n"
+	packs := func(c *rc.Case) {
+		harness.AppendFile(c.T, c.ClonePath("repo/packs.toml"), harness.Lines("", "[pack.extra]", "go = {}", "", "[pack.outer]", `"pack:extra" = {}`))
+	}
+	// call syncs, commits and keeps the two values files, then runs the engine
+	// with each argument list, in order.
+	call := func(calls ...string) func(c *rc.Case) int {
+		return func(c *rc.Case) int {
+			if code := c.Synced(); code != 0 {
+				return code
+			}
+			keepRepo(c)
+			harness.WriteFile(c.T, filepath.Join(c.Dir, "tools.before"), harness.ReadFile(c.ToolsValues))
+			for _, a := range calls {
+				if code := c.Engine(strings.Fields(a)...); code != 0 {
+					return code
+				}
+			}
+			return 0
+		}
+	}
+	// recorded: repo.toml is the file before the command with each old text of
+	// <pairs> changed to the new one.
+	recorded := func(c *rc.Case, pairs ...string) {
+		want := strings.NewReplacer(pairs...).Replace(harness.ReadFile(filepath.Join(c.Dir, "repo.before")))
+		c.CheckThat("the record, and the rest of repo.toml", harness.ReadFile(c.RepoValues) == want)
+	}
+	toolsStay := func(c *rc.Case) {
+		c.CheckThat("tools.toml stays", harness.ReadFile(c.ToolsValues) == harness.ReadFile(filepath.Join(c.Dir, "tools.before")))
+	}
+	stays := func(c *rc.Case) {
+		c.CheckThat("no change of a file", harness.Git(c.T, c.Consumer, "status", "--porcelain") == "")
+	}
+	const web, webExtra = "# here\n", "# here\npacks = [ \"extra\" ]\n"
+	const goValues = values + "\n[tools.go]"
+
+	rc.Run(t, rc.Spec{Name: "--project: the tools and the record", Values: values, Change: packs,
+		Call: call("add pack extra --project web --yes"), Message: "record the pack extra on the project web",
+		Check: func(c *rc.Case) {
+			recorded(c, web, webExtra)
+			c.CheckThat("the table of go", c.TomlQ(`.tools | has("go")`, ""))
+			c.CheckThat("no projects list of the tool", c.TomlQ(`.tools.go | has("projects") | not`, ""))
+		}})
+	rc.Run(t, rc.Spec{Name: "--project: the same command again", Values: values, Change: packs,
+		Call: func(c *rc.Case) int {
+			if code := call("add pack extra --project web --yes")(c); code != 0 {
+				return code
+			}
+			c.CommitConsumer()
+			return c.Engine("add", "pack", "extra", "--project", "web", "--yes")
+		}, Message: "extra is already selected", Check: stays})
+	rc.Run(t, rc.Spec{Name: "--project: only the record", Values: goValues, Change: packs,
+		Call: call("add pack extra --project web --yes"), Message: "record the pack extra on the project web",
+		Check: func(c *rc.Case) {
+			recorded(c, web, webExtra)
+			toolsStay(c)
+			c.CheckThat("not already selected", c.LogLacks("extra is already selected"))
+		}})
+	rc.Run(t, rc.Spec{Name: "--project: two packs and two projects", Values: values, Change: packs,
+		Call: call("add pack outer extra --project web --project=api --yes"),
+		Check: func(c *rc.Case) {
+			recorded(c, web, "# here\npacks = [ \"outer\", \"extra\" ]\n", "# one\n", "# one\n  \"outer\",\n  \"extra\",\n")
+		}})
+	rc.Run(t, rc.Spec{Name: "--project: a nested pack", Values: values, Change: packs, Call: call("add pack outer --project web --yes"),
+		Check: func(c *rc.Case) { recorded(c, web, "# here\npacks = [ \"outer\" ]\n") }})
+	rc.Run(t, rc.Spec{Name: "--project: an own pack that names a catalog pack", Values: values,
+		Change: func(c *rc.Case) {
+			packs(c)
+			harness.WriteFile(c.T, filepath.Join(c.Values, "packs.toml"), harness.Lines("[pack.mine]", `"pack:extra" = {}`))
+			// check needs the folder of each project.
+			harness.WriteFile(c.T, c.Path("web/x"), "")
+			harness.WriteFile(c.T, c.Path("api/x"), "")
+		},
+		Call: call("add pack mine --project web --yes", "check"),
+		Check: func(c *rc.Case) {
+			recorded(c, web, "# here\npacks = [ \"mine\" ]\n")
+			c.CheckThat("the table of go", c.TomlQ(`.tools | has("go")`, ""))
+		}})
+	rc.Run(t, rc.Spec{Name: "--project: the project of the root", Values: devValues + rootProject, Change: packs,
+		Call: call("add pack extra --project root --yes"),
+		Check: func(c *rc.Case) {
+			c.CheckThat("the record", c.TomlQ(`.projects.root.packs | join(",") == "extra"`, c.RepoValues))
+		}})
+	rc.Run(t, rc.Spec{Name: "--project: a dry run", Values: values, Change: packs,
+		Call: call("add pack extra --project web --dry-run"), Message: "record the pack extra on the project web", Check: stays})
+	rc.Run(t, rc.Spec{Name: "--project: a dry run with --json", Values: values, Change: packs,
+		Call: func(c *rc.Case) int {
+			if code := call()(c); code != 0 {
+				return code
+			}
+			return engineSplit(c, filepath.Join(c.Dir, "stderr"), "add", "pack", "extra", "--project", "web", "--dry-run", "--json")
+		},
+		Check: func(c *rc.Case) {
+			stays(c)
+			env, ok := logJSON(c)
+			data, _ := env["data"].(map[string]any)
+			plan, _ := data["plan"].(map[string]any)
+			changes, _ := plan["changes"].([]any)
+			found := false
+			for _, x := range changes {
+				ch, _ := x.(map[string]any)
+				text, _ := ch["content"].(string)
+				found = found || ch["path"] == c.RepoValues && ch["note"] == "record the pack extra on the project web" && strings.Contains(text, webExtra)
+			}
+			c.CheckThat("data.plan.changes has the change of repo.toml", ok && found)
+		}})
+
+	const need = `add pack needs --project <name> - name the project of the pack, or the project of the root (folder = ".") for a pack of the whole repository`
+	for _, r := range []struct{ name, values, args, message string }{
+		{"no --project", values, "add pack extra --yes", need},
+		{"no --project with one project", devValues + rootProject, "add pack extra --yes", need},
+		{"no --project with a dry run", values, "add pack extra --dry-run", need},
+		{"no --project with --json", values, "add pack extra --yes --json", "add pack needs --project <name>"},
+		{"an unknown project", values, "add pack extra --project nope --yes", "add it with bootstrap config set repo.projects.nope.folder <folder>"},
+		{"an empty value", values, "add pack extra --project= --yes", "--project needs a value"},
+		{"add tool", values, "add tool go --project web --yes", "--project is only for add pack"},
+		{"mac add pack", values, "mac add pack extra --project web --yes", "mac add pack has no flag --project"},
+	} {
+		rc.Run(t, rc.Spec{Name: "--project refused: " + r.name, Code: 2, Values: r.values, Change: packs, Call: call(r.args), Message: r.message, Check: stays})
+	}
+
+	rc.Run(t, rc.Spec{Name: "--project: a repo.toml with a change that is not committed", Code: 2, Values: values, Change: packs,
+		Call: func(c *rc.Case) int {
+			if code := call()(c); code != 0 {
+				return code
+			}
+			harness.AppendFile(c.T, c.RepoValues, dirtyLine+"\n")
+			return c.Engine("add", "pack", "extra", "--project", "web", "--yes")
+		},
+		Check: func(c *rc.Case) {
+			c.CheckThat("repo.toml keeps its change", harness.ReadFile(c.RepoValues) == harness.ReadFile(filepath.Join(c.Dir, "repo.before"))+dirtyLine+"\n")
+			toolsStay(c)
+		}})
+	rc.Run(t, rc.Spec{Name: "--project: a sync that fails", Code: 1, Values: values, Change: packs,
+		Call: func(c *rc.Case) int {
+			if code := call()(c); code != 0 {
+				return code
+			}
+			conf := c.Path(".config/mise/conf.d")
+			if err := os.Chmod(conf, 0o555); err != nil {
+				c.T.Fatal(err)
+			}
+			code := c.Engine("add", "pack", "extra", "--project", "web", "--yes")
+			_ = os.Chmod(conf, 0o755)
+			return code
+		}, Message: "as it was before the command",
+		Check: func(c *rc.Case) {
+			recorded(c)
+			toolsStay(c)
+		}})
+}
+
 // TestStackPacks: add pack of the packs of a stack, on a repository that has
 // node already.
 func TestStackPacks(t *testing.T) {
-	const values = devValues + "\n[tools.claude]\n[tools.node]"
+	const values = devValues + rootProject + "\n[tools.claude]\n[tools.node]"
 	// add syncs, then runs add pack with each argument list, each from a clean
 	// work tree.
 	add := func(calls ...[]string) func(c *rc.Case) int {
@@ -610,7 +770,7 @@ func TestStackPacks(t *testing.T) {
 				return code
 			}
 			for _, a := range calls {
-				if code := c.Engine(append([]string{"add", "pack", "--yes"}, a...)...); code != 0 {
+				if code := c.Engine(append([]string{"add", "pack", "--yes", "--project", "root"}, a...)...); code != 0 {
 					return code
 				}
 				c.CommitConsumer()
@@ -646,7 +806,7 @@ func TestEachCatalogPack(t *testing.T) {
 	}
 	for _, m := range names {
 		name := m[1]
-		rc.Run(t, rc.Spec{Name: "add pack " + name + " --dry-run", Values: devValues,
-			Call: func(c *rc.Case) int { return c.Engine("add", "pack", name, "--dry-run") }})
+		rc.Run(t, rc.Spec{Name: "add pack " + name + " --dry-run", Values: devValues + rootProject,
+			Call: func(c *rc.Case) int { return c.Engine("add", "pack", name, "--project", "root", "--dry-run") }})
 	}
 }
