@@ -211,9 +211,7 @@ type applyCmd struct {
 	p         *core.PlanResult
 	n         int
 	out, errw io.Writer
-	code      fail.Code
-	putBack   bool
-	err       error
+	res       core.ApplyResult
 }
 
 func (c *applyCmd) SetStdin(io.Reader)    {}
@@ -237,7 +235,7 @@ func (c *applyCmd) Run() error {
 			_, _ = fmt.Fprintf(c.out, "  ✓ moved %s to %s\n", sd.Show(s.Path), sd.Show(s.To))
 		}
 	}}
-	c.code, c.putBack, _, c.err = core.Apply(c.p, opt)
+	c.res = core.Apply(c.p, opt)
 	return nil
 }
 
@@ -269,14 +267,14 @@ func (m *Model) afterApply(msg appliedMsg) {
 	switch {
 	case msg.err != nil:
 		out = append(out, line{styled("  ✗ ", stRemove), text(msg.err.Error())})
-	case msg.c.err != nil:
-		for _, l := range strings.Split(msg.c.err.Error(), "\n") {
+	case msg.c.res.Err != nil:
+		for _, l := range strings.Split(msg.c.res.Err.Error(), "\n") {
 			out = append(out, line{styled("  ✗ ", stRemove), text(l)})
 		}
-	case msg.c.code != fail.OK && msg.c.code != fail.Terminal:
-		out = append(out, line{styled("  ✗ ", stRemove), text(fmt.Sprintf("%s: exit code %d", sync, msg.c.code))})
-		if msg.c.putBack {
-			out = append(out, line{styled("  ↺ ", stLock), text("put " + sd.Show(msg.c.p.RestoredFile()) + " back as it was before Apply")})
+	case msg.c.res.Code != fail.OK && msg.c.res.Code != fail.Terminal:
+		out = append(out, line{styled("  ✗ ", stRemove), text(fmt.Sprintf("%s: exit code %d", sync, msg.c.res.Code))})
+		for _, f := range msg.c.res.PutBack {
+			out = append(out, line{styled("  ↺ ", stLock), text("put " + sd.Show(f) + " back as it was before Apply")})
 		}
 	default:
 		ok = true

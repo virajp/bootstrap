@@ -581,9 +581,9 @@ func TestApply(t *testing.T) {
 		t.Fatal(problems(err))
 	}
 	var steps []Step
-	code, putBack, _, err := Apply(p, Options{Step: func(s Step) { steps = append(steps, s) }})
-	if code != fail.OK || putBack || err != nil {
-		t.Fatalf("code %d put back %v err %v", code, putBack, err)
+	r := Apply(p, Options{Step: func(s Step) { steps = append(steps, s) }})
+	if r.Code != fail.OK || !r.Synced || r.PutBack != nil || r.Err != nil {
+		t.Fatalf("result %+v", r)
 	}
 	if b, _ := os.ReadFile(sd.Values); string(b) != string(p.Next) || f.saw[len(f.saw)-1] != string(p.Next) {
 		t.Errorf("values %q, sync saw %q", b, f.saw)
@@ -599,9 +599,9 @@ func TestApply(t *testing.T) {
 	if p, err = Plan(sd, List{Items: []Item{{Kind: AddTool, Names: []string{"c"}}}}, Options{}); err != nil {
 		t.Fatal(problems(err))
 	}
-	code, putBack, _, err = Apply(p, Options{})
-	if code != fail.Network || !putBack || err != nil {
-		t.Fatalf("code %d put back %v err %v", code, putBack, err)
+	r = Apply(p, Options{})
+	if r.Code != fail.Network || !r.Synced || !slices.Equal(r.PutBack, []string{sd.Values}) || r.Err != nil {
+		t.Fatalf("result %+v", r)
 	}
 	if b, _ := os.ReadFile(sd.Values); string(b) != cur {
 		t.Errorf("values %q, want %q", b, cur)
@@ -618,8 +618,8 @@ func TestApply(t *testing.T) {
 	if p, err = Plan(sd, List{Items: []Item{{Kind: AddTool, Names: []string{"c"}}}}, Options{}); err != nil {
 		t.Fatal(problems(err))
 	}
-	if code, putBack, _, err = Apply(p, Options{}); code != fail.Terminal || putBack || err != nil {
-		t.Fatalf("code %d put back %v err %v", code, putBack, err)
+	if r = Apply(p, Options{}); r.Code != fail.Terminal || !r.Synced || r.PutBack != nil || r.Err != nil {
+		t.Fatalf("result %+v", r)
 	}
 	if b, _ := os.ReadFile(sd.Values); string(b) != "broken\n" {
 		t.Errorf("values %q, want the file of the sync", b)
@@ -637,8 +637,8 @@ func TestApply(t *testing.T) {
 	if !p.FirstSetup {
 		t.Fatal("no manifest: the plan is not a first setup")
 	}
-	if code, putBack, _, err = Apply(p, Options{}); code != fail.Network || !putBack || err != nil {
-		t.Fatalf("code %d put back %v err %v", code, putBack, err)
+	if r = Apply(p, Options{}); r.Code != fail.Network || !r.Synced || !slices.Equal(r.PutBack, []string{sd.Values}) || r.Err != nil {
+		t.Fatalf("result %+v", r)
 	}
 	if !slices.Contains(f.last, macos.FirstSetupFlag) {
 		t.Errorf("the first setup ran with %v", f.last)
@@ -660,8 +660,8 @@ func TestApply(t *testing.T) {
 		t.Fatal(problems(err))
 	}
 	runs := f.runs
-	if code, putBack, _, err = Apply(p, Options{}); code != fail.OK || putBack || err != nil {
-		t.Fatalf("code %d put back %v err %v", code, putBack, err)
+	if r = Apply(p, Options{}); r.Code != fail.OK || r.Synced || r.PutBack != nil || r.Err != nil {
+		t.Fatalf("result %+v", r)
 	}
 	if f.runs != runs || p.FirstSetup || len(p.Files) != 0 {
 		t.Errorf("migrate ran the sync: %d runs, first setup %v, files %v", f.runs-runs, p.FirstSetup, p.Files)
@@ -1136,8 +1136,8 @@ func TestPlanPackProjectsStops(t *testing.T) {
 	if err != nil {
 		t.Fatal(problems(err))
 	}
-	if _, putBack, _, err := Apply(p, Options{}); !putBack || err != nil {
-		t.Fatalf("put back %v err %v", putBack, err)
+	if r := Apply(p, Options{}); !slices.Equal(r.PutBack, []string{repoFile, sd.EditFile()}) || r.Err != nil {
+		t.Fatalf("result %+v", r)
 	}
 	if after, _ := os.ReadFile(repoFile); string(after) != text {
 		t.Errorf("repo.toml %q", after)

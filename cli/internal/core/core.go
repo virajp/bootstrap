@@ -203,6 +203,9 @@ type Options struct {
 	// tool to add. A pick merge that fails is an error also with no answer,
 	// and with no answer, Plan stops after the pick merge, with no sync.
 	PicksOnly bool
+	// allPicks: Plan stops after the pick merge with each pick in
+	// PlanResult.states, and runs no removal script (PicksOf).
+	allPicks bool
 	// Stdout and Stderr take the output of the sync front-end: the sync of
 	// Apply, and the dry run of a plan that fails. Nil discards it.
 	Stdout, Stderr io.Writer

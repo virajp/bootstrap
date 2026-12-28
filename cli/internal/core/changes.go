@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strings"
 	"syscall"
@@ -74,11 +75,21 @@ func save(p string) (saved, error) {
 
 func (s saved) restore() error {
 	if !s.exists {
-		if err := os.Remove(s.path); err != nil && !os.IsNotExist(err) {
+		err := os.Remove(s.path)
+		if errors.Is(err, syscall.ENOTDIR) {
+			// The parent is a file, which stays: nothing was written here.
+			return nil
+		}
+		if err != nil && !os.IsNotExist(err) {
 			return err
 		}
 		// A folder that the write created, and that is now empty, goes.
 		_ = os.Remove(filepath.Dir(s.path))
+		return nil
+	}
+	// A path that no write changed is not a problem, also when its folder is
+	// read-only.
+	if now, err := save(s.path); err == nil && reflect.DeepEqual(now, s) {
 		return nil
 	}
 	return migrate.Apply([]migrate.Change{{Path: s.path, Content: s.content, Mode: s.mode, Link: s.link}})

@@ -96,6 +96,49 @@ func TestAdd(t *testing.T) {
 		Call: func(c *rc.Case) int { return c.Engine("add", "tool", "--yes", "go") }, Message: msgNoFormat})
 }
 
+// TestPutBack: a sync that fails after a change of repo.toml only names that
+// file, not tools.toml (D15).
+func TestPutBack(t *testing.T) {
+	rc.Run(t, rc.Spec{Name: "a failed sync names repo.toml", Code: 1,
+		Values: devValues + "\n[projects.web]\nfolder = \"web\"\n[tools.go]",
+		Change: func(c *rc.Case) {
+			harness.AppendFile(c.T, c.ClonePath("repo/packs.toml"), harness.Lines("", "[pack.extra]", "go = {}"))
+		},
+		Call: func(c *rc.Case) int {
+			if code := c.Synced(); code != 0 {
+				return code
+			}
+			// The sync writes the removed file again, in a folder that it
+			// cannot write.
+			dir := c.Path(".config/mise/conf.d/go")
+			files, err := os.ReadDir(dir)
+			if err != nil || len(files) == 0 {
+				c.T.Fatalf("no file in %s: %v", dir, err)
+			}
+			if err := os.Remove(filepath.Join(dir, files[0].Name())); err != nil {
+				c.T.Fatal(err)
+			}
+			harness.WriteFile(c.T, filepath.Join(dir, "own.txt"), "")
+			c.CommitConsumer()
+			if err := os.Chmod(dir, 0o555); err != nil {
+				c.T.Fatal(err)
+			}
+			code := c.Engine("add", "pack", "extra", "--project", "web", "--yes")
+			_ = os.Chmod(dir, 0o755)
+			return code
+		}, Message: "record the pack extra on the project web", Check: func(c *rc.Case) {
+			c.CheckThat("the line names repo.toml", c.LogHas("Put back "+c.RepoValues+" as it was before the command"))
+			c.CheckThat("no line of tools.toml", c.LogLacks("Put back "+c.ToolsValues))
+			c.CheckThat("repo.toml has no record", notGrep(c.RepoValues, "extra"))
+		}})
+}
+
+// The hint of sync --answer on the repo side names config set.
+func TestSyncAnswer(t *testing.T) {
+	rc.Run(t, rc.Spec{Name: "sync --answer", Code: 2, Values: devValues, Call: engineCall("sync", "--answer", "x.y=z"),
+		Message: "sync --answer is only for a question of a migrate - use: bootstrap config set tools.<tool>.<key> <value>"})
+}
+
 func removeTool(tool string) func(c *rc.Case) int { return engineCall("remove", "tool", "--yes", tool) }
 
 func TestRemove(t *testing.T) {

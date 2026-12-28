@@ -12,8 +12,8 @@
   ],
   "execution": "teams",
   "status": {
-    "state": "APPROVED",
-    "detail": "APPROVED 2026-12-28 by the user"
+    "state": "RUNNING",
+    "detail": "RUNNING since 2026-12-28 09:22 in .worktrees/tui-parity"
   },
   "consent": {
     "merge": true,
@@ -84,11 +84,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-28T03:53:25.287Z",
+      "ended": "2026-12-28T04:08:03.881Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U2",
@@ -104,11 +104,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-28T03:53:25.368Z",
+      "ended": "2026-12-28T04:08:04.078Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U3",
@@ -255,8 +255,8 @@
   "waves": [
     {
       "id": "W1",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-28T03:53:25.246Z",
       "ended": ""
     },
     {
@@ -586,7 +586,16 @@
       "ended": ""
     }
   },
-  "gaps": [],
+  "gaps": [
+    {
+      "id": "G1",
+      "unit": "U1",
+      "stage": "",
+      "text": "The comment of casePickDetectOverride in e2e/mac/pick_test.go says prints no line that sets it there, but the line that the case excludes sets the pick in macos.toml, not in the overrides file",
+      "severity": "small",
+      "state": "open"
+    }
+  ],
   "overrides": [],
   "run": {
     "worktree": ".worktrees/tui-parity",

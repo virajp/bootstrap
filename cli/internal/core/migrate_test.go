@@ -246,8 +246,8 @@ func TestMigrateStalePlanned(t *testing.T) {
 	if !reflect.DeepEqual(removed, []string{stale}) {
 		t.Errorf("planned removals = %v, want %v", removed, []string{stale})
 	}
-	if code, putBack, _, err := Apply(p, Options{}); code != fail.OK || putBack || err != nil {
-		t.Fatalf("apply: %d %v %v", code, putBack, err)
+	if r := Apply(p, Options{}); r.Code != fail.OK || r.PutBack != nil || r.Err != nil {
+		t.Fatalf("apply: %+v", r)
 	}
 	if Exists(stale) {
 		t.Errorf("the sync did not remove %s", stale)

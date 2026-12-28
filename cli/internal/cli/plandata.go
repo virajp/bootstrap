@@ -151,7 +151,11 @@ func (a *app) pendingJSON(p *core.PlanResult, o opts) fail.Code {
 		a.warnf("the questions %s have no answer - a run with --yes stops", list)
 		return fail.OK
 	}
-	a.fail("the questions "+list+" have no answer; nothing written",
-		"set each with bootstrap config set tools.<tool>.<key> <value>, or give it with --answer <tool>.<key>=<value>")
+	how := "set each with " + cmdName(false, "config set") + " tools.<tool>.<key> <value>"
+	if p.Mac {
+		// The Mac has no config command (D14).
+		how = "add each to its [tools.<tool>] table of " + p.Show(p.EditFile())
+	}
+	a.fail("the questions "+list+" have no answer; nothing written", how+", or give it with --answer <tool>.<key>=<value>")
 	return fail.Usage
 }

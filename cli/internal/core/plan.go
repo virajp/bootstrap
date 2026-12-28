@@ -210,8 +210,9 @@ type PlanResult struct {
 	// scanDue: the run of the steps moved macos.toml to scanFormat, or
 	// makes a new macos.toml (D27).
 	scanDue bool
-	// undo puts back what Apply wrote before the sync.
-	undo func() error
+	// states holds each pick of the selection, after the answers of
+	// List.Picks (PicksOf).
+	states []PickState
 }
 
 // Stopped tells if a step stopped the plan for a decision (D9).
@@ -393,8 +394,10 @@ func Plan(sd Side, l List, o Options) (_ *PlanResult, planErr error) {
 	// The removal scripts of the dropped tools, and the overrides of the
 	// keys that no selected tool ships after the removal (D17).
 	if len(dropped) > 0 {
-		if err := p.runRemoval(dropped); err != nil || p.Stopped() {
-			return p, err
+		if !o.allPicks {
+			if err := p.runRemoval(dropped); err != nil || p.Stopped() {
+				return p, err
+			}
 		}
 		if err := p.dropOverrides(sel, write); err != nil {
 			return p, err
@@ -431,6 +434,9 @@ func Plan(sd Side, l List, o Options) (_ *PlanResult, planErr error) {
 	}
 	if err := p.writePicks(sel, tmpValues, l.Picks, o.PicksOnly, write); err != nil {
 		return p, err
+	}
+	if o.allPicks {
+		return p, nil
 	}
 	// With no pick answer, a plan of the picks only ends here: the caller
 	// asks the picks or prints their lines, and with an answer plans again.
@@ -531,7 +537,7 @@ func Plan(sd Side, l List, o Options) (_ *PlanResult, planErr error) {
 // pick with 2 or more candidates) it goes in p.Overridden too, with a
 // warning that names that file. A merge that fails stops the answers, and
 // with <picksOnly> the plan: else, with no answer, the sync reports its
-// problems.
+// problems. It also keeps each pick in p.states.
 func (p *PlanResult) writePicks(sel *Selected, file string, answers []PickAnswer, picksOnly bool, write func() error) error {
 	pm := &pickMerge{sd: p.Side, sel: sel, file: file}
 	picks, err := pm.picks(nil)
@@ -543,11 +549,13 @@ func (p *PlanResult) writePicks(sel *Selected, file string, answers []PickAnswer
 	}
 	p.Overridden = nil
 	over := map[int]bool{}
+	p.states = make([]PickState, len(picks))
 	for i, pk := range picks {
-		if sel == nil || valueAt(sel.Over, pk.Owner, pk.Key) == nil {
+		p.states[i] = PickState{Pick: pk, Set: setIn(pk.Owner, pk.Key, append([]*source.Obj{sel.Over, sel.User}, pm.lower...)...)}
+		if valueAt(sel.Over, pk.Owner, pk.Key) == nil {
 			continue
 		}
-		over[i] = true
+		over[i], p.states[i].Overridden = true, true
 		if !pk.Missing() {
 			continue
 		}
@@ -594,6 +602,7 @@ func (p *PlanResult) writePicks(sel *Selected, file string, answers []PickAnswer
 		at := append([]string{"tools", ans.Tool}, path...)
 		if ans.Value != "" {
 			picks[i].Tool = ans.Value
+			p.states[i].Tool, p.states[i].Set = ans.Value, true
 			edits = append(edits, yqedit.SetEdit(ans.Value, at...))
 			p.Notes = append(p.Notes, "pick "+ans.Value+" for "+ans.Key+" of "+ans.Tool)
 			continue
@@ -624,6 +633,11 @@ func (p *PlanResult) writePicks(sel *Selected, file string, answers []PickAnswer
 		picks[i].Tool = ""
 		if len(picks[i].Candidates) == 1 {
 			picks[i].Tool = picks[i].Candidates[0]
+		}
+		p.states[i].Tool, p.states[i].Set = picks[i].Tool, false
+		if j := pickIndex(lower, ans); j >= 0 && !lowerWrong {
+			// The pick of a lower layer is the pick again.
+			p.states[i].Tool, p.states[i].Set = lower[j].Tool, setIn(ans.Tool, ans.Key, pm.lower...)
 		}
 	}
 	p.Picks = nil

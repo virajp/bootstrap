@@ -317,7 +317,8 @@ func (a *app) pickTerminal(o opts) bool { return !o.yes && !o.auto && a.interact
 
 // asksPick tells if askPicks asks a question for one of <picks>.
 func (a *app) asksPick(picks []values.Pick, o opts) bool {
-	return a.pickTerminal(o) && slices.ContainsFunc(picks, func(pk values.Pick) bool { return len(pk.Candidates) > 1 })
+	ask, _ := core.SplitPicks(picks)
+	return a.pickTerminal(o) && len(ask) > 0
 }
 
 // askPicks gives the answers of the picks <picks> that need one (D3, D17):
@@ -325,44 +326,40 @@ func (a *app) asksPick(picks []values.Pick, o opts) bool {
 // candidates, asked again for an answer that is not a candidate; an empty
 // answer picks none. A wrong pick with no new answer is removed (D19 f).
 func (a *app) askPicks(picks []values.Pick, o opts) ([]core.PickAnswer, fail.Code) {
-	terminal := a.pickTerminal(o)
-	var out []core.PickAnswer
-	for _, pk := range picks {
-		answer := ""
-		if terminal && len(pk.Candidates) > 1 {
-			if pk.Wrong() {
-				a.infof("%s of %s is %s, which is not one of the tools that give %s", pk.Key, pk.Owner, pk.Tool, pk.From)
-			}
-			for {
-				_, _ = fmt.Fprintf(a.stdout, "? Which tool is the default for %s of %s? (%s) ", pk.Key, pk.Owner, strings.Join(pk.Candidates, ", "))
-				line, ok := a.readLine()
-				answer = strings.TrimSpace(line)
-				if !ok || answer == "" || slices.Contains(pk.Candidates, answer) {
-					break
-				}
-				a.errorf("%s is not one of the candidates %s", answer, source.ChoiceList(pk.Candidates))
-			}
-		}
-		if answer != "" || pk.Wrong() {
-			out = append(out, core.PickAnswer{Tool: pk.Owner, Key: pk.Key, Value: answer})
-		}
+	var given []core.PickAnswer
+	ask, _ := core.SplitPicks(picks)
+	if !a.pickTerminal(o) {
+		ask = nil
 	}
-	return out, fail.OK
+	for _, pk := range ask {
+		if pk.Wrong() {
+			a.infof("%s of %s is %s, which is not one of the tools that give %s", pk.Key, pk.Owner, pk.Tool, pk.From)
+		}
+		answer := ""
+		for {
+			_, _ = fmt.Fprintf(a.stdout, "? Which tool is the default for %s of %s? (%s) ", pk.Key, pk.Owner, strings.Join(pk.Candidates, ", "))
+			line, ok := a.readLine()
+			answer = strings.TrimSpace(line)
+			if !ok || answer == "" || slices.Contains(pk.Candidates, answer) {
+				break
+			}
+			a.errorf("%s is not one of the candidates %s", answer, source.ChoiceList(pk.Candidates))
+		}
+		given = append(given, core.PickAnswer{Tool: pk.Owner, Key: pk.Key, Value: answer})
+	}
+	return core.PickAnswers(picks, given), fail.OK
 }
 
 // pickLines prints one line for each pick of <picks> with 2 or more
-// candidates and no pick: the command that sets it. With --json, the line is
-// a warning of the envelope (D19 g).
-func (a *app) pickLines(mac bool, picks []values.Pick) {
+// candidates and no pick: how to set it (core.MissingPickLine). With --json,
+// the line is a warning of the envelope (D19 g).
+func (a *app) pickLines(sd core.Side, picks []values.Pick) {
 	for _, pk := range picks {
-		if len(pk.Candidates) < 2 || pk.Tool != "" {
-			continue
-		}
-		line := fmt.Sprintf("%s of %s has no pick - run %s tools.%s.%s <candidate> (the candidates are %s)",
-			pk.Key, pk.Owner, cmdName(mac, "config set"), pk.Owner, pk.Key, source.ChoiceList(pk.Candidates))
-		if a.json {
+		switch line := core.MissingPickLine(sd, pk); {
+		case line == "":
+		case a.json:
 			a.warnf("%s", line)
-		} else {
+		default:
 			a.infof("%s", line)
 		}
 	}

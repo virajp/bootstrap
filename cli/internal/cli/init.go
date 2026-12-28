@@ -2,7 +2,6 @@ package cli
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -168,13 +167,7 @@ func (a *app) finish(sd core.Side, o opts, l core.List) fail.Code {
 	dirty := func(p *core.PlanResult, more ...string) []string {
 		return core.DirtyTargets(append(p.Paths(), more...), skip)
 	}
-	// A pick that the overrides file sets needs no answer here.
-	overridden := func(p *core.PlanResult) func(values.Pick) bool {
-		return func(pk values.Pick) bool {
-			return slices.ContainsFunc(p.Overridden, func(ov values.Pick) bool { return ov.Owner == pk.Owner && ov.Key == pk.Key })
-		}
-	}
-	if o.picksOnly && len(slices.DeleteFunc(slices.Clone(p.Picks), overridden(p))) == 0 {
+	if o.picksOnly && len(p.OpenPicks()) == 0 {
 		return fail.OK
 	}
 	if o.json {
@@ -185,7 +178,7 @@ func (a *app) finish(sd core.Side, o opts, l core.List) fail.Code {
 	}
 	// The rule applies before the first question, so that no answer is lost.
 	// An answer goes to the file of the selection commands.
-	if !o.dryRun && (len(p.Pending) > 0 || a.asksPick(slices.DeleteFunc(slices.Clone(p.Picks), overridden(p)), o)) {
+	if !o.dryRun && (len(p.Pending) > 0 || a.asksPick(p.OpenPicks(), o)) {
 		if code := a.stopDirty(dirty(p, sd.EditFile())); code != fail.OK {
 			return code
 		}
@@ -209,13 +202,13 @@ func (a *app) finish(sd core.Side, o opts, l core.List) fail.Code {
 	// one that stays without a pick. Their answers join the change list.
 	// A pick that the overrides file sets gets no question: the warning of
 	// the plan names that file.
-	ask := slices.DeleteFunc(slices.Clone(p.Picks), overridden(p))
+	ask := p.OpenPicks()
 	if picks, code := a.askPicks(ask, o); code != fail.OK {
 		return code
 	} else if o.picksOnly && len(picks) == 0 {
 		// No answer: the command prints the line of each pick and writes
 		// nothing.
-		a.pickLines(sd.Mac, ask)
+		a.pickLines(sd, ask)
 		return fail.OK
 	} else if len(picks) > 0 {
 		l.Picks = picks
@@ -228,9 +221,9 @@ func (a *app) finish(sd core.Side, o opts, l core.List) fail.Code {
 			a.data = writeData{Plan: planDataOf(p), Outcomes: outcomesOf(nil)}
 		}
 	}
-	// A pick that the overrides file sets gets no line either: a config set
+	// A pick that the overrides file sets gets no line either: the values file
 	// does not change it.
-	a.pickLines(sd.Mac, slices.DeleteFunc(slices.Clone(p.Picks), overridden(p)))
+	a.pickLines(sd, p.OpenPicks())
 	a.reasons = append(a.reasons, p.Reasons...)
 	for _, s := range p.Skipped {
 		a.infof("%s", skipText(s))
@@ -263,20 +256,20 @@ func (a *app) finish(sd core.Side, o opts, l core.List) fail.Code {
 	opt.Step = a.step
 	stop := a.syncSpin(p.FirstSetup && !o.noBootstrap)
 	opt.Stdout, opt.Stderr = a.stdout, a.stderr
-	code, putBack, outcomes, err := core.Apply(p, opt)
+	res := core.Apply(p, opt)
 	stop()
 	if o.json {
-		a.data = writeData{Plan: planDataOf(p), Outcomes: outcomesOf(outcomes)}
+		a.data = writeData{Plan: planDataOf(p), Outcomes: outcomesOf(res.Outcomes)}
 	}
-	if err != nil {
-		a.logErr(err)
-		return code
+	if res.Err != nil {
+		a.logErr(res.Err)
+		return res.Code
 	}
-	if putBack {
-		a.infof("Put back %s as it was before the command", a.show(p.RestoredFile()))
+	for _, f := range res.PutBack {
+		a.infof("Put back %s as it was before the command", a.show(f))
 	}
 	a.keptSeeds(p.Seeds)
-	return code
+	return res.Code
 }
 
 // changeEntries gives the lines of the change list of the writes of <p>

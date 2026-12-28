@@ -286,7 +286,7 @@ func TestApplied(t *testing.T) {
 func TestAppliedFailed(t *testing.T) {
 	s := reviewAdd(t)
 	c := reviewApply(t, s)
-	c.code, c.putBack = fail.Other, true
+	c.res = core.ApplyResult{Code: fail.Other, Synced: true, PutBack: []string{c.p.EditFile()}}
 	s.send(appliedMsg{c: c})
 	s.golden("applied-failed")
 	s.press("space")

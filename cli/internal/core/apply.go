@@ -3,6 +3,8 @@ package core
 import (
 	"fmt"
 	"os"
+	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/virajp/bootstrap/cli/internal/fail"
@@ -34,22 +36,41 @@ type Step struct {
 	Stderr []byte
 }
 
+// ApplyResult is the result of Apply.
+type ApplyResult struct {
+	// Code is the code of the sync, or of the problem before it.
+	Code fail.Code
+	// Synced: the sync or the first setup ran.
+	Synced bool
+	// Feature: the code is not OK or Terminal, and only feature scripts gave
+	// errors, so the changes stay.
+	Feature bool
+	// PutBack holds the absolute path of each file that went back after a
+	// failed sync, sorted: each path that Apply wrote or removed before the
+	// sync, and the edited file when the sync changed it. After a migration
+	// of the repo side, it holds the values folder only. It is empty when a
+	// step before the sync failed, and when a file did not go back.
+	PutBack []string
+	// Outcomes has one result for each call of report.Outcome of the sync,
+	// also when the sync fails.
+	Outcomes []report.Result
+	// Err is a problem before the sync, or a file that did not go back.
+	Err error
+}
+
 // Apply applies the plan <p>: it writes the changes of the removal scripts,
 // runs the script that comes before the writes, writes the values file and
 // the changes of a migration, and runs the sync. A plan that a step stopped
 // for a decision (D9), and mac migrate, run no sync: on a Mac with no
 // manifest mac migrate runs the first setup in its place, else nothing.
 // When the sync fails, it puts each file that it wrote before the sync back
-// as it was before Apply (and removes a file that did not exist), and gives
-// the code of the sync and true; the other files stay as the sync left them.
-// A sync that stops with fail.Terminal (a new terminal is necessary) did its
-// work, so the values file stays and Apply gives that code and false. A
-// problem before the sync gives its code and an error, after it puts back
-// what it wrote. It also gives the outcomes of the sync, one for each call
-// of report.Outcome, also when the sync fails. A sync whose failed results
-// are only errors of feature scripts also did its work: the values file
-// stays, and Apply gives the code and false.
-func Apply(p *PlanResult, o Options) (fail.Code, bool, []report.Result, error) {
+// as it was before Apply (and removes a file that did not exist); the other
+// files stay as the sync left them. A sync that stops with fail.Terminal (a
+// new terminal is necessary) did its work, so the values file stays. A sync
+// whose failed results are only errors of feature scripts also did its work,
+// so the values file stays too. After a problem before the sync, Apply puts
+// back what it wrote; Err also holds each problem of that.
+func Apply(p *PlanResult, o Options) ApplyResult {
 	step := func(s Step) {
 		if o.Step != nil {
 			o.Step(s)
@@ -64,10 +85,17 @@ func Apply(p *PlanResult, o Options) (fail.Code, bool, []report.Result, error) {
 			}
 		}
 	}
+	// failed ends Apply before the sync: <undos> put the changes back.
+	failed := func(err error, undos ...func() error) ApplyResult {
+		errs := []error{err}
+		for _, undo := range undos {
+			errs = append(errs, undo())
+		}
+		return ApplyResult{Code: fail.CodeOf(err), Err: join(errs)}
+	}
 	undoRemoval, err := WriteChanges(p.Removal)
 	if err != nil {
-		_ = undoRemoval()
-		return fail.CodeOf(err), false, nil, err
+		return failed(err, undoRemoval)
 	}
 	steps(p.Removal)
 	if sc := p.Before; sc != nil {
@@ -81,8 +109,7 @@ func Apply(p *PlanResult, o Options) (fail.Code, bool, []report.Result, error) {
 				}
 			}
 			errs = append(errs, problem(fail.Usage, fmt.Sprintf("%s failed with exit code %d", shown, res.Code), ""))
-			_ = undoRemoval()
-			return fail.Usage, false, nil, join(errs)
+			return failed(join(errs), undoRemoval)
 		}
 		step(Step{Kind: Ran, Path: shown, Stderr: res.Stderr})
 	}
@@ -90,22 +117,13 @@ func Apply(p *PlanResult, o Options) (fail.Code, bool, []report.Result, error) {
 	// does not change it: the sync can write it.
 	undo, err := WriteChanges(p.Changes, p.EditFile())
 	if err != nil {
-		_ = undo()
-		_ = undoRemoval()
-		return fail.CodeOf(err), false, nil, err
-	}
-	p.undo = func() error {
-		err := undo()
-		if rerr := undoRemoval(); err == nil {
-			err = rerr
-		}
-		return err
+		return failed(err, undo, undoRemoval)
 	}
 	steps(p.Changes)
 	if p.Stopped() || p.MacMigrate && !p.FirstSetup {
 		// A stop for a decision runs no sync, and mac migrate neither: the
 		// user runs bootstrap mac sync next.
-		return fail.OK, false, nil, nil
+		return ApplyResult{}
 	}
 	args := SyncArgs(p.Mac, false, o.NoBootstrap)
 	if p.FirstSetup {
@@ -115,17 +133,43 @@ func Apply(p *PlanResult, o Options) (fail.Code, bool, []report.Result, error) {
 	// (D18 a).
 	args = append(args, macos.NoPickFlag)
 	out, errw := o.writers()
+	edited, _ := save(p.EditFile())
 	// The scripts of the sync read the values with bootstrap config (D19).
 	restoreEnv := setEnv("BOOTSTRAP_VALUES", p.Values, !p.Mac)
 	_, outcomes, code := frontEnd(p.Mac)(args, out, errw)
 	restoreEnv()
-	if code != fail.OK && code != fail.Terminal && !onlyFeatureErrors(outcomes) {
-		if err := p.restore(); err != nil {
-			return code, false, outcomes, err
-		}
-		return code, true, outcomes, nil
+	r := ApplyResult{Code: code, Synced: true, Outcomes: outcomes}
+	if code == fail.OK || code == fail.Terminal {
+		return r
 	}
-	return code, false, outcomes, nil
+	if r.Feature = onlyFeatureErrors(outcomes); r.Feature {
+		return r
+	}
+	synced, serr := save(p.EditFile())
+	err = undo()
+	if rerr := undoRemoval(); err == nil {
+		err = rerr
+	}
+	if err != nil {
+		r.Err = err
+		return r
+	}
+	r.PutBack = p.putBack(serr != nil || !reflect.DeepEqual(edited, synced))
+	return r
+}
+
+// putBack gives ApplyResult.PutBack after a failed sync. <edited>: the sync
+// changed the edited file.
+func (p *PlanResult) putBack(edited bool) []string {
+	if p.Migrated && !p.Mac {
+		return []string{p.Values}
+	}
+	out := slices.Concat(Paths(p.Removal), Paths(p.Changes))
+	if edited {
+		out = append(out, p.EditFile())
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 // onlyFeatureErrors tells if the failed results of a sync are only errors of
@@ -158,25 +202,4 @@ func setEnv(key, value string, on bool) func() {
 			_ = os.Unsetenv(key)
 		}
 	}
-}
-
-// RestoredFile gives the file that a failed Apply put back: the values
-// folder after a migration, else the edited file.
-func (p *PlanResult) RestoredFile() string {
-	if p.Migrated && !p.Mac {
-		return p.Values
-	}
-	return p.EditFile()
-}
-
-// restore puts each file that Apply wrote before the sync back as it was
-// before Apply, and removes each file that did not exist.
-func (p *PlanResult) restore() error {
-	if p.undo == nil {
-		return nil
-	}
-	if err := p.undo(); err != nil {
-		return problem(fail.Other, err.Error(), "")
-	}
-	return nil
 }

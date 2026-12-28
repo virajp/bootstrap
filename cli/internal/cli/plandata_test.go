@@ -5,7 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/virajp/bootstrap/cli/internal/core"
 	"github.com/virajp/bootstrap/cli/internal/migrate"
+	"github.com/virajp/bootstrap/cli/internal/questions"
 )
 
 // TestDecisionData: the data of a stop for a decision has the plan, the
@@ -28,5 +30,24 @@ func TestDecisionData(t *testing.T) {
 	}
 	if b, _ := json.Marshal(decisionDataOf(writeData{}, "p", nil)); !json.Valid(b) || !strings.HasSuffix(string(b), `"items":[]}`) {
 		t.Errorf("no item: %s", b)
+	}
+}
+
+// TestPendingJSONHint: the hint of a pending question names config set on the
+// repo side only: the Mac has no config command (D14).
+func TestPendingJSONHint(t *testing.T) {
+	const answer = ", or give it with --answer <tool>.<key>=<value>"
+	for _, c := range []struct {
+		sd   core.Side
+		want string
+	}{
+		{repoSide, "set each with bootstrap config set tools.<tool>.<key> <value>" + answer},
+		{macSide, "add each to its [tools.<tool>] table of macos.toml" + answer},
+	} {
+		a, _, _ := pickApp("", false, true)
+		a.pendingJSON(&core.PlanResult{Side: c.sd, Pending: []questions.Question{{Tool: "q", Key: "k"}}}, opts{})
+		if want := "the questions q.k have no answer; nothing written - " + c.want; len(a.errors) != 1 || a.errors[0].Message != want {
+			t.Errorf("errors %+v, want %q", a.errors, want)
+		}
 	}
 }
