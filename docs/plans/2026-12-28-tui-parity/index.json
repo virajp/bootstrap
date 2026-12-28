@@ -227,10 +227,10 @@
         "U6"
       ],
       "waits": "",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-28T12:37:07.561Z",
-      "ended": "",
-      "commit": "",
+      "ended": "2026-12-28T12:49:04.259Z",
+      "commit": "a4a545e",
       "rounds": 2
     },
     {
@@ -285,9 +285,9 @@
     },
     {
       "id": "W6",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-28T12:37:07.475Z",
-      "ended": ""
+      "ended": "2026-12-28T12:49:04.361Z"
     },
     {
       "id": "W7",
