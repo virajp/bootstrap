@@ -364,7 +364,7 @@ node = { skills = [ "effect", "hono" ] }
 pnpm = {}
 
 [pack.typescript-webapp-refine]
-description = "A Hono and Effect service with a React and Refine web app: Node, pnpm and the effect, hono, react and refine skills."
+description = "A TypeScript service with Hono and Effect, and a React and Refine web app: Node, pnpm and the effect, hono, react and refine skills."
 labels = { title = "typescript-webapp (refine)", axis = "project", kind = "language-bundle", platforms = [ "service", "webapp" ] }
 node = { skills = [ "effect", "hono", "react", "refine" ] }
 pnpm = {}
