@@ -15,13 +15,16 @@ import (
 	"github.com/virajp/bootstrap/cli/internal/fail"
 	"github.com/virajp/bootstrap/cli/internal/report"
 	"github.com/virajp/bootstrap/cli/internal/selection"
+	"github.com/virajp/bootstrap/cli/internal/values"
 )
 
 // The review and Apply (screen 8 of the design): a full screen with one line
 // for each change of the list (a pack is one line), the files of the dry
 // run of core.Plan, the dirty targets of the clean-target rule, and Apply.
-// Apply asks the questions with no answer, releases the terminal, and calls
-// core.Apply, so the output of the sync goes to the terminal.
+// Apply asks the questions with no answer and the picks that need one,
+// releases the terminal, and calls core.Apply, so the output of the sync goes
+// to the terminal. A plan that stopped for a decision has no Apply: the review
+// shows its open items and the commands of the CLI (D3).
 
 // next gives the next command after a sync of the repo side that passes
 // (D12 b): the hint next of the catalog, else "", and then the review shows
@@ -48,7 +51,27 @@ type review struct {
 	dirty []string
 	all   bool // f: each file shows.
 	top   int  // The first body line that shows.
+	// picks are the picks that the section Answers shows: the ones of the
+	// change list, and after the questions of the picks also their answers.
+	picks []core.PickAnswer
+	// back is the review from before the questions of the picks of this Apply,
+	// or nil. The plan then has their answers, which live for this Apply only.
+	back *review
 }
+
+// newReview gives the review of the plan <p> with the picks <picks>. A stopped
+// plan writes nothing, so it has no dirty target.
+func newReview(p *core.PlanResult, picks []core.PickAnswer) *review {
+	r := &review{plan: p, picks: picks}
+	if !p.Stopped() {
+		r.dirty = p.Dirty()
+	}
+	return r
+}
+
+// canApply tells if Apply is on: no target is dirty, and no step stopped the
+// plan.
+func (r *review) canApply() bool { return len(r.dirty) == 0 && !r.plan.Stopped() }
 
 // applied is the end of an Apply: the lines of its result, which show in
 // place of the screen until a key.
@@ -79,11 +102,11 @@ type planMsg struct {
 	then func(m *Model, p *core.PlanResult) tea.Cmd
 }
 
-// startPlan plans the change list in the background, and shows the dialog
+// startPlan plans the list <list> in the background, and shows the dialog
 // "Planning ..." with a spinner until the plan is done. Then <then> takes
 // the plan. A problem of core shows in a dialog, and the change list stays
 // (D13 b). The dialog takes no key but ctrl+c, which quits.
-func (m *Model) startPlan(then func(m *Model, p *core.PlanResult) tea.Cmd) tea.Cmd {
+func (m *Model) startPlan(list core.List, then func(m *Model, p *core.PlanResult) tea.Cmd) tea.Cmd {
 	m.planning = true
 	m.modal = &modal{
 		title: "Planning ...",
@@ -97,7 +120,7 @@ func (m *Model) startPlan(then func(m *Model, p *core.PlanResult) tea.Cmd) tea.C
 			return nil
 		},
 	}
-	plan, sd, list, nb := m.plan, m.opt.Side, m.list, m.opt.NoBootstrap
+	plan, sd, nb := m.plan, m.opt.Side, m.opt.NoBootstrap
 	return func() tea.Msg {
 		p, err := plan(sd, list, nb)
 		return planMsg{p: p, err: err, then: then}
@@ -126,8 +149,8 @@ func (m *Model) openReview() tea.Cmd {
 	if m.changes() == 0 {
 		return nil
 	}
-	return m.startPlan(func(m *Model, p *core.PlanResult) tea.Cmd {
-		m.review = &review{plan: p, dirty: p.Dirty()}
+	return m.startPlan(m.list, func(m *Model, p *core.PlanResult) tea.Cmd {
+		m.review = newReview(p, m.list.Picks)
 		return nil
 	})
 }
@@ -156,37 +179,75 @@ func (m *Model) reviewKey(k tea.KeyPressMsg) tea.Cmd {
 }
 
 // apply asks the questions with no answer, one form for each tool in the
-// order of the tools, plans again with the answers, and applies the plan
-// after the consent of writeModal.
+// order of the tools, and plans again with the answers. Then it does the same
+// one time for the picks (applyPicks), and applies the plan after the consent
+// of writeModal.
 // Cancel in a form stops Apply and keeps the change list (D6). A dirty
-// target refuses Apply (D10 e).
+// target and a stopped plan refuse Apply (D10 e, D3).
 func (m *Model) apply() tea.Cmd {
 	r := m.review
-	if len(r.dirty) > 0 {
+	if !r.canApply() {
 		return nil
 	}
 	if len(r.plan.Pending) == 0 {
-		m.modal = m.writeModal(r.plan)
-		return nil
+		return m.applyPicks()
 	}
 	return m.askEach(byTool(r.plan.Pending),
 		func(tool string, n int) string { return "Apply · " + tool + " needs " + plural(n, "value") },
 		func(m *Model, a []core.Answer) { m.setAnswers(a) },
 		func(m *Model) tea.Cmd {
-			return m.startPlan(func(m *Model, p *core.PlanResult) tea.Cmd {
-				m.review = &review{plan: p, dirty: p.Dirty(), all: r.all}
+			return m.startPlan(m.list, func(m *Model, p *core.PlanResult) tea.Cmd {
+				m.review = newReview(p, m.list.Picks)
+				m.review.all = r.all
 				return m.apply()
 			})
 		},
-		func(m *Model) tea.Cmd {
-			m.review = nil
+		stopApply)
+}
+
+// stopApply is the Cancel of a form of Apply: the main screen shows, and the
+// change list stays.
+func stopApply(m *Model) tea.Cmd {
+	m.review = nil
+	return nil
+}
+
+// applyPicks asks the picks of the plan that need an answer, one form for each
+// owner, clears each wrong pick with no new answer, plans again with the
+// answers, and asks for the consent. It asks each pick one time: an empty
+// answer means no pick. The answers go into the plan and the review, not into
+// the change list, so an Apply that writes nothing leaves the list as it was
+// (D12).
+func (m *Model) applyPicks() tea.Cmd {
+	r := m.review
+	open := r.plan.OpenPicks()
+	ask, _ := core.SplitPicks(open)
+	return m.askPicks(byOwner(ask), nil, func(m *Model, given []core.PickAnswer) tea.Cmd {
+		answers := core.PickAnswers(open, given)
+		if len(answers) == 0 {
+			m.modal = m.writeModal(r.plan)
+			return nil
+		}
+		list := m.list
+		list.Picks = withPicks(list.Picks, answers)
+		return m.startPlan(list, func(m *Model, p *core.PlanResult) tea.Cmd {
+			next := newReview(p, m.list.Picks)
+			next.all = r.all
+			m.review = next
+			if !next.canApply() {
+				return nil
+			}
+			next.picks, next.back = list.Picks, r
+			m.modal = m.writeModal(p)
 			return nil
 		})
+	}, stopApply)
 }
 
 // writeModal asks "Write <n> changes? [y/N]" before Apply writes, as the
 // consent of the CLI (D23): y applies the plan <p>, and any other key goes
-// back to the review with the change list kept.
+// back to the review with the change list kept, and with the plan from before
+// the questions of the picks.
 func (m *Model) writeModal(p *core.PlanResult) *modal {
 	return &modal{
 		title: "Apply",
@@ -197,6 +258,9 @@ func (m *Model) writeModal(p *core.PlanResult) *modal {
 			m.modal = nil
 			if k.String() == "y" {
 				return m.runApply(p)
+			}
+			if b := m.review.back; b != nil {
+				m.review = b
 			}
 			return nil
 		},
@@ -212,6 +276,7 @@ type applyCmd struct {
 	n         int
 	out, errw io.Writer
 	res       core.ApplyResult
+	ended     bool // core.Apply ended, so res is its result.
 }
 
 func (c *applyCmd) SetStdin(io.Reader)    {}
@@ -236,6 +301,7 @@ func (c *applyCmd) Run() error {
 		}
 	}}
 	c.res = core.Apply(c.p, opt)
+	c.ended = true
 	return nil
 }
 
@@ -254,48 +320,79 @@ func (m *Model) runApply(p *core.PlanResult) tea.Cmd {
 	return tea.Exec(c, func(err error) tea.Msg { return appliedMsg{c: c, err: err} })
 }
 
-// afterApply shows the result of Apply. After a sync that passes, the
-// change list is empty and the TUI reads the values file again; after a
-// failed sync, core.Apply put the values file back, and the change list
-// stays.
+// afterApply shows the result of Apply (D16). After a sync that passes, and
+// after one where only feature scripts failed, the change list is empty and the
+// TUI reads the values file again. After each other result, the change list
+// stays: Apply stopped before the sync, or the sync failed and core.Apply put
+// the files back, or could not.
 func (m *Model) afterApply(msg appliedMsg) {
 	m.review = nil
-	sd := m.opt.Side
+	sd, res := m.opt.Side, msg.c.res
 	sync := core.CmdName(sd.Mac, "sync")
 	var out []line
-	ok := false
-	switch {
-	case msg.err != nil:
-		out = append(out, line{styled("  ✗ ", stRemove), text(msg.err.Error())})
-	case msg.c.res.Err != nil:
-		for _, l := range strings.Split(msg.c.res.Err.Error(), "\n") {
+	failed := func(s string) {
+		for _, l := range strings.Split(s, "\n") {
 			out = append(out, line{styled("  ✗ ", stRemove), text(l)})
 		}
-	case msg.c.res.Code != fail.OK && msg.c.res.Code != fail.Terminal:
-		out = append(out, line{styled("  ✗ ", stRemove), text(fmt.Sprintf("%s: exit code %d", sync, msg.c.res.Code))})
-		for _, f := range msg.c.res.PutBack {
-			out = append(out, line{styled("  ↺ ", stLock), text("put " + sd.Show(f) + " back as it was before Apply")})
+	}
+	outcomes := func() {
+		for _, o := range res.Outcomes {
+			// The error of a feature script has the kind Script.
+			if o.Kind == report.Failed || o.Feature {
+				failed(o.Path + ": " + o.Text)
+			}
+		}
+	}
+	kept := " Your " + plural(m.changes(), "change") + " are kept."
+	if m.changes() == 1 {
+		kept = " Your 1 change is kept."
+	}
+	if msg.err != nil {
+		// Apply did not start, or the terminal did not come back after it.
+		failed(msg.err.Error())
+	}
+	end, written := "", false
+	switch {
+	case !msg.c.ended || !res.Synced:
+		if res.Err != nil {
+			failed(res.Err.Error())
+		}
+		end = "Apply stopped before the sync." + kept
+	case res.Err != nil:
+		failed(res.Err.Error())
+		end = "The sync failed, and a file did not go back." + kept
+	case res.Code == fail.OK || res.Code == fail.Terminal:
+		written = true
+		out = append(out, line{styled("  ✓ ", stSel), text(sync + ": done")})
+		if res.Code == fail.Terminal {
+			outcomes()
 		}
 	default:
-		ok = true
-		out = append(out, line{styled("  ✓ ", stSel), text(sync + ": done")})
+		failed(fmt.Sprintf("%s: exit code %d", sync, res.Code))
+		if res.Feature {
+			written = true
+			outcomes()
+			end = "Your changes are written, but a script failed."
+			break
+		}
+		for _, f := range res.PutBack {
+			out = append(out, line{styled("  ↺ ", stLock), text("put " + sd.Show(f) + " back as it was before Apply")})
+		}
+		end = "The sync failed." + kept
 	}
 	out = append(out, line{})
-	if !ok {
-		n := m.changes()
-		kept := "Your " + plural(n, "change") + " are kept."
-		if n == 1 {
-			kept = "Your 1 change is kept."
+	if end != "" {
+		out = append(out, line{styled(end+" Press any key to go back.", stLock)})
+	} else {
+		if next := m.next(); !sd.Mac && next != "" {
+			out = append(out, line{styled("Next: "+next, stDim)}, line{})
 		}
-		out = append(out, line{styled("The sync failed. "+kept+" Press any key to go back.", stLock)})
-		m.applied = &applied{lines: out}
+		out = append(out, line{styled("Done. Press any key to go back.", stSel)})
+	}
+	m.applied = &applied{lines: out}
+	if !written {
 		return
 	}
-	if next := m.next(); !sd.Mac && next != "" {
-		out = append(out, line{styled("Next: "+next, stDim)}, line{})
-	}
-	out = append(out, line{styled("Done. Press any key to go back.", stSel)})
-	m.applied = &applied{lines: out}
 
 	st, err := core.Open(sd)
 	if err != nil {
@@ -303,8 +400,9 @@ func (m *Model) afterApply(msg appliedMsg) {
 		return
 	}
 	m.state, m.eff = st, nil
+	m.effs, m.effsBad = nil, false
 	m.list = core.List{}
-	m.edits = nil
+	m.mine, m.asked, m.edits = nil, nil, nil
 	// The detection was of the old values file.
 	m.det = nil
 	if m.cur == detectedTab {
@@ -347,7 +445,7 @@ func (m *Model) reviewScreen() []line {
 	}
 	out = append(out, line{styled(strings.Repeat("─", w), stDim)})
 	keys := line{text(" ")}
-	if len(r.dirty) == 0 {
+	if r.canApply() {
 		keys = append(keys, styled("enter apply", stAdd), text("  "))
 	}
 	files := ""
@@ -366,32 +464,24 @@ func (m *Model) reviewBody() []line {
 	r := m.review
 	sd := m.opt.Side
 	out := []line{{styled(" Review · "+plural(m.changes(), "change"), stHead)}, {}}
-	packs, tools, pkgs := m.changeLines()
-	for _, s := range []struct {
-		title string
-		lines []line
-	}{{"Packs", packs}, {"Tools", tools}, {"Packages", pkgs}} {
-		if len(s.lines) > 0 {
-			out = append(out, line{styled(" "+s.title, stHead)})
-			out = append(out, s.lines...)
+	for i, lines := range m.changeLines() {
+		if len(lines) > 0 {
+			out = append(out, line{styled(" "+[sections]string{"Packs", "Tools", "Packages"}[i], stHead)})
+			out = append(out, lines...)
 		}
 	}
-	if len(m.edits) > 0 {
+	if answers, _ := m.answerLines(m.itemLines(), r.picks); len(answers) > 0 {
 		out = append(out, line{styled(" Answers", stHead)})
-		for _, t := range m.edits {
-			out = append(out, changeLine("~", stLock, t, "answers: "+strings.Join(m.answerKeys(t), ", ")))
-		}
+		out = append(out, answers...)
 	}
-	if len(r.plan.Warnings) > 0 {
+	warnings := slices.Clone(r.plan.Warnings)
+	for _, pk := range r.plan.OpenPicks() {
+		warnings = append(warnings, openPickLine(sd, pk))
+	}
+	if len(warnings) > 0 {
 		out = append(out, line{styled(" Warnings", stHead)})
-		for _, w := range r.plan.Warnings {
-			for i, l := range wrap(w, m.lay.w-7) {
-				mark := "   ! "
-				if i > 0 {
-					mark = "     "
-				}
-				out = append(out, line{styled(mark, stLock), text(l)})
-			}
+		for _, w := range warnings {
+			out = append(out, m.markLines(w)...)
 		}
 	}
 	out = append(out, line{})
@@ -402,13 +492,81 @@ func (m *Model) reviewBody() []line {
 		}
 		out = append(out, line{styled("   Apply writes nothing. Commit or discard the changes of these targets, then review again.", stLock)}, line{})
 	}
-	out = append(out, line{styled(" Files", stHead), styled("   same as "+core.CmdName(sd.Mac, "sync")+" --dry-run", stDim)})
-	out = append(out, m.fileLines()...)
+	if r.plan.Stopped() {
+		out = append(out, m.decisionLines()...)
+	} else {
+		out = append(out, line{styled(" Files", stHead), styled("   same as "+core.CmdName(sd.Mac, "sync")+" --dry-run", stDim)})
+		out = append(out, m.fileLines()...)
+	}
 	out = append(out, line{})
 	if next := m.next(); !sd.Mac && next != "" {
 		out = append(out, line{styled(" Next: "+next, stDim)}, line{})
 	}
-	return append(out, line{text("   "), button("Apply", len(r.dirty) == 0), text("    "), button("Back", false)})
+	return append(out, line{text("   "), button("Apply", r.canApply()), text("    "), button("Back", false)})
+}
+
+// markLines gives the text <s> with the mark of a warning, wrapped to the
+// screen.
+func (m *Model) markLines(s string) []line {
+	var out []line
+	for i, l := range wrap(s, m.lay.w-7) {
+		mark := "   ! "
+		if i > 0 {
+			mark = "     "
+		}
+		out = append(out, line{styled(mark, stLock), text(l)})
+	}
+	return out
+}
+
+// openPickLine gives the warning of the pick <pk>, which needs an answer: the
+// line of the CLI for a pick with no tool, else what Apply does with the wrong
+// pick (D10).
+func openPickLine(sd core.Side, pk values.Pick) string {
+	if !pk.Wrong() {
+		return core.MissingPickLine(sd, pk)
+	}
+	does := "Apply asks for a new pick"
+	if len(pk.Candidates) < 2 {
+		does = "Apply clears it"
+	}
+	return fmt.Sprintf("%s of %s is %s, which is not one of the tools that give %s - %s", pk.Key, pk.Owner, pk.Tool, pk.From, does)
+}
+
+// decisionLines gives the section Decision of a stopped plan (D3): the
+// question of each open item with its file, then the command of each removal
+// of the change list. The command refuses a tool that the files do not select,
+// so such a tool has none.
+func (m *Model) decisionLines() []line {
+	out := []line{{styled(" Decision", stHead)}}
+	for _, it := range m.review.plan.Items {
+		out = append(out, m.markLines(it.Question)...)
+		where := it.File
+		if it.Key != "" {
+			where += " · " + it.Key
+		}
+		out = append(out, line{styled("     "+where, stDim)})
+	}
+	out = append(out, line{}, line{text("   Run in the terminal:")})
+	for _, it := range m.list.Items {
+		switch it.Kind {
+		case core.RemoveTool:
+			it.Names = slices.DeleteFunc(slices.Clone(it.Names), func(n string) bool { return !m.state.Selected(n) })
+			if len(it.Names) == 0 {
+				continue
+			}
+		case core.Replace:
+			if !m.state.Selected(it.Old) {
+				continue
+			}
+		default:
+			continue
+		}
+		for _, l := range wrap(m.cliOf(it), m.lay.w-7) {
+			out = append(out, line{styled("     "+l, stHint)})
+		}
+	}
+	return append(out, line{text("   Then open the TUI again.")})
 }
 
 // changeLine gives one line of a change: the sign, the name and a note.
@@ -416,84 +574,250 @@ func changeLine(sign string, st lipgloss.Style, name, note string) line {
 	return line{styled("   "+sign+" ", st), text(fit(name, chgW)), styled(note, stDim)}
 }
 
-// changeLines gives the lines of the items of the change list: a pack is
+// itemEffects gives the effect of the change list up to each item, or nil when
+// core refuses one, for example when it cannot read repo.toml again. It keeps
+// the result until the list changes (m.effs), because each frame counts the
+// changes.
+func (m *Model) itemEffects() []*core.Effect {
+	if len(m.effs) == len(m.list.Items) {
+		return m.effs
+	}
+	if m.effsBad {
+		return nil
+	}
+	effs := make([]*core.Effect, len(m.list.Items))
+	for i := range effs {
+		eff, err := m.state.Effect(m.list.Items[:i+1], m.list.Answers...)
+		if err != nil {
+			m.effs, m.effsBad = nil, true
+			return nil
+		}
+		effs[i] = eff
+	}
+	m.effs = effs
+	return effs
+}
+
+// The sections of the items in the review.
+const (
+	inPacks = iota
+	inTools
+	inPackages
+	sections
+)
+
+// itemLines are the lines of one item of the change list. An item with no line
+// is not a change (D25).
+type itemLines struct {
+	section int
+	lines   []line
+	named   []string // The tools of an AddTool item, whose lines have their answers.
+}
+
+// changeLines gives the lines of the items of the change list for each
+// section.
+func (m *Model) changeLines() (out [sections][]line) {
+	for _, it := range m.itemLines() {
+		out[it.section] = append(out[it.section], it.lines...)
+	}
+	return out
+}
+
+// answerLines gives the lines of the section Answers, with the picks <picks>,
+// and the count of the tools of m.edits that have a line. An answer of mine for
+// a tool that an item adds, for example with a pack, has a line with no count
+// when no line of <items> shows it.
+func (m *Model) answerLines(items []itemLines, picks []core.PickAnswer) (out []line, edits int) {
+	var rest []string
+	for _, a := range m.mine {
+		if t := answerTool(a); m.effect().Added[t] {
+			rest = append(rest, t)
+		}
+	}
+	for i, t := range rest {
+		shown := slices.ContainsFunc(items, func(it itemLines) bool { return slices.Contains(it.named, t) })
+		if !shown && !slices.Contains(rest[:i], t) && !slices.Contains(m.edits, t) {
+			out = append(out, changeLine("~", stLock, t, "answers: "+strings.Join(m.answerKeys(t), ", ")))
+		}
+	}
+	for _, t := range m.edits {
+		keys := m.answerKeys(t)
+		if len(keys) > 0 {
+			out = append(out, changeLine("~", stLock, t, "answers: "+strings.Join(keys, ", ")))
+		}
+		if len(keys) > 0 || slices.ContainsFunc(picks, func(p core.PickAnswer) bool { return p.Tool == t }) {
+			edits++
+		}
+	}
+	for _, p := range picks {
+		note := p.Key + " = " + p.Value
+		if p.Value == "" {
+			note = p.Key + " has no pick"
+		}
+		out = append(out, changeLine("~", stLock, p.Tool, note))
+	}
+	return out, edits
+}
+
+// changes gives the count of the changes: the items and the edits of the
+// change list that have a line in the review (D25). It needs no plan.
+func (m *Model) changes() int {
+	items := m.itemLines()
+	_, n := m.answerLines(items, m.list.Picks)
+	for _, it := range items {
+		if len(it.lines) > 0 {
+			n++
+		}
+	}
+	return n
+}
+
+// itemLines gives the lines of each item of the change list: a pack is
 // one line with the values that it writes and its new records on projects
 // under it, a tool has its new dependencies under it, and an own package is
-// one line.
-func (m *Model) changeLines() (packs, tools, pkgs []line) {
+// one line. A dependency that leaves has a line only when it is not selected
+// after the last item, and a tool that the files do not select and that a later
+// item drops has no line (D9). So an item that changes nothing after the whole
+// list has none. When core refuses an item, each item has its line, so that no
+// change goes away in silence.
+func (m *Model) itemLines() []itemLines {
 	items := m.list.Items
-	prev := &core.Effect{Added: map[string]bool{}, Removed: map[string]bool{}}
+	effs := m.itemEffects()
+	known := effs != nil
+	none := &core.Effect{}
+	last, prev := none, none
+	if n := len(effs); n > 0 {
+		last = effs[n-1]
+	}
+	out := make([]itemLines, len(items))
 	for i, it := range items {
-		eff, err := m.state.Effect(items[:i+1], m.list.Answers...)
-		if err != nil {
-			eff = prev
+		eff := none
+		if known {
+			eff = effs[i]
 		}
+		// leaves tells if <n> is not selected after this item or a later one:
+		// what this item adds of <n>, also its values, is then gone.
+		leaves := func(n string) bool {
+			return known && slices.ContainsFunc(effs[i:], func(e *core.Effect) bool {
+				return !e.Added[n] && (e.Removed[n] || !m.state.Selected(n))
+			})
+		}
+		// dropped tells if this item adds <n> and a later one drops it.
+		dropped := func(n string) bool { return !m.state.Selected(n) && leaves(n) }
 		var added, removed []string
 		for _, n := range m.state.Sel.Idx.Names {
-			if eff.Added[n] && !prev.Added[n] {
+			if eff.Added[n] && !prev.Added[n] && !leaves(n) {
 				added = append(added, n)
 			}
-			if eff.Removed[n] && !prev.Removed[n] {
+			named := slices.Contains(it.Names, n) || it.Old == n
+			if eff.Removed[n] && !prev.Removed[n] && (named || last.Removed[n]) {
 				removed = append(removed, n)
 			}
 		}
 		var vals []core.ValueChange
-		if it.Kind == core.AddPack {
-			vals = eff.Values[len(prev.Values):]
+		if known && it.Kind == core.AddPack {
+			vals = slices.DeleteFunc(slices.Clone(eff.Values[len(prev.Values):]), func(v core.ValueChange) bool { return leaves(v.Tool) })
 		}
 		prev = eff
+		o := &out[i]
+		add := func(l ...line) { o.lines = append(o.lines, l...) }
+		o.section = inTools
 		switch {
 		case it.Kind == core.AddPack:
-			note := "adds " + listOr(added)
-			if len(added) == 0 && len(vals) > 0 {
-				note = "gives values"
-			}
-			packs = append(packs, changeLine("+", stAdd, strings.Join(it.Names, ", "), note))
+			o.section = inPacks
+			var more []line
 			for _, v := range vals {
-				packs = append(packs, line{styled("     └─ ", stDim), styled(v.String(), stAdd)})
+				more = append(more, line{styled("     └─ ", stDim), styled(v.String(), stAdd)})
 			}
 			for _, n := range it.Names {
 				have := selection.RecordedBy(m.state.Raw, n)
 				for _, p := range it.Projects {
 					if !slices.Contains(have, p) {
-						packs = append(packs, line{styled("     └─ ", stDim), styled("record the pack "+n+" on the project "+p, stAdd)})
+						more = append(more, line{styled("     └─ ", stDim), styled("record the pack "+n+" on the project "+p, stAdd)})
 					}
 				}
 			}
+			if known && len(added) == 0 && len(more) == 0 {
+				// Its tools left the list again, and it writes nothing.
+				break
+			}
+			note := "adds " + listOr(added)
+			switch {
+			case !known:
+				note = ""
+			case len(added) == 0 && len(vals) > 0:
+				note = "gives values"
+			}
+			add(changeLine("+", stAdd, strings.Join(it.Names, ", "), note))
+			add(more...)
 		case it.Kind == core.RemoveTool && it.Pack != "":
-			packs = append(packs, changeLine("-", stRemove, it.Pack, "removes "+listOr(removed)))
-			packs = append(packs, m.uninstallNotes(removed)...)
+			o.section = inPacks
+			switch {
+			case !known:
+				add(changeLine("-", stRemove, it.Pack, ""))
+			case len(removed) > 0:
+				add(changeLine("-", stRemove, it.Pack, "removes "+listOr(removed)))
+				add(m.uninstallNotes(removed)...)
+			}
 		case it.Kind == core.AddTool:
-			tools = append(tools, m.toolLines("+", stAdd, it.Names, added)...)
+			// A tool that the files select already, and that no item before
+			// removes, is no change. A tool of the files that an item removes
+			// and a later item names has both lines.
+			names := slices.DeleteFunc(slices.Clone(it.Names), func(n string) bool { return known && !eff.Added[n] || dropped(n) })
+			o.named = names
+			add(m.toolLines("+", stAdd, names, added)...)
 		case it.Kind == core.RemoveTool:
-			tools = append(tools, m.toolLines("-", stRemove, it.Names, removed)...)
-			tools = append(tools, m.uninstallNotes(removed)...)
+			names := slices.DeleteFunc(slices.Clone(it.Names), func(n string) bool { return known && !m.state.Selected(n) })
+			add(m.toolLines("-", stRemove, names, removed)...)
+			add(m.uninstallNotes(removed)...)
 		case it.Kind == core.Replace:
-			tools = append(tools, changeLine("-", stRemove, it.Old, "replaced by "+it.New))
-			tools = append(tools, m.uninstallNotes(removed)...)
-			tools = append(tools, changeLine("+", stAdd, it.New, "replaces "+it.Old+"; its migrate script runs first"))
+			if !known || m.state.Selected(it.Old) {
+				add(changeLine("-", stRemove, it.Old, "replaced by "+it.New))
+			}
+			add(dependencyLines(stRemove, []string{it.Old}, removed)...)
+			add(m.uninstallNotes(removed)...)
+			later := slices.ContainsFunc(items[i+1:], func(o core.Item) bool { return o.Kind == core.Replace })
+			switch {
+			case !dropped(it.New):
+				add(changeLine("+", stAdd, it.New, "replaces "+it.Old+"; its migrate script runs first"))
+			case !later:
+				// Apply runs the script of the last replacement also when its
+				// new tool leaves.
+				add(changeLine("~", stLock, it.New, "leaves again, but its migrate script for "+it.Old+" runs first"))
+			}
 		case it.Kind == core.AddPackage:
-			pkgs = append(pkgs, changeLine("+", stAdd, it.Package.Key, it.Package.Table()))
+			o.section = inPackages
+			add(changeLine("+", stAdd, it.Package.Key, it.Package.Table()))
 		case it.Kind == core.SetValue:
-			tools = append(tools, changeLine("+", stAdd, it.Names[0]+"."+it.Key, "= "+strconv.Quote(it.Value)))
+			if !leaves(it.Names[0]) {
+				add(changeLine("+", stAdd, it.Names[0]+"."+it.Key, "= "+strconv.Quote(it.Value)))
+			}
 		}
 	}
-	return packs, tools, pkgs
+	return out
 }
 
-// toolLines gives a line for each tool of <names>, with its answers, and
-// the dependencies of <all> that are not in <names> under it.
+// toolLines gives a line for each tool of <names>, and the dependencies of
+// <all> that are not in <names> under it. The line of a tool that the list adds
+// has its answers: a removal takes them off the list, so the answers of a
+// removed tool are of a later item that names it again.
 func (m *Model) toolLines(sign string, st lipgloss.Style, names, all []string) []line {
 	var out []line
 	for _, n := range names {
 		note := ""
-		if keys := m.answerKeys(n); len(keys) > 0 {
+		if keys := m.answerKeys(n); sign == "+" && len(keys) > 0 {
 			note = "answers: " + strings.Join(keys, ", ")
 		} else if sign == "-" && m.opt.Side.Mac {
 			note = kindName(core.KindOf(m.state, n))
 		}
 		out = append(out, changeLine(sign, st, n, note))
 	}
+	return append(out, dependencyLines(st, names, all)...)
+}
+
+// dependencyLines gives a line for each tool of <all> that is not in <names>.
+func dependencyLines(st lipgloss.Style, names, all []string) []line {
+	var out []line
 	for _, d := range all {
 		if slices.Contains(names, d) {
 			continue

@@ -699,6 +699,7 @@ func (m *Model) setItems(items []core.Item) bool {
 		return false
 	}
 	m.list.Items, m.eff = items, eff
+	m.effs, m.effsBad = nil, false
 	m.pruneAnswers()
 	m.refreshDetected()
 	m.refreshTools()

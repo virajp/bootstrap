@@ -10,6 +10,7 @@ import (
 
 	"github.com/virajp/bootstrap/cli/internal/core"
 	"github.com/virajp/bootstrap/cli/internal/questions"
+	"github.com/virajp/bootstrap/cli/internal/values"
 )
 
 // The questions form (screen 7 of the design): a modal dialog with one field
@@ -21,6 +22,9 @@ import (
 // candidate under the field: ctrl+n and ctrl+p put the next and the
 // previous candidate in the field. Accept puts the answers on the change list; nothing is written
 // before Apply (ruling 36).
+//
+// A form can also have a field for a pick of a { from } choice: its candidates
+// are the tools that give the choice, and Accept takes only one of them.
 
 // The widths of the form.
 const (
@@ -32,9 +36,12 @@ const (
 // Accept (ruling 43).
 const needText = "An answer is necessary"
 
-// formField is one field of the form: its question and its text.
+// formField is one field of the form: its question or its pick, and its text.
 type formField struct {
+	// q is the question. For a pick, it has only the tool, the key and the
+	// label.
 	q      questions.Question
+	pick   *pickField // The pick of the field, or nil for a question.
 	in     textinput.Model
 	tag    string // The tag next to the field: optional, detected or empty.
 	detect string // The first candidate of the detect command, or empty.
@@ -42,7 +49,43 @@ type formField struct {
 	// or -1 after an edit.
 	cands []questions.Candidate
 	cand  int
-	need  bool // Accept refused the field: it shows needText.
+	// refused is the reason of a refused Accept, which the field shows, or "".
+	refused string
+}
+
+// pickField is the pick of a field, before the text of the field.
+type pickField struct {
+	values.Pick
+	// must: Accept refuses an empty text.
+	must bool
+}
+
+// note gives the line under the label of a wrong pick, or "".
+func (p *pickField) note() string {
+	switch {
+	case !p.Wrong():
+		return ""
+	case len(p.Candidates) == 0:
+		return "No selected tool gives " + p.From
+	}
+	return wrongPick(p.Pick)
+}
+
+// refuse gives the reason why Accept refuses the text <v>, or "": a text must
+// be a candidate.
+func (p *pickField) refuse(v string) string {
+	switch {
+	case v == "" && !p.must, slices.Contains(p.Candidates, v):
+		return ""
+	case len(p.Candidates) == 0:
+		return "Leave it empty"
+	}
+	return "Give one of: " + strings.Join(p.Candidates, ", ")
+}
+
+// wrongPick tells why the pick <pk> is wrong.
+func wrongPick(pk values.Pick) string {
+	return pk.Tool + " is not one of the tools that give " + pk.From
 }
 
 // form is the questions form of one tool. focus is a field, or the button
@@ -63,9 +106,7 @@ func (m *Model) newForm(title, tool string, qs []questions.Question, current fun
 	f := &form{title: title, tool: tool}
 	dir := m.state.Home()
 	for _, q := range qs {
-		in := textinput.New()
-		in.Prompt = ""
-		in.SetWidth(fieldW)
+		in := newInput()
 		fd := formField{q: q, cand: -1}
 		v, ok := current(q)
 		cs := questions.Candidates(q, dir)
@@ -93,17 +134,56 @@ func (m *Model) newForm(title, tool string, qs []questions.Question, current fun
 	return f
 }
 
+// newInput gives the text input of a field.
+func newInput() textinput.Model {
+	in := textinput.New()
+	in.Prompt = ""
+	in.SetWidth(fieldW)
+	return in
+}
+
+// addPick adds the field of the pick <p> at the end of the form <f>. The field
+// starts with the text <start>.
+func (m *Model) addPick(f *form, p pickField, start string) {
+	fd := formField{
+		q:    questions.Question{Tool: p.Owner, Key: p.Key, Text: "Which tool is the default for " + p.Key + "?"},
+		pick: &p,
+		in:   newInput(),
+		cand: slices.Index(p.Candidates, start),
+	}
+	for _, c := range p.Candidates {
+		label := c
+		if mf := m.manifest(c); mf != nil && mf.Summary != "" {
+			label = mf.Summary
+		}
+		fd.cands = append(fd.cands, questions.Candidate{Value: c, Label: label})
+	}
+	fd.in.SetValue(start)
+	fd.in.CursorEnd()
+	fd.setTag()
+	f.fields = append(f.fields, fd)
+	f.setFocus(0)
+}
+
+// moves tells if ctrl+n and ctrl+p move through the candidates of the field:
+// a question needs 2 or more, a pick 1.
+func (fd *formField) moves() bool {
+	return len(fd.cands) >= 2 || fd.pick != nil && len(fd.cands) > 0
+}
+
 // setTag sets the tag of the text of the field: optional for an optional
 // question, detected for the value of a candidate, empty for no text, else no
-// tag.
+// tag. The candidate of a pick is not a detected value.
 func (fd *formField) setTag() {
 	v := strings.TrimSpace(fd.in.Value())
 	isValue := func(c questions.Candidate) bool { return c.Value == v }
 	switch {
-	case fd.q.Optional:
+	case fd.pick != nil && !fd.pick.must, fd.q.Optional:
 		fd.tag = "optional"
 	case v == "":
 		fd.tag = "empty"
+	case fd.pick != nil:
+		fd.tag = ""
 	case v == fd.detect || slices.ContainsFunc(fd.cands, isValue):
 		fd.tag = "detected"
 	default:
@@ -148,16 +228,21 @@ func (f *form) body() ([]line, []int) {
 		for _, l := range wrap(q.Text, formW-5) {
 			out = append(out, line{text(l)})
 		}
+		if fd.pick != nil {
+			for _, l := range wrap(fd.pick.note(), formW-5) {
+				out = append(out, line{styled(l, stLock)})
+			}
+		}
 		out = append(out, f.fieldLine(i))
-		if len(fd.cands) >= 2 {
-			label := fmt.Sprintf("%d candidates · ctrl+n next", len(fd.cands))
+		if fd.moves() {
+			label := plural(len(fd.cands), "candidate") + " · ctrl+n next"
 			if fd.cand >= 0 {
 				label = fmt.Sprintf("%d/%d · %s", fd.cand+1, len(fd.cands), fd.cands[fd.cand].Label)
 			}
 			out = append(out, line{styled(fit(label, formW-5), stDim)})
 		}
-		if fd.need {
-			out = append(out, line{styled(needText, stRemove)})
+		for _, l := range wrap(fd.refused, formW-5) {
+			out = append(out, line{styled(l, stRemove)})
 		}
 		for _, l := range wrap(q.Note, formW-5) {
 			out = append(out, line{styled(l, stLock)})
@@ -210,28 +295,23 @@ func button(label string, on bool) seg {
 }
 
 // check tells if Accept can take the answers: each necessary field has a
-// text, and each group has one text in the form or one answer outside it.
-// It marks each field that needs an answer, and moves the focus to the
-// first one.
+// text, each group has one text in the form or one answer outside it, and the
+// text of each pick is good. It marks each field that it refuses, and moves
+// the focus to the first one.
 func (f *form) check(m *Model) bool {
 	first := -1
-	for i := range f.fields {
-		f.fields[i].need = false
-	}
 	for i, fd := range f.fields {
 		q := fd.q
-		need := false
+		refused := ""
 		switch {
-		case q.Group != "":
-			need = !f.groupFilled(m, q)
-		case !q.Optional:
-			need = f.value(i) == ""
+		case fd.pick != nil:
+			refused = fd.pick.refuse(f.value(i))
+		case q.Group != "" && !f.groupFilled(m, q), q.Group == "" && !q.Optional && f.value(i) == "":
+			refused = needText
 		}
-		if need {
-			f.fields[i].need = true
-			if first < 0 {
-				first = i
-			}
+		f.fields[i].refused = refused
+		if refused != "" && first < 0 {
+			first = i
 		}
 	}
 	if first >= 0 {
@@ -264,11 +344,24 @@ func (f *form) groupFilled(m *Model, q questions.Question) bool {
 	return false
 }
 
-// answers gives the answers of the form.
+// answers gives the answers of the questions of the form.
 func (f *form) answers() []core.Answer {
-	out := make([]core.Answer, len(f.fields))
+	var out []core.Answer
 	for i, fd := range f.fields {
-		out[i] = core.Answer{Name: fd.q.Name(), Value: f.value(i)}
+		if fd.pick == nil {
+			out = append(out, core.Answer{Name: fd.q.Name(), Value: f.value(i)})
+		}
+	}
+	return out
+}
+
+// picks gives the answers of the picks of the form, also the empty ones.
+func (f *form) picks() []core.PickAnswer {
+	var out []core.PickAnswer
+	for i, fd := range f.fields {
+		if fd.pick != nil {
+			out = append(out, core.PickAnswer{Tool: fd.pick.Owner, Key: fd.pick.Key, Value: f.value(i)})
+		}
 	}
 	return out
 }
@@ -335,7 +428,7 @@ func (m *Model) formKey(f *form, k tea.KeyPressMsg) tea.Cmd {
 		m.form, m.modal = nil, nil
 		return f.done(m, f.answers())
 	case "ctrl+n", "ctrl+p":
-		if f.focus < n && len(f.fields[f.focus].cands) >= 2 {
+		if f.focus < n && f.fields[f.focus].moves() {
 			f.nextCandidate(f.focus, k.String() == "ctrl+n")
 		}
 	case "left", "right":
@@ -370,8 +463,11 @@ func (f *form) nextCandidate(i int, forward bool) {
 	}
 	fd.in.SetValue(fd.cands[fd.cand].Value)
 	fd.in.CursorEnd()
-	fd.need = false
+	fd.refused = ""
 	fd.tag = "detected"
+	if fd.pick != nil {
+		fd.setTag()
+	}
 }
 
 // formInput gives the message <msg> to the field with the focus.
@@ -386,9 +482,12 @@ func (m *Model) formInput(f *form, msg tea.Msg) tea.Cmd {
 	if fd.in.Value() != before {
 		fd.cand = -1
 		fd.setTag()
+		if fd.pick != nil {
+			fd.refused = ""
+		}
 	}
 	if f.value(f.focus) != "" {
-		fd.need = false
+		fd.refused = ""
 	}
 	m.showForm(f)
 	return cmd
@@ -406,7 +505,17 @@ func (m *Model) answerOf(q questions.Question) (string, bool) {
 	if v, ok := packAnswer(m.effect(), q.Name()); ok {
 		return v, true
 	}
-	v, ok := questions.Answer(m.state.Sel.User, m.state.Sel.Over, q)
+	return m.fileAnswer(q)
+}
+
+// fileAnswer gives the answer of <q> in the files.
+func (m *Model) fileAnswer(q questions.Question) (string, bool) {
+	return answerText(questions.Answer(m.state.Sel.User, m.state.Sel.Over, q))
+}
+
+// answerText gives the text of the answer <v> of a file. <ok> tells if the file
+// has it.
+func answerText(v any, ok bool) (string, bool) {
 	if !ok {
 		return "", false
 	}
@@ -414,6 +523,17 @@ func (m *Model) answerOf(q questions.Question) (string, bool) {
 		return s, true
 	}
 	return fmt.Sprint(v), true
+}
+
+// inFiles tells if the answer <a> changes nothing: it is the answer of the
+// files, or the value of the values file below an override.
+func (m *Model) inFiles(a core.Answer) bool {
+	q := questionOf(questions.Of(m.state.Sel.Idx, []string{answerTool(a)}), a.Name)
+	if v, ok := m.fileAnswer(q); ok && v == a.Value {
+		return true
+	}
+	v, ok := answerText(questions.Answer(m.state.Sel.User, nil, q))
+	return ok && v == a.Value
 }
 
 // packAnswer gives the value that a pack of the effect <eff> writes for the
@@ -440,17 +560,76 @@ func (m *Model) given() map[string]string {
 	return out
 }
 
-// setAnswers puts <answers> on the change list, in place of the answers of
-// the same questions.
+// setAnswers puts the answers <answers> of the form of a select or of Apply on
+// the change list. The ones of a tool that an item adds win over the answers of
+// e, and they leave when no item of the list adds their tool any more (D26).
+// The other ones, which Apply asked for a tool of the files, are as the answers
+// of e. An answer that changes nothing stays here, so that Apply does not ask it
+// again.
 func (m *Model) setAnswers(answers []core.Answer) {
 	for _, a := range answers {
-		m.list.Answers = slices.DeleteFunc(m.list.Answers, func(o core.Answer) bool { return o.Name == a.Name })
-		m.list.Answers = append(m.list.Answers, a)
+		list := &m.mine
+		if m.effect().Added[answerTool(a)] {
+			list = &m.asked
+		}
+		*list = withAnswers(*list, []core.Answer{a})
 	}
+	m.mergeAnswers()
+	m.syncEdits()
+}
+
+// editAnswers puts the answers <answers> of e on the change list, in place of
+// each answer of the same questions. They stay while their tool is selected.
+func (m *Model) editAnswers(answers []core.Answer) {
+	m.mine = withAnswers(m.mine, answers)
+	m.asked = slices.DeleteFunc(m.asked, func(o core.Answer) bool {
+		return slices.ContainsFunc(answers, func(a core.Answer) bool { return a.Name == o.Name })
+	})
+	m.dropSame()
+	m.mergeAnswers()
+	m.syncEdits()
+}
+
+// withAnswers gives the answers <list> with <answers> in place of the answers
+// of the same questions. It does not change <list>.
+func withAnswers(list, answers []core.Answer) []core.Answer {
+	out := slices.Clone(list)
+	for _, a := range answers {
+		out = slices.DeleteFunc(out, func(o core.Answer) bool { return o.Name == a.Name })
+		out = append(out, a)
+	}
+	return out
+}
+
+// mergeAnswers sets the answers of the change list from the answers of e and of
+// the forms.
+func (m *Model) mergeAnswers() {
+	m.list.Answers = withAnswers(m.mine, m.asked)
+	m.effs, m.effsBad = nil, false
 	// An answer wins over the value of a pack.
 	if eff, err := m.state.Effect(m.list.Items, m.list.Answers...); err == nil {
 		m.eff = eff
 	}
+}
+
+// dropSame takes each answer of mine that changes nothing in the files off the
+// list. An answer that wins over the value of a pack stays, and
+// so does one of a tool that an item adds, because its table can start empty.
+func (m *Model) dropSame() {
+	same := func(a core.Answer) bool {
+		return !m.effect().Added[answerTool(a)] && m.inFiles(a)
+	}
+	if !slices.ContainsFunc(m.mine, same) {
+		return
+	}
+	eff, err := m.state.Effect(m.list.Items)
+	if err != nil {
+		return
+	}
+	m.mine = slices.DeleteFunc(m.mine, func(a core.Answer) bool {
+		_, pack := packAnswer(eff, a.Name)
+		return same(a) && !pack
+	})
 }
 
 // answerTool gives the tool of the answer <a>.
@@ -459,11 +638,81 @@ func answerTool(a core.Answer) string {
 	return t
 }
 
-// pruneAnswers takes the answers and the edits of each tool that is not
-// selected after the change list off the list.
+// pruneAnswers takes the answers and the picks of each tool that is not selected
+// after the change list off the list, and each pick that names such a tool. An
+// answer of asked also leaves when no item adds its tool any more (D26).
 func (m *Model) pruneAnswers() {
-	m.list.Answers = slices.DeleteFunc(m.list.Answers, func(a core.Answer) bool { return !m.selected(answerTool(a)) })
-	m.edits = slices.DeleteFunc(m.edits, func(t string) bool { return !m.selected(t) })
+	gone := func(a core.Answer) bool { return !m.selected(answerTool(a)) }
+	m.mine = slices.DeleteFunc(m.mine, gone)
+	m.asked = slices.DeleteFunc(m.asked, func(a core.Answer) bool {
+		return !m.effect().Added[answerTool(a)]
+	})
+	m.dropSame()
+	if !slices.Equal(m.list.Answers, withAnswers(m.mine, m.asked)) {
+		m.mergeAnswers()
+	}
+	m.list.Picks = slices.DeleteFunc(m.list.Picks, func(p core.PickAnswer) bool {
+		return !m.selected(p.Tool) || p.Value != "" && !m.selected(p.Value)
+	})
+	m.syncEdits()
+}
+
+// setPicks puts the picks <answers> of the user on the change list, in place
+// of the picks of the same choices. <base> has the picks of the selection with
+// no answer of the change list (core.PicksOf with no List.Picks). An answer
+// that changes nothing there leaves the list: the pick that a layer sets, or an
+// empty answer to a pick that is not wrong.
+func (m *Model) setPicks(answers []core.PickAnswer, base []core.PickState) {
+	list := withPicks(m.list.Picks, answers)
+	m.list.Picks = slices.DeleteFunc(list, func(a core.PickAnswer) bool {
+		for _, b := range base {
+			if b.Owner == a.Tool && b.Key == a.Key {
+				return b.Set && b.Tool == a.Value || a.Value == "" && !b.Wrong()
+			}
+		}
+		return a.Value == ""
+	})
+	m.syncEdits()
+}
+
+// withPicks gives the picks <list> with <answers> in place of the picks of the
+// same choices. It does not change <list>.
+func withPicks(list, answers []core.PickAnswer) []core.PickAnswer {
+	out := slices.Clone(list)
+	for _, a := range answers {
+		out = slices.DeleteFunc(out, func(o core.PickAnswer) bool { return o.Tool == a.Tool && o.Key == a.Key })
+		out = append(out, a)
+	}
+	return out
+}
+
+// syncEdits sets m.edits: each selected tool that no item adds, and that has a
+// pick on the list or an answer of mine that changes the files. A tool keeps
+// its place.
+func (m *Model) syncEdits() {
+	tools := slices.Clone(m.edits)
+	for _, a := range m.mine {
+		tools = append(tools, answerTool(a))
+	}
+	for _, p := range m.list.Picks {
+		tools = append(tools, p.Tool)
+	}
+	m.edits = nil
+	for _, t := range tools {
+		if slices.Contains(m.edits, t) || !m.selected(t) || m.effect().Added[t] {
+			continue
+		}
+		if m.answersDiffer(t) || slices.ContainsFunc(m.list.Picks, func(p core.PickAnswer) bool { return p.Tool == t }) {
+			m.edits = append(m.edits, t)
+		}
+	}
+}
+
+// answersDiffer tells if an answer of <t> on the change list changes the files.
+func (m *Model) answersDiffer(t string) bool {
+	return slices.ContainsFunc(m.list.Answers, func(a core.Answer) bool {
+		return answerTool(a) == t && !m.inFiles(a)
+	})
 }
 
 // pendingOf gives the questions of the tools <tools> with no answer in the
@@ -515,8 +764,44 @@ func (m *Model) askEach(groups [][]questions.Question, title func(tool string, n
 	return nil
 }
 
+// askPicks opens one form for each list of <groups>, one after the other: the
+// picks of one owner that Apply asks. After the last Accept, <done> takes the
+// answers of each form, also the empty ones. A Cancel runs <cancel>, and the
+// forms after it do not open.
+func (m *Model) askPicks(groups [][]values.Pick, given []core.PickAnswer,
+	done func(m *Model, given []core.PickAnswer) tea.Cmd, cancel func(m *Model) tea.Cmd) tea.Cmd {
+	if len(groups) == 0 {
+		return done(m, given)
+	}
+	picks := groups[0]
+	owner := picks[0].Owner
+	f := &form{title: "Apply · " + owner + " needs " + plural(len(picks), "pick"), tool: owner, cancel: cancel}
+	for _, pk := range picks {
+		m.addPick(f, pickField{Pick: pk}, "")
+	}
+	f.done = func(m *Model, _ []core.Answer) tea.Cmd {
+		return m.askPicks(groups[1:], append(slices.Clone(given), f.picks()...), done, cancel)
+	}
+	m.showForm(f)
+	return nil
+}
+
+// byOwner gives the picks <picks> in one list for each owner, in their order.
+func byOwner(picks []values.Pick) [][]values.Pick {
+	var out [][]values.Pick
+	for _, pk := range picks {
+		if n := len(out); n > 0 && out[n-1][0].Owner == pk.Owner {
+			out[n-1] = append(out[n-1], pk)
+			continue
+		}
+		out = append(out, []values.Pick{pk})
+	}
+	return out
+}
+
 // selectHook adds the select <items>. When the tools that they add have
 // questions with no answer, a form for each such tool asks them first.
+// This is also true for a tool that was only a dependency (D7).
 // Cancel in a form cancels the select: no change goes on the list (D6).
 func (m *Model) selectHook(items ...core.Item) tea.Cmd {
 	eff, err := m.state.Effect(append(slices.Clone(m.list.Items), items...), m.list.Answers...)
@@ -526,7 +811,7 @@ func (m *Model) selectHook(items ...core.Item) tea.Cmd {
 	}
 	var tools []string
 	for _, n := range m.state.Sel.Idx.Names {
-		if eff.Added[n] && !m.selected(n) {
+		if eff.Added[n] && !m.effect().Added[n] {
 			tools = append(tools, n)
 		}
 	}
@@ -573,10 +858,7 @@ func (m *Model) editForm() tea.Cmd {
 		if len(changed) == 0 {
 			return nil
 		}
-		m.setAnswers(changed)
-		if !m.effect().Added[t] && !slices.Contains(m.edits, t) {
-			m.edits = append(m.edits, t)
-		}
+		m.editAnswers(changed)
 		m.refreshAll()
 		return nil
 	}

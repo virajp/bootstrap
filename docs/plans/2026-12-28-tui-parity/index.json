@@ -148,11 +148,11 @@
         "U3"
       ],
       "waits": "It uses PicksOf and ApplyResult of U1, and its goldens need the dependencies of U3.",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-28T05:01:05.078Z",
       "ended": "",
       "commit": "",
-      "rounds": 0
+      "rounds": 6
     },
     {
       "id": "U5",
@@ -267,8 +267,8 @@
     },
     {
       "id": "W3",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-28T05:01:05.041Z",
       "ended": ""
     },
     {
@@ -557,6 +557,25 @@
       "units": [
         "U3",
         "U7"
+      ]
+    },
+    {
+      "id": "D25",
+      "decision": "Q1: does the count of changes in the TUI include an item of the change list that has no line in the review?",
+      "ruling": "No. An item with no line is not counted, so the count agrees with the review. A list whose items cancel each other has 0 changes: `r` does nothing and `q` quits with no question.",
+      "rejected": "Keep the count as the number of items on the change list",
+      "units": [
+        "U4"
+      ]
+    },
+    {
+      "id": "D26",
+      "decision": "Q2: the user selects a tool that was selected only as a dependency, answers its form, then takes the select back with space, and the tool stays as a dependency. Do the answers of that form go too?",
+      "ruling": "Yes, take them back with the select: space two times leaves 0 changes. Answers that the user gave with e stay.",
+      "rejected": "Keep the answers as a change of their own",
+      "units": [
+        "U4",
+        "U5"
       ]
     }
   ],

@@ -120,7 +120,7 @@ func TestPackValues(t *testing.T) {
 	expect(m, "a part", packSome, "some values are not set")
 	m.packSpace()
 	expect(m, "a part, space", packAdd, "will add 0 tools, 1 value")
-	packs, _, _ := m.changeLines()
+	packs := m.changeLines()[inPacks]
 	var lines []string
 	for _, l := range packs {
 		lines = append(lines, strings.Join(strings.Fields(l.plain()), " "))
@@ -261,7 +261,7 @@ func TestPackProjects(t *testing.T) {
 	// Two marks go on in the order of the window; the review names each.
 	pressAll(m, "space", "down", "space", "up", "space", "enter")
 	added(m, "two marks", "bootstrap add pack p --project api --project web", "api", "web")
-	packs, _, _ := m.changeLines()
+	packs := m.changeLines()[inPacks]
 	if got := plainLines(packs); !strings.HasSuffix(got, "|└─ record the pack p on the project api|└─ record the pack p on the project web") {
 		t.Errorf("review: %s", got)
 	}
@@ -286,7 +286,7 @@ func TestPackProjects(t *testing.T) {
 	// A project that has the record already gets no new one.
 	m = projectsModel(t, "[projects.web]\nfolder = \"apps/web\"\npacks = [ \"p\" ]\n")
 	pressAll(m, "space")
-	if packs, _, _ := m.changeLines(); strings.Contains(plainLines(packs), "record the pack") {
+	if packs := m.changeLines()[inPacks]; strings.Contains(plainLines(packs), "record the pack") {
 		t.Errorf("recorded: %s", plainLines(packs))
 	}
 

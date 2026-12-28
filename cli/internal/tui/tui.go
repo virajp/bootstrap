@@ -78,16 +78,27 @@ type Model struct {
 	lay   layout // The size of the screen: the terminal, at least screenW × screenH.
 	err   error  // The problem that stops the TUI before it opens.
 
-	// The change list of core: the items and the answers.
+	// The change list of core: the items, the answers and the picks. The picks
+	// that Apply asks are not in it: they are in the review (review.picks).
+	// Its answers come from mine and asked (mergeAnswers).
 	list core.List
-	// edits are the tools whose answers e changed, when no item of the list
-	// adds them: each one is a change.
+	// mine are the answers of e, and the ones of Apply for a tool of the files.
+	// asked are the ones of the form of a select or of Apply for a tool that an
+	// item adds. An answer of asked wins, and leaves with that item, so the
+	// answer of mine comes back.
+	mine, asked []core.Answer
+	// edits are the tools with an answer of mine that changes the files, or with
+	// a pick of e, when no item of the list adds them: each one is a change.
 	edits []string
 	// state is the values file and its selection, when it has the new form.
 	state *core.State
 
 	// eff is what the items of the list do to the selection of state.
 	eff *core.Effect
+	// effs is the effect of the list up to each item (itemEffects), and
+	// effsBad tells that core refused one. A change of the list clears them.
+	effs    []*core.Effect
+	effsBad bool
 	// search is the search of the Tools tab, with its text.
 	search bool
 	query  string
@@ -143,10 +154,6 @@ func newModel(o Options) *Model {
 	}
 	return m
 }
-
-// changes gives the count of the changes of the header: the items of the
-// change list and the tools whose answers e changed.
-func (m *Model) changes() int { return len(m.list.Items) + len(m.edits) }
 
 // Messages of the model.
 type (
