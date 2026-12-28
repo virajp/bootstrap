@@ -467,8 +467,8 @@ func casePickDetectMissingYes(c *mcase) {
 }
 
 // With each missing pick set in the overrides file, detect --add warns with
-// the name of that file, prints no line that sets it there and writes nothing
-// (D21).
+// the name of that file, prints no line that sets the pick in macos.toml and
+// writes nothing (D21).
 func casePickDetectOverride(c *mcase) {
 	c.useConfig("ok")
 	c.caseTree(pickTools)
