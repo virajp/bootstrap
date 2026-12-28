@@ -15,6 +15,7 @@ import (
 	"github.com/virajp/bootstrap/cli/internal/fail"
 	"github.com/virajp/bootstrap/cli/internal/report"
 	"github.com/virajp/bootstrap/cli/internal/selection"
+	"github.com/virajp/bootstrap/cli/internal/source"
 	"github.com/virajp/bootstrap/cli/internal/values"
 )
 
@@ -404,7 +405,7 @@ func (m *Model) afterApply(msg appliedMsg) {
 	m.list = core.List{}
 	m.mine, m.asked, m.edits = nil, nil, nil
 	// The detection was of the old values file.
-	m.det = nil
+	m.det, m.accepted = nil, nil
 	if m.cur == detectedTab {
 		m.cur = toolsTab
 	}
@@ -466,7 +467,7 @@ func (m *Model) reviewBody() []line {
 	out := []line{{styled(" Review · "+plural(m.changes(), "change"), stHead)}, {}}
 	for i, lines := range m.changeLines() {
 		if len(lines) > 0 {
-			out = append(out, line{styled(" "+[sections]string{"Packs", "Tools", "Packages"}[i], stHead)})
+			out = append(out, line{styled(" "+[sections]string{"Packs", "Tools", "Projects", "Packages"}[i], stHead)})
 			out = append(out, lines...)
 		}
 	}
@@ -477,6 +478,9 @@ func (m *Model) reviewBody() []line {
 	warnings := slices.Clone(r.plan.Warnings)
 	for _, pk := range r.plan.OpenPicks() {
 		warnings = append(warnings, openPickLine(sd, pk))
+	}
+	for _, t := range r.plan.Unneeded {
+		warnings = append(warnings, core.UnneededLine(sd, t))
 	}
 	if len(warnings) > 0 {
 		out = append(out, line{styled(" Warnings", stHead)})
@@ -598,10 +602,11 @@ func (m *Model) itemEffects() []*core.Effect {
 	return effs
 }
 
-// The sections of the items in the review.
+// The sections of the items and of the accepted projects in the review.
 const (
 	inPacks = iota
 	inTools
+	inProjects
 	inPackages
 	sections
 )
@@ -614,11 +619,29 @@ type itemLines struct {
 	named   []string // The tools of an AddTool item, whose lines have their answers.
 }
 
-// changeLines gives the lines of the items of the change list for each
-// section.
+// changeLines gives the lines of the items and of the accepted projects of the
+// change list for each section.
 func (m *Model) changeLines() (out [sections][]line) {
 	for _, it := range m.itemLines() {
 		out[it.section] = append(out[it.section], it.lines...)
+	}
+	out[inProjects] = m.projectLines()
+	return out
+}
+
+// projectLines gives one line for each accepted project: its folder and the
+// tools that get its link. Each line is one change (D18, D25).
+func (m *Model) projectLines() []line {
+	var out []line
+	for _, p := range m.detProjects() {
+		if !slices.Contains(m.accepted, p.Project) {
+			continue
+		}
+		links := "no link"
+		if l := m.linked(p); len(l) > 0 {
+			links = "linked to " + strings.Join(l, ", ")
+		}
+		out = append(out, changeLine("+", stAdd, p.Name, source.ShowText(p.Folder)+" · "+links))
 	}
 	return out
 }
@@ -659,11 +682,13 @@ func (m *Model) answerLines(items []itemLines, picks []core.PickAnswer) (out []l
 	return out, edits
 }
 
-// changes gives the count of the changes: the items and the edits of the
-// change list that have a line in the review (D25). It needs no plan.
+// changes gives the count of the changes: the items, the edits and the accepted
+// projects of the change list that have a line in the review (D25). It needs no
+// plan.
 func (m *Model) changes() int {
 	items := m.itemLines()
 	_, n := m.answerLines(items, m.list.Picks)
+	n += len(m.projectLines())
 	for _, it := range items {
 		if len(it.lines) > 0 {
 			n++

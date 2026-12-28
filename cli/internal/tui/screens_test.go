@@ -256,7 +256,7 @@ func (s *screen) typeText(text string) {
 }
 
 // run runs the command of the last message, and sends its message: the load
-// of the values, or the plan after a key that starts it.
+// of the values, the plan after a key that starts it, or the picks after e.
 func (s *screen) run() {
 	s.t.Helper()
 	if s.cmd == nil {
@@ -264,10 +264,10 @@ func (s *screen) run() {
 	}
 	msg := s.cmd()
 	switch msg.(type) {
-	case loadedMsg, planMsg:
+	case loadedMsg, planMsg, picksMsg:
 		s.send(msg)
 	default:
-		s.t.Fatalf("run: the command gave %T, not the load or the plan", msg)
+		s.t.Fatalf("run: the command gave %T, not the load, the plan or the picks", msg)
 	}
 }
 

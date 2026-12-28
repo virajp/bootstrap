@@ -167,9 +167,41 @@ func (m *Model) selected(t string) bool {
 	return e.Added[t] || (!e.Removed[t] && m.state.Selected(t))
 }
 
-// direct tells if the values file selects <t> by its table or by a pack,
+// inTable tells if the values file selects <t> by its table or by a pack,
 // not only as a dependency.
-func (m *Model) direct(t string) bool { return m.state.Named[t] || m.state.PackOf(t) != "" }
+func (m *Model) inTable(t string) bool { return m.state.Named[t] || m.state.PackOf(t) != "" }
+
+// direct is inTable after the change list: a tool whose table the list removed,
+// and that only another tool needs then, is a dependency.
+func (m *Model) direct(t string) bool {
+	e := m.effect()
+	return m.inTable(t) && (!e.Added[t] || e.Direct[t])
+}
+
+// onlyDependency tells if <t> is selected after the change list, but only
+// because another tool needs it. A required tool is not.
+func (m *Model) onlyDependency(t string) bool {
+	return m.selected(t) && !m.direct(t) && !m.effect().Direct[t] && !m.state.Required(t)
+}
+
+// packSelects gives the pack of the change list that alone gives a table to
+// <t>, a tool that the files select only as a dependency, or "" (D7).
+func (m *Model) packSelects(t string) string {
+	if mk, _ := m.markOf(t); mk != markAdd || !m.state.Selected(t) || m.inTable(t) || m.itemOf(t) >= 0 {
+		return ""
+	}
+	for _, it := range m.list.Items {
+		if it.Kind != core.AddPack {
+			continue
+		}
+		for _, n := range it.Names {
+			if slices.Contains(m.packMembers(n), t) {
+				return n
+			}
+		}
+	}
+	return ""
+}
 
 // requiredBy gives the pack where <t> is required, or "".
 func (m *Model) requiredBy(t string) string {
@@ -204,13 +236,13 @@ func (m *Model) markOf(t string) (mark, string) {
 	switch {
 	case e.Removed[t] && m.state.Selected(t):
 		return markRemove, "will remove"
-	case e.Direct[t] && !m.direct(t):
+	case e.Direct[t] && (e.Added[t] || !m.inTable(t)):
 		return markAdd, "will add"
 	case !m.selected(t) && m.notHere(t) != "":
 		return markNotHere, "not available"
 	case m.selected(t) && m.requiredBy(t) != "":
 		return markLocked, "required"
-	case m.direct(t) || e.Direct[t]:
+	case m.direct(t):
 		return markOn, "selected"
 	case e.Added[t]:
 		return markOff, "will add as a dependency"
@@ -454,8 +486,16 @@ func (m *Model) toolsBottom() []line {
 			{text(" The tools with the parent " + r.group + " are alternatives: select one of them, or none.")},
 		}
 	}
-	return m.toolDetail(r.tool)
+	out := m.toolDetail(r.tool)
+	if p := m.packSelects(r.tool); p != "" && r.glyphs == "" {
+		out = append(out, line{styled(" "+packSelectsText(p), stDim)})
+	}
+	return out
 }
+
+// packSelectsText tells why space does nothing on a tool that the pack <pack>
+// of the change list selects (packSelects).
+func packSelectsText(pack string) string { return pack + " on the change list selects it." }
 
 // toolDetail gives the name, the description, the dependencies and the
 // status of the tool <t>, with the reason of a locked row, or the command
@@ -655,7 +695,8 @@ func (m *Model) afterMove(leftMoved bool) {
 }
 
 // space selects or unselects the tool under the cursor. A dependency row, a
-// group row, a locked row and a row that is not available do nothing.
+// group row, a locked row and a row that is not available do nothing, and so
+// does a dependency that only a pack of the change list selects (D7).
 func (m *Model) space() tea.Cmd {
 	r, ok := m.curTool()
 	if !ok || r.group != "" || r.glyphs != "" {
@@ -666,6 +707,9 @@ func (m *Model) space() tea.Cmd {
 	case markLocked, markNotHere:
 		return nil
 	case markAdd, markRemove:
+		if m.packSelects(t) != "" {
+			return nil
+		}
 		return m.undo(t, mk)
 	case markOn:
 		return m.unselect(t)
@@ -701,6 +745,7 @@ func (m *Model) setItems(items []core.Item) bool {
 	m.list.Items, m.eff = items, eff
 	m.effs, m.effsBad = nil, false
 	m.pruneAnswers()
+	m.syncProjects()
 	m.refreshDetected()
 	m.refreshTools()
 	m.refreshPacks()
@@ -773,7 +818,7 @@ func (m *Model) unselect(t string) tea.Cmd {
 		m.setItems(items)
 		return nil
 	}
-	m.modal = m.cascadeModal(t, []string{t}, deps, extra, items)
+	m.modal = m.cascadeModal(t, []string{t}, deps, extra, eff.Unneeded, items)
 	return nil
 }
 
@@ -781,8 +826,10 @@ func (m *Model) unselect(t string) tea.Cmd {
 
 // cascadeModal asks to remove <t>, a tool or a pack: the tools <gone> leave
 // with the tools <deps> that need one of them, and the dependencies <extra>
-// that no tool needs after the change. For a tool, <gone> is the tool alone.
-func (m *Model) cascadeModal(t string, gone, deps, extra []string, items []core.Item) *modal {
+// that no tool needs after the change. A line tells how to remove each tool of
+// <unneeded>, which stays (D5). For a tool, <gone> is the tool alone.
+func (m *Model) cascadeModal(t string, gone, deps, extra, unneeded []string, items []core.Item) *modal {
+	const width = 64
 	all := append(slices.Clone(gone), deps...)
 	var body []line
 	if len(deps) > 0 {
@@ -807,12 +854,24 @@ func (m *Model) cascadeModal(t string, gone, deps, extra []string, items []core.
 			body = append(body, line{styled("- ", stRemove), text(fit(d, nameW)), styled("a dependency of "+m.parentOf(d, t, gone, append(slices.Clone(deps), extra...)), stDim)})
 		}
 	}
+	if len(unneeded) > 0 {
+		body = append(body, line{})
+	}
+	for _, d := range unneeded {
+		for i, l := range wrap(core.UnneededLine(m.opt.Side, d), width-7) {
+			mark := "! "
+			if i > 0 {
+				mark = "  "
+			}
+			body = append(body, line{styled(mark, stLock), text(l)})
+		}
+	}
 	n := len(deps) + len(extra)
 	body = append(body, line{}, line{text("Remove " + t + " and " + these(n) + "? "), styled("[y/N]", stHead)})
 	return &modal{
 		title: "Remove " + t + "?",
 		warn:  true,
-		width: 64,
+		width: width,
 		body:  body,
 		keys:  "y remove the " + itoa(n+len(gone)) + " tools  any other key keeps " + t,
 		onKey: func(m *Model, k tea.KeyPressMsg) tea.Cmd {
@@ -828,7 +887,8 @@ func (m *Model) cascadeModal(t string, gone, deps, extra []string, items []core.
 // parentOf gives the name that the cascade dialog shows as the parent of the
 // dependency <d>: <t>, the removed tool or pack, when a tool of <gone> needs
 // <d> directly, else the first tool of <others> that does, else a tool that
-// they need and that has no line in the dialog (selectable = false).
+// they need and that has no line in the dialog: one with selectable = false, or
+// a dependency that only the change list selects (D9).
 func (m *Model) parentOf(d, t string, gone, others []string) string {
 	needs := func(n string) bool { return slices.Contains(m.manifest(n).Depends, d) }
 	if slices.ContainsFunc(gone, needs) {

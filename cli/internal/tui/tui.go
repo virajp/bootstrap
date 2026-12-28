@@ -25,6 +25,7 @@ import (
 
 	"github.com/virajp/bootstrap/cli/internal/core"
 	"github.com/virajp/bootstrap/cli/internal/fail"
+	"github.com/virajp/bootstrap/cli/internal/projects"
 )
 
 // Options are the inputs of Run.
@@ -81,7 +82,10 @@ type Model struct {
 	// The change list of core: the items, the answers and the picks. The picks
 	// that Apply asks are not in it: they are in the review (review.picks).
 	// Its answers come from mine and asked (mergeAnswers).
+	// Its projects and links come from accepted (syncProjects).
 	list core.List
+	// accepted are the projects of the detection that the user accepted.
+	accepted []projects.Project
 	// mine are the answers of e, and the ones of Apply for a tool of the files.
 	// asked are the ones of the form of a select or of Apply for a tool that an
 	// item adds. An answer of asked wins, and leaves with that item, so the
@@ -110,6 +114,13 @@ type Model struct {
 	det       *core.Detection
 	detecting bool
 	detSeq    int
+	// reading tells that the dialog "Reading the picks ..." shows, and readSeq
+	// drops a result that arrives after esc.
+	reading bool
+	readSeq int
+	// picksOf gives the picks of a selection: core.PicksOf, or the function of
+	// a test.
+	picksOf func(sd core.Side, list core.List, o core.Options) ([]core.PickState, error)
 	// planning tells that the dialog "Planning ..." shows.
 	planning bool
 	// plan plans the change list: planOf, or the function of a test.
@@ -143,7 +154,7 @@ func newModel(o Options) *Model {
 	h.Styles.ShortKey, h.Styles.ShortDesc, h.Styles.ShortSeparator = stDim, stDim, stDim
 	h.Styles.FullKey, h.Styles.FullDesc, h.Styles.FullSeparator = stHint, stPlain, stDim
 	h.Styles.Ellipsis = stDim
-	m := &Model{opt: o, keys: newKeyMap(), help: h, list: core.List{}, plan: planOf}
+	m := &Model{opt: o, keys: newKeyMap(), help: h, list: core.List{}, plan: planOf, picksOf: core.PicksOf}
 	for _, n := range tabNames {
 		t := &tab{name: n}
 		t.left.title = "Categories"
@@ -245,12 +256,18 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.planning && m.modal != nil {
 			m.modal.body = m.planningBody()
 		}
+		if m.reading && m.modal != nil {
+			m.modal.body = m.readingBody()
+		}
 		return m, m.tickCmd()
 	case detectMsg:
 		m.detected(msg)
 		return m, nil
 	case planMsg:
 		return m, m.planned(msg)
+	case picksMsg:
+		m.picksRead(msg)
+		return m, nil
 	case appliedMsg:
 		m.afterApply(msg)
 		return m, nil

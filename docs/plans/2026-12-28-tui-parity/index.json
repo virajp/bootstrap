@@ -169,11 +169,11 @@
         "U4"
       ],
       "waits": "It uses the pick field and the review of U4, and Effect.Unneeded of U3.",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-28T11:59:14.424Z",
       "ended": "",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U6",
@@ -273,8 +273,8 @@
     },
     {
       "id": "W4",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-28T11:59:14.351Z",
       "ended": ""
     },
     {
@@ -575,6 +575,15 @@
       "rejected": "Keep the answers as a change of their own",
       "units": [
         "U4",
+        "U5"
+      ]
+    },
+    {
+      "id": "D27",
+      "decision": "Q3: in the form of e, a question with no answer yet shows a field with its start text. Does Accept store that field when the user leaves it as it is?",
+      "ruling": "Yes, keep it as it is: Accept answers each question of the form, as before this plan. e and then enter on a tool with one unanswered optional question gives 1 change that writes an empty text, and no command asks the question again.",
+      "rejected": "Write only the fields that the user changed",
+      "units": [
         "U5"
       ]
     }

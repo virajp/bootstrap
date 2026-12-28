@@ -10,6 +10,7 @@ import (
 
 	"github.com/virajp/bootstrap/cli/internal/core"
 	"github.com/virajp/bootstrap/cli/internal/questions"
+	"github.com/virajp/bootstrap/cli/internal/source"
 	"github.com/virajp/bootstrap/cli/internal/values"
 )
 
@@ -804,9 +805,16 @@ func byOwner(picks []values.Pick) [][]values.Pick {
 // This is also true for a tool that was only a dependency (D7).
 // Cancel in a form cancels the select: no change goes on the list (D6).
 func (m *Model) selectHook(items ...core.Item) tea.Cmd {
+	return m.selectThen(func(*Model) {}, items...)
+}
+
+// selectThen is selectHook, and runs <then> at its end, also after a Cancel and
+// after a problem of core.
+func (m *Model) selectThen(then func(m *Model), items ...core.Item) tea.Cmd {
 	eff, err := m.state.Effect(append(slices.Clone(m.list.Items), items...), m.list.Answers...)
 	if err != nil {
 		m.modal = errModal(err)
+		then(m)
 		return nil
 	}
 	var tools []string
@@ -818,6 +826,7 @@ func (m *Model) selectHook(items ...core.Item) tea.Cmd {
 	groups := m.pendingOf(tools, eff)
 	if len(groups) == 0 {
 		m.push(items...)
+		then(m)
 		return nil
 	}
 	var answers []core.Answer
@@ -829,25 +838,143 @@ func (m *Model) selectHook(items ...core.Item) tea.Cmd {
 				m.setAnswers(answers)
 				m.refreshAll()
 			}
+			then(m)
 			return nil
 		},
-		func(*Model) tea.Cmd { return nil })
+		func(m *Model) tea.Cmd {
+			then(m)
+			return nil
+		})
 }
 
-// editForm opens the form of the tool under the cursor of the Tools tab
-// with its current answers: a selected tool with questions (e). Cancel
-// keeps the old answers (D6).
+// editForm opens the form of the tool under the cursor of the Tools tab with
+// its current answers and picks: a selected tool with questions, with { from }
+// choices, or with both (e). A tool with { from } choices first reads its picks
+// in the background. Cancel keeps the old answers and picks (D6).
 func (m *Model) editForm() tea.Cmd {
 	r, ok := m.curTool()
 	if !ok || r.group != "" || !m.selected(r.tool) {
 		return nil
 	}
 	t := r.tool
-	qs := questions.Of(m.state.Sel.Idx, []string{t})
-	if len(qs) == 0 {
-		return nil
+	if len(source.ChoicesFrom(m.manifest(t).Raw)) > 0 {
+		return m.readPicks(t)
 	}
+	m.openEdit(t, nil)
+	return nil
+}
+
+// The dialog "Reading the picks ...".
+
+// picksMsg is the end of core.PicksOf for the form of <tool>.
+type picksMsg struct {
+	seq  int
+	tool string
+	base []core.PickState
+	err  error
+}
+
+// readPicks reads the picks of the selection after the change list in the
+// background, with no pick of the list, and shows the dialog
+// "Reading the picks ..." with a spinner. Then picksRead opens the form of
+// <tool>. esc cancels it.
+func (m *Model) readPicks(tool string) tea.Cmd {
+	m.readSeq++
+	m.reading = true
+	m.modal = &modal{
+		title:   "Reading the picks ...",
+		width:   56,
+		body:    m.readingBody(),
+		buttons: line{styled(" Cancel ", stButton)},
+		keys:    "esc cancel",
+		onKey: func(m *Model, k tea.KeyPressMsg) tea.Cmd {
+			switch k.String() {
+			case "esc", "enter":
+				// The result is dropped.
+				m.readSeq++
+				m.reading, m.modal = false, nil
+			}
+			return nil
+		},
+	}
+	seq, picksOf, sd, list := m.readSeq, m.picksOf, m.opt.Side, m.list
+	list.Picks = nil
+	return func() tea.Msg {
+		base, err := picksOf(sd, list, core.Options{})
+		return picksMsg{seq: seq, tool: tool, base: base, err: err}
+	}
+}
+
+// readingBody gives the body of the dialog "Reading the picks ...", with the
+// frame of the spinner of the tick.
+func (m *Model) readingBody() []line {
+	f := []rune(spinFrames)
+	return []line{{styled(string(f[m.tick%len(f)])+" Reading the values of the selected tools", stPlain)}}
+}
+
+// picksRead takes the end of core.PicksOf: it opens the form of the tool. After
+// a problem, a dialog shows it, and after a key the form opens with the
+// questions alone, or no form for a tool with no question (D11). A result after
+// esc is dropped.
+func (m *Model) picksRead(msg picksMsg) {
+	if msg.seq != m.readSeq || !m.reading {
+		return
+	}
+	m.reading, m.modal = false, nil
+	if msg.err != nil {
+		m.modal = errModal(msg.err)
+		m.modal.onKey = func(m *Model, _ tea.KeyPressMsg) tea.Cmd {
+			m.modal = nil
+			m.openEdit(msg.tool, nil)
+			return nil
+		}
+		return
+	}
+	if !m.openEdit(msg.tool, msg.base) {
+		var body []line
+		for _, l := range wrap("No pick to change: a pick needs 2 or more selected tools, and the overrides file must not set it.", 67) {
+			body = append(body, line{text(l)})
+		}
+		body = append(body, line{}, line{styled("Press any key to close.", stDim)})
+		m.modal = &modal{title: "The values of " + msg.tool, width: 72, body: body, keys: "any key closes"}
+	}
+}
+
+// addEditPicks adds the pick fields of the owner <t> to the form <f>, from the
+// picks <base> of the selection with no pick of the change list: each pick that
+// has 2 or more candidates or is wrong, and that the overrides file does not
+// set. A field starts with the pick of now: the one of the change list, else the
+// one of <base>.
+func (m *Model) addEditPicks(f *form, t string, base []core.PickState) {
+	for _, b := range base {
+		if b.Owner != t || b.Overridden {
+			continue
+		}
+		now := b.Pick
+		for _, a := range m.list.Picks {
+			if a.Tool == t && a.Key == b.Key {
+				now.Tool = a.Value
+			}
+		}
+		if len(b.Candidates) < 2 && !b.Wrong() && !now.Wrong() {
+			continue
+		}
+		// A cleared pick that a layer sets stops the next sync, so an empty text
+		// is good only for a pick that no layer sets, or that is wrong.
+		m.addPick(f, pickField{Pick: now, must: b.Set && !b.Wrong()}, now.Tool)
+	}
+}
+
+// openEdit opens the form of e of the tool <t>: its questions, then its picks
+// from <base>. It tells if the form has a field; with none, it opens no form.
+func (m *Model) openEdit(t string, base []core.PickState) bool {
+	qs := questions.Of(m.state.Sel.Idx, []string{t})
 	f := m.newForm("The values of "+t, t, qs, m.answerOf)
+	m.addEditPicks(f, t, base)
+	if len(f.fields) == 0 {
+		return false
+	}
+	start := f.picks()
 	f.done = func(m *Model, answers []core.Answer) tea.Cmd {
 		var changed []core.Answer
 		for _, a := range answers {
@@ -855,16 +982,22 @@ func (m *Model) editForm() tea.Cmd {
 				changed = append(changed, a)
 			}
 		}
-		if len(changed) == 0 {
-			return nil
+		// A field that did not change writes nothing (D12).
+		picks := slices.DeleteFunc(f.picks(), func(p core.PickAnswer) bool { return slices.Contains(start, p) })
+		if len(changed) > 0 {
+			m.editAnswers(changed)
 		}
-		m.editAnswers(changed)
-		m.refreshAll()
+		if len(picks) > 0 {
+			m.setPicks(picks, base)
+		}
+		if len(changed)+len(picks) > 0 {
+			m.refreshAll()
+		}
 		return nil
 	}
 	f.cancel = func(*Model) tea.Cmd { return nil }
 	m.showForm(f)
-	return nil
+	return true
 }
 
 // questionOf gives the question of <qs> with the name <name>.
