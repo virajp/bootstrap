@@ -169,10 +169,10 @@
         "U4"
       ],
       "waits": "It uses the pick field and the review of U4, and Effect.Unneeded of U3.",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-28T11:59:14.424Z",
-      "ended": "",
-      "commit": "",
+      "ended": "2026-12-28T12:23:37.274Z",
+      "commit": "5997649",
       "rounds": 1
     },
     {
@@ -273,9 +273,9 @@
     },
     {
       "id": "W4",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-28T11:59:14.351Z",
-      "ended": ""
+      "ended": "2026-12-28T12:23:37.361Z"
     },
     {
       "id": "W5",
