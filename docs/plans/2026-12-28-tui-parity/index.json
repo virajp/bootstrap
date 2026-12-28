@@ -245,11 +245,11 @@
         "U7"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-28T12:49:24.786Z",
+      "ended": "2026-12-28T13:18:40.758Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     }
   ],
   "waves": [
@@ -291,9 +291,9 @@
     },
     {
       "id": "W7",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-28T12:49:24.697Z",
+      "ended": "2026-12-28T13:18:40.834Z"
     }
   ],
   "shared_files": [
