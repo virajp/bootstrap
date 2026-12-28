@@ -148,10 +148,10 @@
         "U3"
       ],
       "waits": "It uses PicksOf and ApplyResult of U1, and its goldens need the dependencies of U3.",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-28T05:01:05.078Z",
-      "ended": "",
-      "commit": "",
+      "ended": "2026-12-28T11:58:43.903Z",
+      "commit": "5c138b1",
       "rounds": 6
     },
     {
@@ -267,9 +267,9 @@
     },
     {
       "id": "W3",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-28T05:01:05.041Z",
-      "ended": ""
+      "ended": "2026-12-28T11:58:43.989Z"
     },
     {
       "id": "W4",
