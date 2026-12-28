@@ -1,0 +1,83 @@
+# Security review: branch tui-parity against origin/main
+
+**No security findings.** Nothing in the delta reaches HIGH or MEDIUM at
+confidence 7 or more. The identification sub-task returned no candidate, so no
+false-positive filter sub-task ran.
+
+This was a static review only: read-only git, grep and file reads. No build,
+test or reproduction ran.
+
+## What was read
+
+- The complete non-test diff of `origin/main...HEAD`:
+  - `.config/mise/tasks/test/{50-local,60-python}.py`
+  - `cli/internal/cli/{cli,init,plandata,select}.go`
+  - `cli/internal/core/{answers,apply,changes,core,effect,picks,plan}.go`
+  - `cli/internal/tui/{detected,form,packs,review,tools,tui}.go`
+  - `repo/packs.toml`
+- Parts of the surrounding code: `core/changes.go`, `core/answers.go`,
+  `core/plan.go` (`Plan`, `writePicks`, `addProjects`, `recordPack`),
+  `projects/projects.go` (`NameRule`, `CleanFolder`, `Listed`),
+  `source/msg.go` (`ShowText`), `tui/review.go`, `tui/text.go`, and a grep list
+  of the engine's `exec.Command` sites.
+
+## Data flows traced, and why each is safe
+
+1. **Exec.**
+   - No added non-test line contains an `exec.` call.
+   - The new `core.PicksOf`, which the TUI key `e` starts in the background,
+     reaches the existing derive scripts through `Plan` and `writePicks`. These
+     are scripts of the catalog clone for selected tools, and a normal plan
+     already runs them.
+   - `PicksOf` returns before the dry run of the sync, and `allPicks` skips the
+     removal scripts. So it runs fewer scripts than a plan, not more.
+   - The Replace migrate script and the removal scripts keep their existing
+     path and still run behind the `y` consent.
+2. **Detected projects to `repo.toml` and `tools.toml`.**
+   - The TUI now fills `List.Projects` and `List.Links`, which the CLI's
+     `detect --add` already used.
+   - They go through structured `yqedit` edits, with the folder as a value and
+     the name as a path segment. The write target is the fixed values file.
+   - No project folder becomes a write or delete path in the new code.
+   - The folder is shown through `source.ShowText`, which escapes non-printable
+     characters.
+3. **Pick text typed in the TUI to the values file.**
+   - The form accepts only a candidate or an empty text (`pickField.refuse`).
+   - `CheckPicks` in core checks it again against the candidates and refuses a
+     pick that the overrides file sets.
+   - The write is a structured edit.
+4. **File write, delete and rollback (`Apply`, `saved.restore`, `putBack`).**
+   - The paths are only those of the planned changes and the edited values file.
+   - The new `ENOTDIR` branch and the "nothing changed" branch only skip work,
+     so they add no write or delete target.
+   - The compare uses `Lstat` and `Readlink`, so a swapped symlink counts as a
+     change and is not followed.
+   - `PutBack` is only for display.
+5. **Tool removal planner (`remove`, `forget`, `finish`, `unneeded`).**
+   - It works on tool names from the manifest index and makes `TableEdit` and
+     `DelEdit` edits.
+   - It now keeps the explicit tables of dependencies, so it deletes less than
+     before.
+   - Seeds are listed, not deleted.
+6. **Data exposure.**
+   - The new "Answers" lines of the review show the question keys, not the typed
+     answers. Pick lines show tool names.
+   - Pack values shown come from the catalog or from own packs.
+   - Outcome and error text of the sync goes only to the user's own terminal.
+7. **Test tasks.** The change adds the constant flag `-timeout=30m`.
+8. **`repo/packs.toml`.** The change is description text only.
+
+## Limits of the coverage
+
+- The code that this delta does not touch was not audited: the internals of
+  `yqedit`, the script runner, the clone and fetch code, and the producer side
+  of detection (`core/detect.go`, only grepped). The review relied on their
+  existing behaviour.
+- The test files and golden files were not reviewed, because the engine's
+  exclusions cover them.
+- Some strings from the user's own values file or from script output (for
+  example a wrong pick value or an outcome text) reach the TUI with no
+  `ShowText` call at the new call sites. Whether a lower layer escapes them was
+  not checked. This is not reported as a finding: it is terminal display only,
+  from sources that already control local scripts and config, with no
+  demonstrated impact.

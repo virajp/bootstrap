@@ -5,14 +5,22 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
+
+	"github.com/virajp/bootstrap/cli/internal/source"
 )
 
 // The text of the screen: a line is a list of segments, each with its style.
 // The plain text of a line is the text of its segments, so a modal dialog can
 // dim the screen behind it.
+//
+// A text can come from a repository, a values file, a script or an error, so
+// each segment that is not raw shows a character that a terminal does not print
+// as an escape (showText). The functions that measure or cut a text do the same
+// first, so that the columns stay correct.
 
 // seg is a text with its style. A raw segment holds text that is styled
-// already, for example the view of the help component.
+// already, for example the view of the help component: it never holds a text of
+// the data.
 type seg struct {
 	text  string
 	style lipgloss.Style
@@ -22,11 +30,17 @@ type seg struct {
 // line is one line of the screen.
 type line []seg
 
+// showText gives <s> for the screen: a tab as 4 spaces, and each other character
+// that a terminal does not print as an escape. A second call changes nothing.
+func showText(s string) string {
+	return source.ShowText(strings.ReplaceAll(s, "\t", "    "))
+}
+
 // text gives a segment with no style.
-func text(s string) seg { return seg{text: s, style: lipgloss.NewStyle()} }
+func text(s string) seg { return styled(s, lipgloss.NewStyle()) }
 
 // styled gives a segment with the style <st>.
-func styled(s string, st lipgloss.Style) seg { return seg{text: s, style: st} }
+func styled(s string, st lipgloss.Style) seg { return seg{text: showText(s), style: st} }
 
 // width gives the number of columns of <l>.
 func (l line) width() int {
@@ -110,6 +124,7 @@ func fit(s string, w int) string {
 	if w <= 0 {
 		return ""
 	}
+	s = showText(s)
 	r := []rune(s)
 	if len(r) > w {
 		return string(r[:w-1]) + "…"
@@ -129,7 +144,7 @@ const (
 // ticks since the cursor came to the row; a tick below 0 is a row without
 // the cursor. On the cursor row, a text longer than the column scrolls.
 func cell(s string, w, tick int) string {
-	r := []rune(s)
+	r := []rune(showText(s))
 	if tick < 0 || len(r) <= w {
 		return fit(s, w)
 	}
@@ -168,6 +183,7 @@ func wrap(s string, w int) []string {
 	var out []string
 	cur := ""
 	for _, word := range strings.Fields(s) {
+		word = showText(word)
 		switch {
 		case cur == "":
 			cur = word

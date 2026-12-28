@@ -10,7 +10,6 @@ import (
 
 	"github.com/virajp/bootstrap/cli/internal/core"
 	"github.com/virajp/bootstrap/cli/internal/projects"
-	"github.com/virajp/bootstrap/cli/internal/source"
 )
 
 // The Detected tab (screens 2a and 2b of the design): each time the user
@@ -337,7 +336,7 @@ func (m *Model) propRow(p proposal) detRow {
 	r := toolRow{tool: p.pkg.Key, summary: "no Mac tool has it", markSt: stPlain, nameSt: stPlain, sumSt: stPlain}
 	switch {
 	case p.proj != nil:
-		r.tool, r.summary = p.proj.Name, source.ShowText(p.proj.Folder)
+		r.tool, r.summary = p.proj.Name, p.proj.Folder
 	case !p.isPkg:
 		r = m.toolRow(p.tool, false)
 	}
@@ -551,7 +550,7 @@ func (m *Model) projectDetail(p proposal) []line {
 		prop = action + " (not possible)"
 	}
 	out := []line{{styled(" "+pr.Name, stHead)}, {}}
-	out = append(out, pairLines([][2]string{{"Proposal", prop}, {"Folder", source.ShowText(pr.Folder)}, {"Project", where}})...)
+	out = append(out, pairLines([][2]string{{"Proposal", prop}, {"Folder", pr.Folder}, {"Project", where}})...)
 	tools := "no tool"
 	if len(pr.tools) > 0 {
 		var l []string

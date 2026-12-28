@@ -532,7 +532,7 @@ func (m *Model) header() []line {
 	} else {
 		where = sd.Values
 	}
-	left += m.home(where)
+	left += showText(m.home(where))
 	right := ""
 	if n := m.changes(); n > 0 {
 		right = plural(n, "change") + " "
@@ -554,7 +554,7 @@ func (m *Model) header() []line {
 			tabs = append(tabs, styled(t.name, stDim))
 		}
 	}
-	file := strings.TrimPrefix(strings.TrimPrefix(sd.Values, strings.TrimSuffix(sd.Root, "/")), "/") + " "
+	file := showText(strings.TrimPrefix(strings.TrimPrefix(sd.Values, strings.TrimSuffix(sd.Root, "/")), "/")) + " "
 	gap = max(1, w-tabs.width()-len([]rune(file)))
 	tabs = append(tabs, text(strings.Repeat(" ", gap)), styled(file, stDim))
 	return []line{clip(first, w), clip(tabs, w)}

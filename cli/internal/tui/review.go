@@ -15,7 +15,6 @@ import (
 	"github.com/virajp/bootstrap/cli/internal/fail"
 	"github.com/virajp/bootstrap/cli/internal/report"
 	"github.com/virajp/bootstrap/cli/internal/selection"
-	"github.com/virajp/bootstrap/cli/internal/source"
 	"github.com/virajp/bootstrap/cli/internal/values"
 )
 
@@ -292,13 +291,13 @@ func (c *applyCmd) Run() error {
 		switch s.Kind {
 		case core.Ran:
 			_, _ = c.errw.Write(s.Stderr)
-			_, _ = fmt.Fprintf(c.out, "  ✓ ran %s\n", s.Path)
+			_, _ = fmt.Fprintf(c.out, "  ✓ ran %s\n", showText(s.Path))
 		case core.Wrote:
-			_, _ = fmt.Fprintf(c.out, "  ✓ wrote %s\n", sd.Show(s.Path))
+			_, _ = fmt.Fprintf(c.out, "  ✓ wrote %s\n", showText(sd.Show(s.Path)))
 		case core.Removed:
-			_, _ = fmt.Fprintf(c.out, "  ✓ removed %s\n", sd.Show(s.Path))
+			_, _ = fmt.Fprintf(c.out, "  ✓ removed %s\n", showText(sd.Show(s.Path)))
 		case core.Moved:
-			_, _ = fmt.Fprintf(c.out, "  ✓ moved %s to %s\n", sd.Show(s.Path), sd.Show(s.To))
+			_, _ = fmt.Fprintf(c.out, "  ✓ moved %s to %s\n", showText(sd.Show(s.Path)), showText(sd.Show(s.To)))
 		}
 	}}
 	c.res = core.Apply(c.p, opt)
@@ -641,7 +640,7 @@ func (m *Model) projectLines() []line {
 		if l := m.linked(p); len(l) > 0 {
 			links = "linked to " + strings.Join(l, ", ")
 		}
-		out = append(out, changeLine("+", stAdd, p.Name, source.ShowText(p.Folder)+" · "+links))
+		out = append(out, changeLine("+", stAdd, p.Name, p.Folder+" · "+links))
 	}
 	return out
 }

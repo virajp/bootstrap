@@ -271,7 +271,9 @@ func (f *form) fieldLine(i int) line {
 	}
 	r := []rune(v)
 	pos := min(fd.in.Position(), len(r))
-	shown := string(r[:pos]) + "▏" + string(r[pos:])
+	before := showText(string(r[:pos]))
+	shown := before + "▏" + showText(string(r[pos:]))
+	pos = len([]rune(before))
 	// A long text shows the part before the caret.
 	if s := []rune(shown); len(s) > fieldW {
 		start := max(0, min(pos+1-fieldW, len(s)-fieldW))

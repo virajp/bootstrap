@@ -312,7 +312,7 @@ func (m *Model) packsBottom() []line {
 	}
 	out := []line{{styled(" "+p.name, stHead)}}
 	for _, l := range wrap(m.packSet(p.name).Descriptions[p.name], m.lay.w-3) {
-		out = append(out, line{text(" " + source.ShowText(l))})
+		out = append(out, line{text(" " + l)})
 	}
 	out = append(out, line{})
 	members := m.packMembers(p.name)
@@ -542,7 +542,7 @@ func projectsModal(name string, ps []projects.Project) *modal {
 			if marked[i] {
 				mk, st = packOn, stSel
 			}
-			l := line{text(cur), styled(mk, st), text(" " + fit(p.Name, nameCol) + " "), styled(source.ShowText(p.Folder), stDim)}
+			l := line{text(cur), styled(mk, st), text(" " + fit(p.Name, nameCol) + " "), styled(p.Folder, stDim)}
 			if i == cursor {
 				l = clip(l, width-5).pad(width - 5).cursorRow()
 			}
