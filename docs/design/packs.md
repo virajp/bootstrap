@@ -201,9 +201,10 @@ answers.
 ## The values file holds tools
 
 The values file (`tools.toml` of `.config/bootstrap/` on the repo side,
-`macos.toml` on the Mac) has one `[tools.<name>]` table for each selected tool,
-also for each required member of `base` and each dependency, so that a user can
-write values in it. It has no `[packs.<name>]` table: that is an old form. See
+`macos.toml` on the Mac) has one `[tools.<name>]` table for each tool that the
+user selected, and for each required member of `base`, so that a user can write
+values in it. A dependency needs no table. The file has no `[packs.<name>]`
+table: that is an old form. See
 [bootstrap-config.md](bootstrap-config.md#old-forms). An example of the repo
 side:
 

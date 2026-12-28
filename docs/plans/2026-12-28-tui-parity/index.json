@@ -227,11 +227,11 @@
         "U6"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-28T12:37:07.561Z",
       "ended": "",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U8",
@@ -285,8 +285,8 @@
     },
     {
       "id": "W6",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-28T12:37:07.475Z",
       "ended": ""
     },
     {
@@ -590,28 +590,28 @@
   ],
   "stages": {
     "renders": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "the plan has no covers and no code unit",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-28T12:37:07.127Z"
     },
     "acceptance": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "the plan has no covers and no code unit",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-28T12:37:06.881Z"
     },
     "ux": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "the plan has no covers and no code unit",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-28T12:37:07.005Z"
     },
     "reconcile": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "the plan has no covers and no code unit",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-28T12:37:07.249Z"
     }
   },
   "gaps": [

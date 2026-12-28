@@ -95,8 +95,9 @@ Ask the owner about each change, one at a time. Put each change in one row:
 | A file that no tool ships          | [Step 3](#step-3-classify-the-files-that-no-tool-ships)            |
 
 `macos/packs.toml` holds the packs, and [`tools.md`](tools.md) holds the tools.
-`macos.toml` keeps no record of a pack: write a table for each tool. The
-required members of the pack `base` are always selected.
+`macos.toml` keeps no record of a pack: write a table for each tool that the
+owner selects. A dependency needs no table. The required members of the pack
+`base` are always selected.
 
 **Pass:** Each change has one row and the answer of the owner.
 

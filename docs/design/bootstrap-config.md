@@ -622,16 +622,19 @@ The form of the file. The value is `4`, as in `repo.toml`.
 
 ### `[tools.<folder>]`
 
-One table for each selected tool of the repository, also for each required
-member of the `base` pack and each dependency, so that a user can write values
-in it. Each key is a folder `repo/tools/<folder>/` of `bootstrap`.
+One table for each tool that the user selected, and for each required member of
+the `base` pack, so that a user can write values in it. A dependency needs no
+table: the sync selects it through `depends`. Each key is a folder
+`repo/tools/<folder>/` of `bootstrap`.
 `bootstrap add tool <tool…>`, `bootstrap add pack <pack…> --project <name>` and
 `bootstrap remove tool <tool…>` change these tables. The sync writes an empty
 table for each required member of `base` that has none, also when the user
 deleted it by hand. See [cli.md](cli.md#the-tables-of-the-required-members). An
 `env` in the table of a required tool can only add environments, and the sync
 examines it. See [packs.md](packs.md#the-base-pack). A table for a dependency
-also selects the tool, and its values follow the rule of a base or dependency
+also selects the tool, so the tool stays when no other tool needs it (see
+[cli.md](cli.md#add-and-remove)). Its values follow the rule of a base or
+dependency
 tool in `[tools.<folder>].<key>`.
 
 - `env` selects the environments, and each other key is a value of the tool. See

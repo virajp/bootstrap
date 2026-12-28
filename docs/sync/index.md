@@ -111,8 +111,9 @@ This file holds the instructions. Each rule of the sync has one place in
 - The values are in the folder `.config/bootstrap/`: `repo.toml` holds the
   facts of the repository (names, branches, commits, members, and the projects
   with their packs), and `tools.toml` has one `[tools.<name>]` table for each
-  tool of the repository,
-  and no pack. An optional `packs.toml` holds the own packs of the repository,
+  tool that the user selected and for each required member of the `base` pack.
+  A dependency needs no table, and the file has no pack. An optional
+  `packs.toml` holds the own packs of the repository,
   which a sync reads only when a project records a pack that `bootstrap` does
   not have. Read and write a value with `bootstrap config
   get|set|unset`.
@@ -733,8 +734,9 @@ Without values, `bootstrap migrate` writes `.config/bootstrap/repo.toml` with
 `format = 4`, `core_branches`, `environments` and `repo_name`, the name of the
 folder, and `.config/bootstrap/tools.toml` with `format = 4` and a
 `[tools.<name>]` table for each member of the `base` pack and each answer, then
-syncs. `bootstrap add tool <tool…>` adds a table for each named tool and each
-new dependency, and each answer, then syncs. A sync without a failure removes
+syncs. `bootstrap add tool <tool…>` adds a table for each named tool, and each
+answer, then syncs. A new dependency gets no table. A sync without a failure
+removes
 the stale files, writes `.config/bootstrap/repo-generated.tsv` and sets
 `bootstrap_commit` in `repo.toml`. The manifest also gets a version row for
 each selected tool. A new tool gets its current version, and no tool step runs
