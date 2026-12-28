@@ -55,13 +55,6 @@ func TestAdd(t *testing.T) {
 			c.CheckThat("add: the go extension", fileHas(c.Path(".vscode/extensions.json"), `"golang.go"`))
 			c.CheckThat("add: one clone line", c.LogCount("[INFO] bootstrap ", 1))
 		}})
-	rc.Run(t, rc.Spec{Name: "add writes the dependencies", Values: devValues, Call: engineCall("add", "tool", "--yes", "flutter"),
-		Message: "select java", Check: func(c *rc.Case) {
-			c.CheckThat("add: flutter", c.TomlQ(`.tools | has("flutter")`, ""))
-			c.CheckThat("add: its dependency android", c.TomlQ(`.tools | has("android")`, ""))
-			c.CheckThat("add: the dependency of android", c.TomlQ(`.tools | has("java")`, ""))
-			c.CheckThat("add: the kotlin dependency of android", c.TomlQ(`.tools | has("kotlin")`, ""))
-		}})
 	rc.Run(t, rc.Spec{Name: "add without --yes and without a terminal", Code: 2, Values: devValues,
 		Call: engineCall("add", "tool", "go"), Message: "changes need --yes", Check: checkAddKept})
 	rc.Run(t, rc.Spec{Name: "add --dry-run", Values: devValues, Call: engineCall("add", "tool", "--dry-run", "go"),
@@ -153,14 +146,6 @@ func TestRemove(t *testing.T) {
 			c.CheckThat("remove: the seed stays", exists(c.Path("pnpm-workspace.yaml")))
 			c.CheckThat("remove: the mise config of pnpm is gone", rc.NoFile(c.Path(".config/mise/conf.d/pnpm/mise.dev.toml")))
 		}})
-	rc.Run(t, rc.Spec{Name: "remove: the dependencies that no tool needs go",
-		Values: devValues + "\n[tools.flutter]\n[tools.android]\n[tools.kotlin]\n[tools.java]\n[tools.go]", Call: removeTool("flutter"),
-		Message: "remove java (a dependency that no tool needs)", Check: func(c *rc.Case) {
-			c.CheckThat("remove: android goes", notGrep(c.ToolsValues, "android"))
-			c.CheckThat("remove: java goes", notGrep(c.ToolsValues, "java"))
-			c.CheckThat("remove: kotlin goes", notGrep(c.ToolsValues, "kotlin"))
-			c.CheckThat("remove: go stays", c.TomlQ(`.tools | has("go")`, ""))
-		}})
 	rc.Run(t, rc.Spec{Name: "remove: a tool that another selected tool needs", Code: 2,
 		Values: devValues + "\n[tools.flutter]\n[tools.android]", Call: removeTool("android"),
 		Message: "android is needed by flutter - remove flutter first"})
@@ -238,6 +223,72 @@ func TestRemove(t *testing.T) {
 		Message: "go is not selected"})
 	rc.Run(t, rc.Spec{Name: "remove: an unknown tool", Code: 3, Values: devValues, Call: removeTool("nope"),
 		Message: "nope is not a bootstrap tool"})
+}
+
+// miseFile gives the generated mise config of <tool> for <env>.
+func miseFile(c *rc.Case, tool, env string) string {
+	return c.Path(".config/mise/conf.d/" + tool + "/mise." + env + ".toml")
+}
+
+// TestDependencyTables: add tool writes a table only for the named tool, and
+// remove tool removes a dependency with no table and keeps each other table
+// (D4, D5, D9).
+func TestDependencyTables(t *testing.T) {
+	below := []string{"android", "kotlin", "java"}
+	var before string
+	rc.Run(t, rc.Spec{Name: "add and remove of a tool with dependencies", Values: devValues, Call: func(c *rc.Case) int {
+		if code := c.Synced(); code != 0 {
+			return code
+		}
+		before = harness.ReadFile(c.ToolsValues)
+		if code := c.Engine("add", "tool", "--yes", "flutter"); code != 0 {
+			return code
+		}
+		c.CheckThat("add: the lines", c.LogHas("select java (a dependency); select kotlin (a dependency); select android (a dependency); select flutter"))
+		c.CheckThat("add: only flutter has a table", strings.TrimRight(harness.ReadFile(c.ToolsValues), "\n") == strings.TrimRight(before, "\n")+"\n\n[tools.flutter]")
+		for _, tool := range below {
+			c.CheckThat("add: the mise config of "+tool, exists(miseFile(c, tool, "dev")))
+		}
+		c.CommitConsumer()
+		return c.Engine("remove", "tool", "--yes", "flutter")
+	}, Message: "remove java (a dependency that no tool needs)", Check: func(c *rc.Case) {
+		c.CheckThat("remove: the values file is as before", harness.ReadFile(c.ToolsValues) == before)
+		c.CheckThat("remove: no tool stays", c.LogLacks("stays: no other tool needs it"))
+		for _, tool := range append([]string{"flutter"}, below...) {
+			c.CheckThat("remove: no mise config of "+tool, rc.NoFile(miseFile(c, tool, "dev")))
+		}
+	}})
+	tables := devValues + "\n[tools.flutter]\n[tools.android]\n[tools.kotlin]\n[tools.java]\n[tools.go]"
+	const stays = "android stays: no other tool needs it - run bootstrap remove tool android to remove it"
+	rc.Run(t, rc.Spec{Name: "remove keeps the table of a dependency and names it", Values: tables, Call: removeTool("flutter"),
+		Message: stays, Check: func(c *rc.Case) {
+			c.CheckThat("remove: flutter goes", notGrep(c.ToolsValues, "flutter"))
+			for _, tool := range append([]string{"go"}, below...) {
+				c.CheckThat("remove: the table of "+tool+" stays", c.TomlQ(`.tools | has("`+tool+`")`, ""))
+			}
+			c.CheckThat("remove: android has its mise config", exists(miseFile(c, "android", "dev")))
+			c.CheckThat("remove: no line of kotlin, which android needs", c.LogLacks("kotlin stays"))
+			c.CheckThat("remove: no line of go, which no tool names", c.LogLacks("go stays"))
+		}})
+	rc.Run(t, rc.Spec{Name: "remove --json: the line is a warning", Values: tables,
+		Call: engineCall("remove", "tool", "--json", "--dry-run", "flutter"), Message: `"warnings":[{"code":0,"message":"` + stays + `"}]`})
+}
+
+// TestDependencyEnvs: a dependency with no table gets the environments of the
+// tool that needs it (D24).
+func TestDependencyEnvs(t *testing.T) {
+	const both = `environments = [ "dev", "ci" ]`
+	envs := func(ci bool) func(c *rc.Case) {
+		return func(c *rc.Case) {
+			c.CheckThat("java in dev", exists(miseFile(c, "java", "dev")))
+			c.CheckThat("java in ci", exists(miseFile(c, "java", "ci")) == ci)
+			c.CheckThat("java has no table", notGrep(c.ToolsValues, "tools.java"))
+		}
+	}
+	rc.Run(t, rc.Spec{Name: "envs: java of kotlin", Values: both, Call: engineCall("add", "tool", "--yes", "kotlin"),
+		Message: "Synced: ", Check: envs(false)})
+	rc.Run(t, rc.Spec{Name: "envs: java of kotlin with env", Values: both + "\n[tools.kotlin]\nenv = [ \"dev\", \"ci\" ]",
+		Call: engineCall("sync"), Message: "Synced: ", Check: envs(true)})
 }
 
 // The exec commands of dprint.jsonc: each command is a block, found by its

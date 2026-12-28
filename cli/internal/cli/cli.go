@@ -53,8 +53,9 @@ Repository
                        and their dependencies, ask their questions, record
                        the packs on each project of --project, then sync
   remove tool <tool...>
-                       remove the tools and the dependencies that no other
-                       tool needs, then sync
+                       remove the tools and the dependencies with no table
+                       that no other tool needs, and name the tools that
+                       stay, then sync
   replace tool <old> <new>
                        run the migrate script of <new> for <old>, swap the
                        tools, then sync

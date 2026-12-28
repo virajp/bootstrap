@@ -205,10 +205,11 @@ func TestPlanAddTool(t *testing.T) {
 	if err != nil {
 		t.Fatal(problems(err))
 	}
-	if !strings.Contains(string(p.Next), "[tools.b]") || !strings.Contains(string(p.Next), "[tools.e]") {
+	// The dependency e gets no table (D4).
+	if !strings.Contains(string(p.Next), "[tools.b]") || strings.Contains(string(p.Next), "tools.e") {
 		t.Errorf("next:\n%s", p.Next)
 	}
-	if want := []string{"select e", "select b"}; !reflect.DeepEqual(p.Notes, want) {
+	if want := []string{"select e (a dependency)", "select b"}; !reflect.DeepEqual(p.Notes, want) {
 		t.Errorf("notes = %v, want %v", p.Notes, want)
 	}
 	if !p.AskOnly["b"] || !p.AskOnly["e"] || len(p.AskOnly) != 2 {
@@ -260,7 +261,7 @@ func TestPlanProblems(t *testing.T) {
 }
 
 func TestPlanRemoveTool(t *testing.T) {
-	sd := macFixture(t, "format = 3\n[tools.a]\n[tools.b]\n[tools.e]\n")
+	sd := macFixture(t, "format = 3\n[tools.a]\n[tools.b]\n")
 	(&fakeSync{}).install(t, sd)
 	p, err := Plan(sd, List{Items: []Item{{Kind: RemoveTool, Names: []string{"b"}}}}, Options{})
 	if err != nil {
@@ -285,7 +286,7 @@ func TestPlanAddPack(t *testing.T) {
 	if err != nil {
 		t.Fatal(problems(err))
 	}
-	if want := []string{"select e", "select b", "select d"}; !reflect.DeepEqual(p.Notes, want) {
+	if want := []string{"select e (a dependency)", "select b", "select d"}; !reflect.DeepEqual(p.Notes, want) {
 		t.Errorf("notes = %v, want %v", p.Notes, want)
 	}
 	if want := []Skip{{"h", "selectable"}}; !reflect.DeepEqual(p.Skipped, want) {
@@ -293,7 +294,7 @@ func TestPlanAddPack(t *testing.T) {
 	}
 	// --exclude of a nested pack and of a member.
 	p, err = Plan(sd, List{Items: []Item{{Kind: AddPack, Names: []string{"dev"}, Exclude: []string{"pack:extra"}}}}, Options{})
-	if err != nil || !reflect.DeepEqual(p.Notes, []string{"select e", "select b"}) {
+	if err != nil || !reflect.DeepEqual(p.Notes, []string{"select e (a dependency)", "select b"}) {
 		t.Errorf("err %v notes %v", problems(err), p.Notes)
 	}
 	// An excluded member that another member needs.
@@ -747,7 +748,7 @@ question = "D?"
 }
 
 // TestPlanInit: init on a new values file writes format = 3 and a table for
-// each member of base (add pack base; D6, D16 c). init on a file with format
+// each member of base (add pack base; D6, D16 c), not for a dependency. init on a file with format
 // = 2 adds no member of base that is not required again.
 func TestPlanInit(t *testing.T) {
 	tools := map[string]string{"a": "", "b": "depends = [ \"e\" ]\n", "e": "", "h": "selectable = false\n"}
@@ -760,17 +761,20 @@ func TestPlanInit(t *testing.T) {
 	}
 	// a is selected as a required member already: the table of a required
 	// member comes from requiredTables.
-	if want := []string{"create the values file", "select e", "select b", "add [tools.a] (required by the base pack)"}; !reflect.DeepEqual(p.Notes, want) {
+	if want := []string{"create the values file", "select e (a dependency)", "select b", "add [tools.a] (required by the base pack)"}; !reflect.DeepEqual(p.Notes, want) {
 		t.Errorf("notes = %v, want %v", p.Notes, want)
 	}
 	next := string(p.Next)
 	if !strings.HasPrefix(next, MacHeader+"\n") || !strings.Contains(next, "format = 3") {
 		t.Errorf("next:\n%s", next)
 	}
-	for _, tbl := range []string{"[tools.a]", "[tools.b]", "[tools.e]"} {
+	for _, tbl := range []string{"[tools.a]", "[tools.b]"} {
 		if !strings.Contains(next, tbl) {
 			t.Errorf("next lacks %s:\n%s", tbl, next)
 		}
+	}
+	if strings.Contains(next, "tools.e") {
+		t.Errorf("the dependency e has a table:\n%s", next)
 	}
 	if strings.Contains(next, "[tools.h]") || !reflect.DeepEqual(p.Skipped, []Skip{{"h", "selectable"}}) {
 		t.Errorf("h: skipped %v next:\n%s", p.Skipped, next)

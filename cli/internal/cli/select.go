@@ -351,16 +351,29 @@ func (a *app) askPicks(picks []values.Pick, o opts) ([]core.PickAnswer, fail.Cod
 }
 
 // pickLines prints one line for each pick of <picks> with 2 or more
-// candidates and no pick: how to set it (core.MissingPickLine). With --json,
-// the line is a warning of the envelope (D19 g).
+// candidates and no pick: how to set it (core.MissingPickLine).
 func (a *app) pickLines(sd core.Side, picks []values.Pick) {
 	for _, pk := range picks {
-		switch line := core.MissingPickLine(sd, pk); {
-		case line == "":
-		case a.json:
-			a.warnf("%s", line)
-		default:
-			a.infof("%s", line)
+		if line := core.MissingPickLine(sd, pk); line != "" {
+			a.adviceLine(line)
 		}
 	}
+}
+
+// unneededLines prints one line for each tool of <tools> that stays and that
+// no other tool needs (core.UnneededLine).
+func (a *app) unneededLines(sd core.Side, tools []string) {
+	for _, t := range tools {
+		a.adviceLine(core.UnneededLine(sd, t))
+	}
+}
+
+// adviceLine prints the info line <line>. With --json, it is a warning of the
+// envelope (D19 g).
+func (a *app) adviceLine(line string) {
+	if a.json {
+		a.warnf("%s", line)
+		return
+	}
+	a.infof("%s", line)
 }

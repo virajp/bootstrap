@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -46,8 +47,8 @@ const (
 	// of Exclude, and their new dependencies, and records the packs on the
 	// projects of Projects.
 	AddPack
-	// RemoveTool removes the tools of Names, and each dependency that no
-	// other tool needs.
+	// RemoveTool removes the tools of Names, and each dependency with no
+	// table that no other tool needs.
 	RemoveTool
 	// Replace runs the migrate script of New for Old and swaps the tools.
 	Replace
@@ -204,6 +205,10 @@ type PlanResult struct {
 	Reasons  []string // Why the command has nothing to add.
 	Warnings []string // The lines that the caller shows first.
 	Skipped  []Skip   // The members of a pack that add pack leaves out.
+	// Unneeded are the tools with a [tools.<name>] table that no other tool
+	// needs after a RemoveTool or a Replace item, sorted: UnneededLine gives
+	// the line of each one. It is empty for a list with no such item.
+	Unneeded []string
 	// PackValues are the values that the packs write into the values file.
 	PackValues []ValueChange
 
@@ -344,10 +349,13 @@ func Plan(sd Side, l List, o Options) (_ *PlanResult, planErr error) {
 				return p, problem(fail.Other, "cannot write a temp file", "")
 			}
 		}
-		dropped = sortedKeys(pl.removed)
-		if len(pl.edits) > 0 {
+		var edits []yqedit.Edit
+		if edits, dropped, err = pl.finish(); err != nil {
+			return p, err
+		}
+		if len(edits) > 0 {
 			// A [tools] table without a tool goes.
-			if err := p.edit(append(pl.edits, yqedit.PruneEdit("tools"))); err != nil {
+			if err := p.edit(append(edits, yqedit.PruneEdit("tools"))); err != nil {
 				return p, err
 			}
 			if err := write(); err != nil {
@@ -1114,17 +1122,25 @@ func MigrateNeeded(sd Side, questions bool) (bool, error) {
 }
 
 // planner applies the items of a change list to the state of the values
-// file. added and removed hold the changes of the items before, so an item
-// sees them.
+// file. tables holds the tables after the items before, so an item sees
+// their changes. finish gives the result of the items.
 type planner struct {
-	st             *State
-	p              *PlanResult
-	o              Options
-	edits          []yqedit.Edit
-	added, removed map[string]bool
-	// direct holds the tools that an item names and that it selects, when
-	// it is not nil (Effect).
+	st    *State
+	p     *PlanResult
+	o     Options
+	edits []planEdit
+	notes []planNote
+	// tables holds the tools with a [tools.<name>] table after the items
+	// before. The selection is these tools, the tools of a pack, and each
+	// tool that one of them needs.
+	tables map[string]bool
+	// fresh holds the tools whose table an item writes, and cleared the
+	// tools whose table of the values file an item removes.
+	fresh, cleared map[string]bool
+	// direct holds the tools that an item names or that a pack adds.
 	direct map[string]bool
+	// removes: an item removes or replaces a tool.
+	removes bool
 	// noOwn: an item names only the packs of the catalog, and the planner does
 	// not read the own packs (migrate).
 	noOwn bool
@@ -1139,9 +1155,34 @@ type planner struct {
 	recorded bool
 }
 
+// planEdit is an edit of the values file. tool is the tool whose table it
+// changes, or empty.
+type planEdit struct {
+	tool string
+	edit yqedit.Edit
+}
+
+// planNote is a line of the change list. tool is its tool, or empty.
+type planNote struct {
+	tool, text string
+	kind       noteKind
+}
+
+// noteKind tells when finish keeps a note.
+type noteKind int
+
+const (
+	noteAlways noteKind = iota
+	noteNeeded          // A new dependency: only when the list selects it.
+	noteLeaves          // A dependency that no tool needs: only when it leaves.
+)
+
 func newPlanner(st *State, p *PlanResult, o Options, answers []Answer) *planner {
-	pl := &planner{st: st, p: p, o: o, added: map[string]bool{}, removed: map[string]bool{}, answered: map[string]bool{},
-		written: map[string]map[string]any{}, given: map[string]map[string]packValue{}}
+	pl := &planner{st: st, p: p, o: o, tables: map[string]bool{}, fresh: map[string]bool{}, cleared: map[string]bool{},
+		direct: map[string]bool{}, answered: map[string]bool{}, written: map[string]map[string]any{}, given: map[string]map[string]packValue{}}
+	for t := range st.Named {
+		pl.tables[t] = true
+	}
 	for _, ans := range answers {
 		pl.answered[ans.Name] = true
 	}
@@ -1154,7 +1195,7 @@ func (pl *planner) value(tool, key string) any {
 	if v, ok := pl.written[tool][key]; ok {
 		return v
 	}
-	if pl.removed[tool] {
+	if pl.cleared[tool] {
 		return nil
 	}
 	return keyOf(pl.st.Raw.Get("tools"), tool, key)
@@ -1181,17 +1222,190 @@ func (pl *planner) write(tool, key string, v any) {
 	pl.written[tool][key] = v
 }
 
-func (pl *planner) selected(t string) bool {
-	return pl.added[t] || (!pl.removed[t] && pl.st.Selected(t))
+// packTools gives the tools that a pack selects with no table: the required
+// members of base.
+func (pl *planner) packTools() []string {
+	var out []string
+	for _, e := range pl.st.Res.Sel {
+		if !strings.HasPrefix(e.Src, "tools.") {
+			out = append(out, e.Tool)
+		}
+	}
+	return out
 }
 
-func (pl *planner) named(t string) bool {
-	return pl.added[t] || (!pl.removed[t] && pl.st.Named[t])
+// selection gives the selected tools after the items before, with <extra>:
+// the tools of the packs, the tools with a table, and each tool that one of
+// them needs.
+func (pl *planner) selection(extra ...string) map[string]bool {
+	return pl.st.Closure(slices.Concat(pl.packTools(), sortedKeys(pl.tables), extra))
 }
 
-func (pl *planner) note(e yqedit.Edit, note string) {
-	pl.edits = append(pl.edits, e)
-	pl.p.Notes = append(pl.p.Notes, note)
+func (pl *planner) selected(t string) bool { return pl.selection()[t] }
+
+// held tells if <t> is selected by its table or by a pack, not only as a
+// dependency.
+func (pl *planner) held(t string) bool { return pl.tables[t] || slices.Contains(pl.packTools(), t) }
+
+// note notes the edit <e> of the table of <tool>, with its line <text>.
+func (pl *planner) note(tool string, e yqedit.Edit, text string) {
+	pl.edits = append(pl.edits, planEdit{tool, e})
+	pl.notes = append(pl.notes, planNote{tool: tool, text: text})
+}
+
+// forget removes each trace of <t> in the items before: its table, its edits,
+// its lines and its values.
+func (pl *planner) forget(t string) {
+	pl.edits = slices.DeleteFunc(pl.edits, func(e planEdit) bool { return e.tool == t })
+	pl.notes = slices.DeleteFunc(pl.notes, func(n planNote) bool { return n.tool == t })
+	pl.p.PackValues = slices.DeleteFunc(pl.p.PackValues, func(v ValueChange) bool { return v.Tool == t })
+	delete(pl.tables, t)
+	delete(pl.fresh, t)
+	delete(pl.direct, t)
+	delete(pl.written, t)
+	delete(pl.given, t)
+}
+
+// isNew tells if the list selects <t>, which the selection <after> has: a
+// tool that the files do not select, or a tool whose table is new. A
+// dependency with selectable = false is never new.
+func (pl *planner) isNew(t string, after map[string]bool) bool {
+	if !after[t] || (pl.st.Selected(t) && !pl.fresh[t] && !pl.cleared[t]) {
+		return false
+	}
+	m := pl.st.Manifest(t)
+	return pl.tables[t] || m == nil || m.Selectable
+}
+
+// added gives the tools that the list selects, with their new dependencies.
+func (pl *planner) added() map[string]bool {
+	out, after := map[string]bool{}, pl.selection()
+	for t := range after {
+		if pl.isNew(t, after) {
+			out[t] = true
+		}
+	}
+	return out
+}
+
+// dropped gives the removed tools, sorted: each tool that the files select
+// and that is not selected after the items.
+func (pl *planner) dropped() []string {
+	out, after := map[string]bool{}, pl.selection()
+	for _, t := range pl.st.Res.Tools {
+		out[t] = !after[t]
+	}
+	return sortedKeys(out)
+}
+
+// finish ends the items: it puts the lines, the seeds of the removed tools,
+// the unneeded tools and the tools to ask into the result, and gives the edits
+// of the values file and the removed tools.
+func (pl *planner) finish() ([]yqedit.Edit, []string, error) {
+	p, after, dropped := pl.p, pl.selection(), pl.dropped()
+	for _, n := range pl.notes {
+		if (n.kind == noteNeeded && !pl.isNew(n.tool, after)) || (n.kind == noteLeaves && after[n.tool]) {
+			continue
+		}
+		p.Notes = append(p.Notes, n.text)
+	}
+	if p.AskOnly != nil {
+		for t := range pl.added() {
+			p.AskOnly[t] = true
+		}
+	}
+	// The seeds of the removed tools stay; the command lists them.
+	for _, t := range dropped {
+		for _, fe := range pl.st.Manifest(t).Files {
+			if f := pl.st.TargetPath(fe); fe.Mode == "seed" && f != "" && Exists(f) {
+				p.Seeds = append(p.Seeds, f)
+			}
+		}
+	}
+	var err error
+	if p.Unneeded, err = pl.unneeded(); err != nil {
+		return nil, nil, err
+	}
+	edits := make([]yqedit.Edit, len(pl.edits))
+	for i, e := range pl.edits {
+		edits[i] = e.edit
+	}
+	return edits, dropped, nil
+}
+
+// unneeded gives the tools of PlanResult.Unneeded (D6): each tool with a
+// table that at least one tool of the catalog names in depends, and that no
+// other selected tool needs. It leaves out a required tool, a member of a
+// pack that a project records, and a tool that the list selects.
+func (pl *planner) unneeded() ([]string, error) {
+	if !pl.removes {
+		return nil, nil
+	}
+	after := pl.selection()
+	named, needed := map[string]bool{}, map[string]bool{}
+	for t, m := range pl.st.Sel.Idx.Manifests {
+		if m == nil {
+			continue
+		}
+		for _, d := range m.Depends {
+			if d != t {
+				named[d] = true
+				needed[d] = needed[d] || after[t]
+			}
+		}
+	}
+	var out []string
+	for _, t := range sortedKeys(pl.tables) {
+		if named[t] && !needed[t] && !pl.st.Required(t) && !pl.isNew(t, after) {
+			out = append(out, t)
+		}
+	}
+	if len(out) == 0 {
+		return nil, nil
+	}
+	members, err := pl.recordedMembers()
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(out, func(t string) bool { return members[t] }), nil
+}
+
+// recordedMembers gives the members of each pack that a project of repo.toml
+// records, also of a nested pack. It skips a pack that is unknown or not
+// valid: check and the sync report it.
+func (pl *planner) recordedMembers() (map[string]bool, error) {
+	out := map[string]bool{}
+	if pl.st.Mac {
+		return out, nil
+	}
+	raw := pl.st.Raw
+	if pl.recorded {
+		var err error
+		if _, raw, err = pl.p.repoValues(); err != nil {
+			return nil, err
+		}
+	}
+	for _, pr := range projects.Listed(raw) {
+		list, _ := keyOf(raw.Get("projects"), pr.Name, "packs").([]any)
+		for _, x := range list {
+			name, _ := x.(string)
+			set, err := pl.packs(name)
+			if err != nil {
+				continue
+			}
+			e := &expansion{keys: map[string]string{}}
+			e.walk(source.Ref{Set: set, Name: name}, nil, false, map[source.Ref]bool{})
+			for _, t := range e.tools {
+				out[t] = true
+			}
+		}
+	}
+	return out, nil
+}
+
+// UnneededLine gives the line of the tool <tool> of PlanResult.Unneeded.
+func UnneededLine(sd Side, tool string) string {
+	return fmt.Sprintf("%s stays: no other tool needs it - run %s %s to remove it", tool, CmdName(sd.Mac, "remove tool"), tool)
 }
 
 // item applies one item of the change list.
@@ -1219,53 +1433,57 @@ func (pl *planner) item(it Item) error {
 		if !st.Mac {
 			return problem(fail.Usage, "a package of macos.toml is only for the Mac side", "")
 		}
-		pl.edits = append(pl.edits, it.Package.edits()...)
-		pl.p.Notes = append(pl.p.Notes, "add "+it.Package.Key+" to "+it.Package.Table())
+		for _, e := range it.Package.edits() {
+			pl.edits = append(pl.edits, planEdit{edit: e})
+		}
+		pl.notes = append(pl.notes, planNote{text: "add " + it.Package.Key + " to " + it.Package.Table()})
 	case SetValue:
 		if len(it.Names) != 1 {
 			return problem(fail.Other, "a SetValue item names one tool", "")
 		}
 		t := it.Names[0]
-		pl.note(yqedit.SetEdit(it.Value, append([]string{"tools", t}, strings.Split(it.Key, ".")...)...), "set "+t+"."+it.Key)
+		pl.note(t, yqedit.SetEdit(it.Value, append([]string{"tools", t}, strings.Split(it.Key, ".")...)...), "set "+t+"."+it.Key)
 		pl.write(t, it.Key, it.Value)
+		pl.tables[t] = true
 	default:
 		return problem(fail.Other, fmt.Sprintf("an unknown item kind %d", it.Kind), "")
 	}
 	return nil
 }
 
-// add adds <names> and each tool that they depend on, that the selection
-// does not have yet. A dependency with selectable = false gets no table: the
-// sync installs it through depends. With <reason>, a name that is selected
-// gives the reason "<name> is already selected".
+// add writes a table for each tool of <names> that has none and that no pack
+// selects, also for a tool that is selected only as a dependency. A new
+// dependency gets no table, only its line: the sync installs it through
+// depends. A dependency with selectable = false gets no line. With <reason>, a
+// name that needs no table gives the reason "<name> is already selected".
 func (pl *planner) add(names []string, reason bool) {
 	st := pl.st
 	named := map[string]bool{}
 	for _, n := range names {
-		named[n] = true
-		if pl.direct != nil {
-			pl.direct[n] = true
-		}
-		if reason && pl.selected(n) {
+		named[n], pl.direct[n] = true, true
+		if reason && pl.held(n) {
 			pl.p.Reasons = append(pl.p.Reasons, n+" is already selected")
 		}
 	}
+	before := pl.selection()
 	// Each name and its dependencies, a dependency before its tool.
 	w, _ := selection.Walk(names, func(t string) ([]string, error) {
 		return append([]string(nil), st.Manifest(t).Depends...), nil
 	}, func(string) error { return nil })
 	for _, t := range w.Visited {
-		if pl.selected(t) {
-			continue
+		m := st.Manifest(t)
+		switch {
+		case named[t]:
+			if pl.held(t) {
+				continue
+			}
+			// The line of an item before, which added it as a dependency, goes.
+			pl.notes = slices.DeleteFunc(pl.notes, func(n planNote) bool { return n.tool == t && n.kind != noteAlways })
+			pl.note(t, yqedit.TableEdit("tools", t), "select "+t)
+			pl.tables[t], pl.fresh[t] = true, true
+		case !before[t] && (m == nil || m.Selectable):
+			pl.notes = append(pl.notes, planNote{t, "select " + t + " (a dependency)", noteNeeded})
 		}
-		if m := st.Manifest(t); !named[t] && m != nil && !m.Selectable {
-			continue
-		}
-		pl.added[t] = true
-		if pl.p.AskOnly != nil {
-			pl.p.AskOnly[t] = true
-		}
-		pl.note(yqedit.TableEdit("tools", t), "select "+t)
 	}
 }
 
@@ -1344,8 +1562,8 @@ func (pl *planner) packs(name string) (*source.Packs, error) {
 	return pl.st.Own().Find(name)
 }
 
-// addPack adds the members of the packs <names> that are not selected yet,
-// without the members of <exclude>, and their new dependencies, and writes
+// addPack adds the members of the packs <names> that are not selected yet, or
+// only as a dependency, without the members of <exclude>, and writes
 // the values that the packs give to their members (giveValue). It leaves out
 // a member whose hosts leave out this host, a member with selectable =
 // false, and in a submodule a member with root_only. It records each pack of
@@ -1420,7 +1638,7 @@ func (pl *planner) addPack(names, exclude, projs []string) error {
 				continue
 			}
 			members[t] = true
-			if !pl.selected(t) {
+			if !pl.held(t) {
 				news = append(news, t)
 			}
 		}
@@ -1556,7 +1774,7 @@ func (pl *planner) giveValue(v packValue) error {
 	}
 	c := ValueChange{Pack: v.pack, Tool: v.tool, Key: v.key, Value: change}
 	p.PackValues = append(p.PackValues, c)
-	pl.note(e, c.String())
+	pl.note(v.tool, e, c.String())
 	if keyOf(pl.st.Sel.Over, v.tool, v.key) != nil {
 		p.Warnings = append(p.Warnings, fmt.Sprintf("%s of %s is set in %s, which wins over the value of the pack %s", v.key, v.tool, p.overridesShown(), v.pack))
 	}
@@ -1575,8 +1793,8 @@ func sortedKeys(m map[string]bool) []string {
 	return out
 }
 
-// remove removes <names>, and each dependency of them that is a
-// [tools.<name>] table and that no other selected tool needs. <extra> are
+// remove removes <names>, and each dependency with no table that no other
+// selected tool needs then. The table of another tool stays (D5). <extra> are
 // tools that stay selected too (replace: the new tool). It refuses a
 // required tool, a tool that only a pack selects, a tool that is not
 // selected, and a tool that another selected tool needs (code 2).
@@ -1596,61 +1814,23 @@ func (pl *planner) remove(names, extra []string) error {
 				pack = selection.BasePack
 			}
 			errs = append(errs, problem(fail.Usage, fmt.Sprintf("%s is required by the %s pack, so %s cannot remove it", n, pack, verb), ""))
-		case !pl.named(n) && st.PackOf(n) != "":
+		case !pl.tables[n] && st.PackOf(n) != "":
 			errs = append(errs, problem(fail.Usage, fmt.Sprintf("%s comes from the %s pack, so %s cannot remove it", n, st.PackOf(n), verb), ""))
-		case !pl.named(n) && !pl.selected(n):
+		case !pl.selected(n):
 			errs = append(errs, problem(fail.Usage, n+" is not selected", ""))
 		}
 	}
 	if err := join(errs); err != nil {
 		return err
 	}
-	// The pack tools stay; each other tool stays when it is a [tools.*]
-	// table that is not removed.
-	var packTools []string
-	for _, e := range st.Res.Sel {
-		if !strings.HasPrefix(e.Src, "tools.") {
-			packTools = append(packTools, e.Tool)
-		}
-	}
-	tables := map[string]bool{}
-	for t := range st.Named {
-		tables[t] = pl.named(t)
-	}
-	for t := range pl.added {
-		tables[t] = true
-	}
-	var deps []string
+	before := pl.selection()
+	tables := pl.tables
+	pl.tables = maps.Clone(tables)
 	for _, n := range names {
-		deps = append(deps, st.Manifest(n).Depends...)
+		delete(pl.tables, n)
 	}
-	cands := map[string]bool{}
-	for t := range st.Closure(deps) {
-		if tables[t] && !removed[t] {
-			cands[t] = true
-		}
-	}
-	kept := map[string]bool{}
-	var need map[string]bool
-	for {
-		start := append(append([]string(nil), packTools...), extra...)
-		for t, v := range tables {
-			if v && !removed[t] && (!cands[t] || kept[t]) {
-				start = append(start, t)
-			}
-		}
-		need = st.Closure(start)
-		changed := false
-		for t := range cands {
-			if need[t] && !kept[t] {
-				kept[t] = true
-				changed = true
-			}
-		}
-		if !changed {
-			break
-		}
-	}
+	need := pl.selection(extra...)
+	pl.tables = tables
 	for _, n := range names {
 		if !need[n] {
 			continue
@@ -1672,35 +1852,31 @@ func (pl *planner) remove(names, extra []string) error {
 	if err := join(errs); err != nil {
 		return err
 	}
+	pl.removes = true
 	for _, n := range names {
-		if pl.named(n) {
-			pl.note(yqedit.DelEdit("tools", n), "remove "+n)
+		pl.forget(n)
+		if st.Named[n] {
+			pl.edits = append(pl.edits, planEdit{n, yqedit.DelEdit("tools", n)})
+			pl.cleared[n] = true
+		}
+		// A tool that only an item before selects leaves with no line.
+		if st.Selected(n) {
+			pl.notes = append(pl.notes, planNote{tool: n, text: "remove " + n})
 		}
 	}
-	gone := append([]string(nil), names...)
-	for _, t := range sortedKeys(cands) {
-		if !kept[t] {
-			pl.note(yqedit.DelEdit("tools", t), "remove "+t+" (a dependency that no tool needs)")
-			gone = append(gone, t)
-		}
-	}
-	for _, t := range gone {
-		pl.removed[t] = true
-		delete(pl.added, t)
-		delete(pl.direct, t)
-		delete(pl.written, t)
-		delete(pl.given, t)
-	}
-	pl.p.PackValues = slices.DeleteFunc(pl.p.PackValues, func(v ValueChange) bool { return slices.Contains(gone, v.Tool) })
-	// The seeds of the removed tools stay; the command lists them.
-	for _, t := range gone {
-		if need[t] {
+	for _, t := range sortedKeys(before) {
+		if need[t] || removed[t] {
 			continue
 		}
-		for _, fe := range st.Manifest(t).Files {
-			if p := st.TargetPath(fe); fe.Mode == "seed" && p != "" && Exists(p) {
-				pl.p.Seeds = append(pl.p.Seeds, p)
-			}
+		pl.forget(t)
+		if pl.cleared[t] {
+			// An item before removed its table by its name: the edit and its
+			// line stay.
+			pl.note(t, yqedit.DelEdit("tools", t), "remove "+t)
+			continue
+		}
+		if m := st.Manifest(t); st.Selected(t) && (m == nil || m.Selectable) {
+			pl.notes = append(pl.notes, planNote{t, "remove " + t + " (a dependency that no tool needs)", noteLeaves})
 		}
 	}
 	return nil
@@ -1742,7 +1918,7 @@ func (pl *planner) replace(oldT, newT string) error {
 	pl.add([]string{newT}, true)
 	if t, ok := st.Raw.Get("tools").(*source.Obj); ok {
 		if e, ok := t.Get(oldT).(*source.Obj); ok && e.Has("env") {
-			pl.edits = append(pl.edits, yqedit.SetEdit(e.Get("env"), "tools", newT, "env"))
+			pl.edits = append(pl.edits, planEdit{newT, yqedit.SetEdit(e.Get("env"), "tools", newT, "env")})
 		}
 	}
 	pl.p.Before = &Script{Runner: r, Job: scripts.Job{Tool: newT, Name: name, Input: st.Input(newT, oldT)}, Note: "move the files of " + oldT + " to " + newT}

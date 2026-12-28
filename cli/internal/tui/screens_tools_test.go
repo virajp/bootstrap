@@ -44,11 +44,14 @@ func TestToolsSearch(t *testing.T) {
 	s.golden("tools-search-none")
 }
 
+// noTableOfDapple selects dapple only as a dependency of brill.
+const noTableOfDapple = "format = 4\n[tools.fenn]\n[tools.orrin]\n[tools.vask]\n[tools.mott-east]\n[tools.brill]\n[tools.hobb]\n[tools.sorrel]\n"
+
 // TestToolsCascade: the removal of brill takes sorrel, which needs it, and
-// dapple, which no other tool needs. fenn is required and needs orrin, so orrin
+// dapple, which has no table and which no other tool needs. fenn is required and needs orrin, so orrin
 // cannot leave.
 func TestToolsCascade(t *testing.T) {
-	s := openScreen(t, repoSide, nil)
+	s := openScreen(t, repoSide, map[string]string{"repo/.config/bootstrap/tools.toml": noTableOfDapple})
 	s.press("down", "down", "right", "space")
 	s.golden("tools-cascade")
 	s.press("y")
@@ -71,7 +74,7 @@ func TestToolsCascadeParent(t *testing.T) {
 		"clone/repo/tools/pell/tools.toml":    repoTool("core", "The shared parser", "depends = [ \"flimmet\" ]\nselectable = false\n"),
 		"clone/repo/tools/flimmet/tools.toml": repoTool("checks", "The reader of the marks", "depends = []\n"),
 		"clone/repo/tools/umbel/tools.toml":   repoTool("checks", "The names of the colors", "depends = []\n"),
-		"repo/.config/bootstrap/tools.toml":   "format = 4\n[tools.fenn]\n[tools.brill]\n[tools.dapple]\n[tools.flimmet]\n[tools.sorrel]\n[tools.umbel]\n",
+		"repo/.config/bootstrap/tools.toml":   "format = 4\n[tools.fenn]\n[tools.brill]\n[tools.sorrel]\n",
 	})
 	s.press("down", "down", "right", "space")
 	s.golden("tools-cascade-parent")

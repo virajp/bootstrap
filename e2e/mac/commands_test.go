@@ -441,6 +441,42 @@ func caseMacRemove(c *mcase) {
 	c.check("the file of opt is gone", !exists(c.home+"/.config/opt/opt.txt"))
 }
 
+// caseMacDependency: the dependency initdep of init gets no table, and leaves
+// with init, with its files. The remove puts back each byte of macos.toml.
+func caseMacDependency(c *mcase) {
+	c.useConfig("ok")
+	c.runReal()
+	c.commitConfig()
+	before := catT(c.values)
+	c.mac("add", "tool", "--yes", "--no-bootstrap", "init")
+	c.exit(0)
+	c.has("select initdep (a dependency); select init")
+	c.check("only init has a table", catT(c.values) == before+"\n\n[tools.init]")
+	c.check("the file of initdep is there", isFile(c.home+"/.config/initdep/dep.txt"))
+	c.commitConfig()
+	c.mac("remove", "tool", "--yes", "--no-bootstrap", "init")
+	c.exit(0)
+	c.has("remove init; remove initdep (a dependency that no tool needs)")
+	c.lacks("stays: no other tool needs it")
+	c.check("macos.toml is as before", catT(c.values) == before)
+	c.check("the file of init is gone", !exists(c.home+"/.config/init/initrc"))
+	c.check("the file of initdep is gone", !exists(c.home+"/.config/initdep/dep.txt"))
+}
+
+// caseMacUnneeded: the table of initdep stays with its file, and one line
+// names it.
+func caseMacUnneeded(c *mcase) {
+	c.useConfig("dep")
+	c.runReal()
+	c.commitConfig()
+	before := catT(c.values)
+	c.mac("remove", "tool", "--yes", "--no-bootstrap", "init")
+	c.exit(0)
+	c.has("initdep stays: no other tool needs it - run bootstrap mac remove tool initdep to remove it")
+	c.check("only the table of init is gone", catT(c.values) == strings.Replace(before, "[tools.init]\n\n", "", 1))
+	c.check("the file of initdep stays", isFile(c.home+"/.config/initdep/dep.txt"))
+}
+
 // caseMacMigrateToolStep: a sync finished, then the catalog gives a tool step
 // for opt. mac migrate runs the step, and the dry run of its plan reads the
 // planned manifest with the new version row, not the manifest of the cache,

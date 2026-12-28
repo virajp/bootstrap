@@ -188,6 +188,7 @@ func TestReviewWrite(t *testing.T) {
 // consent.
 func TestReviewPending(t *testing.T) {
 	s := openScreen(t, repoSide, map[string]string{
+		"repo/.config/bootstrap/tools.toml":  noTableOfDapple,
 		"clone/repo/tools/dapple/tools.toml": repoTool("checks", "The color table of the checks", "depends = []\n[questions.hue]\nquestion = \"Which hue has the table?\"\nexample = \"red\"\n"),
 	})
 	s.press("down", "down", "right", "space", "y", "down", "down", "space")

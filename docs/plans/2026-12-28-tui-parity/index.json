@@ -127,11 +127,11 @@
         "U1"
       ],
       "waits": "It edits the files of cli/internal/core and cli/internal/cli that U1 changes.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-28T04:11:34.817Z",
+      "ended": "2026-12-28T04:59:15.544Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U4",
@@ -261,8 +261,8 @@
     },
     {
       "id": "W2",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-28T04:11:34.776Z",
       "ended": ""
     },
     {

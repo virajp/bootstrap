@@ -224,6 +224,7 @@ func (a *app) finish(sd core.Side, o opts, l core.List) fail.Code {
 	// A pick that the overrides file sets gets no line either: the values file
 	// does not change it.
 	a.pickLines(sd, p.OpenPicks())
+	a.unneededLines(sd, p.Unneeded)
 	a.reasons = append(a.reasons, p.Reasons...)
 	for _, s := range p.Skipped {
 		a.infof("%s", skipText(s))

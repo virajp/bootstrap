@@ -210,6 +210,8 @@ func TestMac(t *testing.T) {
 		{"selection: mac detect --no and --yes without --add", caseMacDetectFlags},
 		{"selection: mac add", caseMacAdd},
 		{"selection: mac remove", caseMacRemove},
+		{"selection: mac add and mac remove of a tool with a dependency", caseMacDependency},
+		{"selection: mac remove keeps the table of a dependency and names it", caseMacUnneeded},
 		{"selection: mac remove, the decision loop of a removal script", caseMacRemoveKeep},
 		{"migrate: a tool step of the Mac, the dry run reads the planned manifest", caseMacMigrateToolStep},
 		{"selection: mac remove refuses a required tool, a needed tool and a tool that is not selected", caseMacRemoveRefused},

@@ -2,47 +2,47 @@ package core
 
 import (
 	"reflect"
-	"sort"
+	"slices"
 	"testing"
 )
 
-func keys(m map[string]bool) []string {
-	var out []string
-	for k, v := range m {
-		if v {
-			out = append(out, k)
-		}
-	}
-	sort.Strings(out)
-	return out
-}
-
 func TestEffect(t *testing.T) {
-	sd := macFixture(t, "format = 3\n[tools.a]\n[tools.b]\n[tools.e]\n")
+	sd := macFixture(t, "format = 3\n[tools.a]\n[tools.b]\n")
 	st, err := Open(sd)
 	if err != nil {
 		t.Fatal(problems(err))
 	}
-	// A removal takes the dependency that no tool needs; the values file
-	// does not change.
+	// A removal takes the dependency with no table that no tool needs; the
+	// values file does not change.
 	e, err := st.Effect([]Item{{Kind: RemoveTool, Names: []string{"b"}}})
 	if err != nil {
 		t.Fatal(problems(err))
 	}
-	if got := keys(e.Removed); !reflect.DeepEqual(got, []string{"b", "e"}) || len(e.Added) != 0 {
-		t.Errorf("removed %v added %v", got, keys(e.Added))
+	if got := sortedKeys(e.Removed); !reflect.DeepEqual(got, []string{"b", "e"}) || len(e.Added) != 0 || len(e.Unneeded) != 0 {
+		t.Errorf("removed %v added %v unneeded %v", got, sortedKeys(e.Added), e.Unneeded)
 	}
-	// An add after the removal: the named tool is direct, its dependency
-	// is not.
+	// An add after the removal: b starts with an empty table, e stays the
+	// dependency that it was, and no tool is a removed tool (D9).
 	e, err = st.Effect([]Item{{Kind: RemoveTool, Names: []string{"b"}}, {Kind: AddTool, Names: []string{"b"}}})
 	if err != nil {
 		t.Fatal(problems(err))
 	}
-	if !reflect.DeepEqual(keys(e.Added), []string{"b", "e"}) || !reflect.DeepEqual(keys(e.Direct), []string{"b"}) || len(keys(e.Removed)) != 2 {
-		t.Errorf("added %v direct %v removed %v", keys(e.Added), keys(e.Direct), keys(e.Removed))
+	if !reflect.DeepEqual(sortedKeys(e.Added), []string{"b"}) || !reflect.DeepEqual(sortedKeys(e.Direct), []string{"b"}) || len(e.Removed) != 0 {
+		t.Errorf("added %v direct %v removed %v", sortedKeys(e.Added), sortedKeys(e.Direct), sortedKeys(e.Removed))
+	}
+	// A new tool: it is direct, its dependency is not.
+	st, err = Open(macFixture(t, "format = 3\n[tools.a]\n"))
+	if err != nil {
+		t.Fatal(problems(err))
+	}
+	if e, err = st.Effect([]Item{{Kind: AddTool, Names: []string{"b"}}}); err != nil {
+		t.Fatal(problems(err))
+	}
+	if !reflect.DeepEqual(sortedKeys(e.Added), []string{"b", "e"}) || !reflect.DeepEqual(sortedKeys(e.Direct), []string{"b"}) {
+		t.Errorf("added %v direct %v", sortedKeys(e.Added), sortedKeys(e.Direct))
 	}
 	// The problem of an item that Plan refuses.
-	if _, err := st.Effect([]Item{{Kind: RemoveTool, Names: []string{"e"}}}); !reflect.DeepEqual(problems(err), []string{"e is needed by b - remove b first"}) {
+	if _, err := st.Effect([]Item{{Kind: AddTool, Names: []string{"b"}}, {Kind: RemoveTool, Names: []string{"e"}}}); !slices.Equal(problems(err), []string{"e is needed by b - remove b first"}) {
 		t.Errorf("problems %q", problems(err))
 	}
 }
