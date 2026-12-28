@@ -12,8 +12,8 @@
   ],
   "execution": "teams",
   "status": {
-    "state": "RUNNING",
-    "detail": "RUNNING since 2026-12-28 09:22 in .worktrees/tui-parity"
+    "state": "COMPLETE",
+    "detail": "COMPLETE 2026-12-28 — de67387, 083323d, c9ff038, 5c138b1, 5997649, e83c283, a4a545e"
   },
   "consent": {
     "merge": true,
