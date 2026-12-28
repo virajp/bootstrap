@@ -169,10 +169,10 @@
         "U4"
       ],
       "waits": "It uses the pick field and the review of U4, and Effect.Unneeded of U3.",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-28T11:59:14.424Z",
-      "ended": "",
-      "commit": "5997649",
+      "ended": "2026-12-28T12:35:15.028Z",
+      "commit": "e83c283",
       "rounds": 1
     },
     {
@@ -191,14 +191,14 @@
         "U5"
       ],
       "waits": "",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-28T12:24:00.497Z",
-      "ended": "",
+      "ended": "2026-12-28T12:35:14.945Z",
       "commit": "",
-      "rounds": 1,
+      "rounds": 2,
       "range": {
-        "from": "1c1aad1855bb4593afec0fa0b7c01e3f7c08ea41",
-        "to": "e034cdba707de380862303d23ad9cd1072758a92"
+        "from": "e034cdba707de380862303d23ad9cd1072758a92",
+        "to": "e83c2839fe96d8bae9ee326ee685a62cceab7cf9"
       }
     },
     {
@@ -279,9 +279,9 @@
     },
     {
       "id": "W5",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-28T12:24:00.423Z",
-      "ended": ""
+      "ended": "2026-12-28T12:36:44.804Z"
     },
     {
       "id": "W6",
