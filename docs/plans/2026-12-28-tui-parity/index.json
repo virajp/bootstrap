@@ -588,5 +588,8 @@
   },
   "gaps": [],
   "overrides": [],
-  "run": {}
+  "run": {
+    "worktree": ".worktrees/tui-parity",
+    "log": "~/Library/Caches/vwf/bootstrap/2026-12-28-tui-parity.jsonl"
+  }
 }
