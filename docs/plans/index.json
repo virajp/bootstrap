@@ -2,56 +2,6 @@
   "format": 1,
   "plans": [
     {
-      "id": "2026-12-27-project-packs",
-      "folder": "docs/plans/2026-12-27-project-packs",
-      "kind": "change",
-      "title": "The packs of each project, and their names",
-      "target_repo": null,
-      "status": "COMPLETE",
-      "started": "2026-12-27T15:25:12.085Z",
-      "ended": "2026-12-27T17:34:39.963Z",
-      "gaps": {
-        "open": 0,
-        "critical": 0,
-        "high": 0,
-        "medium": 0,
-        "small": 0,
-        "moved_to": [
-          "2026-12-28-tui-parity"
-        ]
-      },
-      "requires": [],
-      "backlog": [],
-      "backlog_pieces": []
-    },
-    {
-      "id": "2026-12-27-tui-screen-tests",
-      "folder": "docs/plans/2026-12-27-tui-screen-tests",
-      "kind": "change",
-      "title": "Golden screens of the TUI",
-      "target_repo": null,
-      "status": "COMPLETE",
-      "started": "2026-12-27T17:38:39.609Z",
-      "ended": "2026-12-27T19:39:13.175Z",
-      "gaps": {
-        "open": 0,
-        "critical": 0,
-        "high": 0,
-        "medium": 0,
-        "small": 0,
-        "moved_to": [
-          "2026-12-28-tui-parity"
-        ]
-      },
-      "requires": [
-        "2026-12-27-project-packs"
-      ],
-      "backlog": [
-        "B29"
-      ],
-      "backlog_pieces": []
-    },
-    {
       "id": "2026-12-28-tui-parity",
       "folder": "docs/plans/2026-12-28-tui-parity",
       "kind": "change",
