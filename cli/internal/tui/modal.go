@@ -47,15 +47,15 @@ func (d *modal) scroll(n int) {
 
 // box gives the lines of the dialog.
 func (d *modal) box() []line {
-	w := d.width
+	w, title := d.width, showText(d.title)
 	edge := func(s string) seg { return styled(s, stHead) }
 	titleSt := stHead
 	if d.warn {
 		titleSt = stLock.Bold(true)
 	}
 	out := []line{{
-		edge("┌─ "), styled(d.title, titleSt),
-		edge(" " + strings.Repeat("─", max(0, w-5-len([]rune(d.title)))) + "┐"),
+		edge("┌─ "), styled(title, titleSt),
+		edge(" " + strings.Repeat("─", max(0, w-5-len([]rune(title)))) + "┐"),
 	}}
 	blank := line{edge("│"), text(strings.Repeat(" ", w-2)), edge("│")}
 	out = append(out, blank)

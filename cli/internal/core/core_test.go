@@ -205,10 +205,11 @@ func TestPlanAddTool(t *testing.T) {
 	if err != nil {
 		t.Fatal(problems(err))
 	}
-	if !strings.Contains(string(p.Next), "[tools.b]") || !strings.Contains(string(p.Next), "[tools.e]") {
+	// The dependency e gets no table (D4).
+	if !strings.Contains(string(p.Next), "[tools.b]") || strings.Contains(string(p.Next), "tools.e") {
 		t.Errorf("next:\n%s", p.Next)
 	}
-	if want := []string{"select e", "select b"}; !reflect.DeepEqual(p.Notes, want) {
+	if want := []string{"select e (a dependency)", "select b"}; !reflect.DeepEqual(p.Notes, want) {
 		t.Errorf("notes = %v, want %v", p.Notes, want)
 	}
 	if !p.AskOnly["b"] || !p.AskOnly["e"] || len(p.AskOnly) != 2 {
@@ -260,7 +261,7 @@ func TestPlanProblems(t *testing.T) {
 }
 
 func TestPlanRemoveTool(t *testing.T) {
-	sd := macFixture(t, "format = 3\n[tools.a]\n[tools.b]\n[tools.e]\n")
+	sd := macFixture(t, "format = 3\n[tools.a]\n[tools.b]\n")
 	(&fakeSync{}).install(t, sd)
 	p, err := Plan(sd, List{Items: []Item{{Kind: RemoveTool, Names: []string{"b"}}}}, Options{})
 	if err != nil {
@@ -285,7 +286,7 @@ func TestPlanAddPack(t *testing.T) {
 	if err != nil {
 		t.Fatal(problems(err))
 	}
-	if want := []string{"select e", "select b", "select d"}; !reflect.DeepEqual(p.Notes, want) {
+	if want := []string{"select e (a dependency)", "select b", "select d"}; !reflect.DeepEqual(p.Notes, want) {
 		t.Errorf("notes = %v, want %v", p.Notes, want)
 	}
 	if want := []Skip{{"h", "selectable"}}; !reflect.DeepEqual(p.Skipped, want) {
@@ -293,7 +294,7 @@ func TestPlanAddPack(t *testing.T) {
 	}
 	// --exclude of a nested pack and of a member.
 	p, err = Plan(sd, List{Items: []Item{{Kind: AddPack, Names: []string{"dev"}, Exclude: []string{"pack:extra"}}}}, Options{})
-	if err != nil || !reflect.DeepEqual(p.Notes, []string{"select e", "select b"}) {
+	if err != nil || !reflect.DeepEqual(p.Notes, []string{"select e (a dependency)", "select b"}) {
 		t.Errorf("err %v notes %v", problems(err), p.Notes)
 	}
 	// An excluded member that another member needs.
@@ -581,9 +582,9 @@ func TestApply(t *testing.T) {
 		t.Fatal(problems(err))
 	}
 	var steps []Step
-	code, putBack, _, err := Apply(p, Options{Step: func(s Step) { steps = append(steps, s) }})
-	if code != fail.OK || putBack || err != nil {
-		t.Fatalf("code %d put back %v err %v", code, putBack, err)
+	r := Apply(p, Options{Step: func(s Step) { steps = append(steps, s) }})
+	if r.Code != fail.OK || !r.Synced || r.PutBack != nil || r.Err != nil {
+		t.Fatalf("result %+v", r)
 	}
 	if b, _ := os.ReadFile(sd.Values); string(b) != string(p.Next) || f.saw[len(f.saw)-1] != string(p.Next) {
 		t.Errorf("values %q, sync saw %q", b, f.saw)
@@ -599,9 +600,9 @@ func TestApply(t *testing.T) {
 	if p, err = Plan(sd, List{Items: []Item{{Kind: AddTool, Names: []string{"c"}}}}, Options{}); err != nil {
 		t.Fatal(problems(err))
 	}
-	code, putBack, _, err = Apply(p, Options{})
-	if code != fail.Network || !putBack || err != nil {
-		t.Fatalf("code %d put back %v err %v", code, putBack, err)
+	r = Apply(p, Options{})
+	if r.Code != fail.Network || !r.Synced || !slices.Equal(r.PutBack, []string{sd.Values}) || r.Err != nil {
+		t.Fatalf("result %+v", r)
 	}
 	if b, _ := os.ReadFile(sd.Values); string(b) != cur {
 		t.Errorf("values %q, want %q", b, cur)
@@ -618,8 +619,8 @@ func TestApply(t *testing.T) {
 	if p, err = Plan(sd, List{Items: []Item{{Kind: AddTool, Names: []string{"c"}}}}, Options{}); err != nil {
 		t.Fatal(problems(err))
 	}
-	if code, putBack, _, err = Apply(p, Options{}); code != fail.Terminal || putBack || err != nil {
-		t.Fatalf("code %d put back %v err %v", code, putBack, err)
+	if r = Apply(p, Options{}); r.Code != fail.Terminal || !r.Synced || r.PutBack != nil || r.Err != nil {
+		t.Fatalf("result %+v", r)
 	}
 	if b, _ := os.ReadFile(sd.Values); string(b) != "broken\n" {
 		t.Errorf("values %q, want the file of the sync", b)
@@ -637,8 +638,8 @@ func TestApply(t *testing.T) {
 	if !p.FirstSetup {
 		t.Fatal("no manifest: the plan is not a first setup")
 	}
-	if code, putBack, _, err = Apply(p, Options{}); code != fail.Network || !putBack || err != nil {
-		t.Fatalf("code %d put back %v err %v", code, putBack, err)
+	if r = Apply(p, Options{}); r.Code != fail.Network || !r.Synced || !slices.Equal(r.PutBack, []string{sd.Values}) || r.Err != nil {
+		t.Fatalf("result %+v", r)
 	}
 	if !slices.Contains(f.last, macos.FirstSetupFlag) {
 		t.Errorf("the first setup ran with %v", f.last)
@@ -660,8 +661,8 @@ func TestApply(t *testing.T) {
 		t.Fatal(problems(err))
 	}
 	runs := f.runs
-	if code, putBack, _, err = Apply(p, Options{}); code != fail.OK || putBack || err != nil {
-		t.Fatalf("code %d put back %v err %v", code, putBack, err)
+	if r = Apply(p, Options{}); r.Code != fail.OK || r.Synced || r.PutBack != nil || r.Err != nil {
+		t.Fatalf("result %+v", r)
 	}
 	if f.runs != runs || p.FirstSetup || len(p.Files) != 0 {
 		t.Errorf("migrate ran the sync: %d runs, first setup %v, files %v", f.runs-runs, p.FirstSetup, p.Files)
@@ -747,7 +748,7 @@ question = "D?"
 }
 
 // TestPlanInit: init on a new values file writes format = 3 and a table for
-// each member of base (add pack base; D6, D16 c). init on a file with format
+// each member of base (add pack base; D6, D16 c), not for a dependency. init on a file with format
 // = 2 adds no member of base that is not required again.
 func TestPlanInit(t *testing.T) {
 	tools := map[string]string{"a": "", "b": "depends = [ \"e\" ]\n", "e": "", "h": "selectable = false\n"}
@@ -760,17 +761,20 @@ func TestPlanInit(t *testing.T) {
 	}
 	// a is selected as a required member already: the table of a required
 	// member comes from requiredTables.
-	if want := []string{"create the values file", "select e", "select b", "add [tools.a] (required by the base pack)"}; !reflect.DeepEqual(p.Notes, want) {
+	if want := []string{"create the values file", "select e (a dependency)", "select b", "add [tools.a] (required by the base pack)"}; !reflect.DeepEqual(p.Notes, want) {
 		t.Errorf("notes = %v, want %v", p.Notes, want)
 	}
 	next := string(p.Next)
 	if !strings.HasPrefix(next, MacHeader+"\n") || !strings.Contains(next, "format = 3") {
 		t.Errorf("next:\n%s", next)
 	}
-	for _, tbl := range []string{"[tools.a]", "[tools.b]", "[tools.e]"} {
+	for _, tbl := range []string{"[tools.a]", "[tools.b]"} {
 		if !strings.Contains(next, tbl) {
 			t.Errorf("next lacks %s:\n%s", tbl, next)
 		}
+	}
+	if strings.Contains(next, "tools.e") {
+		t.Errorf("the dependency e has a table:\n%s", next)
 	}
 	if strings.Contains(next, "[tools.h]") || !reflect.DeepEqual(p.Skipped, []Skip{{"h", "selectable"}}) {
 		t.Errorf("h: skipped %v next:\n%s", p.Skipped, next)
@@ -1136,8 +1140,8 @@ func TestPlanPackProjectsStops(t *testing.T) {
 	if err != nil {
 		t.Fatal(problems(err))
 	}
-	if _, putBack, _, err := Apply(p, Options{}); !putBack || err != nil {
-		t.Fatalf("put back %v err %v", putBack, err)
+	if r := Apply(p, Options{}); !slices.Equal(r.PutBack, []string{repoFile, sd.EditFile()}) || r.Err != nil {
+		t.Fatalf("result %+v", r)
 	}
 	if after, _ := os.ReadFile(repoFile); string(after) != text {
 		t.Errorf("repo.toml %q", after)

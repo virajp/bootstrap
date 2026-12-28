@@ -1,0 +1,23 @@
+# Security review: `tui-parity` against `origin/main`
+
+No HIGH or MEDIUM vulnerabilities found.
+
+The analysis sub-task reported no candidate at confidence 7/10 or higher, so no false-positive filter sub-task ran. This was a static review: no test ran and no proof of concept was built.
+
+## Data flows examined
+
+- **Terminal escapes in the TUI.** `text()` and `styled()` in `cli/internal/tui/text.go` are the only ways to make a segment from data, and both escape through `source.ShowText` (ESC, C1 controls, bidi and zero-width characters). The two `raw: true` segments (`cli/internal/tui/tui.go:394` and `:497`) hold the static key help. `fit`, `cell`, `wrap`, the modal title, the header and the form field escape too. The Apply step lines escape their paths. Script stderr is still written unescaped; that existed before this branch and comes from catalog scripts.
+- **TOML and yq injection.** Each new write uses `yqedit.SetEdit/AddEdit/TableEdit/DelEdit` with path segments and typed values. A non-empty pick must be one of the candidates: the form checks it, and `core.CheckPicks` checks it again. A pick that the overrides file sets is refused.
+- **Detected projects.** Names come from `projects.Normalize` (`[a-z0-9-]` only), and folders from the detection. They take the same path as `detect --add`. No new file operation uses the folder as a write target.
+- **Consent.** `core.Apply` runs in the TUI only after `y`, on the exact plan captured there. After the picks are asked, the list is planned again and the review shows the new plan before the confirmation. A stopped or dirty plan disables Apply. The migrate script of a replacement is recorded by `Plan` and runs only in `Apply`.
+- **`PicksOf`.** It returns before the removal scripts and the sync dry run, and writes only to the temporary copy. It runs the derive scripts of the trusted clone, as a plan already does.
+- **Rollback (`changes.go`, `apply.go`).** Restore acts only on paths recorded before the write. The early return needs identical content, mode and link target. Symlinks are treated as links, so there is no new symlink-following write.
+- **Command injection.** The diff adds no `exec` call. The commands shown to the user are built from catalog tool names and choice keys.
+- **Secrets and data exposure.** The review lists answer keys, not answer values. The failure text comes from the sync results that the CLI already prints.
+- **`repo/packs.toml` and the test tasks.** One description text change, and a fixed `-timeout=30m` flag.
+
+## Not read, or read only in part
+
+- Test files, golden files and `docs/plans/` (excluded from the review).
+- The unchanged internals of `tomledit`, `migrate.Apply`, `scripts`, `values.Merge` and the repo and macOS sync front ends; the review relied on their existing contracts.
+- The unchanged detection code, except the part that names projects.

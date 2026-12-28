@@ -25,6 +25,7 @@ import (
 
 	"github.com/virajp/bootstrap/cli/internal/core"
 	"github.com/virajp/bootstrap/cli/internal/fail"
+	"github.com/virajp/bootstrap/cli/internal/projects"
 )
 
 // Options are the inputs of Run.
@@ -78,16 +79,30 @@ type Model struct {
 	lay   layout // The size of the screen: the terminal, at least screenW × screenH.
 	err   error  // The problem that stops the TUI before it opens.
 
-	// The change list of core: the items and the answers.
+	// The change list of core: the items, the answers and the picks. The picks
+	// that Apply asks are not in it: they are in the review (review.picks).
+	// Its answers come from mine and asked (mergeAnswers).
+	// Its projects and links come from accepted (syncProjects).
 	list core.List
-	// edits are the tools whose answers e changed, when no item of the list
-	// adds them: each one is a change.
+	// accepted are the projects of the detection that the user accepted.
+	accepted []projects.Project
+	// mine are the answers of e, and the ones of Apply for a tool of the files.
+	// asked are the ones of the form of a select or of Apply for a tool that an
+	// item adds. An answer of asked wins, and leaves with that item, so the
+	// answer of mine comes back.
+	mine, asked []core.Answer
+	// edits are the tools with an answer of mine that changes the files, or with
+	// a pick of e, when no item of the list adds them: each one is a change.
 	edits []string
 	// state is the values file and its selection, when it has the new form.
 	state *core.State
 
 	// eff is what the items of the list do to the selection of state.
 	eff *core.Effect
+	// effs is the effect of the list up to each item (itemEffects), and
+	// effsBad tells that core refused one. A change of the list clears them.
+	effs    []*core.Effect
+	effsBad bool
 	// search is the search of the Tools tab, with its text.
 	search bool
 	query  string
@@ -99,6 +114,13 @@ type Model struct {
 	det       *core.Detection
 	detecting bool
 	detSeq    int
+	// reading tells that the dialog "Reading the picks ..." shows, and readSeq
+	// drops a result that arrives after esc.
+	reading bool
+	readSeq int
+	// picksOf gives the picks of a selection: core.PicksOf, or the function of
+	// a test.
+	picksOf func(sd core.Side, list core.List, o core.Options) ([]core.PickState, error)
 	// planning tells that the dialog "Planning ..." shows.
 	planning bool
 	// plan plans the change list: planOf, or the function of a test.
@@ -132,7 +154,7 @@ func newModel(o Options) *Model {
 	h.Styles.ShortKey, h.Styles.ShortDesc, h.Styles.ShortSeparator = stDim, stDim, stDim
 	h.Styles.FullKey, h.Styles.FullDesc, h.Styles.FullSeparator = stHint, stPlain, stDim
 	h.Styles.Ellipsis = stDim
-	m := &Model{opt: o, keys: newKeyMap(), help: h, list: core.List{}, plan: planOf}
+	m := &Model{opt: o, keys: newKeyMap(), help: h, list: core.List{}, plan: planOf, picksOf: core.PicksOf}
 	for _, n := range tabNames {
 		t := &tab{name: n}
 		t.left.title = "Categories"
@@ -143,10 +165,6 @@ func newModel(o Options) *Model {
 	}
 	return m
 }
-
-// changes gives the count of the changes of the header: the items of the
-// change list and the tools whose answers e changed.
-func (m *Model) changes() int { return len(m.list.Items) + len(m.edits) }
 
 // Messages of the model.
 type (
@@ -238,12 +256,18 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.planning && m.modal != nil {
 			m.modal.body = m.planningBody()
 		}
+		if m.reading && m.modal != nil {
+			m.modal.body = m.readingBody()
+		}
 		return m, m.tickCmd()
 	case detectMsg:
 		m.detected(msg)
 		return m, nil
 	case planMsg:
 		return m, m.planned(msg)
+	case picksMsg:
+		m.picksRead(msg)
+		return m, nil
 	case appliedMsg:
 		m.afterApply(msg)
 		return m, nil
@@ -508,7 +532,7 @@ func (m *Model) header() []line {
 	} else {
 		where = sd.Values
 	}
-	left += m.home(where)
+	left += showText(m.home(where))
 	right := ""
 	if n := m.changes(); n > 0 {
 		right = plural(n, "change") + " "
@@ -530,7 +554,7 @@ func (m *Model) header() []line {
 			tabs = append(tabs, styled(t.name, stDim))
 		}
 	}
-	file := strings.TrimPrefix(strings.TrimPrefix(sd.Values, strings.TrimSuffix(sd.Root, "/")), "/") + " "
+	file := showText(strings.TrimPrefix(strings.TrimPrefix(sd.Values, strings.TrimSuffix(sd.Root, "/")), "/")) + " "
 	gap = max(1, w-tabs.width()-len([]rune(file)))
 	tabs = append(tabs, text(strings.Repeat(" ", gap)), styled(file, stDim))
 	return []line{clip(first, w), clip(tabs, w)}

@@ -53,8 +53,9 @@ Repository
                        and their dependencies, ask their questions, record
                        the packs on each project of --project, then sync
   remove tool <tool...>
-                       remove the tools and the dependencies that no other
-                       tool needs, then sync
+                       remove the tools and the dependencies with no table
+                       that no other tool needs, and name the tools that
+                       stay, then sync
   replace tool <old> <new>
                        run the migrate script of <new> for <old>, swap the
                        tools, then sync
@@ -934,7 +935,12 @@ func (a *app) sync(mac bool, o opts) fail.Code {
 		o.answers = nil
 	}
 	if len(o.answers) > 0 {
-		a.fail("sync --answer is only for a question of a migrate", "use: "+cmdName(mac, "config set")+" tools.<tool>.<key> <value>")
+		how := cmdName(false, "config set") + " tools.<tool>.<key> <value>"
+		if mac {
+			// The Mac has no config command (D14).
+			how = "add <key> = <value> to [tools.<tool>] of " + w.Show(w.EditFile())
+		}
+		a.fail("sync --answer is only for a question of a migrate", "use: "+how)
 		return fail.Usage
 	}
 	// The last line shows the time of the command, only on a terminal. A sync

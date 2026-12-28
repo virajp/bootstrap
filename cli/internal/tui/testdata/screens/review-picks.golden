@@ -1,0 +1,25 @@
+[1m bootstrap mac tui · ~/mac/macos.toml[m                                                     [1;38;2;155;227;127m2 changes [m¶
+ [1m[Tools][m[38;2;141;153;146m | [m[38;2;141;153;146mPacks[m[38;2;141;153;146m | [m[38;2;141;153;146mDetected[m                                                              [38;2;141;153;146mmacos.toml [m¶
+[38;2;141;153;146m────────────────────────────────────────────────────────────────────────────────────────────────────[m¶
+[1m Review · 2 changes[m                                                                                 ¶
+                                                                                                    ¶
+[1m Tools[m                                                                                              ¶
+[1;38;2;155;227;127m   + [mlomp              [38;2;141;153;146m[m                                                                             ¶
+[1;38;2;155;227;127m   + [mwisp              [38;2;141;153;146m[m                                                                             ¶
+[1m Warnings[m                                                                                           ¶
+[38;2;227;192;107m   ! [mdefaults.prompt of kegger has no pick - set prompt = "lomp" in the table                       ¶
+[38;2;227;192;107m     [m[tools.kegger.defaults] of mac/macos.toml, or press e on kegger in bootstrap mac tui (the      ¶
+[38;2;227;192;107m     [mcandidates are "lomp" and "wisp")                                                              ¶
+[38;2;227;192;107m   ! [mdefaults.viewer of kegger is wisp, which is not one of the tools that give features.viewer -   ¶
+[38;2;227;192;107m     [mApply asks for a new pick                                                                      ¶
+[38;2;227;192;107m   ! [mdefaults.clock of wisp is pondview, which is not one of the tools that give features.clock -   ¶
+[38;2;227;192;107m     [mApply clears it                                                                                ¶
+                                                                                                    ¶
+[1m Files[m[38;2;141;153;146m   same as bootstrap mac sync --dry-run[m                                                       ¶
+[38;2;141;153;146m   change [mmac/macos.toml                                                                            ¶
+                                                                                                    ¶
+   [38;2;213;221;216;48;2;42;58;58m Apply [m     Back                                                                                 ¶
+                                                                                                    ¶
+                                                                                                    ¶
+[38;2;141;153;146m────────────────────────────────────────────────────────────────────────────────────────────────────[m¶
+ [1;38;2;155;227;127menter apply[m  [38;2;141;153;146m↑↓ scroll  esc back[m¶

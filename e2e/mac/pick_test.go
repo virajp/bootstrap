@@ -25,6 +25,7 @@ func TestPick(t *testing.T) {
 		{"pick: 2 candidates and a pick", casePickSet},
 		{"pick: a pick that is not a candidate stops the sync", casePickWrong},
 		{"pick: 1 candidate is the pick", casePickOne},
+		{"sync --answer: the hint names macos.toml", caseSyncAnswer},
 		{"pick: a plan of add tool with no pick prints the line", casePickAdd},
 		{"pick: remove tool removes the wrong pick of the values file", casePickRemoveUser},
 		{"pick: remove tool clears the wrong pick of a default", casePickRemoveLower},
@@ -122,6 +123,14 @@ func casePickOne(c *mcase) {
 	c.check("the rendered file shows the pick", hasStr(filepath.Join(c.home, ".config", "pickowner", "pick.txt"), "pick=pa\n"))
 }
 
+// The hint of sync --answer: the Mac has no config command (D14).
+func caseSyncAnswer(c *mcase) {
+	c.useConfig("ok")
+	c.mac("sync", "--dry-run", "--answer", "x.y=z")
+	c.exit(2)
+	c.has("sync --answer is only for a question of a migrate - use: add <key> = <value> to [tools.<tool>] of macos.toml")
+}
+
 // The dry run of a plan merges with no pick check, so add tool shows its
 // plan and the line of the missing pick (D16 b, D17).
 func casePickAdd(c *mcase) {
@@ -130,7 +139,7 @@ func casePickAdd(c *mcase) {
 	c.pickValues([]string{"pa"})
 	c.mac("add", "tool", "pb", "--dry-run")
 	c.exit(0)
-	c.has(`defaults.features.f of pickowner has no pick - run bootstrap mac config set tools.pickowner.defaults.features.f <candidate> (the candidates are "pa" and "pb")`)
+	c.has(`defaults.features.f of pickowner has no pick - set f = "pa" in the table [tools.pickowner.defaults.features] of macos.toml, or press e on pickowner in bootstrap mac tui (the candidates are "pa" and "pb")`)
 }
 
 // A set pick of the values file that is not a candidate of the new
@@ -191,7 +200,7 @@ func casePickRemoveOverride(c *mcase) {
 
 // An empty pick of the overrides file with 2 candidates wins over each
 // answer too: the change warns with the name of that file, and prints no
-// config set line, which would not change the pick.
+// line that sets it in macos.toml, which would not change the pick.
 func casePickAddOverrideEmpty(c *mcase) {
 	c.useConfig("ok")
 	c.caseTree(pickTools)
@@ -203,7 +212,7 @@ func casePickAddOverrideEmpty(c *mcase) {
 	c.mac("add", "tool", "--yes", "--no-bootstrap", "pb")
 	c.exit(0)
 	c.has(`defaults.features.f of pickowner has no pick in macos.overrides.toml, which wins over macos.toml - the candidates are "pa" and "pb" - change it there`)
-	c.lacks("has no pick - run")
+	c.lacks("has no pick - set")
 	c.check("macos.toml has no pick", !hasStr(c.values, "features"))
 }
 
@@ -390,7 +399,7 @@ func casePickDetectMissingRuns(c *mcase) {
 	c.mac("detect", "--add", "--dry-run", "--no-bootstrap")
 	c.exit(0)
 	c.has("No tool to add")
-	c.has(`defaults.features.f of pickowner has no pick - run bootstrap mac config set tools.pickowner.defaults.features.f <candidate> (the candidates are "pa" and "pb")`)
+	c.has(`defaults.features.f of pickowner has no pick - set f = "pa" in the table [tools.pickowner.defaults.features] of macos.toml, or press e on pickowner in bootstrap mac tui (the candidates are "pa" and "pb")`)
 	c.check(fmt.Sprintf("the derive script runs 1 time, not %d", runs(marker)), runs(marker) == 1)
 }
 
@@ -453,12 +462,12 @@ func casePickDetectMissingYes(c *mcase) {
 	c.noPackages()
 	c.mac("detect", "--add", "--yes", "--no-bootstrap")
 	c.exit(0)
-	c.has(`defaults.features.f of pickowner has no pick - run bootstrap mac config set tools.pickowner.defaults.features.f <candidate>`)
+	c.has(`defaults.features.f of pickowner has no pick - set f = "pa" in the table [tools.pickowner.defaults.features] of macos.toml, or press e on pickowner in bootstrap mac tui`)
 	c.check("the drifted file stays", harness.ReadFile(drifted) == "drifted\n")
 }
 
 // With each missing pick set in the overrides file, detect --add warns with
-// the name of that file, prints no config set line and writes nothing
+// the name of that file, prints no line that sets it there and writes nothing
 // (D21).
 func casePickDetectOverride(c *mcase) {
 	c.useConfig("ok")
@@ -473,7 +482,7 @@ func casePickDetectOverride(c *mcase) {
 	c.mac("detect", "--add", "--yes", "--no-bootstrap")
 	c.exit(0)
 	c.has(`defaults.features.f of pickowner has no pick in macos.overrides.toml, which wins over macos.toml - the candidates are "pa" and "pb" - change it there`)
-	c.lacks("has no pick - run")
+	c.lacks("has no pick - set")
 	c.check("macos.toml stays", harness.ReadFile(c.values) == before)
 	c.check("no file of a tool is written", !exists(filepath.Join(c.home, ".config", "pickowner", "pick.txt")))
 }

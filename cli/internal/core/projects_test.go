@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -295,7 +296,7 @@ func TestDetectRootProject(t *testing.T) {
 	if err != nil {
 		t.Fatal(problems(err))
 	}
-	if _, _, _, err := Apply(p, Options{}); err != nil {
+	if err := Apply(p, Options{}).Err; err != nil {
 		t.Fatal(problems(err))
 	}
 	repoText, _ := os.ReadFile(filepath.Join(sd.Values, "repo.toml"))
@@ -390,8 +391,8 @@ func TestPlanProjectsRestore(t *testing.T) {
 	if err != nil {
 		t.Fatal(problems(err))
 	}
-	if _, putBack, _, err := Apply(p, Options{}); !putBack || err != nil {
-		t.Fatalf("put back %v err %v", putBack, err)
+	if r := Apply(p, Options{}); !slices.Equal(r.PutBack, []string{filepath.Join(sd.Values, "repo.toml"), sd.EditFile()}) || r.Err != nil {
+		t.Fatalf("result %+v", r)
 	}
 	if after, _ := os.ReadFile(filepath.Join(sd.Values, "repo.toml")); string(after) != string(before) {
 		t.Errorf("repo.toml %q", after)

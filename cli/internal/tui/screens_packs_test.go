@@ -6,6 +6,7 @@ import (
 
 	"github.com/virajp/bootstrap/cli/internal/core"
 	"github.com/virajp/bootstrap/cli/internal/fail"
+	"github.com/virajp/bootstrap/cli/internal/projects"
 )
 
 // The golden screens of the Packs tab, the Detected tab, the form of the
@@ -418,4 +419,161 @@ func TestMainReadOnly(t *testing.T) {
 		t.Errorf("space in read-only mode: %d changes", s.m.changes())
 	}
 	s.golden("main-read-only")
+}
+
+// detectedProjects opens the Detected tab with the proposal glim and the
+// projects api, which glim and hobb serve, docs, which no tool serves, and web of
+// repo.toml, which glim serves. <more> changes the detection.
+func detectedProjects(t *testing.T, files map[string]string, more func(d *core.Detection)) *screen {
+	t.Helper()
+	s := openScreen(t, repoSide, files)
+	s.detect(more)
+	return s
+}
+
+// detect gives the detection of detectedProjects to the Detected tab, from
+// another tab.
+func (s *screen) detect(more func(d *core.Detection)) {
+	s.t.Helper()
+	for s.m.cur != packsTab {
+		s.press("tab")
+	}
+	s.press("tab")
+	s.gave(true)
+	d := &core.Detection{
+		State:    s.m.state,
+		Tools:    []string{"glim", "hobb"},
+		Found:    map[string]core.Detected{"glim": {Result: "match", Evidence: []string{"logs/app.log"}, Message: "1 log file"}, "hobb": {Result: "match"}},
+		Offers:   []string{"glim"},
+		Projects: []projects.Project{{Name: "api", Folder: "apps/api"}, {Name: "docs", Folder: "docs"}},
+		Links:    []core.Link{{Tool: "glim", Projects: []string{"api", "web"}}, {Tool: "hobb", Projects: []string{"api"}}},
+		Warnings: []string{"the folder __ is not proposed as a project: it has no name of its own"},
+	}
+	if more != nil {
+		more(d)
+	}
+	s.send(detectMsg{seq: s.m.detSeq, d: d})
+}
+
+// linksNow gives the projects and the links of the change list.
+func (s *screen) linksNow() string {
+	var out []string
+	for _, p := range s.m.list.Projects {
+		out = append(out, p.Name+"="+p.Folder)
+	}
+	for _, l := range s.m.list.Links {
+		if !s.m.selected(l.Tool) {
+			s.t.Errorf("a link of %s, which is not selected", l.Tool)
+		}
+		out = append(out, l.Tool+":"+strings.Join(l.Projects, ","))
+	}
+	return strings.Join(out, " ")
+}
+
+// TestDetectedProjects: the category Projects, a project that is accepted, one
+// of repo.toml whose tool is not selected, and the review.
+func TestDetectedProjects(t *testing.T) {
+	s := detectedProjects(t, nil, nil)
+	s.press("down")
+	s.golden("detected-projects")
+	s.press("right")
+	s.golden("detected-project")
+	s.press("space")
+	s.golden("detected-project-accepted")
+	if got, want := s.linksNow(), "api=apps/api hobb:api"; got != want {
+		t.Errorf("api: %q, want %q", got, want)
+	}
+	s.counted("api", 1)
+	s.press("down", "space", "down")
+	s.golden("detected-project-blocked")
+	s.press("space")
+	s.counted("web with no selected tool", 2)
+
+	// glim comes: its links come with it.
+	s.press("left", "up", "right", "space", "left", "down", "right", "down", "down", "space")
+	if got, want := s.linksNow(), "api=apps/api docs=docs glim:api,web hobb:api"; got != want {
+		t.Errorf("glim: %q, want %q", got, want)
+	}
+	s.counted("glim and web", 4)
+	reviewPlan(s, []string{reviewTools, "repo/.config/bootstrap/repo.toml"}, nil)
+	plan := s.m.plan
+	s.m.plan = func(sd core.Side, l core.List, nb bool) (*core.PlanResult, error) {
+		if len(l.Projects) != 2 || len(l.Links) != 2 {
+			t.Errorf("the plan gets the projects %+v and the links %+v", l.Projects, l.Links)
+		}
+		return plan(sd, l, nb)
+	}
+	s.press("r")
+	s.run()
+	s.golden("review-projects")
+	s.press("esc")
+
+	// glim leaves: web has no link left, api and docs stay.
+	s.press("left", "up", "right", "space")
+	if got, want := s.linksNow(), "api=apps/api docs=docs hobb:api"; got != want {
+		t.Errorf("without glim: %q, want %q", got, want)
+	}
+	s.counted("without glim", 2)
+	// hobb leaves too.
+	s.m.push(core.Item{Kind: core.RemoveTool, Names: []string{"hobb"}})
+	if got, want := s.linksNow(), "api=apps/api docs=docs"; got != want {
+		t.Errorf("without hobb: %q, want %q", got, want)
+	}
+	if got := plainLines(s.m.projectLines()); got != "+ api apps/api · no link|+ docs docs · no link" {
+		t.Errorf("the lines: %s", got)
+	}
+	s.m.setItems(nil)
+
+	// A new detection: api has another folder, docs stays.
+	s.press("tab")
+	s.detect(func(d *core.Detection) { d.Projects[0].Folder = "api" })
+	if got, want := s.linksNow(), "docs=docs"; got != want {
+		t.Errorf("a new detection: %q, want %q", got, want)
+	}
+	// The same project with another link.
+	s.press("tab")
+	s.detect(func(d *core.Detection) { d.Links = []core.Link{{Tool: "hobb", Projects: []string{"docs"}}} })
+	if got, want := s.linksNow(), "docs=docs hobb:docs"; got != want {
+		t.Errorf("a new link: %q, want %q", got, want)
+	}
+	s.press("left", "down", "right", "down", "space")
+	s.counted("space again", 0)
+}
+
+// TestDetectedOnlyProjects: a detection with projects and no tool.
+func TestDetectedOnlyProjects(t *testing.T) {
+	only := func(d *core.Detection) { d.Offers, d.Links = nil, d.Links[1:] }
+	s := detectedProjects(t, nil, only)
+	s.golden("detected-only-projects")
+	s.press("a")
+	if got, want := s.linksNow(), "api=apps/api docs=docs hobb:api"; got != want {
+		t.Errorf("a: %q, want %q", got, want)
+	}
+	s.counted("a", 2)
+}
+
+// TestDetectedAcceptAll: a adds the tools, then the projects. After a Cancel in
+// the form of a tool, only the projects with something to write come.
+func TestDetectedAcceptAll(t *testing.T) {
+	s := detectedProjects(t, nil, nil)
+	s.press("a")
+	const all = "api=apps/api docs=docs glim:api,web hobb:api"
+	if got := s.linksNow(); got != all {
+		t.Errorf("a: %q, want %q", got, all)
+	}
+	s.counted("a", 4)
+
+	asks := map[string]string{"clone/repo/tools/glim/tools.toml": repoTool("core", "A lamp for the logs", "depends = []\n[questions.hue]\nquestion = \"Which hue?\"\n")}
+	s = detectedProjects(t, asks, nil)
+	s.press("a")
+	s.answer("teal")
+	if got := s.linksNow(); got != all {
+		t.Errorf("a, an answer: %q, want %q", got, all)
+	}
+	s = detectedProjects(t, asks, nil)
+	s.press("a", "esc")
+	if got, want := s.linksNow(), "api=apps/api docs=docs hobb:api"; got != want || s.m.modal != nil {
+		t.Errorf("a, a cancel: %q, want %q", got, want)
+	}
+	s.counted("a, a cancel", 2)
 }

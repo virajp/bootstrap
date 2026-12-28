@@ -21,6 +21,8 @@ func pickApp(stdin string, terminal, json bool) (*app, *bytes.Buffer, *bytes.Buf
 
 var (
 	twoCands = values.Pick{Owner: "o", Key: "defaults.features.f", From: "features.f", Candidates: []string{"a", "b"}}
+	macSide  = core.Side{Mac: true, Root: "/r", Values: "/r/macos.toml", Pwd: "/r"}
+	repoSide = core.Side{Root: "/r", Values: "/r/.config/bootstrap", Pwd: "/r"}
 	oneCand  = values.Pick{Owner: "o", Key: "defaults.features.g", From: "features.g", Candidates: []string{"a"}}
 )
 
@@ -56,8 +58,8 @@ func TestAskPicksEmpty(t *testing.T) {
 	}
 }
 
-// With --yes, nothing is asked: a wrong pick goes, and the line names the
-// config set command.
+// With --yes, nothing is asked: a wrong pick goes, and the line tells how to
+// set the pick.
 func TestAskPicksYes(t *testing.T) {
 	wrong := twoCands
 	wrong.Tool = "z"
@@ -71,8 +73,8 @@ func TestAskPicksYes(t *testing.T) {
 		t.Errorf("a question with --yes:\n%s", stdout.String())
 	}
 	a, _, stderr := pickApp("", false, false)
-	a.pickLines(true, []values.Pick{twoCands, oneCand})
-	line := `defaults.features.f of o has no pick - run bootstrap mac config set tools.o.defaults.features.f <candidate> (the candidates are "a" and "b")`
+	a.pickLines(macSide, []values.Pick{twoCands, oneCand})
+	line := `defaults.features.f of o has no pick - set f = "a" in the table [tools.o.defaults.features] of macos.toml, or press e on o in bootstrap mac tui (the candidates are "a" and "b")`
 	if !strings.Contains(stderr.String()+stdout.String(), line) {
 		t.Errorf("no line %q in:\n%s", line, stderr.String())
 	}
@@ -84,8 +86,11 @@ func TestAskPicksYes(t *testing.T) {
 // With --json, the line is a warning of the envelope.
 func TestPickLinesJSON(t *testing.T) {
 	a, _, _ := pickApp("", false, true)
-	a.pickLines(false, []values.Pick{twoCands})
-	if len(a.warnings) != 1 || !strings.Contains(a.warnings[0].Message, "run bootstrap config set tools.o.defaults.features.f <candidate>") {
+	a.pickLines(repoSide, []values.Pick{twoCands})
+	a.pickLines(macSide, []values.Pick{twoCands})
+	if len(a.warnings) != 2 ||
+		a.warnings[0].Message != `defaults.features.f of o has no pick - run bootstrap config set tools.o.defaults.features.f <candidate> (the candidates are "a" and "b")` ||
+		!strings.Contains(a.warnings[1].Message, `set f = "a" in the table [tools.o.defaults.features] of macos.toml`) {
 		t.Errorf("warnings = %+v", a.warnings)
 	}
 }

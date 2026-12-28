@@ -3,6 +3,7 @@ package core
 import (
 	"io"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -45,9 +46,12 @@ func TestApplyFeatureErrors(t *testing.T) {
 			if err != nil {
 				t.Fatal(problems(err))
 			}
-			code, putBack, outcomes, err := Apply(p, Options{})
-			if code != fail.Other || putBack != tc.putBack || err != nil || len(outcomes) != len(tc.outcomes) {
-				t.Fatalf("code %d put back %v err %v outcomes %v", code, putBack, err, outcomes)
+			want := ApplyResult{Code: fail.Other, Synced: true, Feature: !tc.putBack, Outcomes: tc.outcomes}
+			if tc.putBack {
+				want.PutBack = []string{sd.Values}
+			}
+			if r := Apply(p, Options{}); !reflect.DeepEqual(r, want) {
+				t.Fatalf("result %+v, want %+v", r, want)
 			}
 			b, _ := os.ReadFile(sd.Values)
 			if tc.putBack && string(b) != cur {

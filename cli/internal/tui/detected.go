@@ -9,6 +9,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/virajp/bootstrap/cli/internal/core"
+	"github.com/virajp/bootstrap/cli/internal/projects"
 )
 
 // The Detected tab (screens 2a and 2b of the design): each time the user
@@ -16,17 +17,21 @@ import (
 // pane lists the categories with a proposal (D5), the right pane the
 // proposals of the category with [?], and the bottom pane the evidence of
 // the proposal under the cursor. A proposal is not a change: space accepts
-// one, and a accepts all of them, the same as detect --add. Each text of a
+// one, and a accepts all of them, the same as detect --add. On the repo side,
+// the last category has the projects of the detection. Each text of a
 // tool comes from the data.
 
 // detectedTab is the index of the Detected tab.
 const detectedTab = 2
 
-// The category of the own packages of the Mac (D11 c): the last one. Its id
-// is no id of the category data.
+// The category of the own packages of the Mac (D11 c), and the one of the
+// projects of the repo side (D18): each is the last one of its side. Their ids
+// are no ids of the category data.
 const (
-	ownID    = "\x00own"
-	ownTitle = "Own packages"
+	ownID     = "\x00own"
+	ownTitle  = "Own packages"
+	projID    = "\x00projects"
+	projTitle = "Projects"
 )
 
 // The frames of the spinner of the dialogs "Detecting ..." and
@@ -34,14 +39,24 @@ const (
 const spinFrames = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 
 // proposal is one proposal of the detection: a tool to add, a selected tool
-// to remove (its result is mismatch), or on the Mac an own package to add.
+// to remove (its result is mismatch), on the Mac an own package to add, or on
+// the repo side a project to add or to link.
 type proposal struct {
 	tool   string
 	pkg    core.Package
 	isPkg  bool
+	proj   *projProposal // The project, or nil.
 	remove bool
 	found  core.Detected
 	cat    string
+}
+
+// projProposal is a project of the detection: a new one, or one of repo.toml
+// that gets new links.
+type projProposal struct {
+	projects.Project
+	isNew bool     // repo.toml does not have it.
+	tools []string // The tools that get its link, also one that is not selected.
 }
 
 // detRow is a row of the right pane: a proposal with its mark.
@@ -105,6 +120,7 @@ func (m *Model) detected(msg detectMsg) {
 		return
 	}
 	m.det = msg.d
+	m.setAccepted(m.accepted)
 	m.cur = detectedTab
 	m.tick = 0
 	t := m.tabs[detectedTab]
@@ -118,7 +134,7 @@ func (m *Model) detected(msg detectMsg) {
 
 // proposals gives the proposals of the last detection: in the order of the
 // tools, each offered tool and each selected tool whose result is
-// mismatch, then the own packages.
+// mismatch, then the own packages, then the projects.
 func (m *Model) proposals() []proposal {
 	d := m.det
 	if d == nil {
@@ -141,11 +157,102 @@ func (m *Model) proposals() []proposal {
 	for _, p := range d.Unknown {
 		out = append(out, proposal{pkg: p, isPkg: true, found: core.Detected{Result: "match", Evidence: []string{p.Key}, Message: "installed"}, cat: ownID})
 	}
+	for _, p := range m.detProjects() {
+		out = append(out, proposal{proj: &p, cat: projID})
+	}
 	return out
 }
 
+// detProjects gives the projects of the last detection: the new ones, then in
+// the order of their names the ones of repo.toml that get a new link. The links
+// come from the detection by the name of the project.
+func (m *Model) detProjects() []projProposal {
+	d := m.det
+	if d == nil {
+		return nil
+	}
+	linksOf := func(name string) []string {
+		var out []string
+		for _, l := range d.Links {
+			if slices.Contains(l.Projects, name) {
+				out = append(out, l.Tool)
+			}
+		}
+		return out
+	}
+	var out []projProposal
+	for _, p := range d.Projects {
+		out = append(out, projProposal{Project: p, isNew: true, tools: linksOf(p.Name)})
+	}
+	for _, p := range projects.Listed(m.state.Raw) {
+		if l := linksOf(p.Name); len(l) > 0 {
+			out = append(out, projProposal{Project: p, tools: l})
+		}
+	}
+	return out
+}
+
+// linked gives the tools of the project <p> that are selected after the change
+// list: only they get its link, because the table of a link selects its tool
+// (D17).
+func (m *Model) linked(p projProposal) []string {
+	return slices.DeleteFunc(slices.Clone(p.tools), func(t string) bool { return !m.selected(t) })
+}
+
+// canAccept tells if the project <p> has something to write: a new project, or
+// a link to a selected tool.
+func (m *Model) canAccept(p projProposal) bool { return p.isNew || len(m.linked(p)) > 0 }
+
+// setAccepted sets the accepted projects, and builds the change list and the
+// panes again.
+func (m *Model) setAccepted(ps []projects.Project) {
+	m.accepted = ps
+	m.effs, m.effsBad = nil, false
+	m.syncProjects()
+	m.refreshAll()
+}
+
+// syncProjects sets the projects and the links of the change list from the
+// accepted projects, the last detection and the selection after the change
+// list. A project leaves the accepted ones when the detection does not give it
+// with the same name and folder, or when it has nothing to write (D17).
+func (m *Model) syncProjects() {
+	var kept []projects.Project
+	m.list.Projects, m.list.Links = nil, nil
+	for _, p := range m.detProjects() {
+		if !slices.Contains(m.accepted, p.Project) || !m.canAccept(p) {
+			continue
+		}
+		kept = append(kept, p.Project)
+		if p.isNew {
+			m.list.Projects = append(m.list.Projects, p.Project)
+		}
+		for _, t := range m.linked(p) {
+			i := slices.IndexFunc(m.list.Links, func(l core.Link) bool { return l.Tool == t })
+			if i < 0 {
+				i = len(m.list.Links)
+				m.list.Links = append(m.list.Links, core.Link{Tool: t})
+			}
+			m.list.Links[i].Projects = append(m.list.Links[i].Projects, p.Name)
+		}
+	}
+	m.accepted = kept
+}
+
+// acceptProjects accepts each project of the detection that has something to
+// write.
+func (m *Model) acceptProjects() {
+	ps := slices.Clone(m.accepted)
+	for _, p := range m.detProjects() {
+		if !slices.Contains(ps, p.Project) && m.canAccept(p) {
+			ps = append(ps, p.Project)
+		}
+	}
+	m.setAccepted(ps)
+}
+
 // detCategories gives the categories of <props>: in the order of the
-// categories file, then the others, then the own packages.
+// categories file, then the others, then the own packages or the projects.
 func (m *Model) detCategories(props []proposal) []string {
 	has := map[string]bool{}
 	for _, p := range props {
@@ -160,20 +267,25 @@ func (m *Model) detCategories(props []proposal) []string {
 		}
 	}
 	for _, p := range props {
-		if p.cat != ownID && !slices.Contains(out, p.cat) {
+		if p.cat != ownID && p.cat != projID && !slices.Contains(out, p.cat) {
 			out = append(out, p.cat)
 		}
 	}
-	if has[ownID] {
-		out = append(out, ownID)
+	for _, id := range []string{ownID, projID} {
+		if has[id] {
+			out = append(out, id)
+		}
 	}
 	return out
 }
 
 // detTitle gives the title of the category <id> of the Detected tab.
 func (m *Model) detTitle(id string) string {
-	if id == ownID {
+	switch id {
+	case ownID:
 		return ownTitle
+	case projID:
+		return projTitle
 	}
 	return m.categoryTitle(id)
 }
@@ -193,6 +305,12 @@ func (m *Model) pkgItem(p core.Package) int {
 // the change list: [?] when it is not (green to add, red to remove), else
 // [+] or [-] from the change list (D12 d).
 func (m *Model) propMark(p proposal) (string, lipgloss.Style, bool) {
+	if p.proj != nil {
+		if slices.Contains(m.accepted, p.proj.Project) {
+			return "[+]", stAdd, true
+		}
+		return "[?]", stAdd, false
+	}
 	if p.isPkg {
 		if m.pkgItem(p.pkg) >= 0 {
 			return "[+]", stAdd, true
@@ -216,7 +334,10 @@ func (m *Model) propMark(p proposal) (string, lipgloss.Style, bool) {
 func (m *Model) propRow(p proposal) detRow {
 	mk, st, _ := m.propMark(p)
 	r := toolRow{tool: p.pkg.Key, summary: "no Mac tool has it", markSt: stPlain, nameSt: stPlain, sumSt: stPlain}
-	if !p.isPkg {
+	switch {
+	case p.proj != nil:
+		r.tool, r.summary = p.proj.Name, p.proj.Folder
+	case !p.isPkg:
 		r = m.toolRow(p.tool, false)
 	}
 	r.mark, r.markSt = mk, st
@@ -245,7 +366,7 @@ func (m *Model) refreshDetected() {
 	var rows []row
 	for _, id := range m.detCategories(props) {
 		count := m.countOf(m.inCategory(id))
-		if id == ownID {
+		if id == ownID || id == projID {
 			count = itoa(len(byCat[id])-m.openCount(byCat[id])) + "/" + itoa(len(byCat[id]))
 		} else if open[id] {
 			m.hints[id] = true
@@ -264,7 +385,7 @@ func (m *Model) refreshDetected() {
 		t.right.title = c.title + " · detected"
 		for _, p := range byCat[c.id] {
 			t.right.rows = append(t.right.rows, m.propRow(p))
-			if !p.isPkg {
+			if !p.isPkg && p.proj == nil {
 				t.right.rows = append(t.right.rows, m.tree(p.tool, "", map[string]bool{p.tool: true})...)
 			}
 		}
@@ -307,8 +428,8 @@ func (m *Model) curDetRow() row {
 // The bottom pane.
 
 // detectedBottom gives the lines of the bottom pane: on a category, its
-// count of proposals and the notes of the package scan (D19); on a proposal, its evidence (ruling 16); on a
-// dependency, the details of the tool.
+// count of proposals and the notes of the detection (D19); on a proposal, its
+// evidence (ruling 16); on a dependency, the details of the tool.
 func (m *Model) detectedBottom() []line {
 	if !m.tabs[detectedTab].onRight {
 		c, ok := m.curDetCat()
@@ -343,14 +464,14 @@ func (m *Model) detectedBottom() []line {
 }
 
 // noteLines gives the notes of the package scan of the last detection
-// (D19), for example a package manager that is not installed, wrapped to
-// the width <w>.
+// (D19), for example a package manager that is not installed, then the warnings
+// of its project pass (D18), wrapped to the width <w>.
 func (m *Model) noteLines(w int) []string {
 	if m.det == nil {
 		return nil
 	}
 	var out []string
-	for _, n := range m.det.Notes {
+	for _, n := range slices.Concat(m.det.Notes, m.det.Warnings) {
 		out = append(out, wrap(n, w)...)
 	}
 	return out
@@ -359,6 +480,9 @@ func (m *Model) noteLines(w int) []string {
 // proposalDetail gives the name, the description, the proposal and the
 // evidence of the proposal <p>, and its command when it is on the list.
 func (m *Model) proposalDetail(p proposal) []line {
+	if p.proj != nil {
+		return m.projectDetail(p)
+	}
 	_, _, on := m.propMark(p)
 	action, sign, st := "add", "+", stAdd
 	if p.remove {
@@ -408,6 +532,51 @@ func (m *Model) proposalDetail(p proposal) []line {
 	return append(out, line{styled(" "+msg+"Press space to accept.", st)})
 }
 
+// projectDetail gives the folder of the project of <p>, if repo.toml has it,
+// and the tools that get its link. No command adds one project of a detection,
+// so it shows none (D18).
+func (m *Model) projectDetail(p proposal) []line {
+	_, _, on := m.propMark(p)
+	pr := *p.proj
+	action, where := "link", "already in repo.toml"
+	if pr.isNew {
+		action, where = "add", "new"
+	}
+	prop := action + " (space: accept)"
+	switch {
+	case on:
+		prop = "on the change list (space: undo)"
+	case !m.canAccept(pr):
+		prop = action + " (not possible)"
+	}
+	out := []line{{styled(" "+pr.Name, stHead)}, {}}
+	out = append(out, pairLines([][2]string{{"Proposal", prop}, {"Folder", pr.Folder}, {"Project", where}})...)
+	tools := "no tool"
+	if len(pr.tools) > 0 {
+		var l []string
+		for _, t := range pr.tools {
+			if !m.selected(t) {
+				t += " (not selected)"
+			}
+			l = append(l, t)
+		}
+		tools = strings.Join(l, ", ")
+	}
+	name := "Links to"
+	for _, l := range wrap(tools, m.lay.w-kvKeyW-3) {
+		out = append(out, line{styled(" "+fit(name, kvKeyW), stDim), text(l)})
+		name = ""
+	}
+	switch {
+	case on:
+	case m.canAccept(pr):
+		out = append(out, line{styled(" + Press space to accept.", stAdd)})
+	default:
+		out = append(out, line{styled(" ! Select "+strings.Join(pr.tools, ", ")+" first.", stLock)})
+	}
+	return out
+}
+
 // The keys of the tab.
 
 // detectedKey handles a key of the Detected tab that the main screen does
@@ -447,14 +616,24 @@ func (m *Model) afterDetectedKey(msg tea.KeyPressMsg) {
 }
 
 // detSpace accepts the proposal under the cursor, or takes it off the list
-// when it is on it. A dependency row does nothing, and so does the removal
-// of a required tool.
+// when it is on it. A dependency row does nothing, and so do the removal
+// of a required tool and a project with nothing to write.
 func (m *Model) detSpace() tea.Cmd {
 	r, ok := m.curDetRow().(detRow)
 	if !ok {
 		return nil
 	}
 	p := r.prop
+	if p.proj != nil {
+		at := slices.Index(m.accepted, p.proj.Project)
+		switch {
+		case at >= 0:
+			m.setAccepted(slices.Delete(slices.Clone(m.accepted), at, at+1))
+		case m.canAccept(*p.proj):
+			m.setAccepted(append(slices.Clone(m.accepted), p.proj.Project))
+		}
+		return nil
+	}
 	if p.isPkg {
 		if i := m.pkgItem(p.pkg); i >= 0 {
 			m.setItems(slices.Delete(slices.Clone(m.list.Items), i, i+1))
@@ -476,13 +655,15 @@ func (m *Model) detSpace() tea.Cmd {
 }
 
 // acceptAll puts each proposal to add that is not on the list on it: the
-// tools and the own packages, the same as detect --add. A proposal to
-// remove stays a proposal.
+// tools and the own packages, then the projects, the same as detect --add. The
+// projects come last, so that the links of the new tools count, and they come
+// also after a Cancel in the form of a tool (D18). A proposal to remove stays a
+// proposal.
 func (m *Model) acceptAll() tea.Cmd {
 	var tools []string
 	var pkgs []core.Package
 	for _, p := range m.proposals() {
-		if _, _, on := m.propMark(p); on || p.remove {
+		if _, _, on := m.propMark(p); on || p.remove || p.proj != nil {
 			continue
 		}
 		if p.isPkg {
@@ -492,17 +673,17 @@ func (m *Model) acceptAll() tea.Cmd {
 		}
 	}
 	items := m.detItems(tools, pkgs)
-	if len(items) == 0 {
-		return nil
-	}
-	if items[0].Kind != core.AddTool {
-		m.push(items...)
+	if len(items) == 0 || items[0].Kind != core.AddTool {
+		if len(items) > 0 {
+			m.push(items...)
+		}
+		m.acceptProjects()
 		return nil
 	}
 	if len(items) > 1 && !m.push(items[1:]...) {
 		return nil
 	}
-	return m.selectHook(items[0])
+	return m.selectThen((*Model).acceptProjects, items[0])
 }
 
 // detItems gives the items that add the tools <tools> and the own packages

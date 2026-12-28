@@ -12,8 +12,8 @@
   ],
   "execution": "teams",
   "status": {
-    "state": "APPROVED",
-    "detail": "APPROVED 2026-12-28 by the user"
+    "state": "COMPLETE",
+    "detail": "COMPLETE 2026-12-28 — de67387, 083323d, c9ff038, 5c138b1, 5997649, e83c283, a4a545e"
   },
   "consent": {
     "merge": true,
@@ -84,11 +84,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-28T03:53:25.287Z",
+      "ended": "2026-12-28T04:10:48.759Z",
+      "commit": "de67387",
+      "rounds": 1
     },
     {
       "id": "U2",
@@ -104,11 +104,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-28T03:53:25.368Z",
+      "ended": "2026-12-28T04:11:04.604Z",
+      "commit": "083323d",
+      "rounds": 1
     },
     {
       "id": "U3",
@@ -127,11 +127,11 @@
         "U1"
       ],
       "waits": "It edits the files of cli/internal/core and cli/internal/cli that U1 changes.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-28T04:11:34.817Z",
+      "ended": "2026-12-28T05:00:47.817Z",
+      "commit": "c9ff038",
+      "rounds": 2
     },
     {
       "id": "U4",
@@ -148,11 +148,11 @@
         "U3"
       ],
       "waits": "It uses PicksOf and ApplyResult of U1, and its goldens need the dependencies of U3.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-28T05:01:05.078Z",
+      "ended": "2026-12-28T11:58:43.903Z",
+      "commit": "5c138b1",
+      "rounds": 6
     },
     {
       "id": "U5",
@@ -169,11 +169,11 @@
         "U4"
       ],
       "waits": "It uses the pick field and the review of U4, and Effect.Unneeded of U3.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-28T11:59:14.424Z",
+      "ended": "2026-12-28T12:35:15.028Z",
+      "commit": "e83c283",
+      "rounds": 1
     },
     {
       "id": "U6",
@@ -191,14 +191,14 @@
         "U5"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-28T12:24:00.497Z",
+      "ended": "2026-12-28T12:35:14.945Z",
       "commit": "",
-      "rounds": 0,
+      "rounds": 2,
       "range": {
-        "from": "",
-        "to": ""
+        "from": "e034cdba707de380862303d23ad9cd1072758a92",
+        "to": "e83c2839fe96d8bae9ee326ee685a62cceab7cf9"
       }
     },
     {
@@ -227,11 +227,11 @@
         "U6"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
-      "commit": "",
-      "rounds": 0
+      "status": "green",
+      "started": "2026-12-28T12:37:07.561Z",
+      "ended": "2026-12-28T12:49:04.259Z",
+      "commit": "a4a545e",
+      "rounds": 2
     },
     {
       "id": "U8",
@@ -245,55 +245,55 @@
         "U7"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-28T12:49:24.786Z",
+      "ended": "2026-12-28T13:18:40.758Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     }
   ],
   "waves": [
     {
       "id": "W1",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-28T03:53:25.246Z",
+      "ended": "2026-12-28T04:11:04.694Z"
     },
     {
       "id": "W2",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-28T04:11:34.776Z",
+      "ended": "2026-12-28T05:00:47.901Z"
     },
     {
       "id": "W3",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-28T05:01:05.041Z",
+      "ended": "2026-12-28T11:58:43.989Z"
     },
     {
       "id": "W4",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-28T11:59:14.351Z",
+      "ended": "2026-12-28T12:23:37.361Z"
     },
     {
       "id": "W5",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-28T12:24:00.423Z",
+      "ended": "2026-12-28T12:36:44.804Z"
     },
     {
       "id": "W6",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-28T12:37:07.475Z",
+      "ended": "2026-12-28T12:49:04.361Z"
     },
     {
       "id": "W7",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-28T12:49:24.697Z",
+      "ended": "2026-12-28T13:18:40.834Z"
     }
   ],
   "shared_files": [
@@ -558,35 +558,72 @@
         "U3",
         "U7"
       ]
+    },
+    {
+      "id": "D25",
+      "decision": "Q1: does the count of changes in the TUI include an item of the change list that has no line in the review?",
+      "ruling": "No. An item with no line is not counted, so the count agrees with the review. A list whose items cancel each other has 0 changes: `r` does nothing and `q` quits with no question.",
+      "rejected": "Keep the count as the number of items on the change list",
+      "units": [
+        "U4"
+      ]
+    },
+    {
+      "id": "D26",
+      "decision": "Q2: the user selects a tool that was selected only as a dependency, answers its form, then takes the select back with space, and the tool stays as a dependency. Do the answers of that form go too?",
+      "ruling": "Yes, take them back with the select: space two times leaves 0 changes. Answers that the user gave with e stay.",
+      "rejected": "Keep the answers as a change of their own",
+      "units": [
+        "U4",
+        "U5"
+      ]
+    },
+    {
+      "id": "D27",
+      "decision": "Q3: in the form of e, a question with no answer yet shows a field with its start text. Does Accept store that field when the user leaves it as it is?",
+      "ruling": "Yes, keep it as it is: Accept answers each question of the form, as before this plan. e and then enter on a tool with one unanswered optional question gives 1 change that writes an empty text, and no command asks the question again.",
+      "rejected": "Write only the fields that the user changed",
+      "units": [
+        "U5"
+      ]
     }
   ],
   "stages": {
     "renders": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "the plan has no covers and no code unit",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-28T12:37:07.127Z"
     },
     "acceptance": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "the plan has no covers and no code unit",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-28T12:37:06.881Z"
     },
     "ux": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "the plan has no covers and no code unit",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-28T12:37:07.005Z"
     },
     "reconcile": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "the plan has no covers and no code unit",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-28T12:37:07.249Z"
     }
   },
-  "gaps": [],
+  "gaps": [
+    {
+      "id": "G1",
+      "unit": "U1",
+      "stage": "",
+      "text": "The comment of casePickDetectOverride in e2e/mac/pick_test.go says prints no line that sets it there, but the line that the case excludes sets the pick in macos.toml, not in the overrides file",
+      "severity": "small",
+      "state": "open"
+    }
+  ],
   "overrides": [],
   "run": {
     "worktree": ".worktrees/tui-parity",

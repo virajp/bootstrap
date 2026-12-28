@@ -498,8 +498,10 @@ stops with code 2, names each file, and writes nothing. Give that message to
 the caller. Do not commit or discard the changes yourself.
 
 A value that `bootstrap config set` or `bootstrap config unset` wrote is also
-such a change. Thus `repo.toml` and `tools.toml` must be committed before the
-next `bootstrap add`, `bootstrap remove` or `bootstrap replace`. For a tools or
+such a change. Thus each values file that the next command writes must be
+committed before that command: `tools.toml`, and `repo.toml` when the command
+writes a record of a pack or a project. `bootstrap replace` needs a clean work
+tree. For a tools or
 a
 plugins instruction, the caller commits. For an init instruction, do as item 7
 of step 5 of `index.md` tells you.
@@ -570,8 +572,9 @@ first one is not committed.
    ```
 
 3. Run `bootstrap add tool <tool…> --answer <tool>.<key>=<value> --dry-run`.
-   `bootstrap add tool <tool…>` adds each tool and each tool of its `depends`,
-   asks the questions of the new tools, and syncs. Examine the change list.
+   `bootstrap add tool <tool…>` writes a table for each named tool. The sync
+   adds each tool of its `depends` with no table. The command asks the
+   questions of the new tools, and syncs. Examine the change list.
 4. Run the same command with `--yes` in place of `--dry-run`.
 
 For a stack pack, read `docs/sync/packs/stack-packs.md`, and do its items. Then
@@ -588,23 +591,28 @@ bootstrap add pack flutter-mobile --project app --dry-run
 ```
 
 The command writes a `[tools.<name>]` table for each member of the pack that is
-not
-selected, and for each new dependency. It also writes the values that the pack
+not selected, or that is selected only as a dependency. A new dependency gets no
+table. The command also writes the values that the pack
 gives, also for a member that is already selected: `data.plan.values` lists
 them. It records each named pack at the end of `packs` of each named project,
 in `repo.toml`: `data.plan.changes` has that change, with a note. A repository
 that has the tools and the values of a pack already gets only the record, with
 the same command.
-Each new tool gets its
-`default_envs`. An own pack of the repository has no file in `docs/sync/packs/`.
+Each new member gets its `default_envs`, and a new dependency gets the
+environments of the tools that need it. An own pack of the repository has no
+file in `docs/sync/packs/`.
 
 ## Remove
 
 1. Run `bootstrap remove tool <tool…> --dry-run`. Examine the change list.
 2. Run the same command with `--yes` in place of `--dry-run`.
 
-`bootstrap remove tool <tool…>` removes the `[tools.<tool>]` table of each tool,
-and each dependency that no other selected tool needs. The sync then removes the
+`bootstrap remove tool <tool…>` removes the `[tools.<tool>]` table of each named
+tool, and each dependency with no table that no other selected tool needs. It
+keeps the table of each other tool. For a tool that stays and that no tool needs
+any more, it gives the warning `<tool> stays: no other tool needs it - run
+bootstrap remove tool <tool> to remove it`. Give that line to the caller. The
+sync then removes the
 files of these tools that the manifest `.config/bootstrap/repo-generated.tsv`
 lists, and their items in
 the shared files. A seed of a removed tool stays:

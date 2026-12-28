@@ -803,7 +803,14 @@ the module of the test (see "The test cache" below).
   the `migrations/remove.py` of the tool, and the decision loop of a removal
   script with no commit, a case of `e2e/repo/detect`: code 6, the keep answer,
   then code 0),
-  `bootstrap replace tool <old> <new>` and `bootstrap detect --add`; the `when`
+  `bootstrap replace tool <old> <new>` and `bootstrap detect --add`; the
+  dependency cases of `e2e/repo/detect` (`TestDependencyTables`) run `add tool`
+  and `remove tool` with a tool that has dependencies: only the named tool gets
+  a table, a dependency with no table leaves, and a table that stays gives one
+  line, with `--json` a warning; the case `TestDependencyEnvs` examines the
+  environments of `java` with and without `env` of `kotlin`; `TestPutBack`
+  fails a sync after a change of `repo.toml` only, and only that file goes back;
+  `TestSyncAnswer` examines the hint of `sync --answer`; the `when`
   cases (`TestWhenList`) sync entries with a list of conditions: an item of a
   list value, a `{name}` item with `each`, an item that leaves the list (the
   sync removes the file), a string with a `:` (code 2) and the `[choices]` of a
@@ -1061,7 +1068,10 @@ the module of the test (see "The test cache" below).
   of `mac add tool`, `mac remove tool` with a wrong pick of the values file,
   of a default and of the overrides file, and `mac detect --add` with no tool
   to add (a plain `detect` runs no derive script; the picks-only plan runs them
-  once and no sync). The detect cases run `mac detect` with the inventory
+  once and no sync). One of them examines the hint of `mac sync --answer`. The
+  dependency cases run `mac add tool` and `mac remove tool`: a dependency with
+  no table leaves with its files, and a table that stays gives one line. The
+  detect cases run `mac detect` with the inventory
   scripts of the fixture backends `fmlaback` and `appcmd` and the fake
   commands `fmlalist` and `applist`: the offers and the auto-add of the
   backend tool, a note when a fake command is missing, and code 2 for a script
@@ -1183,7 +1193,9 @@ the packages share the CPUs and do not overload them. `go test` keeps one
 result for each package, so `test:60-python` gives each of its Python minors its
 own
 Go build cache, `<go env GOCACHE>-py3.N`, and the harness reads `UV_PYTHON`,
-so the cache key has the Python of the run.
+so the cache key has the Python of the run. The time limit: `test:50-local` and
+`test:60-python` give each `go test` call `-timeout=30m`, also with `--all`. The
+value is a part of the cache key, so a change to it runs each package again.
 
 The tasks:
 
@@ -1215,12 +1227,10 @@ The tasks:
   tests compare a case with a golden file in `testdata/`; see
   `docs/design/cli.md` ("The files of `cli/`"). The screens of the TUI also have
   golden files, in `cli/internal/tui/testdata/screens/`: see the same section.
-  `TestEngineNamesNoTool`
-  fails when a string literal of the engine code names a tool, outside its
-  allow list, and `TestEngineNamesNoGitValue` when it names a value of the
-  `git` tool or the via of an `[installers.<via>]` table. The task runs the Go
-  of the `go` tool,
-  which this repository selects.
+  `TestEngineNamesNoTool` fails when a string literal of the engine code names a
+  tool, outside its allow list, and `TestEngineNamesNoGitValue` when it names a
+  value of the `git` tool or the via of an `[installers.<via>]` table. The task
+  runs the Go of the `go` tool, which this repository selects.
 - To run one package or one case: `mise x -- go test ./e2e/repo/detect/` or
   `mise x -- go test ./e2e/repo/detect/ -run 'TestDetect/detect_--yes'`.
 

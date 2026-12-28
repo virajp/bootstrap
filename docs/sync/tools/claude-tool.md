@@ -226,7 +226,8 @@ The removal script deletes only
 also when git ignores `.claude/`. Each other file of the folder stays. It finds
 the file by the text `Synced from bootstrap` in its description. A `plugin.json`
 without that text is a file of the user: `bootstrap remove tool claude` exits 6
-with the item `claude-lsp-plugin`. The TUI does not show that item. See
+with the item `claude-lsp-plugin`. The review of the TUI shows that item and the
+command to run in a terminal, and Apply is then off. See
 [The migration scripts](../../design/cli.md#the-migration-scripts).
 
 ## Contributions

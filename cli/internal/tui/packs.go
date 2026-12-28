@@ -36,7 +36,7 @@ const (
 // The marks of a pack row (ruling 47).
 const (
 	packOn      = "[x]" // Each member is selected, and add pack writes no value.
-	packSome    = "[~]" // Some members are selected, or a value is not set.
+	packSome    = "[~]" // Some members are selected, one is only a dependency, or a value is not set.
 	packOff     = "[ ]" // No member is selected.
 	packAdd     = "[+]" // The change list adds the pack.
 	packRemove  = "[-]" // The change list removes the pack.
@@ -167,18 +167,23 @@ func (m *Model) packItem(name string) int {
 }
 
 // packMark gives the mark of the pack <name>, and the counter of the
-// members that the values file selects (screen 2).
+// members that the values file selects (screen 2). A member that is selected
+// only as a dependency has no table, so the counter leaves it out, and add pack
+// has something to do (D4).
 func (m *Model) packMark(name string) (string, string) {
-	all, n, now := 0, 0, 0
+	all, n, now, deps := 0, 0, 0, 0
 	for _, t := range m.packMembers(name) {
 		if !m.usable(t) {
 			continue
 		}
 		all++
-		if m.state.Selected(t) {
+		if m.state.Selected(t) && (m.inTable(t) || m.state.Required(t)) {
 			n++
 		}
-		if m.selected(t) {
+		switch {
+		case m.onlyDependency(t):
+			deps++
+		case m.selected(t):
 			now++
 		}
 	}
@@ -195,7 +200,7 @@ func (m *Model) packMark(name string) (string, string) {
 	switch {
 	case all > 0 && now == all && !m.packOpen(name):
 		return packOn, count
-	case now > 0:
+	case now+deps > 0:
 		return packSome, count
 	}
 	return packOff, count
@@ -224,6 +229,8 @@ func (m *Model) memberStatus(t string) string {
 		return "will add"
 	case m.selected(t) && m.state.Required(t):
 		return packLockedS
+	case m.onlyDependency(t):
+		return "dependency"
 	case m.selected(t):
 		return "installed"
 	}
@@ -305,7 +312,7 @@ func (m *Model) packsBottom() []line {
 	}
 	out := []line{{styled(" "+p.name, stHead)}}
 	for _, l := range wrap(m.packSet(p.name).Descriptions[p.name], m.lay.w-3) {
-		out = append(out, line{text(" " + source.ShowText(l))})
+		out = append(out, line{text(" " + l)})
 	}
 	out = append(out, line{})
 	members := m.packMembers(p.name)
@@ -342,8 +349,12 @@ func (m *Model) packsBottom() []line {
 // mark [ ] or [-], also a tool that is only a dependency. A tool that space
 // cannot change has no hint: a required tool, a tool with the mark [x] that a
 // required tool needs, a tool that is not available here, and a tool that is not
-// selectable.
+// selectable. For a dependency that only a pack of the change list selects, it
+// names that pack (D7).
 func (m *Model) memberHint(t string) string {
+	if p := m.packSelects(t); p != "" {
+		return " " + packSelectsText(p)
+	}
 	mk, _ := m.markOf(t)
 	switch {
 	case mk == markLocked || mk == markNotHere || !m.manifest(t).Selectable:
@@ -371,8 +382,11 @@ func (m *Model) requiredNeeds(t string) bool {
 func (m *Model) packStatus(name, mk string) string {
 	e := m.effect()
 	members := m.packMembers(name)
-	n, off := 0, 0
+	n, off, deps := 0, 0, 0
 	for _, t := range members {
+		if m.usable(t) && m.onlyDependency(t) {
+			deps++
+		}
 		if m.usable(t) && !m.selected(t) {
 			off++
 		}
@@ -399,10 +413,15 @@ func (m *Model) packStatus(name, mk string) string {
 	case packOn:
 		return "installed"
 	case packSome:
-		if off == 0 {
-			return "some values are not set"
+		switch {
+		case off > 0:
+			return "some members are selected"
+		case deps == 1:
+			return "1 tool is only a dependency"
+		case deps > 0:
+			return itoa(deps) + " tools are only dependencies"
 		}
-		return "some members are selected"
+		return "some values are not set"
 	}
 	return "not selected"
 }
@@ -523,7 +542,7 @@ func projectsModal(name string, ps []projects.Project) *modal {
 			if marked[i] {
 				mk, st = packOn, stSel
 			}
-			l := line{text(cur), styled(mk, st), text(" " + fit(p.Name, nameCol) + " "), styled(source.ShowText(p.Folder), stDim)}
+			l := line{text(cur), styled(mk, st), text(" " + fit(p.Name, nameCol) + " "), styled(p.Folder, stDim)}
 			if i == cursor {
 				l = clip(l, width-5).pad(width - 5).cursorRow()
 			}
@@ -629,6 +648,6 @@ func (m *Model) packDeselect(name string) tea.Cmd {
 			extra = append(extra, n)
 		}
 	}
-	m.modal = m.cascadeModal(name, gone, outside, extra, items)
+	m.modal = m.cascadeModal(name, gone, outside, extra, eff.Unneeded, items)
 	return nil
 }

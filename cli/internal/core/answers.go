@@ -112,6 +112,20 @@ type pickMerge struct {
 	ran     bool
 	derived map[string]*source.Obj
 	err     error
+	// lower holds the layers below the values file, the highest first: the
+	// values of the derive scripts, then the defaults with the contributions.
+	lower []*source.Obj
+}
+
+// setIn tells if one of <layers>, the highest first, gives the pick <key> of
+// <tool>: the first layer that has the key has a value that is not empty.
+func setIn(tool, key string, layers ...*source.Obj) bool {
+	for _, l := range layers {
+		if v := valueAt(l, tool, key); v != nil {
+			return v != ""
+		}
+	}
+	return false
 }
 
 // picks gives the picks of the merge, with the user values <user> in place
@@ -150,6 +164,7 @@ func (m *pickMerge) picks(user *source.Obj) ([]values.Pick, error) {
 			m.ran = true
 			m.derived, m.err = derive(tools, base)
 		}
+		m.lower = []*source.Obj{tablesOf(m.derived), tablesOf(base)}
 		return m.derived, m.err
 	}
 	res, err := values.Merge(in)
@@ -157,6 +172,17 @@ func (m *pickMerge) picks(user *source.Obj) ([]values.Pick, error) {
 		return nil, err
 	}
 	return res.Picks, nil
+}
+
+// tablesOf gives the tables <m>, by tool, as one object.
+func tablesOf(m map[string]*source.Obj) *source.Obj {
+	out := source.NewObj()
+	for t, v := range m {
+		if v != nil {
+			out.Set(t, v)
+		}
+	}
+	return out
 }
 
 // hasFrom tells if a selected tool of <sel> has a { from } choice.

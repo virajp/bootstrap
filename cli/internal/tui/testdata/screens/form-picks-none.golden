@@ -1,0 +1,25 @@
+[38;2;77;87;83m bootstrap mac tui · ~/mac/macos.toml                                                               [m¶
+[38;2;77;87;83m [Tools] | Packs | Detected                                                              macos.toml [m¶
+[38;2;77;87;83m──────────────────────────────┬─────────────────────────────────────────────────────────────────────[m¶
+[38;2;77;87;83m Categories                   │ Shell                                                               [m¶
+[38;2;77;87;83m▸ Shell                 3/3   │ [=] kegger         The installer of kegs and crates                 [m¶
+[38;2;77;87;83m  Apps                  1/1   │ [x] lomp           A prompt with a clock                            [m¶
+[38;2;77;87;83m                              │     └─ kegger      The installer of kegs and crates                 [m¶
+[38;2;77;87;83m                              │ [x] wisp           The aliases of the shell                         [m¶
+[38;2;77;87;83m                              │                                                                     [m¶
+[38;2;77;87;83m              [m[1m┌─ [m[1mThe values of kegger[m[1m ───────────────────────────────────────────────┐[m[38;2;77;87;83m              [m¶
+[38;2;77;87;83m              [m[1m│[m                                                                      [1m│[m[38;2;77;87;83m              [m¶
+[38;2;77;87;83m              [m[1m│ [mNo pick to change: a pick needs 2 or more selected tools, and the   [1m │[m[38;2;77;87;83m              [m¶
+[38;2;77;87;83m              [m[1m│ [moverrides file must not set it.                                     [1m │[m[38;2;77;87;83m              [m¶
+[38;2;77;87;83m              [m[1m│ [m                                                                    [1m │[m[38;2;77;87;83m              [m¶
+[38;2;77;87;83m              [m[1m│ [m[38;2;141;153;146mPress any key to close.[m                                             [1m │[m[38;2;77;87;83m              [m¶
+[38;2;77;87;83m──────────────[m[1m│[m                                                                      [1m│[m[38;2;77;87;83m──────────────[m¶
+[38;2;77;87;83m kegger       [m[1m└──────────────────────────────────────────────────────────────────────┘[m[38;2;77;87;83m              [m¶
+[38;2;77;87;83m The installer of kegs and crates.                                                                  [m¶
+[38;2;77;87;83m                                                                                                    [m¶
+[38;2;77;87;83m Status     required                              Category   Shell                                  [m¶
+[38;2;77;87;83m Kind       config only                           Needs      nothing                                [m¶
+[38;2;77;87;83m Packs      base (required)                                                                         [m¶
+[38;2;77;87;83m ! kegger is required by the pack base. You cannot remove it.                                       [m¶
+[38;2;77;87;83m────────────────────────────────────────────────────────────────────────────────────────────────────[m¶
+[38;2;141;153;146m any key closes[m¶

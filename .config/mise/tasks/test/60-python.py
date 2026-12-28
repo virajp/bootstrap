@@ -65,7 +65,9 @@ for folder in dirs:
     stable.append(folder)
 os.environ["PATH"] = ":".join(stable)
 
-go_flags = ["-count=1"] if os.environ.get("usage_all", "false") == "true" else []
+go_flags = ["-timeout=30m"]
+if os.environ.get("usage_all", "false") == "true":
+  go_flags.append("-count=1")
 
 
 def installed():
