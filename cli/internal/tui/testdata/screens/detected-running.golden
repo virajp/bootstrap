@@ -1,25 +1,25 @@
 [38;2;77;87;83m bootstrap tui · repo · ~/repo                                                                      [m¶
-[38;2;77;87;83m Tools | [Packs] | Detected                                                       .config/bootstrap [m¶
+[38;2;77;87;83m Tools | Packs | [Config] | Detected                                              .config/bootstrap [m¶
 [38;2;77;87;83m──────────────────────────────┬─────────────────────────────────────────────────────────────────────[m¶
-[38;2;77;87;83m Packs                        │ base                                                                [m¶
-[38;2;77;87;83m▸ [=] base               1/1  │     fenn           The frame of the repository         required     [m¶
-[38;2;77;87;83m  [~] kit                1/2  │                                                                     [m¶
-[38;2;77;87;83m                              │                                                                     [m¶
-[38;2;77;87;83m                              │                                                                     [m¶
-[38;2;77;87;83m                              │                                                                     [m¶
-[38;2;77;87;83m                              │                                                                     [m¶
-[38;2;77;87;83m                      [m[1m┌─ [m[1mDetecting ...[m[1m ──────────────────────────────────────┐[m[38;2;77;87;83m                      [m¶
+[38;2;77;87;83m Values                       │ Repository                                                          [m¶
+[38;2;77;87;83m▸ Repository             12   │     repo_name                sample                                 [m¶
+[38;2;77;87;83m  Branches                1   │     product_name             not set                                [m¶
+[38;2;77;87;83m  Members                 0   │     repo_url                 not set                                [m¶
+[38;2;77;87;83m  Projects                1   │     core_branches            main                                   [m¶
+[38;2;77;87;83m  Release tasks           0   │     default_branch           not set                                [m¶
+[38;2;77;87;83m  Release levels          0   │     commits.style            not set                                [m¶
+[38;2;77;87;83m  Own packs           [m[1m┌─ [m[1mDetecting ...[m[1m ──────────────────────────────────────┐[m[38;2;77;87;83m                      [m¶
 [38;2;77;87;83m                      [m[1m│[m                                                      [1m│[m[38;2;77;87;83m                      [m¶
 [38;2;77;87;83m                      [m[1m│ [m⠋ Running the detect scripts                        [1m │[m[38;2;77;87;83m                      [m¶
 [38;2;77;87;83m                      [m[1m│[m                                                      [1m│[m[38;2;77;87;83m                      [m¶
-[38;2;77;87;83m                      [m[1m│ [m[38;2;213;221;216;48;2;42;58;58m Cancel [m                                            [1m │[m[38;2;77;87;83m                      [m¶
+[38;2;77;87;83m                      [m[1m│ [m[38;2;213;221;216;48;2;42;58;58m Cancel [m                                            [1m │[m[38;2;77;87;83m                     ▼[m¶
 [38;2;77;87;83m──────────────────────[m[1m└──────────────────────────────────────────────────────┘[m[38;2;77;87;83m──────────────────────[m¶
-[38;2;77;87;83m base                                                                                               [m¶
-[38;2;77;87;83m The tools of each repository.                                                                      [m¶
+[38;2;77;87;83m Repository                                                                                         [m¶
+[38;2;77;87;83m The values of repo.toml in .config/bootstrap.                                                      [m¶
+[38;2;77;87;83m Edit a row with e.                                                                                 [m¶
 [38;2;77;87;83m                                                                                                    [m¶
-[38;2;77;87;83m Status     required                              Members    1                                      [m¶
 [38;2;77;87;83m                                                                                                    [m¶
 [38;2;77;87;83m                                                                                                    [m¶
 [38;2;77;87;83m                                                                                                    [m¶
 [38;2;77;87;83m────────────────────────────────────────────────────────────────────────────────────────────────────[m¶
-[38;2;141;153;146m esc cancel and go back to [Packs][m¶
+[38;2;141;153;146m esc cancel and go back to [Config][m¶

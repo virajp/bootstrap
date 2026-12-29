@@ -69,36 +69,36 @@ submodule: each submodule runs its own sync.
 `cli/` is not a tool. The sync never copies it to a consumer. It is the
 Go module `github.com/virajp/bootstrap/cli`.
 
-| Path                 | Job                                                                                                                                                                                                                                                                                                                                                 |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `VERSION`            | The minimum version of the engine that a clone of `main` needs. See [The version check](#the-version-check).                                                                                                                                                                                                                                        |
-| `go.mod`             | The module.                                                                                                                                                                                                                                                                                                                                         |
-| `cmd/bootstrap`      | The command `bootstrap`. It calls `internal/cli`. `version` prints `main.version`, which the release build sets. A local build has `dev`.                                                                                                                                                                                                           |
-| `internal/cli`       | The command line: it parses the arguments, calls `internal/core`, prints the results and the errors, and asks the questions and the consent, or starts `internal/tui`. It also holds the hidden command `toml` (`toml.go`), the TOML writer of the migration scripts.                                                                               |
-| `internal/core`      | The preflight, the clone and its lock, the version check, the change list (`Plan`, `Apply`, `Effect`), the picks (`PicksOf`), the change and the state of `migrate` (`InitChange`, `InitState`), the scan of `detect` (`DetectState`) and its projects, the kind of a Mac tool (`KindOf`), and the clean-target rule. It never prints or asks.      |
-| `internal/contract`  | The JSON contract: the envelope and its version. See [The JSON contract](#the-json-contract).                                                                                                                                                                                                                                                       |
-| `internal/tui`       | The TUI. See [The TUI](#the-tui). It calls `internal/core`, and never `internal/cli`.                                                                                                                                                                                                                                                               |
-| `internal/config`    | The user config file of the engine: its path, its keys and its checks. See [The config file](#the-config-file).                                                                                                                                                                                                                                     |
-| `internal/migrate`   | The runtime of the migration steps: the plan of the format steps and the tool steps, the run of each step, the scratch copy of the repository and the save of the Mac paths, the change list, the version records and the items of a step that exits 6. It names no tool and no format number. See [The migration scripts](#the-migration-scripts). |
-| `internal/questions` | The questions of the selected tools, their proposals and their answers.                                                                                                                                                                                                                                                                             |
-| `internal/field`     | The text field of a question: the question, its note, and a field that starts with the detected value, or the list of the candidates of a detect. It uses Bubble Tea v2 and the `textinput` of Bubbles v2.                                                                                                                                          |
-| `internal/scripts`   | The run of the scripts of a tool. See [The scripts of a tool](#the-scripts-of-a-tool).                                                                                                                                                                                                                                                              |
-| `internal/fail`      | The typed errors of the exit codes, and a collector where the highest code wins. See [The exit codes](#the-exit-codes).                                                                                                                                                                                                                             |
-| `internal/report`    | The output of a run. See [The output of a run](#the-output-of-a-run).                                                                                                                                                                                                                                                                               |
-| `internal/source`    | The read of the clone: the packs file with the labels and the member values, the categories file, the `tools.toml` of each tool, the entries and the files of a tool folder, and the checks of these files.                                                                                                                                         |
-| `internal/projects`  | The projects of a repository: the `[projects.<name>]` tables, the names, the declared folders of a tool (`Declared`), the rule of a `projects` list of a detect script (`Refused`), the folders that git does not ignore, and the run of the workspace readers of the tools. `detect` and `check` use it. See [`detect`](#detect).                  |
-| `internal/values`    | The values files and the overrides files of both sides, and the values merge. See [The values of a tool](#the-values-of-a-tool).                                                                                                                                                                                                                    |
-| `internal/selection` | The checks of the packs, the own packs of a repository, the packs that a project records, the values that a pack gives, the required members of `base`, the depth-first walk of the `depends`, and the stages of the Mac.                                                                                                                           |
-| `internal/tmpl`      | `text/template` with the delimiters `<%` and `%>`, and our own copy of the gomplate functions that the templates use. It does not import gomplate.                                                                                                                                                                                                  |
-| `internal/format`    | The parse check, and the merge of a shared file: JSON, JSONC, YAML, TOML and text. See [Shared files](#shared-files).                                                                                                                                                                                                                               |
-| `internal/header`    | The header of a synced file and of a shared file, and its detection. See [The header](#the-header).                                                                                                                                                                                                                                                 |
-| `internal/target`    | The write of one target, the modes, `bootstrap_commit`, and the tables of the required members of `base`. See [The write of one target](#the-write-of-one-target).                                                                                                                                                                                  |
-| `internal/tomledit`  | The line editor of a values file, which keeps each other line. See [The layout of a values file](#the-layout-of-a-values-file).                                                                                                                                                                                                                     |
-| `internal/yqedit`    | The edits of a TOML file: with `internal/tomledit`, or with the yq code for a form that it does not edit, and then the compare of all the values. See [The layout of a values file](#the-layout-of-a-values-file).                                                                                                                                  |
-| `internal/manifest`  | The manifest and the stale rule, in the link modes `repo` and `macos`. See [The manifest](#the-manifest-and-the-stale-rule).                                                                                                                                                                                                                        |
-| `internal/misegen`   | The mise config generator of both sides. See [mise.md](mise.md).                                                                                                                                                                                                                                                                                    |
-| `internal/repo`      | The repo front-end, the sync of `bootstrap sync`. See [repo.md](repo.md).                                                                                                                                                                                                                                                                           |
-| `internal/macos`     | The Mac front-end, the sync of `bootstrap mac sync`. See [mac.md](mac.md).                                                                                                                                                                                                                                                                          |
+| Path                 | Job                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `VERSION`            | The minimum version of the engine that a clone of `main` needs. See [The version check](#the-version-check).                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `go.mod`             | The module.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `cmd/bootstrap`      | The command `bootstrap`. It calls `internal/cli`. `version` prints `main.version`, which the release build sets. A local build has `dev`.                                                                                                                                                                                                                                                                                                                                                                                      |
+| `internal/cli`       | The command line: it parses the arguments, calls `internal/core`, prints the results and the errors, and asks the questions and the consent, or starts `internal/tui`. It also holds the hidden command `toml` (`toml.go`), the TOML writer of the migration scripts.                                                                                                                                                                                                                                                          |
+| `internal/core`      | The preflight, the clone and its lock, the version check, the change list (`Plan`, `Apply`, `Effect`, `StateOf`, `CheckList`), the rules of `config set` and `config unset` (`config.go`: `SetConfig`, `UnsetConfig` and the edits of `List.Config`), the check for the TUI (`Check`), the picks (`PicksOf`), the change and the state of `migrate` (`InitChange`, `InitState`), the scan of `detect` (`DetectState`) and its projects, the kind of a Mac tool (`KindOf`), and the clean-target rule. It never prints or asks. |
+| `internal/contract`  | The JSON contract: the envelope and its version. See [The JSON contract](#the-json-contract).                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `internal/tui`       | The TUI. See [The TUI](#the-tui). It calls `internal/core`, and never `internal/cli`.                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `internal/config`    | The user config file of the engine: its path, its keys and its checks. See [The config file](#the-config-file).                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `internal/migrate`   | The runtime of the migration steps: the plan of the format steps and the tool steps, the run of each step, the scratch copy of the repository and the save of the Mac paths, the change list, the version records and the items of a step that exits 6. It names no tool and no format number. See [The migration scripts](#the-migration-scripts).                                                                                                                                                                            |
+| `internal/questions` | The questions of the selected tools, their proposals and their answers.                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `internal/field`     | The text field of a question: the question, its note, and a field that starts with the detected value, or the list of the candidates of a detect. It uses Bubble Tea v2 and the `textinput` of Bubbles v2.                                                                                                                                                                                                                                                                                                                     |
+| `internal/scripts`   | The run of the scripts of a tool. See [The scripts of a tool](#the-scripts-of-a-tool).                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `internal/fail`      | The typed errors of the exit codes, and a collector where the highest code wins. See [The exit codes](#the-exit-codes).                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `internal/report`    | The output of a run. See [The output of a run](#the-output-of-a-run).                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `internal/source`    | The read of the clone: the packs file with the labels and the member values, the categories file, the `tools.toml` of each tool, the entries and the files of a tool folder, and the checks of these files.                                                                                                                                                                                                                                                                                                                    |
+| `internal/projects`  | The projects of a repository: the `[projects.<name>]` tables, the names, the declared folders of a tool (`Declared`), the rule of a `projects` list of a detect script (`Refused`), the folders that git does not ignore, and the run of the workspace readers of the tools. `detect` and `check` use it. See [`detect`](#detect).                                                                                                                                                                                             |
+| `internal/values`    | The values files and the overrides files of both sides, and the values merge. See [The values of a tool](#the-values-of-a-tool).                                                                                                                                                                                                                                                                                                                                                                                               |
+| `internal/selection` | The checks of the packs, the own packs of a repository, the packs that a project records, the values that a pack gives, the required members of `base`, the depth-first walk of the `depends`, and the stages of the Mac.                                                                                                                                                                                                                                                                                                      |
+| `internal/tmpl`      | `text/template` with the delimiters `<%` and `%>`, and our own copy of the gomplate functions that the templates use. It does not import gomplate.                                                                                                                                                                                                                                                                                                                                                                             |
+| `internal/format`    | The parse check, and the merge of a shared file: JSON, JSONC, YAML, TOML and text. See [Shared files](#shared-files).                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `internal/header`    | The header of a synced file and of a shared file, and its detection. See [The header](#the-header).                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `internal/target`    | The write of one target, the modes, `bootstrap_commit`, and the tables of the required members of `base`. See [The write of one target](#the-write-of-one-target).                                                                                                                                                                                                                                                                                                                                                             |
+| `internal/tomledit`  | The line editor of a values file, which keeps each other line. See [The layout of a values file](#the-layout-of-a-values-file).                                                                                                                                                                                                                                                                                                                                                                                                |
+| `internal/yqedit`    | The edits of a TOML file: with `internal/tomledit`, or with the yq code for a form that it does not edit, and then the compare of all the values. See [The layout of a values file](#the-layout-of-a-values-file).                                                                                                                                                                                                                                                                                                             |
+| `internal/manifest`  | The manifest and the stale rule, in the link modes `repo` and `macos`. See [The manifest](#the-manifest-and-the-stale-rule).                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `internal/misegen`   | The mise config generator of both sides. See [mise.md](mise.md).                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `internal/repo`      | The repo front-end, the sync of `bootstrap sync`. See [repo.md](repo.md).                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `internal/macos`     | The Mac front-end, the sync of `bootstrap mac sync`. See [mac.md](mac.md).                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 
 The task `test` of this repository runs `go test` in the module, and the
 task `test:10-go`, a part of `test` that runs before `test:50-local`, runs
@@ -143,7 +143,7 @@ kind word.
 | Command                    | Job                                                                                                                                                                                                                                                                                                                     |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `migrate`                  | Creates the values folder with a table for each member of `base`, or runs the pending migration steps (the format steps and the tool steps), asks each question without an answer, then syncs (`mac migrate` does not sync). A step that needs a decision stops it with code 6 and a prompt. See [`migrate`](#migrate). |
-| `tui`                      | Opens the TUI on the values. It needs a terminal, and stops when `migrate` has a change to make. See [The TUI](#the-tui).                                                                                                                                                                                               |
+| `tui`                      | Opens the TUI on the values. It needs a terminal. With a pending migration step, it shows the migration first. It stops with code 2 for a first adoption, for a missing values file, and before a migration for a change that is not committed. See [The TUI](#the-tui).                                                |
 | `sync`                     | The sync of the side. A pending migration step stops it with code 2. When `migrate` has another change to make, `sync` does the `migrate` first. `setup:configs` and `updateall:configs` run it. See [`migrate` before `sync`](#migrate-before-sync).                                                                   |
 | `check`                    | Examines the values folder against its schema and runs the check scripts. On the Mac, a dry run of the sync. `--json` reports each stage and its findings.                                                                                                                                                              |
 | `questions [tool…]`        | Lists the questions, their proposals and their answers. Without names, the questions of the selected tools. `--json` prints the envelope with the questions in `data`.                                                                                                                                                  |
@@ -261,34 +261,51 @@ same.
 ### The change list
 
 Each writing command (`migrate`, `add`, `remove`, `replace`, `detect --add`)
-builds one change list: the items `add tool`, `add pack` (with its
-`--exclude` members and its `--project` projects), `remove tool`,
-`replace tool`, the answers and the picks, on the repo side the projects and the
-links of `detect --add`, and on the Mac the packages of `mac detect --add`.
-`internal/core` has these functions
-for it, and the TUI calls the same functions:
+builds one change list: the items `add tool`, `add pack` (with its `--exclude`
+members and its `--project` projects), `remove tool`, `replace tool`, the
+answers and the picks, on the repo side the projects and the links of
+`detect --add`, and on the Mac the packages of `mac detect --add`. Only the TUI
+also gives these parts of the list (`core.List`):
 
-- `Plan` applies the items in order to a temporary copy of the values (a
-  temporary values folder on the repo side), examines the answers, finds the
-  questions without an answer, and runs a quiet dry run of the front-end with
-  the new values, with `BOOTSTRAP_VALUES` set to the temporary folder. The
-  temporary folder has the path of the values folder below the root (for
-  example `<temp>/.config/bootstrap/`), so the dry run names the real values
-  file, and a second `migrate` after a successful one prints "Nothing to
-  change". It
-  gives the new values, the migrations, and each file that the sync writes,
-  changes or removes. It runs the pending migration steps and the removal
-  scripts in a scratch copy (see
-  [The migration scripts](#the-migration-scripts)), and takes their change
-  list. It writes nothing. On the repo side, when the change list has a file
-  outside the values folder, for example a `zz-repo` file that the format step 4
-  changes, the
-  dry run of the sync runs no check script, because a check script reads the
-  files on disk, without the planned changes. Thus `migrate --dry-run` and the
-  consent screen do not show a check problem that stays after the planned
-  changes; only the real run shows it. A command that changes the values
-  also adds the missing tables of the required members of `base`, so
-  `tools.toml` gets one write.
+- `Config`: the edits of the values files. Each edit does what one `config set`
+  or `config unset` does, with the same rules and messages.
+- `Unrecord`: the records of packs that leave the projects. No tool leaves with
+  a record.
+- `Keep`: the item ids that the user keeps. See [The protocol](#the-protocol).
+- `AskAll`: ask each open question of a selected tool. With no change in the
+  list, the plan is the one of `bootstrap sync`.
+
+`internal/core` has these functions for the change list, and the TUI calls the
+same functions:
+
+- `Plan` applies the list to a temporary copy of the values (a temporary values
+  folder on the repo side), in this order: the edits of `repo.toml`,
+  `releases.toml` and `packs.toml`, the projects of a detection, the removed
+  records, the items in their order, the edits of the keys of a tool, the links,
+  the answers and the picks. Thus a new project or a new own pack can take part
+  in an item of the same list. An edit runs the rules of its single command at
+  once, and the rules of the end state of its file run one time, after the last
+  step. Thus two edits that are only valid together are permitted. `Plan`
+  examines the answers, finds the questions without an answer, and runs a quiet
+  dry run of the front-end with the new values, with `BOOTSTRAP_VALUES` set to
+  the temporary folder. The temporary folder has the path of the values folder
+  below the root (for example `<temp>/.config/bootstrap/`), so the dry run names
+  the real values file, and a second `migrate` after a successful one prints
+  "Nothing to change". It gives the new values, the migrations, and each file
+  that the sync writes, changes or removes. It runs the pending migration steps
+  and the removal scripts in a scratch copy (see [The migration
+  scripts](#the-migration-scripts)), and takes their change list. It writes
+  nothing. On the repo side, when the change list has a file outside the values
+  folder, for example a `zz-repo` file that the format step 4 changes, the dry
+  run of the sync runs no check script, because a check script reads the files
+  on disk, without the planned changes. Thus `migrate --dry-run` and the consent
+  screen do not show a check problem that stays after the planned changes; only
+  the real run shows it. A command that changes the values also adds the missing
+  tables of the required members of `base`, so `tools.toml` gets one write. When
+  a removal script changes `repo.toml`, `releases.toml` or `packs.toml`, the
+  plan applies the list again on the result of the script, and the list wins for
+  the same key. A plan that does not stop adds each id of `Keep` to `keep` of
+  `[migrations]`.
 - `Apply` writes the changes of the removal scripts, runs the script that
   comes before the writes, writes the values and the changes of the migration
   steps, and runs the sync, with `BOOTSTRAP_VALUES` set to the values folder.
@@ -319,10 +336,18 @@ for it, and the TUI calls the same functions:
     occur before the sync, it holds the two problems.
 - `Effect` applies the items and the answers in order to the selection, as
   `Plan` does, and gives the tools that they add and remove, the values that
-  their packs give, and the tools that stay but that no other tool needs. It
-  writes nothing, and runs no script and no sync. Only the TUI calls it: after
-  each change of its list, and for the mark of each pack
-  with values.
+  their packs give, the tools that stay but that no other tool needs, the reason
+  of each item with nothing to add, and the `[tools.*]` tables after the items.
+  It writes nothing, and runs no script and no sync. Only the TUI calls it:
+  after each change of its list, and for the mark of each pack with values.
+- `StateOf` gives the state of the values after the edits of `repo.toml`,
+  `releases.toml` and `packs.toml`, the accepted projects and the removed
+  records of the list. The items of the TUI see this state. It writes nothing.
+- `CheckList` gives the first problem of the list. It does the steps of `Plan`
+  up to the answers, applies the rules of the edits, and applies the rule of
+  `[choices]` of a sync to each edited key of a tool. It runs no script, no
+  migration step and no dry run of the sync, and a question with no answer is no
+  problem. Only the TUI calls it, before it accepts an edit.
 - `PicksOf` gives each pick of the selection after the change list, also a pick
   that is set, and tells if a layer sets it and if the overrides file sets it.
   It writes nothing, and runs no removal script, no migrate script and no dry
@@ -386,11 +411,12 @@ candidate needs no answer: the merge sets it.
 The TUI uses the same rules in its forms: see [The TUI](#the-tui).
 
 The dry run of the plan and the sync of `Apply` run the front-end with the
-hidden flag `--no-pick-check`: the merge applies the pick rule, but a missing
-or a wrong pick does not stop them. Thus a command that leaves a pick without
-an answer still writes, and the next `sync` stops with code 2. `config get`
-and `config show` also merge with no pick check: a read command never stops on
-a missing pick.
+hidden flag `--no-pick-check`: the merge applies the pick rule, but a missing or
+a wrong pick does not stop them. Thus a command that leaves a pick without an
+answer still writes, and the next `sync` stops with code 2. Exception: the sync
+of the TUI with no change (see [The sync of the TUI](#the-sync-of-the-tui)) does
+not pass the flag, as `bootstrap sync`. `config get` and `config show` also
+merge with no pick check: a read command never stops on a missing pick.
 
 ### The consent
 
@@ -434,6 +460,9 @@ writes nothing.
 - A command that asks a question or a pick applies the rule before the first
   question, also to the file that gets the answers, so that no answer is lost.
   It applies the rule again before it writes.
+- The sync of the TUI with no change skips the values files, as `sync` does.
+  When a question or a pick is open, it does not skip them, so that no answer is
+  lost.
 - `replace` needs a clean work tree, because its migrate script can change any
   file. A keep-only change of the values file (above) does not stop it.
 
@@ -564,7 +593,17 @@ stopped with exit 4.
 ### The TUI
 
 `tui` and `mac tui` open the full-screen TUI on the values. The TUI is for a
-person; the command line is for an agent. `migrate` never opens it.
+person; the command line is for an agent. `migrate` never opens it. A person can
+do each job of `bootstrap` in the TUI, except a first adoption and the commands
+for agents and scripts (for example `contract` and `describe`).
+
+The TUI is only another way to use `bootstrap`. Each rule on what is valid, what
+a change writes and what stops is in `internal/core` or below it, and the
+command line and the TUI use the same function and the same message. The TUI
+decides only how it shows a thing, and which key does it.
+
+The tabs of the repo side are Tools, Packs, Config and Detected. The Mac has no
+tab Config, because it has no `repo.toml`, `releases.toml` or `packs.toml`.
 
 The TUI builds the change list of [The change list](#the-change-list) one key
 at a time, with the same items. The review calls `Plan`, and Apply calls
@@ -580,12 +619,13 @@ example `\x1b`, and a tab as 4 spaces.
 At the start, the TUI examines the work tree of the repository: on the repo
 side, the repository of the values; on the Mac, the backup clone. It does not
 examine the changes of a submodule or the values files. A change that is not
-committed opens the dialog "Not committed", which names each such file and
-asks "Continue in read-only mode? [y/N]". `y` opens the TUI in read-only mode,
-and each other key quits with code 0. Read-only mode shows the tabs, the
-search and the help, and refuses each key that changes the change list
-(`space`, `e`, `a`) and the review (`r`). The key line starts with
-`read-only`.
+committed opens the dialog "Not committed", which names each such file and asks
+"Continue in read-only mode? [y/N]". With a pending migration step, other rules
+apply: see [The migration of the TUI](#the-migration-of-the-tui). `y` opens the
+TUI in read-only mode, and each other key quits with code 0. Read-only mode
+shows the tabs, the search, the help and the check (`c`), and refuses each key
+that changes the change list (`space`, `e`, `a`, `n`, `d`, `m`, `p`), the review
+(`r`) and its key `k`. The key line starts with `read-only`.
 
 - `tui` and `mac tui` take the flags of `migrate` and `mac migrate` except
   `--yes`, `--dry-run`, `--answer` and `--json`. They take no names.
@@ -593,11 +633,16 @@ search and the help, and refuses each key that changes the change list
 - Without a terminal, `tui` stops with code 2 and the hint
   `use: bootstrap add tool, bootstrap remove tool or bootstrap migrate` (the
   `mac` commands on the Mac).
-- When `migrate` has a change to make (see
-  [`migrate` before `sync`](#migrate-before-sync)), `tui` stops with code 2
-  before the TUI opens: `bootstrap migrate has a change to make`, with the hint
-  `run bootstrap migrate, then bootstrap tui again` (the `mac` commands on the
-  Mac). A missing values folder and an old form stop it as before.
+- A pending migration step opens the TUI with the migration. These cases stop
+  `tui` with code 2 before the TUI opens:
+  - A values folder without `repo.toml` or `tools.toml`, also when a step is
+    pending: `<folder> has no <file>`, with the hint `run bootstrap migrate`.
+  - A repository with only the old values file `.config/bootstrap.toml`: the
+    message of the pending format step, with the hint
+    `run bootstrap migrate, then bootstrap sync`, as for `sync`.
+  - A pending step on a Mac with no manifest, because `mac migrate` then runs
+    the first setup: `bootstrap mac migrate has a change to make`, with the hint
+    `run bootstrap mac migrate, then bootstrap mac tui again`.
 - A terminal smaller than 100 × 25 at the start stops `tui` and `mac tui` with
   code 2: `<command> needs a terminal of 100 × 25 or larger`.
 - The screen fills the terminal. A terminal larger than 100 × 25 keeps the
@@ -608,20 +653,29 @@ search and the help, and refuses each key that changes the change list
 - The count of the changes is the count of the changes that have a line in the
   review. An item with no line is not a change, for example the add of a tool
   that a later item removes. Thus a list whose items cancel each other has 0
-  changes. The answers and the picks of one tool that `e` changed are one
-  change, and so is each accepted project.
+  changes. The answers, the picks and the edits of the keys of one tool that `e`
+  changed are one change. Each accepted project, each changed row of the tab
+  Config, and the removed records of one pack are also one change. The removed
+  records of a pack that the list adds are a part of that change.
 - The key line starts with `r apply`, bright green when the count is not 0. `r`
-  opens the review, and does nothing with 0 changes. `q` then quits with no
-  question. The review starts its key line with `enter apply`, also bright
-  green. When a target has a change that is not committed, or when the plan
-  stopped for a decision, the key line of the review has no `enter apply`.
+  opens the review. With 0 changes, the key line starts with `r sync`: see [The
+  sync of the TUI](#the-sync-of-the-tui). `q` then quits with no question. The
+  review starts its key line with `enter apply`, also bright green. When a
+  target has a change that is not committed, or when an item of a decision is
+  open, the key line of the review has no `enter apply`.
+- `r` in the review plans again, for example after a commit of a target. Each
+  `r` first reads the values files again, because the user can edit them by
+  hand; in a migration, only the plan reads them. A problem shows in a dialog,
+  and the old review stays.
 - A slow step shows a spinner. Before the TUI opens, the fetch of the clone
-  shows `Updating the clone of bootstrap ...` on stderr, as in each command
-  (see [The progress](#the-progress)). The plan of the review, and the plan
-  again after the questions of Apply and after its picks, show the dialog
-  `Planning ...`. It takes no key but `ctrl+c`, which quits. The dialogs
-  `Detecting ...` of the tab Detected and `Reading the picks ...` of `e` take
-  `esc`, which cancels the step.
+  shows `Updating the clone of bootstrap ...` on stderr, as in each command (see
+  [The progress](#the-progress)). The plan of the review, and the plan again
+  after the questions of Apply and after its picks, show the dialog
+  `Planning ...`. It takes no key but `ctrl+c`, which quits. This is also so for
+  the dialog `Checking ...` of `c`: a plan and a check change the environment of
+  the process, so they never run at the same time. The dialogs `Detecting ...`
+  of the tab Detected and `Reading the picks ...` of `e` take `esc`, which
+  cancels the step.
 - `space` on a tool that is selected only as a dependency gives it its own
   table, as `add tool` does, and opens the form of its questions with no answer.
   `space` again takes the select back, with the answers of that form: the tool
@@ -633,11 +687,11 @@ search and the help, and refuses each key that changes the change list
 - The dialog of a removal lists the tools that leave too, also the dependencies
   with no table that no tool needs. It also shows the line of each tool that
   stays (see [`add` and `remove`](#add-and-remove)).
-- `e` opens a form with the values of a selected tool that has questions,
-  `{ from }` choices, or both. Accept answers each question of the form, also a
-  field that the user did not change: an empty optional field writes `""`, and
-  no command asks that question again. For a tool with `{ from }` choices, the
-  TUI first reads the picks.
+- `e` opens a form with the values of a selected tool: its questions, its
+  `{ from }` choices, then its other keys. Accept answers each question of the
+  form, also a field that the user did not change: an empty optional field
+  writes `""`, and no command asks that question again. For a tool with
+  `{ from }` choices, the TUI first reads the picks.
   - After the questions, the form has the field `Which tool is the default for
     <key>?` for each pick that has 2 or more candidates or is wrong, and that
     the overrides file does not set. The field starts with the pick of now, and
@@ -650,12 +704,19 @@ search and the help, and refuses each key that changes the change list
   - Accept takes an empty text only for a pick that no layer sets, or that is
     wrong. A wrong pick is then cleared. A pick that did not change writes
     nothing.
-  - With no field, a dialog says that there is no pick to change. When the TUI
-    cannot read the picks, a dialog shows the problem, and then the form opens
-    with the questions alone, or no form opens for a tool with no question.
+  - When the TUI cannot read the picks, a dialog shows the problem, and then the
+    form opens with no pick.
+  - Under the heading `Other keys`, the form has `env`, `files` and `projects`
+    (on the Mac only `files`), each key of `[defaults]` of the tool, and each
+    other key of its table in the file. `[overrides]` has no field. See [The
+    fields of a key](#the-fields-of-a-key).
+  - When the overrides set a key, the dim line under its label says so: an edit
+    has no effect. The edit is still permitted, as with `config set`.
+  - The edit of a tool that is selected only as a dependency gives it its own
+    table.
   - A pick leaves the change list when its owner or its tool is not selected any
-    more. An answer, a pick or a link on the change list does not keep a
-    dependency: it leaves the list with the dependency.
+    more. An answer, a pick, a link or an edit of a key on the change list does
+    not keep a dependency: it leaves the list with the dependency.
 - In the tab of the packs, the mark of a pack is `[x]` when each of its members
   is selected, none of them only as a dependency, and `add pack` writes no value
   of it. It is `[~]` when only some members are selected, when a member is only
@@ -669,10 +730,25 @@ search and the help, and refuses each key that changes the change list
   selected pack that gives values has no
   deselect. The review shows the values and the new records under their pack. A
   value of a pack answers its question in the form.
+- The right pane of the tab of the packs shows the members as a tree: a nested
+  pack has the row `pack:<name>`, with its members below it. When a change of
+  the list adds the pack, `space` on a member leaves it out, as
+  `add pack --exclude <member>` does, and `space` again takes it back. The
+  status is then `left out`.
+  - `space` on the row of a nested pack leaves out all its members. On one of
+    these members, the bottom pane then says `Take back pack:<name> first`.
+  - With no such change of the list, it says `Select the pack first`. A member
+    that is installed already does nothing.
+  - A required member, and a member that another new member needs, stay: the
+    bottom pane shows the message of `add pack`. When nothing is left to add,
+    the member also stays, and the bottom pane shows
+    `<pack> is already selected`.
 - The tab Detected runs the detection each time it opens. `space` accepts the
-  proposal under the cursor, and `a` accepts each proposal to add. The notes and
-  the warnings of the detection show in the bottom pane of a category, or in the
-  right pane when there is no proposal.
+  proposal under the cursor, and `a` accepts each proposal to add. When the
+  change list has an edit of the values and core refuses a part of `a`, the
+  whole list goes back to its state before the key. The notes and the warnings
+  of the detection show in the bottom pane of a category, or in the right pane
+  when there is no proposal.
 - On the repo side, the last category of the tab Detected is Projects, with one
   row for each new project, and for each project of `repo.toml` that gets a new
   link. The bottom pane shows the folder, `new` or `already in repo.toml`, and
@@ -688,14 +764,23 @@ search and the help, and refuses each key that changes the change list
   - `a` adds the tools first, then accepts the projects, also after a Cancel in
     the form of a tool. Thus the links of the new tools count.
   - After a new detection, an accepted project stays only when the detection
-    gives the same name and folder.
-- The review has the sections Packs, Tools, Projects, Packages (on the Mac),
-  Answers, Warnings and Not committed, each only when it has a line, and then
-  the section Files. The section Projects shows the folder of each project, and
-  `linked to <tools>` or `no link`. The section Warnings shows the warnings of
-  the plan, one line for each tool that stays, and one line for each pick that
-  needs an answer: the line of [The picks](#the-picks), or for a wrong pick what
-  Apply does with it. A pick that needs an answer does not turn Apply off.
+    gives the same name and folder. A project that leaves the change list also
+    leaves each pack of the list, and a pack leaves with its last project. An
+    edit of the values that names the project stays: the bottom pane shows the
+    problem, and the plan of the review stops on it.
+  - A project whose name or folder the tab Config changes is not accepted:
+    `space` says `<name> is on the tab Config already`, and `a` skips it.
+- The review has the sections Packs, Tools, Projects, Config, Packages (on the
+  Mac), Answers, Warnings, Not committed and Decision, each only when it has a
+  line, and then the section Files. A plan that stopped for a decision has no
+  section Files. The section Config shows each changed row with `+`, `~` or `-`.
+  An edit shows as `<key>: <old> → <new>` under its row, and the edit of a key
+  of a tool under the line of the tool in the section Tools. The section
+  Projects shows the folder of each project, and `linked to <tools>` or
+  `no link`. The section Warnings shows the warnings of the plan, one line for
+  each tool that stays, and one line for each pick that needs an answer: the
+  line of [The picks](#the-picks), or for a wrong pick what Apply does with it.
+  A pick that needs an answer does not turn Apply off.
 - The review shows the answers of a tool as `answers: <keys>`:
   - For a tool that an `add tool` item names, on its line in the section Tools.
   - For each other tool, on a line in the section Answers, when `e` gave an
@@ -715,16 +800,24 @@ search and the help, and refuses each key that changes the change list
     writes nothing, they do not stay on the change list, and the next Apply asks
     again.
   - A Cancel in a form stops Apply, keeps the change list and shows the main
-    screen. A no to the last question shows the review from before the picks.
+    screen. In a migration, it shows the review again. A no to the last question
+    shows the review from before the picks.
   - When a target of the last plan has a change that is not committed, the
     review shows it, and Apply stops.
-- When a removal script needs a decision (exit 6), the review shows the section
-  Decision in place of Files: the question, the file and the key of each open
-  item, then the command of each removal and of each replacement of the change
-  list, for example `bootstrap remove tool claude` or
-  `bootstrap replace tool pnpm aube`, and `Then open the TUI again.` Apply is
-  off, and the change list stays. A tool that the files do not select gets no
-  command, because the command refuses it.
+- When a removal script or a migration step needs a decision (exit 6), the
+  review shows the section `Decision · <n> open`: for each item, the mark `[ ]`
+  or `[x]`, the question, the file with its key, and the instruction. Apply is
+  off while an item is open, and the change list stays.
+  - `↑` and `↓` move through the items, and `k` changes the mark. `[x]` keeps
+    the item as it is. When `k` marks the last open item, the TUI plans again.
+  - For another answer, the user changes the file by hand, then presses `r`.
+  - A new plan can stop on new items. They show as open, and the kept items stay
+    kept. `esc`, and an Apply that ends, drop the marks.
+  - Apply writes the id of each kept item to `keep` of `[migrations]`, as the AI
+    does after the prompt. A kept item is no change in the count.
+  - When the plan stops on kept items only, the catalog is older than
+    `BOOTSTRAP_KEEP`. Apply stays off, and the section says `This catalog does
+    not know k. Change the file by hand, then press r.`
 - After Apply, the TUI shows the result under the output of the sync:
 
   | Result                                              | Last line                                                                 | Change list |
@@ -733,38 +826,64 @@ search and the help, and refuses each key that changes the change list
   | Apply stopped before the sync                       | `Apply stopped before the sync. Your <n> changes are kept.`               | It stays    |
   | The sync failed, and the files went back            | `The sync failed. Your <n> changes are kept.`                             | It stays    |
   | The sync failed, and a file did not go back         | `The sync failed, and a file did not go back. Your <n> changes are kept.` | It stays    |
+  | On the Mac, a migration failed                      | `The migration failed.`                                                   | None        |
   | On the Mac, only `default-<feature>` scripts failed | `Your changes are written, but a script failed.`                          | Empty       |
 
+  - For a sync with no change and for a migration, a last line has no sentence
+    on kept changes.
   - The lines before it show the errors or the exit code, each file that went
     back, and with code 4 or a failed script each failed outcome. When Apply
     ended and only the terminal did not come back, that error is the first line.
-  - Each last line of a failure ends with ` Press any key to go back.`
+  - Each last line of a failure ends with ` Press any key to go back.`, and for
+    a migration that failed with ` Press any key to quit.`
   - When the change list is empty after Apply, the TUI reads the values again.
+    After a migration that failed, it ends.
 - On the repo side, the select of a pack needs a project (the Mac has none):
-  - With two or more projects in `repo.toml`, a window shows each project with
-    its name and its folder, and no project is marked. `↑` and `↓` move, `space`
-    marks, and `enter` adds the pack with the marked projects, or does nothing
-    with no mark. `esc` or `ctrl+c` closes the window with no change. The
-    window opens before the form of the questions.
+  - The projects are the ones of `repo.toml` after the change list, so a project
+    of the tab Config and an accepted project count too.
+  - With two or more projects, a window shows each project with its name and its
+    folder, and no project is marked. `↑` and `↓` move, `space` marks, and
+    `enter` adds the pack with the marked projects, or does nothing with no
+    mark. `esc` or `ctrl+c` closes the window with no change. The window opens
+    before the form of the questions.
   - With one project, no window opens: the pack gets that project.
-  - With no project, a window shows the command that adds one,
-    `bootstrap config set repo.projects.<name>.folder <folder>`, and the pack is
-    not added.
+  - With no project, a window says `Add a project on the tab Config`, and the
+    pack is not added.
+  - `p` on a pack opens the same window with a mark on each project that records
+    the pack, also for a complete pack and for `base`. A new mark adds the pack
+    to the change list with that project, and thus also each missing member. A
+    cleared mark removes the record, and no tool leaves with it.
+  - A deselect of a pack and removed records of it are never on the list
+    together: `p` says `Take the deselect back with space first`, and `space`
+    says `Change the records with p first`.
   - The review shows each new record as
-    `record the pack <pack> on the project <project>`.
+    `record the pack <pack> on the project <project>`, each removed one as
+    `- record of <pack> on <project>`, and each member that is left out as
+    `leaves out <member>`.
   - `Same as:` in the bottom pane shows, for a pack in the change list, the
-    command `bootstrap add pack` with `--project <name>` for each project. For
-    a deselected pack, it names one `bootstrap remove tool` for each member, as
-    on the Mac.
-  - The undo of a pack in the change list also removes its records. The deselect
-    of a pack of the file changes no record. A pack whose members are all
-    selected and whose values are all set gets a record only with the CLI.
+    command `bootstrap add pack` with `--exclude <member>` for each member that
+    is left out and `--project <name>` for each project. For a removed record,
+    it shows `bootstrap config set repo.projects.<project>.packs <list>`, or
+    `config unset` when the list is empty. For a deselected pack, it names one
+    `bootstrap remove tool` for each member, as on the Mac.
+  - The undo of a pack in the change list also removes its new records. The
+    records that `p` removed stay removed. The deselect of a pack of the file
+    changes no record.
 - `tui` without the values folder stops with code 2: `<folder> is not there`,
-  with the hint `run bootstrap migrate first`. An old form of the values stops
-  it
-  with code 2, as it stops `sync`.
+  with the hint `run bootstrap migrate first`.
 - A quit by the user after the TUI opened exits 0, also after a failed Apply:
-  the TUI shows the failure. Each error before the TUI opens keeps its code.
+  the TUI shows the failure. Exception: after a migration that failed, the TUI
+  ends with the code of the failure. Each error before the TUI opens keeps its
+  code.
+- `Same as:` in the bottom pane shows the commands that make the same change.
+  - Each word is quoted so that sh, bash, zsh and fish read the same command.
+  - A long command is cut only between two characters inside single quotes. When
+    that is not possible, or when it needs more lines than the pane, the pane
+    shows `the command is too long to show here`. When only a part of a command
+    is in the pane, it shows `Scroll to see the full command.`
+  - An edit that no command can make has no line: a key of a tool on the Mac,
+    and a value that the command line cannot read, for example one that starts
+    with `-`.
 - On the Mac, the detail of a tool and its removed line show its kind: the
   `kind` of the `[installers.<via>]` table of the side for the via of its
   `[install]` entries (see [tools.md](tools.md)), or `mise tool` for
@@ -776,6 +895,127 @@ search and the help, and refuses each key that changes the change list
   with no note and a `config only` tool get no line. The engine names no
   kind but the frame installer `mise tool`: with no `[installers]` table,
   each Mac tool with no `via = "mise"` entry is `config only`.
+
+#### The tab Config
+
+The tab Config of the repo side edits `repo.toml`, `releases.toml` and
+`packs.toml`. The left pane has the groups, the right pane has the rows of the
+group, and the bottom pane shows the fields, the file and the status of the row,
+and `Same as:`. The keys come from the schema of the files.
+
+| Group          | Rows                                                                                                                            |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Repository     | Each key of `repo.toml` outside a table with names, also when it is not set, and the table `[home]`                             |
+| Branches       | Each name of `core_branches` and each `[branches.<name>]`                                                                       |
+| Members        | Each `[members.<name>]`                                                                                                         |
+| Projects       | Each `[projects.<name>]`, and each new project that the user accepted on the tab Detected. `p` on the tab Packs changes `packs` |
+| Release tasks  | Each `[release.<project>.<kind>]`                                                                                               |
+| Release levels | Each key of `releases.toml`                                                                                                     |
+| Own packs      | Each pack of `packs.toml`, with its members below it                                                                            |
+
+The tab does not show the keys that the engine writes: `format`,
+`bootstrap_commit` and `[migrations]`.
+
+- `e` edits the row, `n` adds a row to the group, and `d` removes the row. `d`
+  on a removed row takes it back, and `d` on a new row takes it off the list.
+  `n` adds no row to Repository and Branches. `space` does nothing.
+- The mark is `[+]` for a new row, `[~]` for a changed one, `[-]` for a removed
+  one, and `[!]` for a row that cannot be read or an own pack that is not valid.
+- Each edit goes on the change list, and Apply writes it and syncs. An edit that
+  gives the value of the file again leaves the list.
+- `CheckList` examines the list before an Accept and a `d`, so they refuse what
+  `config set` and `config unset` refuse, with the same message. The form shows
+  the message in a red line and stays open, and `d` shows it in a dialog. With
+  an edit of the values on the list, a key of another tab that changes the list
+  also calls `CheckList`, and its message shows in the bottom pane. Exception:
+  after `enter` in the window of `p`, the window stays open and shows the
+  message in a red line.
+- A release level of the form is the level of the file or a higher one, because
+  `config set` keeps the higher level. For a lower one, remove the level first
+  with `d`, then use `e` on the removed row.
+- `d` on a project of the file also takes its removed records and its place in
+  each pack off the change list. An accepted project of the detection changes
+  only on the tab Detected.
+- An own pack: `n` asks the name, then a window lists the tools and the packs,
+  and `space` marks the members. `m` opens this window again. `e` on the pack
+  edits its description and its labels, and `e` on a member that is a tool edits
+  the values that the pack gives. An edit writes the whole pack, as `config set`
+  does. A new own pack shows on the tab Packs at once.
+- `Same as:` shows one `bootstrap config` command for each edit. A new table,
+  and a table with two or more edits, is one command with the whole table as
+  JSON, because `config` examines the file after each command.
+
+#### The fields of a key
+
+A key that is not a question and not a pick has a field of one line with a type.
+The dim line under the label shows the type or the choices, and the default.
+
+| Type   | Text                                                                                                           |
+| ------ | -------------------------------------------------------------------------------------------------------------- |
+| Text   | The text as it is. A text that starts with `"` is a JSON string, for example for an empty string               |
+| Choice | One of the choices, or `true` or `false`. `ctrl+n` and `ctrl+p` move through them                              |
+| Number | A number                                                                                                       |
+| List   | The items with a comma between them. A text that starts with `[` is a JSON list, for example for an empty list |
+| JSON   | Each other value                                                                                               |
+
+- A field starts with the value of the file after the change list, not with the
+  default. An empty field means that the key is not set: Accept removes the key,
+  or refuses the removal of a required key.
+- A field that did not change writes nothing.
+- In a list with choices, `ctrl+n` and `ctrl+p` change the text after the last
+  comma.
+
+#### The sync of the TUI
+
+With 0 changes, `r` opens `Review · sync` with the files of the dry run, and
+`enter` runs the sync of `bootstrap sync`, with no consent. With no file to
+write, the review says `No file to write. The sync still runs.`
+
+- Apply first asks each open question of a selected tool, then each missing or
+  wrong pick. After an answer, it asks `Write the answers? [y/N]`.
+- These answers live for that Apply only: a Cancel, a no and a failure drop
+  them.
+- While a question or a pick is open, a values file that is not committed shows
+  under Not committed, and Apply is off.
+- A pick that stays missing or wrong stops the plan or the sync, as it stops
+  `bootstrap sync`.
+- When the items of a list cancel each other, the list also has 0 changes. A
+  sync that passes clears it.
+
+#### The check of the TUI
+
+`c` runs the check of `bootstrap check` (on the Mac, `bootstrap mac check`) and
+opens a screen with the result. The check examines the files on disk, not the
+change list, and the screen says so when the list has a change.
+
+- The title is `Check · passed`, `Check · <n> errors` or
+  `Check · exit code <n>`, with the count of the warnings.
+- The repo side shows each stage with `✓`, `✗` or `–` (skipped), and its
+  findings below it. The Mac shows the lines of the dry run of the sync.
+- `c` runs the check again, `↑` and `↓` scroll, and `esc` goes back.
+
+#### The migration of the TUI
+
+When a migration step is pending (`core.StepsPending`), the TUI cannot read the
+values, so it does the migration first. A first adoption stays with
+`bootstrap migrate`.
+
+- Before the TUI opens, a change that is not committed, outside the values
+  files, stops `tui` with code 2. One line names each path, and the hint is
+  `commit or discard the changes, then run bootstrap tui again`. On the Mac, the
+  test examines the backup clone of the key `backup`; with no such key, there is
+  no test.
+- The dialog `A migration waits` asks `Show the migration? [y/N]`. `y` opens
+  `Review · migration`, and each other key quits with code 0.
+- In the review, `enter` asks the open questions and the picks, then
+  `Write the migration? [y/N]`. A step that needs a decision shows in the
+  section Decision. `r` plans again. `esc` and `q` quit with code 0.
+- After a success, the main screen shows. On the Mac no sync runs, as for
+  `mac migrate`: the result says `Press r to sync.`
+- After a failure, the TUI shows the problem, and a key ends it with the code of
+  the failure.
+- The TUI does not run the package scan of `mac migrate`. The tab Detected
+  offers the installed packages.
 
 ### The questions
 
@@ -958,9 +1198,9 @@ the packs, also for a member that is already selected: see
   with `root_only`.
 - A pack that adds no table, no value and no record writes nothing:
   `<pack> is already selected`.
-- There is no `remove pack`. To remove a record, use
-  `config set` or `config unset` of `repo.projects.<name>.packs`. `remove tool`
-  changes no record.
+- There is no `remove pack`. To remove a record, use `config set` or
+  `config unset` of `repo.projects.<name>.packs`, or `p` in [the TUI](#the-tui).
+  `remove tool` changes no record.
 
 `remove tool` removes the `[tools.<name>]` table of each named tool. It refuses
 each of these with code 2:
@@ -1383,7 +1623,9 @@ TOML has no null. A `null` anywhere in the value of `config set` or of
 `bootstrap config get|set|unset|show` reads and writes the values of the
 repository in `.config/bootstrap/`. It is the one reader of a repo value for a
 script, a task and a plugin: none of them reads a file of the folder. There is
-no `mac config`. The settings of the engine are `bootstrap settings`: see
+no `mac config`. A person can also edit the values in the TUI, with the same
+rules: see [The tab Config](#the-tab-config) and, for a key of a tool, `e` in
+[The TUI](#the-tui). The settings of the engine are `bootstrap settings`: see
 [The config file](#the-config-file).
 
 A key is a path whose first segment names the file: `repo.<key>`,
@@ -2063,16 +2305,17 @@ The engine runs each step through its shebang (`uv run --script`), after the
 the root: the root of the repository (its scratch copy) on the repo side, and
 `HOME` on the Mac side. The environment has:
 
-| Variable                    | Value                                                                                                                                                                 |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BOOTSTRAP_BIN`             | The engine, for `bootstrap toml`.                                                                                                                                     |
-| `BOOTSTRAP_CLONE`           | The clone of bootstrap.                                                                                                                                               |
-| `BOOTSTRAP_VALUES`          | The values folder. On the Mac side it can be a link, and can be outside `HOME`.                                                                                       |
-| `BOOTSTRAP_SIDE`            | `repo` or `macos`.                                                                                                                                                    |
-| `BOOTSTRAP_MANIFEST`        | The manifest of the side.                                                                                                                                             |
-| `BOOTSTRAP_SELECTION`       | A JSON file with the selected tools and their install keys: `{"tools": [{"name", "install": [...], "install_env": {"<env>": [...]}}]}`, sorted by name.               |
-| `GIT_OPTIONAL_LOCKS`        | `0`. On the repo side, `GIT_DIR` and `GIT_WORK_TREE` also name the git folder of the repository and the scratch copy.                                                 |
-| `MISE_TRUSTED_CONFIG_PATHS` | Repo side only: the value of the run, then the scratch copy, so that mise trusts the config of the scratch copy, also in paranoid mode. No other path gets the trust. |
+| Variable                    | Value                                                                                                                                                                                     |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BOOTSTRAP_BIN`             | The engine, for `bootstrap toml`.                                                                                                                                                         |
+| `BOOTSTRAP_CLONE`           | The clone of bootstrap.                                                                                                                                                                   |
+| `BOOTSTRAP_VALUES`          | The values folder. On the Mac side it can be a link, and can be outside `HOME`.                                                                                                           |
+| `BOOTSTRAP_SIDE`            | `repo` or `macos`.                                                                                                                                                                        |
+| `BOOTSTRAP_MANIFEST`        | The manifest of the side.                                                                                                                                                                 |
+| `BOOTSTRAP_SELECTION`       | A JSON file with the selected tools and their install keys: `{"tools": [{"name", "install": [...], "install_env": {"<env>": [...]}}]}`, sorted by name.                                   |
+| `BOOTSTRAP_KEEP`            | A JSON list of the item ids that the user keeps in the TUI and that are not in `keep` of `[migrations]` yet. It is not set for an empty list, and the engine drops a value of the caller. |
+| `GIT_OPTIONAL_LOCKS`        | `0`. On the repo side, `GIT_DIR` and `GIT_WORK_TREE` also name the git folder of the repository and the scratch copy.                                                                     |
+| `MISE_TRUSTED_CONFIG_PATHS` | Repo side only: the value of the run, then the scratch copy, so that mise trusts the config of the scratch copy, also in paranoid mode. No other path gets the trust.                     |
 
 `BOOTSTRAP_SELECTION` is set only for a format step whose input is at format 3
 or newer on the repo side (2 or newer on the Mac side), and for each tool
@@ -2092,17 +2335,20 @@ clone, rendered as a sync renders them.
 
 A step stops with exit 6 only for a point that a script cannot decide. The
 engine renders the prompt of the side, `repo/migrations/prompt.md.tmpl` or
-`macos/migrations/prompt.md.tmpl`, with the template engine of the catalog
-(see [Templates](#templates)): `.items` (each item with its `step`, the script
+`macos/migrations/prompt.md.tmpl`, with the template engine of the catalog (see
+[Templates](#templates)): `.items` (each item with its `step`, the script
 relative to the clone), `.clone`, `.command` (`bootstrap migrate`, or the
 command of the run) and `.root`. It prints the prompt in one block and exits 6
-(see [The exit codes](#the-exit-codes)); with `--json` the prompt and the
-items are in `data` (see [The JSON contract](#the-json-contract)). The user
-pastes the prompt into an AI app. The AI asks the user each question, writes
-each answer with `bootstrap toml`, does each instruction, and runs the command
-again. When the user keeps a file as it is, the AI adds the item id to the
-list `keep` of the table `[migrations]` of `repo.toml` (on the Mac, of
-`macos.toml`): an id in that list never asks again.
+(see [The exit codes](#the-exit-codes)); with `--json` the prompt and the items
+are in `data` (see [The JSON contract](#the-json-contract)). The user pastes the
+prompt into an AI app. The AI asks the user each question, writes each answer
+with `bootstrap toml`, does each instruction, and runs the command again. When
+the user keeps a file as it is, the AI adds the item id to the list `keep` of
+the table `[migrations]` of `repo.toml` (on the Mac, of `macos.toml`): an id in
+that list never asks again. In the TUI, `k` keeps an item: the steps and the
+removal scripts of the next plan get its id in `BOOTSTRAP_KEEP`, and Apply
+writes it to the same list. A script gives no item for an id of the list or of
+the variable.
 
 ### The protection of the real files
 
@@ -2153,7 +2399,7 @@ import _migrate  # noqa: E402
 | `retire(rel)`                                          | Deletes an old values file (`.config/bootstrap.toml`, `.config/bootstrap.overrides.toml` or `.config/repo-generated.tsv`) after a step wrote its content.   |
 | `selection()`                                          | Reads `BOOTSTRAP_SELECTION`.                                                                                                                                |
 | `git(*args)`                                           | Runs a git read command: `ls-files`, `rev-parse`, `config --get`, `branch --list`, `show-ref`, `status --porcelain` or `log`.                               |
-| `item(id, file, question, key=None, instruction=None)` | Prints one item, except for an id in `[migrations] keep`.                                                                                                   |
+| `item(id, file, question, key=None, instruction=None)` | Prints one item, except for an id in `[migrations] keep` or in `BOOTSTRAP_KEEP`. A `BOOTSTRAP_KEEP` that is not a JSON list of strings is refused.          |
 | `set_format(rel, n)`                                   | Writes `format = <n>`: the last write of a format step.                                                                                                     |
 | `finish()`                                             | The last call of each step: exits 6 after an item, else 0.                                                                                                  |
 
@@ -2192,10 +2438,10 @@ these rules:
 
 The fixtures are below `e2e/migrations/testdata/`: `repo-<N>/<case>/`,
 `mac-<N>/<case>/`, `tools/<side>/<tool>/<N>/<case>/`,
-`tools/<side>/<tool>/remove/<case>/` and `library/<case>/`. A case holds
-`code`, `items.jsonl`, `before/`, `after/`, and optional files such as
-`selection.json`, `manifest.tsv`, `branches` and `git`. See the package
-comment of `e2e/migrations/main_test.go`.
+`tools/<side>/<tool>/remove/<case>/` and `library/<case>/`. A case holds `code`,
+`items.jsonl`, `before/`, `after/`, and optional files such as `selection.json`,
+`manifest.tsv`, `branches`, `git` and `keep` (the value of `BOOTSTRAP_KEEP`).
+See the package comment of `e2e/migrations/main_test.go`.
 
 ### Add a step
 
@@ -2929,7 +3175,7 @@ code of all its failures. This section is the one place of the codes 1, 2, 3,
 
 | Code | Meaning                                                                                                                                                                                                |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 0    | Done, nothing to change, a "no" at the consent prompt, or a quit of the TUI.                                                                                                                           |
+| 0    | Done, nothing to change, a "no" at the consent prompt, or a quit of the TUI, except after a migration that failed.                                                                                     |
 | 1    | Any other failure, for example a local file system error. `detect` without `--add` with a tool to add. An error of a `default-<feature>` script, after all steps of the Mac sync; code 4 wins over it. |
 | 2    | A usage error, or a config that breaks a rule. See the lists below.                                                                                                                                    |
 | 3    | A name that the clone does not have. See the lists below.                                                                                                                                              |
@@ -2999,8 +3245,9 @@ code of all its failures. This section is the one place of the codes 1, 2, 3,
   (also each `mac` command except `mac questions`), `--json` with `--format`,
   and with `--json --yes` a question without an answer. See
   [The JSON contract](#the-json-contract).
-- `tui` and `mac tui` without a terminal, with a change to migrate, or in a
-  terminal smaller than 100 × 25. See [The TUI](#the-tui).
+- `tui` and `mac tui` without a terminal, in a terminal smaller than 100 × 25,
+  for a first adoption or a missing values file, and with a pending migration
+  step and a change that is not committed. See [The TUI](#the-tui).
 - A dirty target: see [The clean-target rule](#the-clean-target-rule).
 - A binary that is older than `VERSION` of the clone.
 - A `remove tool` of a required tool, of a tool that is not selected, or of a

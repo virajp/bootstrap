@@ -41,7 +41,7 @@ Repository
                        the members of the pack base, ask the questions
                        without an answer, then sync
   tui                  open the TUI on the values file of the repository;
-                       when migrate has a change to make, run migrate first
+                       when a step of migrate waits, show the migration first
   sync                 sync the repository of the current folder; when
                        migrate has a change to make, migrate first
   check                examine the values file of the repository
@@ -951,26 +951,28 @@ func (a *app) sync(mac bool, o opts) fail.Code {
 	}
 	run := core.FrontEndOf(mac)
 	args := core.SyncArgs(mac, o.dryRun, o.noBootstrap)
-	skip := core.ValuesSkip(w.Values)
+	dirty := func(planned []target.Planned) []string {
+		return (&core.PlanResult{Side: w, Files: planned}).DirtyFor(true)
+	}
 	if o.dryRun {
 		stop := a.spin("Planning ...")
 		planned, _, code := run(args, a.stdout, a.stderr)
 		stop()
 		a.syncData(o, planned, nil)
-		a.warnDirty(core.DirtyTargets(core.PlanPaths(planned), skip))
+		a.warnDirty(dirty(planned))
 		return code
 	}
 	// The plan, then the write. A repository without a change that is not
 	// committed needs no plan, except for the plan of --json.
 	var planned []target.Planned
-	if o.json || mac || core.DirtyBesides(w.Root, skip) {
+	if o.json || mac || core.DirtyBesides(w.Root, core.ValuesSkip(w.Values)) {
 		var code fail.Code
 		stop := a.spin("Planning ...")
 		planned, _, code = run(append(args, "--dry-run"), io.Discard, io.Discard)
 		stop()
 		a.syncData(o, planned, nil)
 		if code == fail.OK {
-			if code := a.stopDirty(core.DirtyTargets(core.PlanPaths(planned), skip)); code != fail.OK {
+			if code := a.stopDirty(dirty(planned)); code != fail.OK {
 				return code
 			}
 		}
@@ -1022,7 +1024,10 @@ func (a *app) check(mac bool, o opts) fail.Code {
 	if code != fail.OK {
 		return code
 	}
-	a.warnNotSelectable(mac, c.Dir, w.EditFile())
+	w.Clone = c.Dir
+	for _, l := range core.NotSelectable(w) {
+		a.warnf("%s", l)
+	}
 	stop := a.spin("Checking ...")
 	defer stop()
 	if mac {
@@ -1046,30 +1051,6 @@ func (a *app) check(mac bool, o opts) fail.Code {
 		a.data = checkData{Valid: code == fail.OK, Checks: stages}
 	}
 	return code
-}
-
-// warnNotSelectable prints a warning for each tool with selectable = false
-// that the values file <file> names in its [tools] table. A problem of the
-// clone or of the file shows in the check itself.
-func (a *app) warnNotSelectable(mac bool, dir, file string) {
-	side := source.Repo
-	if mac {
-		side = source.Macos
-	}
-	raw, err := source.ReadTOML(file)
-	if err != nil {
-		return
-	}
-	tools, ok := raw.Get("tools").(*source.Obj)
-	if !ok {
-		return
-	}
-	idx, _ := source.Source{Root: dir, Side: side}.Open()
-	for _, t := range tools.Keys() {
-		if m := idx.Manifests[t]; m != nil && !m.Selectable {
-			a.warnf("%s is not selectable - remove [tools.%s] from %s; a tool that needs it selects it", t, t, a.show(file))
-		}
-	}
 }
 
 // currentDir is $PWD of bash: the PWD variable when it names the current

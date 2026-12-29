@@ -339,8 +339,8 @@ func TestEditPicks(t *testing.T) {
 	}
 }
 
-// TestEditPicksNone: no pick to change, a pick of the overrides file, and an
-// error of the merge.
+// TestEditPicksNone: with no pick to change, also for a pick of the overrides
+// file, and after an error of the merge, the form has the other fields.
 func TestEditPicksNone(t *testing.T) {
 	const cask = "[questions.folder]\nquestion = \"Which folder has the kegs?\"\noptional = true\n"
 	one := core.PickState{Pick: values.Pick{Owner: "kegger", Key: "defaults.prompt", Tool: "lomp", Candidates: []string{"lomp"}}}
@@ -355,15 +355,16 @@ func TestEditPicksNone(t *testing.T) {
 	if s.m.modal != nil {
 		t.Error("a key keeps the dialog")
 	}
-	// With a question, the form opens with the question alone.
+	s.counted("no change", 0)
+	// With a question, the form opens with the question and the key files.
 	s = editPicks(t, cask, one, over, other)
 	s.press("e")
 	s.run()
-	if s.m.form == nil || len(s.m.form.fields) != 1 {
-		t.Errorf("a question: %+v", s.m.form)
+	if s.m.form == nil || len(s.m.form.fields) != 2 {
+		t.Errorf("a question: the dialog %q", s.title())
 	}
 
-	for question, fields := range map[string]int{"": 0, cask: 1} {
+	for question, fields := range map[string]int{"": 1, cask: 2} {
 		s = editPicks(t, question)
 		s.m.picksOf = func(core.Side, core.List, core.Options) ([]core.PickState, error) { return nil, errors.New("no merge") }
 		s.press("e")
@@ -376,7 +377,7 @@ func TestEditPicksNone(t *testing.T) {
 		if s.m.form != nil {
 			n = len(s.m.form.fields)
 		}
-		if n != fields || (s.m.modal != nil) != (fields > 0) {
+		if n != fields {
 			t.Errorf("after the error: %d fields, want %d, the dialog %q", n, fields, s.title())
 		}
 	}

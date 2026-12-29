@@ -1,0 +1,25 @@
+[38;2;77;87;83m bootstrap tui · repo · ~/repo                                                                      [m¶
+[38;2;77;87;83m Tools | Packs | [Config] | Detected                                              .config/bootstrap [m¶
+[38;2;77;87;83m──────────────────────────────┬─────────────────────────────────────────────────────────────────────[m¶
+[38;2;77;87;83m Values                       │ Repository                                                          [m¶
+[38;2;77;87;83m▸ Repository             12   │     repo_name                sample                                 [m¶
+[38;2;77;87;83m  Branches                1   │     product_name             Sample                                 [m¶
+[38;2;77;87;83m  Members                 1   │     repo_url                 not set                                [m¶
+[38;2;77;87;83m  Projects                2   │     core_branches            main                                   [m¶
+[38;2;77;87;83m  Release task[m[1m┌─ [m[1;38;2;227;192;107mNot possible[m[1m ───────────────────────────────────────────────────────┐[m[38;2;77;87;83m              [m¶
+[38;2;77;87;83m  Release leve[m[1m│[m                                                                      [1m│[m[38;2;77;87;83m              [m¶
+[38;2;77;87;83m  Own packs   [m[1m│ [mrepo.repo_name is a required key of repo.toml, so config unset      [1m │[m[38;2;77;87;83m              [m¶
+[38;2;77;87;83m              [m[1m│ [mcannot remove it - set another value with bootstrap config set      [1m │[m[38;2;77;87;83m              [m¶
+[38;2;77;87;83m              [m[1m│ [mrepo.repo_name <value>                                              [1m │[m[38;2;77;87;83m              [m¶
+[38;2;77;87;83m              [m[1m│ [m                                                                    [1m │[m[38;2;77;87;83m              [m¶
+[38;2;77;87;83m              [m[1m│ [m[38;2;141;153;146mPress any key to close.[m                                             [1m │[m[38;2;77;87;83m             ▼[m¶
+[38;2;77;87;83m──────────────[m[1m│[m                                                                      [1m│[m[38;2;77;87;83m──────────────[m¶
+[38;2;77;87;83m repo_name    [m[1m└──────────────────────────────────────────────────────────────────────┘[m[38;2;77;87;83m              [m¶
+[38;2;77;87;83m repo_name        sample                                                                            [m¶
+[38;2;77;87;83m File       repo.toml                             Status     in the file                            [m¶
+[38;2;77;87;83m                                                                                                    [m¶
+[38;2;77;87;83m                                                                                                    [m¶
+[38;2;77;87;83m                                                                                                    [m¶
+[38;2;77;87;83m                                                                                                    [m¶
+[38;2;77;87;83m────────────────────────────────────────────────────────────────────────────────────────────────────[m¶
+[38;2;141;153;146m any key closes[m¶

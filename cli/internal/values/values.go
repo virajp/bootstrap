@@ -79,6 +79,20 @@ func usage(format string, args ...any) *fail.Error { return fail.New(fail.Usage,
 // the shape rules (tools.toml). Each file must exist and have format = Format.
 // The error holds a message (code 2) for each problem.
 func ReadFolder(dir, shown string) (repo, tools *source.Obj, err error) {
+	if repo, tools, err = readSteps(dir, shown); err != nil {
+		return nil, nil, err
+	}
+	// The projects of the tools name the projects of repo.toml.
+	if err := schema.CheckProjects(nil, repo, tools, shown+"/"+ToolsName); err != nil {
+		return nil, nil, err
+	}
+	return repo, tools, nil
+}
+
+// readSteps is ReadFolder without the rule of the projects of the tools
+// (schema.CheckProjects): a plan reads the values with it between two steps,
+// when a later step can still give or remove a project.
+func readSteps(dir, shown string) (repo, tools *source.Obj, err error) {
 	var probs []*fail.Error
 	var raws [2]*source.Obj
 	for i, name := range []string{RepoName, ToolsName} {
@@ -112,10 +126,6 @@ func ReadFolder(dir, shown string) (repo, tools *source.Obj, err error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	// The projects of the tools name the projects of repo.toml.
-	if err := schema.CheckProjects(nil, repo, tools, toolsShown); err != nil {
-		return nil, nil, err
-	}
 	return repo, tools, nil
 }
 
@@ -127,11 +137,21 @@ func ReadFolder(dir, shown string) (repo, tools *source.Obj, err error) {
 // environment of the catalog, for the examples of a message; empty: no
 // example of env (D8).
 func ReadRepo(dir, shown, main string) (*Repo, error) {
+	return readRepo(ReadFolder, dir, shown, main)
+}
+
+// ReadRepoSteps is ReadRepo between two steps of a plan: it does not examine
+// the projects of the tools (readSteps). The caller examines the end state.
+func ReadRepoSteps(dir, shown, main string) (*Repo, error) {
+	return readRepo(readSteps, dir, shown, main)
+}
+
+func readRepo(read func(dir, shown string) (repo, tools *source.Obj, err error), dir, shown, main string) (*Repo, error) {
 	example := ""
 	if main != "" {
 		example = " env = [\"" + main + "\"]"
 	}
-	repo, tools, err := ReadFolder(dir, shown)
+	repo, tools, err := read(dir, shown)
 	if err != nil {
 		return nil, err
 	}

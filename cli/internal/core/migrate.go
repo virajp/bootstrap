@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -124,12 +125,13 @@ func PendingProblem(sd Side) error {
 	return problem(fail.Usage, msg, migrate.Hint(side))
 }
 
-// runOptions gives the options of a run of the steps of <sd>.
-func runOptions(sd Side) migrate.Options {
+// runOptions gives the options of a run of the steps of the plan.
+func (p *PlanResult) runOptions() migrate.Options {
+	sd := p.Side
 	side, from := migrate.Repo, repoSelectionFrom
 	o := migrate.Options{
 		Clone: sd.Clone, Bin: os.Getenv("BOOTSTRAP_BIN"), Cache: tmpDir(),
-		Selection: selectionReader(sd), Manifest: manifestOf(sd),
+		Selection: selectionReader(sd), Manifest: manifestOf(sd), Keep: p.keep,
 	}
 	if sd.Mac {
 		side, from = migrate.Macos, macSelectionFrom
@@ -227,8 +229,67 @@ func (p *PlanResult) content(path string) ([]byte, bool) {
 			return c.Content, !c.Remove
 		}
 	}
-	b, err := os.ReadFile(path)
-	return b, err == nil
+	b, ok, err := p.under(path)
+	return b, ok && err == nil
+}
+
+// under gives the text of <path> below p.Changes, which Apply writes last: the
+// change of a removal script, else the file on disk. It tells if the file is
+// there.
+func (p *PlanResult) under(path string) ([]byte, bool, error) {
+	for _, c := range p.Removal {
+		if c.Path == path {
+			return c.Content, !c.Remove, nil
+		}
+	}
+	return readFile(path)
+}
+
+// rebase makes the changes of repo.toml, releases.toml and packs.toml of the
+// list <l> again when a removal script changed one of these files, so that the
+// plan keeps the change of the script. When both change one key, the list
+// wins. It writes the copies of the files in <tmpValues> again. It does nothing
+// for a migration (List.Init), whose steps also give changes.
+func (p *PlanResult) rebase(l List, idx *source.Index, tmpValues string) error {
+	files := []ConfigFile{RepoValues, ReleaseLevels, OwnPacks}
+	if p.Mac || p.init || !slices.ContainsFunc(files, func(f ConfigFile) bool {
+		return slices.ContainsFunc(p.Removal, func(c Change) bool { return c.Path == f.pathOf(p.Side) })
+	}) {
+		return nil
+	}
+	// Before the values file joins them, the changes of a plan with no
+	// migration are only of these files. The notes of the first time stay.
+	notes, records := slices.Clone(p.Notes), p.records
+	p.Changes, p.records = nil, nil
+	if err := p.configEdits(p.configRules(idx), l.Config, false); err != nil {
+		return err
+	}
+	if err := p.addProjects(l.Projects); err != nil {
+		return err
+	}
+	if _, err := p.unrecord(l.Unrecord); err != nil {
+		return err
+	}
+	for _, r := range records {
+		if _, err := p.recordPack(r.pack, r.projects); err != nil {
+			return err
+		}
+	}
+	p.Notes = notes
+	at := Side{Values: tmpValues}
+	for _, f := range files {
+		text, ok := p.content(f.pathOf(p.Side))
+		var err error
+		if ok {
+			err = os.WriteFile(f.pathOf(at), text, 0o644)
+		} else if err = os.Remove(f.pathOf(at)); os.IsNotExist(err) {
+			err = nil
+		}
+		if err != nil {
+			return problem(fail.Other, "cannot write a temp file", "")
+		}
+	}
+	return nil
 }
 
 // sameFile tells if the paths <a> and <b> name one file.
@@ -256,7 +317,7 @@ func (p *PlanResult) runSteps() error {
 	if err != nil {
 		return err
 	}
-	res, err := migrate.Run(runOptions(sd))
+	res, err := migrate.Run(p.runOptions())
 	if err != nil {
 		return err
 	}
@@ -344,7 +405,7 @@ func (p *PlanResult) runRemoval(dropped []string) error {
 		return nil
 	}
 	sort.Strings(tools)
-	res, err := migrate.Remove(runOptions(sd), tools)
+	res, err := migrate.Remove(p.runOptions(), tools)
 	if err != nil {
 		return err
 	}
@@ -357,6 +418,60 @@ func (p *PlanResult) runRemoval(dropped []string) error {
 	}
 	for _, c := range res.Changes {
 		p.Removal = append(p.Removal, Change{Path: c.Path, Content: c.Content, Mode: c.Mode, Link: c.Link, Remove: c.Remove, Note: "removal"})
+	}
+	return nil
+}
+
+// writeKeep adds each id of List.Keep that is not there to [migrations] keep
+// of repo.toml (macos.toml on the Mac), after the changes of the steps, so the
+// file is as after the answer in the prompt of the CLI. <write> writes the
+// temporary copy of the edited file again, and <tmpValues> has the copy of
+// repo.toml.
+func (p *PlanResult) writeKeep(tmpValues string, write func() error) error {
+	if len(p.keep) == 0 {
+		return nil
+	}
+	path, cur := p.EditFile(), p.Next
+	if !p.Mac {
+		path = values.RepoFile(p.Values)
+		var ok bool
+		if cur, ok = p.content(path); !ok {
+			return problem(fail.Usage, "cannot read "+p.Show(path), "run bootstrap migrate")
+		}
+	}
+	raw, err := rawTOML(cur, p.Show(path))
+	if err != nil {
+		return err
+	}
+	have, inFile := keyOf(raw, "migrations", "keep").([]any)
+	var news []any
+	var notes []string
+	for _, id := range p.keep {
+		if !slices.Contains(have, any(id)) && !slices.Contains(news, any(id)) {
+			news = append(news, id)
+			notes = append(notes, "keep "+id)
+		}
+	}
+	if len(news) == 0 {
+		return nil
+	}
+	e := yqedit.SetEdit(news, "migrations", "keep")
+	if inFile {
+		// The ids go into the list of the file, so its comments stay.
+		e = yqedit.AddEdit(news, "migrations", "keep")
+	}
+	next, err := yqedit.Apply(cur, []yqedit.Edit{e})
+	if err != nil {
+		return err
+	}
+	if p.Mac {
+		p.Next = next
+		p.Notes = append(p.Notes, notes...)
+		return write()
+	}
+	p.joinChange(Change{Path: path, Content: next, Note: strings.Join(notes, "; ")})
+	if err := os.WriteFile(values.RepoFile(tmpValues), next, 0o644); err != nil {
+		return problem(fail.Other, "cannot write a temp file", "")
 	}
 	return nil
 }

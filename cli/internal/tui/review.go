@@ -23,19 +23,32 @@ import (
 // run of core.Plan, the dirty targets of the clean-target rule, and Apply.
 // Apply asks the questions with no answer and the picks that need one,
 // releases the terminal, and calls core.Apply, so the output of the sync goes
-// to the terminal. A plan that stopped for a decision has no Apply: the review
-// shows its open items and the commands of the CLI (D3).
+// to the terminal. A plan that stopped for a decision has no Apply until no item
+// is open (decision.go). With an empty change list, the review is of the sync
+// (D10), and at the start it can be of a migration (migration.go).
 
 // next gives the next command after a sync of the repo side that passes
 // (D12 b): the hint next of the catalog, else "", and then the review shows
 // no Next line (D7).
 func (m *Model) next() string {
-	if m.state != nil && m.state.Sel != nil && m.state.Sel.Idx != nil {
-		if h, ok := m.state.Sel.Idx.Hint("next"); ok {
+	if s := m.sel(); s != nil && s.Idx != nil {
+		if h, ok := s.Idx.Hint("next"); ok {
 			return h
 		}
 	}
 	return ""
+}
+
+// sel gives the selection of the files, or during the migration the one of the
+// plan, or nil.
+func (m *Model) sel() *core.Selected {
+	if m.state != nil {
+		return m.state.Sel
+	}
+	if m.review != nil {
+		return m.review.plan.Sel
+	}
+	return nil
 }
 
 // The review screen.
@@ -45,8 +58,18 @@ const (
 	chgW     = 18 // The column of the name of a change.
 )
 
+// reviewKind is what the review is of.
+type reviewKind int
+
+const (
+	ofList      reviewKind = iota // The change list.
+	ofSync                        // The sync, with an empty change list (D10).
+	ofMigration                   // The migration at the start (D18).
+)
+
 // review is the state of the review screen.
 type review struct {
+	kind  reviewKind
 	plan  *core.PlanResult
 	dirty []string
 	all   bool // f: each file shows.
@@ -54,29 +77,63 @@ type review struct {
 	// picks are the picks that the section Answers shows: the ones of the
 	// change list, and after the questions of the picks also their answers.
 	picks []core.PickAnswer
-	// back is the review from before the questions of the picks of this Apply,
-	// or nil. The plan then has their answers, which live for this Apply only.
+	// answers are the answers of this Apply of a sync or of a migration. The
+	// ones of the change list are in m.list.
+	answers []core.Answer
+	// back is the review from before the questions of this Apply, or nil. The
+	// plan then has answers that live for this Apply only: the picks, and also
+	// the other answers of a sync or of a migration.
 	back *review
+	// items are the items of the section Decision, item is the one under the
+	// cursor, and itemAt has the first line of each item and the line after the
+	// last one. noKeep tells that the plan stopped again on kept items only: the
+	// catalog is older than the kept answers.
+	items  []decision
+	item   int
+	itemAt []int
+	noKeep bool
 }
 
 // newReview gives the review of the plan <p> with the picks <picks>. A stopped
-// plan writes nothing, so it has no dirty target.
+// plan writes nothing, so it has no dirty target. With an open pick, Apply
+// writes the edited file, so it counts from the start.
 func newReview(p *core.PlanResult, picks []core.PickAnswer) *review {
 	r := &review{plan: p, picks: picks}
 	if !p.Stopped() {
-		r.dirty = p.Dirty()
+		var more []string
+		if len(p.OpenPicks()) > 0 {
+			more = []string{p.EditFile()}
+		}
+		r.dirty = p.DirtyFor(false, more...)
 	}
 	return r
 }
 
-// canApply tells if Apply is on: no target is dirty, and no step stopped the
-// plan.
-func (r *review) canApply() bool { return len(r.dirty) == 0 && !r.plan.Stopped() }
+// nextReview gives the review of the plan <p>, which follows the review <r>: the
+// same kind, the same list of files and the kept items.
+func (m *Model) nextReview(r *review, p *core.PlanResult) *review {
+	var picks []core.PickAnswer
+	if r.kind == ofList {
+		picks = m.list.Picks
+	}
+	next := newReview(p, picks)
+	next.kind, next.all = r.kind, r.all
+	next.setItems(r)
+	return next
+}
+
+// canApply tells if Apply is on: no target is dirty, no step stopped the plan,
+// and no item is open.
+func (r *review) canApply() bool {
+	return len(r.dirty) == 0 && !r.plan.Stopped() && r.open() == 0
+}
 
 // applied is the end of an Apply: the lines of its result, which show in
 // place of the screen until a key.
 type applied struct {
 	lines []line
+	quit  bool // The key ends the TUI: a migration failed.
+	sync  bool // The key r opens the review of the sync: the Mac migrated.
 }
 
 // planOf plans the change list <list> of the side <sd> with core.Plan. The
@@ -95,35 +152,33 @@ func planOf(sd core.Side, list core.List, noBootstrap bool) (*core.PlanResult, e
 }
 
 // planMsg is the end of core.Plan: the plan, or its problem, and the step
-// that takes the plan.
+// that takes the plan. state is the state of the values, when the plan read them
+// again, else nil.
 type planMsg struct {
-	p    *core.PlanResult
-	err  error
-	then func(m *Model, p *core.PlanResult) tea.Cmd
+	state *core.State
+	p     *core.PlanResult
+	err   error
+	then  func(m *Model, p *core.PlanResult) tea.Cmd
 }
 
 // startPlan plans the list <list> in the background, and shows the dialog
 // "Planning ..." with a spinner until the plan is done. Then <then> takes
-// the plan. A problem of core shows in a dialog, and the change list stays
-// (D13 b). The dialog takes no key but ctrl+c, which quits.
-func (m *Model) startPlan(list core.List, then func(m *Model, p *core.PlanResult) tea.Cmd) tea.Cmd {
+// the plan. With <read>, it first reads the values again, because the user can
+// edit them by hand. A problem of core shows in a dialog, and the change list
+// stays (D13 b). The dialog takes no key but ctrl+c, which quits.
+func (m *Model) startPlan(list core.List, read bool, then func(m *Model, p *core.PlanResult) tea.Cmd) tea.Cmd {
 	m.planning = true
-	m.modal = &modal{
-		title: "Planning ...",
-		width: 56,
-		body:  m.planningBody(),
-		keys:  "ctrl+c quit",
-		onKey: func(_ *Model, k tea.KeyPressMsg) tea.Cmd {
-			if k.String() == "ctrl+c" {
-				return tea.Quit
-			}
-			return nil
-		},
-	}
+	m.modal = m.waitModal("Planning ...", m.planningBody())
 	plan, sd, nb := m.plan, m.opt.Side, m.opt.NoBootstrap
 	return func() tea.Msg {
-		p, err := plan(sd, list, nb)
-		return planMsg{p: p, err: err, then: then}
+		msg := planMsg{then: then}
+		if read {
+			if msg.state, msg.err = core.Open(sd); msg.err != nil {
+				return msg
+			}
+		}
+		msg.p, msg.err = plan(sd, list, nb)
+		return msg
 	}
 }
 
@@ -134,25 +189,74 @@ func (m *Model) planningBody() []line {
 	return []line{{styled(string(f[m.tick%len(f)])+" Running the dry run of the sync", stPlain)}}
 }
 
-// planned takes the end of core.Plan.
+// planned takes the end of core.Plan. After a problem, the old review shows
+// again with no answer of its Apply. With no review of the migration yet, a key
+// ends the TUI.
 func (m *Model) planned(msg planMsg) tea.Cmd {
 	m.planning, m.modal = false, nil
 	if msg.err != nil {
+		switch {
+		case m.review != nil && m.review.back != nil:
+			m.review = m.review.back
+		case m.review == nil && m.migrating():
+			m.modal = m.endModal(msg.err)
+			return nil
+		}
 		m.modal = errModal(msg.err)
 		return nil
+	}
+	if msg.state != nil {
+		m.state = msg.state
+		m.readAfter()
+		m.mergeAnswers()
+		m.pruneKeys()
+		m.pruneConfig()
+		m.syncEdits()
+		m.refreshAll()
 	}
 	return msg.then(m, msg.p)
 }
 
-// openReview plans the change list and shows the review.
-func (m *Model) openReview() tea.Cmd {
-	if m.changes() == 0 {
-		return nil
+// openReview plans the change list, or the sync when the list is empty, and
+// shows the review.
+func (m *Model) openReview() tea.Cmd { return m.planAgain(&review{}, true) }
+
+// planAgain plans again for the review <old> with its kept items, and shows the
+// new review. The count of the changes tells if it is the review of the list or
+// of the sync. With <read>, the values are read again first, but not in a
+// migration: core.Open refuses the old format, and core.Plan reads the files.
+func (m *Model) planAgain(old *review, read bool) tea.Cmd {
+	r := *old
+	if r.kind != ofMigration {
+		r.kind = ofList
+		if m.changes() == 0 {
+			r.kind = ofSync
+		}
 	}
-	return m.startPlan(m.list, func(m *Model, p *core.PlanResult) tea.Cmd {
-		m.review = newReview(p, m.list.Picks)
+	return m.startPlan(m.planList(&r), read && r.kind != ofMigration, func(m *Model, p *core.PlanResult) tea.Cmd {
+		if r.kind != ofMigration && (m.changes() == 0) != (r.kind == ofSync) {
+			// The values that the plan read changed the count.
+			return m.planAgain(old, false)
+		}
+		m.review = m.nextReview(&r, p)
+		m.showItem()
 		return nil
 	})
+}
+
+// planList gives the list that the review <r> plans, with no answer of its
+// Apply.
+func (m *Model) planList(r *review) core.List {
+	list := m.list
+	if r.kind != ofList {
+		list = core.List{AskAll: true, Init: r.kind == ofMigration}
+	}
+	for _, it := range r.items {
+		if it.kept {
+			list.Keep = append(list.Keep, it.ID)
+		}
+	}
+	return list
 }
 
 // reviewKey handles a key of the review.
@@ -160,19 +264,32 @@ func (m *Model) reviewKey(k tea.KeyPressMsg) tea.Cmd {
 	r := m.review
 	switch k.String() {
 	case "esc", "q":
+		if r.kind == ofMigration {
+			return tea.Quit
+		}
 		m.review = nil
 	case "ctrl+c":
 		return m.quit()
 	case "enter":
 		return m.apply()
+	case "k":
+		return m.keep()
+	case "r":
+		return m.planAgain(r, true)
 	case "f":
 		if len(m.planLines()) > filesMax {
 			r.all = !r.all
 			r.top = 0
 		}
 	case "up":
+		if m.moveItem(-1) {
+			break
+		}
 		r.top = max(r.top-1, 0)
 	case "down":
+		if m.moveItem(1) {
+			break
+		}
 		r.top = min(r.top+1, max(len(m.reviewBody())-m.reviewH(), 0))
 	}
 	return nil
@@ -180,10 +297,10 @@ func (m *Model) reviewKey(k tea.KeyPressMsg) tea.Cmd {
 
 // apply asks the questions with no answer, one form for each tool in the
 // order of the tools, and plans again with the answers. Then it does the same
-// one time for the picks (applyPicks), and applies the plan after the consent
-// of writeModal.
-// Cancel in a form stops Apply and keeps the change list (D6). A dirty
-// target and a stopped plan refuse Apply (D10 e, D3).
+// one time for the picks (applyPicks), and applies the plan after the consent.
+// The answers of the change list go on it. The ones of a sync or of a migration
+// live for this Apply only. Cancel in a form stops Apply and keeps the change
+// list (D6). A dirty target and an open item refuse Apply (D10 e, D23).
 func (m *Model) apply() tea.Cmd {
 	r := m.review
 	if !r.canApply() {
@@ -192,22 +309,48 @@ func (m *Model) apply() tea.Cmd {
 	if len(r.plan.Pending) == 0 {
 		return m.applyPicks()
 	}
+	given := r.answers
 	return m.askEach(byTool(r.plan.Pending),
 		func(tool string, n int) string { return "Apply · " + tool + " needs " + plural(n, "value") },
-		func(m *Model, a []core.Answer) { m.setAnswers(a) },
+		func(m *Model, a []core.Answer) {
+			if r.kind == ofList {
+				m.setAnswers(a)
+				return
+			}
+			given = withAnswers(given, a)
+		},
 		func(m *Model) tea.Cmd {
-			return m.startPlan(m.list, func(m *Model, p *core.PlanResult) tea.Cmd {
-				m.review = newReview(p, m.list.Picks)
-				m.review.all = r.all
+			list := m.planList(r)
+			if r.kind != ofList {
+				list.Answers = given
+			}
+			return m.startPlan(list, false, func(m *Model, p *core.PlanResult) tea.Cmd {
+				next := m.nextReview(r, p)
+				m.review = next
+				if r.kind != ofList && next.canApply() {
+					next.answers, next.back = given, r.before()
+				}
 				return m.apply()
 			})
 		},
 		stopApply)
 }
 
+// before gives the review from before the questions of the Apply of <r>.
+func (r *review) before() *review {
+	if r.back != nil {
+		return r.back
+	}
+	return r
+}
+
 // stopApply is the Cancel of a form of Apply: the main screen shows, and the
-// change list stays.
+// change list stays. In a migration, its review shows with no answer.
 func stopApply(m *Model) tea.Cmd {
+	if m.review.kind == ofMigration {
+		m.review = m.review.before()
+		return nil
+	}
 	m.review = nil
 	return nil
 }
@@ -225,43 +368,58 @@ func (m *Model) applyPicks() tea.Cmd {
 	return m.askPicks(byOwner(ask), nil, func(m *Model, given []core.PickAnswer) tea.Cmd {
 		answers := core.PickAnswers(open, given)
 		if len(answers) == 0 {
-			m.modal = m.writeModal(r.plan)
-			return nil
+			return m.consent(r)
 		}
-		list := m.list
+		list := m.planList(r)
+		if r.kind != ofList {
+			list.Answers = r.answers
+		}
 		list.Picks = withPicks(list.Picks, answers)
-		return m.startPlan(list, func(m *Model, p *core.PlanResult) tea.Cmd {
-			next := newReview(p, m.list.Picks)
-			next.all = r.all
+		return m.startPlan(list, false, func(m *Model, p *core.PlanResult) tea.Cmd {
+			next := m.nextReview(r, p)
 			m.review = next
 			if !next.canApply() {
 				return nil
 			}
-			next.picks, next.back = list.Picks, r
-			m.modal = m.writeModal(p)
-			return nil
+			next.picks, next.answers, next.back = list.Picks, r.answers, r.before()
+			return m.consent(next)
 		})
 	}, stopApply)
+}
+
+// consent asks before Apply writes the plan of <r>. A sync with no answer writes
+// only what bootstrap sync writes, so it starts with no question (D10).
+func (m *Model) consent(r *review) tea.Cmd {
+	if r.kind == ofSync && len(r.answers)+len(r.picks) == 0 {
+		return m.runApply(r.plan)
+	}
+	m.modal = m.writeModal(r.plan)
+	return nil
 }
 
 // writeModal asks "Write <n> changes? [y/N]" before Apply writes, as the
 // consent of the CLI (D23): y applies the plan <p>, and any other key goes
 // back to the review with the change list kept, and with the plan from before
-// the questions of the picks.
+// the questions of this Apply.
 func (m *Model) writeModal(p *core.PlanResult) *modal {
+	what := plural(m.changes(), "change")
+	switch m.review.kind {
+	case ofSync:
+		what = "the answers"
+	case ofMigration:
+		what = "the migration"
+	}
 	return &modal{
 		title: "Apply",
 		width: 50,
-		body:  []line{{text("Write " + plural(m.changes(), "change") + "? [y/N]")}},
+		body:  []line{{text("Write " + what + "? [y/N]")}},
 		keys:  "y write  any other key goes back",
 		onKey: func(m *Model, k tea.KeyPressMsg) tea.Cmd {
 			m.modal = nil
 			if k.String() == "y" {
 				return m.runApply(p)
 			}
-			if b := m.review.back; b != nil {
-				m.review = b
-			}
+			m.review = m.review.before()
 			return nil
 		},
 	}
@@ -273,7 +431,8 @@ func (m *Model) writeModal(p *core.PlanResult) *modal {
 type applyCmd struct {
 	m         *Model
 	p         *core.PlanResult
-	n         int
+	kind      reviewKind
+	n         int // The count of the changes of the list.
 	out, errw io.Writer
 	res       core.ApplyResult
 	ended     bool // core.Apply ended, so res is its result.
@@ -286,7 +445,14 @@ func (c *applyCmd) SetStderr(w io.Writer) { c.errw = w }
 // Run applies the plan, and prints each step before the sync.
 func (c *applyCmd) Run() error {
 	sd := c.m.opt.Side
-	_, _ = fmt.Fprintf(c.out, "\nApplying %s ...\n", plural(c.n, "change"))
+	what := "Applying " + plural(c.n, "change")
+	switch c.kind {
+	case ofSync:
+		what = "Syncing"
+	case ofMigration:
+		what = "Migrating"
+	}
+	_, _ = fmt.Fprintf(c.out, "\n%s ...\n", what)
 	opt := core.Options{NoBootstrap: c.m.opt.NoBootstrap, Stdout: c.out, Stderr: c.errw, Step: func(s core.Step) {
 		switch s.Kind {
 		case core.Ran:
@@ -313,7 +479,7 @@ type appliedMsg struct {
 
 // runApply applies the plan <p> with the terminal released.
 func (m *Model) runApply(p *core.PlanResult) tea.Cmd {
-	c := &applyCmd{m: m, p: p, n: m.changes()}
+	c := &applyCmd{m: m, p: p, kind: m.review.kind, n: m.changes()}
 	// An empty result leaves the alternate screen before the terminal is
 	// released, so the output of the sync stays in the main buffer.
 	m.applied = &applied{}
@@ -324,8 +490,10 @@ func (m *Model) runApply(p *core.PlanResult) tea.Cmd {
 // after one where only feature scripts failed, the change list is empty and the
 // TUI reads the values file again. After each other result, the change list
 // stays: Apply stopped before the sync, or the sync failed and core.Apply put
-// the files back, or could not.
+// the files back, or could not. A migration that failed ends the TUI after a key,
+// because there are no values that it can read (D18).
 func (m *Model) afterApply(msg appliedMsg) {
+	next := m.next() // Before the review goes: a migration has no other selection.
 	m.review = nil
 	sd, res := m.opt.Side, msg.c.res
 	sync := core.CmdName(sd.Mac, "sync")
@@ -343,21 +511,33 @@ func (m *Model) afterApply(msg appliedMsg) {
 			}
 		}
 	}
-	kept := " Your " + plural(m.changes(), "change") + " are kept."
-	if m.changes() == 1 {
-		kept = " Your 1 change is kept."
+	kept := ""
+	if msg.c.kind == ofList {
+		kept = " Your " + plural(m.changes(), "change") + " are kept."
+		if m.changes() == 1 {
+			kept = " Your 1 change is kept."
+		}
 	}
+	migration := msg.c.kind == ofMigration
+	// The migration of the Mac runs no sync.
+	noSync := migration && sd.Mac && msg.c.ended && res.Err == nil && res.Code == fail.OK && !res.Synced
 	if msg.err != nil {
 		// Apply did not start, or the terminal did not come back after it.
 		failed(msg.err.Error())
 	}
 	end, written := "", false
 	switch {
+	case noSync:
+		written = true
+		out = append(out, line{styled("  ✓ ", stSel), text("migrated")})
 	case !msg.c.ended || !res.Synced:
 		if res.Err != nil {
 			failed(res.Err.Error())
 		}
 		end = "Apply stopped before the sync." + kept
+		if migration && sd.Mac {
+			end = "The migration failed."
+		}
 	case res.Err != nil:
 		failed(res.Err.Error())
 		end = "The sync failed, and a file did not go back." + kept
@@ -381,15 +561,22 @@ func (m *Model) afterApply(msg appliedMsg) {
 		end = "The sync failed." + kept
 	}
 	out = append(out, line{})
-	if end != "" {
+	quit := migration && !written
+	switch {
+	case quit:
+		m.code = failCode(res.Code)
+		out = append(out, line{styled(end+" Press any key to quit.", stLock)})
+	case end != "":
 		out = append(out, line{styled(end+" Press any key to go back.", stLock)})
-	} else {
-		if next := m.next(); !sd.Mac && next != "" {
+	case noSync:
+		out = append(out, line{styled("Press r to sync.", stSel), styled(" Any other key goes back.", stDim)})
+	default:
+		if !sd.Mac && next != "" {
 			out = append(out, line{styled("Next: "+next, stDim)}, line{})
 		}
 		out = append(out, line{styled("Done. Press any key to go back.", stSel)})
 	}
-	m.applied = &applied{lines: out}
+	m.applied = &applied{lines: out, quit: quit, sync: noSync}
 	if !written {
 		return
 	}
@@ -397,12 +584,15 @@ func (m *Model) afterApply(msg appliedMsg) {
 	st, err := core.Open(sd)
 	if err != nil {
 		m.modal = errModal(err)
+		if migration {
+			m.modal = m.endModal(err)
+		}
 		return
 	}
-	m.state, m.eff = st, nil
+	m.state, m.at, m.eff = st, nil, nil
 	m.effs, m.effsBad = nil, false
 	m.list = core.List{}
-	m.mine, m.asked, m.edits = nil, nil, nil
+	m.mine, m.asked, m.edits, m.unlinked = nil, nil, nil, nil
 	// The detection was of the old values file.
 	m.det, m.accepted = nil, nil
 	if m.cur == detectedTab {
@@ -429,48 +619,71 @@ func (m *Model) reviewH() int { return m.lay.h - 5 }
 
 // reviewScreen gives the lines of the review.
 func (m *Model) reviewScreen() []line {
-	w, h := m.lay.w, m.reviewH()
-	out := m.header()
-	out = append(out, line{styled(strings.Repeat("─", w), stDim)})
-	body := m.reviewBody()
 	r := m.review
-	r.top = min(r.top, max(len(body)-h, 0))
-	for i := range h {
-		var l line
-		if n := r.top + i; n < len(body) {
-			l = body[n]
-		}
-		l = clip(l, w-1).pad(w - 1)
-		out = append(out, append(l, scrollMark(i, h, r.top > 0, r.top+h < len(body))))
-	}
-	out = append(out, line{styled(strings.Repeat("─", w), stDim)})
-	keys := line{text(" ")}
+	var keys line
 	if r.canApply() {
 		keys = append(keys, styled("enter apply", stAdd), text("  "))
 	}
-	files := ""
+	more, move, back := "", "↑↓ scroll", "  esc back"
+	if len(r.items) > 0 {
+		more, move = "k keep  ", "↑↓ move"
+	}
+	more += "r plan again  "
 	switch {
 	case len(m.planLines()) <= filesMax:
 	case r.all:
-		files = "f fewer files  "
+		more += "f fewer files  "
 	default:
-		files = "f all files  "
+		more += "f all files  "
 	}
-	return append(out, append(keys, styled(files+"↑↓ scroll  esc back", stDim)))
+	if r.kind == ofMigration {
+		back = "  esc quit"
+	}
+	return m.fullScreen(m.reviewBody(), &r.top, append(keys, styled(more+move+back, stDim)))
+}
+
+// fullScreen gives the lines of a screen in place of the tabs: the header, the
+// lines of <body> from <top>, which it keeps in the body, and the keys <keys>.
+func (m *Model) fullScreen(body []line, top *int, keys line) []line {
+	w, h := m.lay.w, m.reviewH()
+	rule := line{styled(strings.Repeat("─", w), stDim)}
+	out := append(m.header(), rule)
+	*top = min(*top, max(len(body)-h, 0))
+	for i := range h {
+		var l line
+		if n := *top + i; n < len(body) {
+			l = body[n]
+		}
+		l = clip(l, w-1).pad(w - 1)
+		out = append(out, append(l, scrollMark(i, h, *top > 0, *top+h < len(body))))
+	}
+	return append(out, rule, append(line{text(" ")}, keys...))
 }
 
 // reviewBody gives the lines of the body of the review.
 func (m *Model) reviewBody() []line {
 	r := m.review
 	sd := m.opt.Side
-	out := []line{{styled(" Review · "+plural(m.changes(), "change"), stHead)}, {}}
-	for i, lines := range m.changeLines() {
-		if len(lines) > 0 {
-			out = append(out, line{styled(" "+[sections]string{"Packs", "Tools", "Projects", "Packages"}[i], stHead)})
-			out = append(out, lines...)
+	title, answers := " Review · ", r.answerNotes()
+	switch r.kind {
+	case ofSync:
+		title += "sync"
+	case ofMigration:
+		title += "migration"
+	default:
+		title += plural(m.changes(), "change")
+		answers, _ = m.answerLines(m.itemLines(), r.picks)
+	}
+	out := []line{{styled(title, stHead)}, {}}
+	if r.kind == ofList {
+		for i, lines := range m.changeLines() {
+			if len(lines) > 0 {
+				out = append(out, line{styled(" "+[sections]string{"Packs", "Tools", "Projects", "Config", "Packages"}[i], stHead)})
+				out = append(out, lines...)
+			}
 		}
 	}
-	if answers, _ := m.answerLines(m.itemLines(), r.picks); len(answers) > 0 {
+	if len(answers) > 0 {
 		out = append(out, line{styled(" Answers", stHead)})
 		out = append(out, answers...)
 	}
@@ -487,7 +700,9 @@ func (m *Model) reviewBody() []line {
 			out = append(out, m.markLines(w)...)
 		}
 	}
-	out = append(out, line{})
+	if len(out) > 2 {
+		out = append(out, line{})
+	}
 	if len(r.dirty) > 0 {
 		out = append(out, line{styled(" Not committed", stHead)})
 		for _, d := range r.dirty {
@@ -495,10 +710,18 @@ func (m *Model) reviewBody() []line {
 		}
 		out = append(out, line{styled("   Apply writes nothing. Commit or discard the changes of these targets, then review again.", stLock)}, line{})
 	}
-	if r.plan.Stopped() {
-		out = append(out, m.decisionLines()...)
-	} else {
-		out = append(out, line{styled(" Files", stHead), styled("   same as "+core.CmdName(sd.Mac, "sync")+" --dry-run", stDim)})
+	if len(r.items) > 0 {
+		out = append(out, m.decisionLines(len(out))...)
+		if !r.plan.Stopped() {
+			out = append(out, line{})
+		}
+	}
+	if !r.plan.Stopped() {
+		verb := "sync"
+		if r.kind == ofMigration {
+			verb = "migrate"
+		}
+		out = append(out, line{styled(" Files", stHead), styled("   same as "+core.CmdName(sd.Mac, verb)+" --dry-run", stDim)})
 		out = append(out, m.fileLines()...)
 	}
 	out = append(out, line{})
@@ -511,15 +734,7 @@ func (m *Model) reviewBody() []line {
 // markLines gives the text <s> with the mark of a warning, wrapped to the
 // screen.
 func (m *Model) markLines(s string) []line {
-	var out []line
-	for i, l := range wrap(s, m.lay.w-7) {
-		mark := "   ! "
-		if i > 0 {
-			mark = "     "
-		}
-		out = append(out, line{styled(mark, stLock), text(l)})
-	}
-	return out
+	return m.wrapped("   ! ", stLock, s)
 }
 
 // openPickLine gives the warning of the pick <pk>, which needs an answer: the
@@ -534,42 +749,6 @@ func openPickLine(sd core.Side, pk values.Pick) string {
 		does = "Apply clears it"
 	}
 	return fmt.Sprintf("%s of %s is %s, which is not one of the tools that give %s - %s", pk.Key, pk.Owner, pk.Tool, pk.From, does)
-}
-
-// decisionLines gives the section Decision of a stopped plan (D3): the
-// question of each open item with its file, then the command of each removal
-// of the change list. The command refuses a tool that the files do not select,
-// so such a tool has none.
-func (m *Model) decisionLines() []line {
-	out := []line{{styled(" Decision", stHead)}}
-	for _, it := range m.review.plan.Items {
-		out = append(out, m.markLines(it.Question)...)
-		where := it.File
-		if it.Key != "" {
-			where += " · " + it.Key
-		}
-		out = append(out, line{styled("     "+where, stDim)})
-	}
-	out = append(out, line{}, line{text("   Run in the terminal:")})
-	for _, it := range m.list.Items {
-		switch it.Kind {
-		case core.RemoveTool:
-			it.Names = slices.DeleteFunc(slices.Clone(it.Names), func(n string) bool { return !m.state.Selected(n) })
-			if len(it.Names) == 0 {
-				continue
-			}
-		case core.Replace:
-			if !m.state.Selected(it.Old) {
-				continue
-			}
-		default:
-			continue
-		}
-		for _, l := range wrap(m.cliOf(it), m.lay.w-7) {
-			out = append(out, line{styled("     "+l, stHint)})
-		}
-	}
-	return append(out, line{text("   Then open the TUI again.")})
 }
 
 // changeLine gives one line of a change: the sign, the name and a note.
@@ -590,7 +769,7 @@ func (m *Model) itemEffects() []*core.Effect {
 	}
 	effs := make([]*core.Effect, len(m.list.Items))
 	for i := range effs {
-		eff, err := m.state.Effect(m.list.Items[:i+1], m.list.Answers...)
+		eff, err := m.after().Effect(m.list.Items[:i+1], m.list.Answers...)
 		if err != nil {
 			m.effs, m.effsBad = nil, true
 			return nil
@@ -601,11 +780,12 @@ func (m *Model) itemEffects() []*core.Effect {
 	return effs
 }
 
-// The sections of the items and of the accepted projects in the review.
+// The sections of the changes in the review.
 const (
 	inPacks = iota
 	inTools
 	inProjects
+	inConfig
 	inPackages
 	sections
 )
@@ -615,16 +795,21 @@ const (
 type itemLines struct {
 	section int
 	lines   []line
-	named   []string // The tools of an AddTool item, whose lines have their answers.
+	// named are the tools of an AddTool item, whose lines have their answers and
+	// the edits of their keys.
+	named []string
 }
 
-// changeLines gives the lines of the items and of the accepted projects of the
-// change list for each section.
+// changeLines gives the lines of the items, of the edits of the keys of a tool, of
+// the accepted projects and of the rows of the tab Config of the change list for each section.
 func (m *Model) changeLines() (out [sections][]line) {
-	for _, it := range m.itemLines() {
+	items := m.itemLines()
+	for _, it := range items {
 		out[it.section] = append(out[it.section], it.lines...)
 	}
+	out[inTools] = append(out[inTools], m.keyLines(items)...)
 	out[inProjects] = m.projectLines()
+	out[inConfig], _ = m.configLines()
 	return out
 }
 
@@ -636,17 +821,23 @@ func (m *Model) projectLines() []line {
 		if !slices.Contains(m.accepted, p.Project) {
 			continue
 		}
-		links := "no link"
-		if l := m.linked(p); len(l) > 0 {
-			links = "linked to " + strings.Join(l, ", ")
-		}
-		out = append(out, changeLine("+", stAdd, p.Name, p.Folder+" · "+links))
+		out = append(out, changeLine("+", stAdd, p.Name, m.projectNote(p)))
 	}
 	return out
 }
 
+// projectNote gives the folder of the project <p> of the detection and the tools
+// that get its link.
+func (m *Model) projectNote(p projProposal) string {
+	if l := m.linked(p); len(l) > 0 {
+		return p.Folder + " · linked to " + strings.Join(l, ", ")
+	}
+	return p.Folder + " · no link"
+}
+
 // answerLines gives the lines of the section Answers, with the picks <picks>,
-// and the count of the tools of m.edits that have a line. An answer of mine for
+// and the count of the tools of m.edits that have a line here or in the section
+// Tools (keyLines). An answer of mine for
 // a tool that an item adds, for example with a pack, has a line with no count
 // when no line of <items> shows it.
 func (m *Model) answerLines(items []itemLines, picks []core.PickAnswer) (out []line, edits int) {
@@ -667,10 +858,16 @@ func (m *Model) answerLines(items []itemLines, picks []core.PickAnswer) (out []l
 		if len(keys) > 0 {
 			out = append(out, changeLine("~", stLock, t, "answers: "+strings.Join(keys, ", ")))
 		}
-		if len(keys) > 0 || slices.ContainsFunc(picks, func(p core.PickAnswer) bool { return p.Tool == t }) {
+		if len(keys) > 0 || len(m.keyEdits(t)) > 0 || slices.ContainsFunc(picks, func(p core.PickAnswer) bool { return p.Tool == t }) {
 			edits++
 		}
 	}
+	return append(out, pickLines(picks)...), edits
+}
+
+// pickLines gives one line for each pick of <picks>.
+func pickLines(picks []core.PickAnswer) []line {
+	var out []line
 	for _, p := range picks {
 		note := p.Key + " = " + p.Value
 		if p.Value == "" {
@@ -678,16 +875,20 @@ func (m *Model) answerLines(items []itemLines, picks []core.PickAnswer) (out []l
 		}
 		out = append(out, changeLine("~", stLock, p.Tool, note))
 	}
-	return out, edits
+	return out
 }
 
-// changes gives the count of the changes: the items, the edits and the accepted
-// projects of the change list that have a line in the review (D25). It needs no
-// plan.
+// changes gives the count of the changes: the items, the edits, the accepted
+// projects and the changed rows of the tab Config of the change list that have a line in the review (D25). It needs no
+// plan. During the migration, there is none.
 func (m *Model) changes() int {
+	if m.state == nil {
+		return 0
+	}
 	items := m.itemLines()
 	_, n := m.answerLines(items, m.list.Picks)
-	n += len(m.projectLines())
+	_, rows := m.configLines()
+	n += len(m.projectLines()) + rows
 	for _, it := range items {
 		if len(it.lines) > 0 {
 			n++
@@ -701,7 +902,9 @@ func (m *Model) changes() int {
 // under it, a tool has its new dependencies under it, and an own package is
 // one line. A dependency that leaves has a line only when it is not selected
 // after the last item, and a tool that the files do not select and that a later
-// item drops has no line (D9). So an item that changes nothing after the whole
+// item drops has no line (D9). A removed record goes under the pack that the
+// list adds, else the removed records of a pack are one more change (D26). So an
+// item that changes nothing after the whole
 // list has none. When core refuses an item, each item has its line, so that no
 // change goes away in silence.
 func (m *Model) itemLines() []itemLines {
@@ -730,7 +933,10 @@ func (m *Model) itemLines() []itemLines {
 		dropped := func(n string) bool { return !m.state.Selected(n) && leaves(n) }
 		var added, removed []string
 		for _, n := range m.state.Sel.Idx.Names {
-			if eff.Added[n] && !prev.Added[n] && !leaves(n) {
+			// A pack also adds a tool that was only a dependency of an item before
+			// it: it gives the tool a table.
+			table := it.Kind == core.AddPack && eff.Direct[n] && !prev.Direct[n]
+			if eff.Added[n] && (!prev.Added[n] || table) && !leaves(n) {
 				added = append(added, n)
 			}
 			named := slices.Contains(it.Names, n) || it.Old == n
@@ -761,9 +967,14 @@ func (m *Model) itemLines() []itemLines {
 					}
 				}
 			}
+			gone := m.unrecordLines(it.Names...)
 			if known && len(added) == 0 && len(more) == 0 {
 				// Its tools left the list again, and it writes nothing.
+				add(gone...)
 				break
+			}
+			for _, x := range it.Exclude {
+				more = append(more, line{styled("     └─ ", stDim), styled("leaves out "+x, stLock)})
 			}
 			note := "adds " + listOr(added)
 			switch {
@@ -774,6 +985,7 @@ func (m *Model) itemLines() []itemLines {
 			}
 			add(changeLine("+", stAdd, strings.Join(it.Names, ", "), note))
 			add(more...)
+			add(gone...)
 		case it.Kind == core.RemoveTool && it.Pack != "":
 			o.section = inPacks
 			switch {
@@ -818,6 +1030,26 @@ func (m *Model) itemLines() []itemLines {
 			}
 		}
 	}
+	// The packs whose only change is a removed record.
+	var packs []string
+	for _, r := range m.list.Unrecord {
+		if !slices.Contains(packs, r.Pack) && m.addItem(r.Pack) < 0 {
+			packs = append(packs, r.Pack)
+			out = append(out, itemLines{section: inPacks, lines: m.unrecordLines(r.Pack)})
+		}
+	}
+	return out
+}
+
+// unrecordLines gives a line for each record of the packs <packs> that the
+// change list removes.
+func (m *Model) unrecordLines(packs ...string) []line {
+	var out []line
+	for _, r := range m.list.Unrecord {
+		if slices.Contains(packs, r.Pack) && slices.Contains(selection.RecordedBy(m.state.Raw, r.Pack), r.Project) {
+			out = append(out, line{styled("   - ", stRemove), text("record of " + r.Pack + " on " + r.Project)})
+		}
+	}
 	return out
 }
 
@@ -835,6 +1067,9 @@ func (m *Model) toolLines(sign string, st lipgloss.Style, names, all []string) [
 			note = kindName(core.KindOf(m.state, n))
 		}
 		out = append(out, changeLine(sign, st, n, note))
+		if sign == "+" {
+			out = append(out, m.keyEditLines(n)...)
+		}
 	}
 	return append(out, dependencyLines(st, names, all)...)
 }
@@ -939,6 +1174,17 @@ func (m *Model) fileLines() []line {
 		return []line{{styled("   "+msg, stDim)}}
 	}
 	out := m.planLines()
+	if open := r.plan.OpenPicks(); r.kind == ofSync && len(out) == 0 && len(r.picks) == 0 && len(open) > 0 {
+		// The sync stops on such a pick, so there is no dry run yet.
+		var owners []string
+		for _, g := range byOwner(open) {
+			owners = append(owners, g[0].Owner)
+		}
+		return []line{{styled("   The picks of "+strings.Join(owners, ", ")+" are open. Apply settles them, then plans the files.", stDim)}}
+	}
+	if len(out) == 0 && r.kind == ofSync {
+		return []line{{styled("   No file to write. The sync still runs.", stDim)}}
+	}
 	if len(out) == 0 {
 		return []line{{styled("   No file changes.", stDim)}}
 	}

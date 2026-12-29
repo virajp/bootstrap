@@ -1,0 +1,61 @@
+# Security review: branch `tui-complete` (`64578ac1..ad7124af`)
+
+**Result: no HIGH or MEDIUM vulnerability at a confidence of 8 or more.**
+
+## Commit ad7124a: the quoting of shown commands
+
+- `shellWord` (`cli/internal/tui/toolkeys.go:433-455`) is correct. It wraps the
+  word in single quotes, writes `'` as `'\''` and `\` as `'\\'`. A Python copy
+  of it gave the exact input back for 7 hostile words in sh, bash, zsh and fish
+  (28 results).
+- Only `a-zA-Z0-9-_./:@+,` stays unquoted, which is safe in the four shells.
+- `showText` after the quoting is safe: its escapes stay inside the quotes.
+- Each place that shows a command with data in it quotes the data:
+  `config.go:572`, `packs.go:285-288`, `tools.go:545`, `tools.go:934`,
+  `detected.go:526` and `records.go:143,147`.
+
+## Candidate filtered out (confidence 3/10, below the limit of 8)
+
+`cli/internal/tui/config.go:585`, `commandLines`: a line cut can fall outside
+the quotes.
+
+- The function avoids only a cut after a backslash. It can still cut inside
+  `'\''` (between `\'` and the next `'`) or between two words. A copy of several
+  lines then has a line break outside quotes, so the shell ends the command
+  there and runs the next chunk as a command name.
+- Reproduced in bash and fish with the value
+  `{"d":"x'zz-second-command y"}` and a cut width of 21:
+  `zz-second-command y"⏎ }: command not found`.
+- Why it is not a finding: the cut drops no character, so the quotes stay
+  balanced, and the text becomes one literal command word, never `;`, `$()` or
+  arguments. An exploit needs a hostile values file, an executable at a path
+  equal to that odd word, the correct terminal width, and a user who copies the
+  lines by hand and runs them.
+- Optional hardening: cut only strictly inside a single-quoted run, or do not
+  split a command. The comment at `config.go:583` claims more safety than the
+  code gives.
+- Same class, weaker: `wrap()` at `packs.go:288` breaks at spaces, so the next
+  line can start with a pack name or a JSON word.
+
+## Candidates rejected
+
+- yq expression injection in `core/config.go`: paths and values are escaped.
+- Path traversal in writes: the file names are fixed.
+- Validation bypass through `ReadRepoSteps`: the end state is still checked.
+- Clean-tree bypass (`DirtyFor`, `tuiStart`): the exceptions cover values files
+  only.
+- Missing consent before a write: a sync with no answers writes only what
+  `bootstrap sync` writes.
+- `BOOTSTRAP_KEEP`: JSON in one environment entry, no shell, types checked.
+- Terminal escapes: the new screens go through `showText`.
+- New code execution: no new process start seen in the diffs that were read.
+- Flag injection by a name that starts with `-`: no harmful effect found.
+- Unquoted names in the `core` fix hints: the names are checked first.
+
+## Coverage
+
+Read: the non-test Go diffs of `cli/internal/{cli,core,migrate,values,tui}` and
+`repo/migrations/_migrate.py`; the first 60 lines of `tui/config.go` were not
+read. Not read: Go tests, golden files, `e2e/`, `docs/plans` (except in
+`git show ad7124a`), and `tomledit`. One sub-task did the analysis. No
+false-positive sub-task ran, because no candidate reached the limit.

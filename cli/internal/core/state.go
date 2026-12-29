@@ -34,6 +34,12 @@ type Selected struct {
 // values folder, which holds the overrides, and a folder that is not there
 // gives an empty selection.
 func SelectionOf(sd Side, file, overridesOf string) (*Selected, error) {
+	return selectionAs(sd, file, overridesOf, sd.Show(file), values.ReadRepo)
+}
+
+// selectionAs is SelectionOf with <shown>, the values as a message names them,
+// and <read>, the reader of the values folder of the repo side.
+func selectionAs(sd Side, file, overridesOf, shown string, read func(dir, shown, main string) (*values.Repo, error)) (*Selected, error) {
 	side := source.Repo
 	if sd.Mac {
 		side = source.Macos
@@ -43,7 +49,6 @@ func SelectionOf(sd Side, file, overridesOf string) (*Selected, error) {
 		return nil, err
 	}
 	s := &Selected{Idx: idx}
-	shown := sd.Show(file)
 	var res *selection.Resolved
 	if sd.Mac {
 		v, err := values.ReadMacos(file, shown)
@@ -58,7 +63,7 @@ func SelectionOf(sd Side, file, overridesOf string) (*Selected, error) {
 		v := &values.Repo{Path: file, Raw: source.NewObj(), User: source.NewObj()}
 		if Exists(file) {
 			main, _ := idx.MainEnv()
-			if v, err = values.ReadRepo(file, shown, main); err != nil {
+			if v, err = read(file, shown, main); err != nil {
 				return nil, err
 			}
 		}
@@ -89,6 +94,12 @@ type State struct {
 	Packs *source.Packs   // The packs of the clone.
 	own   *selection.Own  // The result of Own, after its first call.
 	sub   *bool           // The result of submodule, after its first call.
+	// ownFile is the file of the own packs of a state after config edits, or
+	// empty for the file of the values folder.
+	ownFile string
+	// changes are the changes of the values files that StateOf made: an item
+	// of Effect sees them.
+	changes []Change
 }
 
 // Open reads the values of <sd> and its selection. The values must exist and
@@ -105,7 +116,11 @@ func Open(sd Side) (*State, error) {
 	if err != nil {
 		return nil, problem(fail.Usage, sd.Show(sd.EditFile())+" is not there", "run "+CmdName(sd.Mac, "migrate")+" first")
 	}
-	return stateOf(sd, sd.Values, cur, raw)
+	sel, err := SelectionOf(sd, sd.Values, sd.Values)
+	if err != nil {
+		return nil, err
+	}
+	return stateOf(sd, sel, cur, raw)
 }
 
 // ReadRaw reads the values <file> of <sd> (the values folder of a repo).
@@ -136,14 +151,9 @@ func ReadRaw(sd Side, file string) (*source.Obj, error) {
 	return raw, nil
 }
 
-// stateOf gives the state of the edited text <cur> of the values <file>,
-// with the overrides file of the values file of <sd> on the Mac. <raw> can
-// be nil on the repo side: the selection gives it.
-func stateOf(sd Side, file string, cur []byte, raw *source.Obj) (*State, error) {
-	sel, err := SelectionOf(sd, file, sd.Values)
-	if err != nil {
-		return nil, err
-	}
+// stateOf gives the state of the edited text <cur> with the selection <sel>.
+// <raw> can be nil on the repo side: the selection gives it.
+func stateOf(sd Side, sel *Selected, cur []byte, raw *source.Obj) (*State, error) {
 	if !sd.Mac {
 		raw = sel.Raw
 	}
@@ -156,15 +166,16 @@ func stateOf(sd Side, file string, cur []byte, raw *source.Obj) (*State, error) 
 			s.Named[it.Name] = true
 		}
 	}
+	var err error
 	if s.Packs, err = sel.Idx.Source.ReadPacks(); err != nil {
 		return nil, err
 	}
 	return s, nil
 }
 
-// OwnPacks reads the own packs of the repository of <sd>. The catalog is
+// ReadOwnPacks reads the own packs of the repository of <sd>. The catalog is
 // <idx>, with its packs <packs>. The Mac has no own packs.
-func OwnPacks(sd Side, idx *source.Index, packs *source.Packs) *selection.Own {
+func ReadOwnPacks(sd Side, idx *source.Index, packs *source.Packs) *selection.Own {
 	if sd.Mac {
 		return &selection.Own{Packs: &source.Packs{Catalog: packs}}
 	}
@@ -175,8 +186,11 @@ func OwnPacks(sd Side, idx *source.Index, packs *source.Packs) *selection.Own {
 // Own gives the own packs of the repository. It reads the file at its first
 // call only, so a command that does not call it never reads the file.
 func (s *State) Own() *selection.Own {
+	if s.own == nil && s.ownFile != "" {
+		s.own = selection.ReadOwn(s.Sel.Idx, s.Packs, s.ownFile, s.Show(values.PacksFile(s.Values)))
+	}
 	if s.own == nil {
-		s.own = OwnPacks(s.Side, s.Sel.Idx, s.Packs)
+		s.own = ReadOwnPacks(s.Side, s.Sel.Idx, s.Packs)
 	}
 	return s.own
 }

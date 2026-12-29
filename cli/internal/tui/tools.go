@@ -41,9 +41,6 @@ func scaled(n, w int) int { return n * max(w, rightRowW) / rightRowW }
 // The text of a group of alternatives (ruling 28).
 const groupText = " · select one or none"
 
-// toolsTab is the index of the Tools tab.
-const toolsTab = 0
-
 // The mark of a tool row.
 type mark int
 
@@ -110,7 +107,7 @@ func (r toolRow) render(w int, _ bool, tick int) line {
 
 // The tools of the data.
 
-func (m *Model) manifest(t string) *source.Manifest { return m.state.Manifest(t) }
+func (m *Model) manifest(t string) *source.Manifest { return m.sel().Idx.Manifests[t] }
 
 // listed gives the tools that have a row with a selector: the selectable
 // tools, in the order of their names.
@@ -195,7 +192,7 @@ func (m *Model) packSelects(t string) string {
 			continue
 		}
 		for _, n := range it.Names {
-			if slices.Contains(m.packMembers(n), t) {
+			if _, out := m.leftOut(n, it.Exclude)[t]; !out && slices.Contains(m.packMembers(n), t) {
 				return n
 			}
 		}
@@ -437,7 +434,7 @@ func (m *Model) refreshTools() {
 		}
 	}
 	t.right.move(0)
-	t.bottom = m.toolsBottom()
+	t.bottom = append(m.saidLines(), m.toolsBottom()...)
 }
 
 // curCategory gives the category under the cursor of the left pane.
@@ -541,10 +538,11 @@ func (m *Model) toolDetail(t string) []line {
 	case markNotHere:
 		out = append(out, line{styled(" · "+m.notHere(t)+".", stDim)})
 	}
-	if same := m.sameAs(t); same != "" {
-		out = append(out, line{styled(" Same as: "+same, stDim)})
+	var same []string
+	if c := m.sameAs(t); c != "" {
+		same = append(same, c)
 	}
-	return out
+	return append(out, m.sameLines(append(same, m.keyCommands(t)...)...)...)
 }
 
 // kindName gives the text of the kind <k> of a Mac tool (ruling 41): its
@@ -601,17 +599,20 @@ func (m *Model) cliOf(it core.Item) string {
 	mac := m.opt.Side.Mac
 	switch it.Kind {
 	case core.AddTool:
-		return core.CmdName(mac, "add tool") + " " + strings.Join(it.Names, " ")
+		return core.CmdName(mac, "add tool") + " " + shellWords(it.Names)
 	case core.AddPack:
-		cmd := core.CmdName(mac, "add pack") + " " + strings.Join(it.Names, " ")
+		cmd := core.CmdName(mac, "add pack") + " " + shellWords(it.Names)
+		for _, x := range it.Exclude {
+			cmd += " --exclude " + shellWord(x)
+		}
 		for _, p := range it.Projects {
-			cmd += " --project " + p
+			cmd += " --project " + shellWord(p)
 		}
 		return cmd
 	case core.RemoveTool:
-		return core.CmdName(mac, "remove tool") + " " + strings.Join(it.Names, " ")
+		return core.CmdName(mac, "remove tool") + " " + shellWords(it.Names)
 	case core.Replace:
-		return core.CmdName(mac, "replace tool") + " " + it.Old + " " + it.New
+		return core.CmdName(mac, "replace tool") + " " + shellWord(it.Old) + " " + shellWord(it.New)
 	}
 	return ""
 }
@@ -730,25 +731,18 @@ func (m *Model) choose(t string) tea.Cmd {
 }
 
 // push puts <items> at the end of the change list. When core refuses the
-// list, the list stays as it was, and a dialog shows why.
+// list, the list stays as it was, and refuse shows why.
 func (m *Model) push(items ...core.Item) bool {
 	return m.setItems(append(slices.Clone(m.list.Items), items...))
 }
 
 // setItems sets the items of the change list, after core accepts them.
 func (m *Model) setItems(items []core.Item) bool {
-	eff, err := m.state.Effect(items, m.list.Answers...)
-	if err != nil {
-		m.modal = errModal(err)
+	if err := m.tryEdit(func() { m.list.Items = items }); err != nil {
+		m.refuse(err)
 		return false
 	}
-	m.list.Items, m.eff = items, eff
-	m.effs, m.effsBad = nil, false
-	m.pruneAnswers()
-	m.syncProjects()
-	m.refreshDetected()
-	m.refreshTools()
-	m.refreshPacks()
+	m.refreshAll()
 	return true
 }
 
@@ -803,7 +797,7 @@ func (m *Model) unselect(t string) tea.Cmd {
 	}
 	it := core.Item{Kind: core.RemoveTool, Names: append([]string{t}, deps...)}
 	items := append(slices.Clone(m.list.Items), it)
-	eff, err := m.state.Effect(items)
+	eff, err := m.after().Effect(items)
 	if err != nil {
 		m.modal = errModal(err)
 		return nil
@@ -929,13 +923,10 @@ func (m *Model) replaceModal(old, new string) *modal {
 	d := &modal{title: "Replace " + old + " with " + new + "?", warn: true, width: 72}
 	r := m.state.Runner()
 	if r.Has(new, source.MigratePrefix+old) {
-		d.body = []line{
-			{text("The migrate script of " + new + " for " + old + " runs at apply.")},
-			{},
-			{styled("Same as: "+m.cliOf(core.Item{Kind: core.Replace, Old: old, New: new}), stDim)},
-			{},
-			{text("Replace " + old + " with " + new + "? "), styled("[y/N]", stHead)},
-		}
+		d.body = []line{{text("The migrate script of " + new + " for " + old + " runs at apply.")}, {}}
+		// The screen shows at the two sides of the dialog, so the command has one line.
+		d.body = append(d.body, commandBlock(sameMark, []string{m.cliOf(core.Item{Kind: core.Replace, Old: old, New: new})}, d.width-5, 1)...)
+		d.body = append(d.body, line{}, line{text("Replace " + old + " with " + new + "? "), styled("[y/N]", stHead)})
 		d.keys = "y replace  any other key cancels"
 		d.onKey = func(m *Model, k tea.KeyPressMsg) tea.Cmd {
 			m.modal = nil

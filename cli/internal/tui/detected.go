@@ -21,9 +21,6 @@ import (
 // the last category has the projects of the detection. Each text of a
 // tool comes from the data.
 
-// detectedTab is the index of the Detected tab.
-const detectedTab = 2
-
 // The category of the own packages of the Mac (D11 c), and the one of the
 // projects of the repo side (D18): each is the last one of its side. Their ids
 // are no ids of the category data.
@@ -120,14 +117,13 @@ func (m *Model) detected(msg detectMsg) {
 		return
 	}
 	m.det = msg.d
-	m.setAccepted(m.accepted)
 	m.cur = detectedTab
+	m.settleDetected()
 	m.tick = 0
 	t := m.tabs[detectedTab]
 	t.right.cursor, t.right.top = 0, 0
 	t.bottomTop = 0
-	m.refreshDetected()
-	m.refreshTools()
+	m.refreshAll()
 }
 
 // The proposals.
@@ -194,9 +190,11 @@ func (m *Model) detProjects() []projProposal {
 
 // linked gives the tools of the project <p> that are selected after the change
 // list: only they get its link, because the table of a link selects its tool
-// (D17).
+// (D17). The form of e can take a link of an accepted project away.
 func (m *Model) linked(p projProposal) []string {
-	return slices.DeleteFunc(slices.Clone(p.tools), func(t string) bool { return !m.selected(t) })
+	return slices.DeleteFunc(slices.Clone(p.tools), func(t string) bool {
+		return !m.selected(t) || slices.Contains(m.unlinked, toolLink{t, p.Name})
+	})
 }
 
 // canAccept tells if the project <p> has something to write: a new project, or
@@ -206,9 +204,9 @@ func (m *Model) canAccept(p projProposal) bool { return p.isNew || len(m.linked(
 // setAccepted sets the accepted projects, and builds the change list and the
 // panes again.
 func (m *Model) setAccepted(ps []projects.Project) {
-	m.accepted = ps
-	m.effs, m.effsBad = nil, false
-	m.syncProjects()
+	if err := m.tryEdit(func() { m.accepted = ps }); err != nil {
+		m.refuse(err)
+	}
 	m.refreshAll()
 }
 
@@ -237,18 +235,22 @@ func (m *Model) syncProjects() {
 		}
 	}
 	m.accepted = kept
+	// A project that is accepted again has each of its links again.
+	m.unlinked = slices.DeleteFunc(m.unlinked, func(l toolLink) bool {
+		return !slices.ContainsFunc(kept, func(p projects.Project) bool { return p.Name == l.project })
+	})
 }
 
-// acceptProjects accepts each project of the detection that has something to
-// write.
-func (m *Model) acceptProjects() {
+// allProjects gives the accepted projects with each other project of the
+// detection that has something to write and that is not on the tab Config.
+func (m *Model) allProjects() []projects.Project {
 	ps := slices.Clone(m.accepted)
 	for _, p := range m.detProjects() {
-		if !slices.Contains(ps, p.Project) && m.canAccept(p) {
+		if !slices.Contains(ps, p.Project) && m.canAccept(p) && !m.onConfig(p) {
 			ps = append(ps, p.Project)
 		}
 	}
-	m.setAccepted(ps)
+	return ps
 }
 
 // detCategories gives the categories of <props>: in the order of the
@@ -391,7 +393,7 @@ func (m *Model) refreshDetected() {
 		}
 	}
 	t.right.move(0)
-	t.bottom = m.detectedBottom()
+	t.bottom = append(m.saidLines(), m.detectedBottom()...)
 }
 
 // openCount gives the count of the proposals of <props> that are not on the
@@ -496,7 +498,7 @@ func (m *Model) proposalDetail(p proposal) []line {
 		out := []line{{styled(" "+p.pkg.Key, stHead)}, {text(" An installed package that no Mac tool has.")}, {}}
 		out = append(out, pairLines([][2]string{{"Proposal", prop}, {"Category", ownTitle}, {"Table", p.pkg.Table()}, {"Evidence", p.pkg.Key}})...)
 		if on {
-			return append(out, line{styled(" Same as: "+core.CmdName(true, "detect")+" --add", stDim)})
+			return append(out, m.sameLines(core.CmdName(true, "detect")+" --add")...)
 		}
 		return append(out, line{styled(" "+sign+" Space adds it to "+p.pkg.Table()+" of macos.toml.", st)})
 	}
@@ -521,7 +523,7 @@ func (m *Model) proposalDetail(p proposal) []line {
 		return append(out, line{styled(" ! "+t+" is required by the pack "+m.requiredBy(t)+". You cannot remove it.", stLock)})
 	case on:
 		if same := m.sameAs(t); same != "" {
-			out = append(out, line{styled(" Same as: "+same, stDim)})
+			out = append(out, m.sameLines(same)...)
 		}
 		return out
 	}
@@ -629,6 +631,8 @@ func (m *Model) detSpace() tea.Cmd {
 		switch {
 		case at >= 0:
 			m.setAccepted(slices.Delete(slices.Clone(m.accepted), at, at+1))
+		case m.onConfig(*p.proj):
+			m.say(p.proj.Name + " is on the tab Config already")
 		case m.canAccept(*p.proj):
 			m.setAccepted(append(slices.Clone(m.accepted), p.proj.Project))
 		}
@@ -658,7 +662,8 @@ func (m *Model) detSpace() tea.Cmd {
 // tools and the own packages, then the projects, the same as detect --add. The
 // projects come last, so that the links of the new tools count, and they come
 // also after a Cancel in the form of a tool (D18). A proposal to remove stays a
-// proposal.
+// proposal. When the list has edits of the values, a problem of core in one of
+// these parts puts back the list from before the key (D21).
 func (m *Model) acceptAll() tea.Cmd {
 	var tools []string
 	var pkgs []core.Package
@@ -673,17 +678,39 @@ func (m *Model) acceptAll() tea.Cmd {
 		}
 	}
 	items := m.detItems(tools, pkgs)
+	undo, failed := m.keepList(), false
+	bad := func(err error) {
+		if len(m.list.Config) > 0 {
+			undo()
+			failed = true
+		}
+		m.refuse(err)
+	}
+	accept := func(m *Model) {
+		if failed {
+			return
+		}
+		if err := m.tryEdit(func() { m.accepted = m.allProjects() }); err != nil {
+			bad(err)
+		}
+		m.refreshAll()
+	}
 	if len(items) == 0 || items[0].Kind != core.AddTool {
 		if len(items) > 0 {
-			m.push(items...)
+			if err := m.tryEdit(func() { m.addItems(items) }); err != nil {
+				bad(err)
+			}
 		}
-		m.acceptProjects()
+		accept(m)
 		return nil
 	}
-	if len(items) > 1 && !m.push(items[1:]...) {
-		return nil
+	if len(items) > 1 {
+		if err := m.tryEdit(func() { m.addItems(items[1:]) }); err != nil {
+			bad(err)
+			return nil
+		}
 	}
-	return m.selectThen((*Model).acceptProjects, items[0])
+	return m.selectEdit(func() { m.addItems(items[:1]) }, bad, accept)
 }
 
 // detItems gives the items that add the tools <tools> and the own packages

@@ -1,0 +1,25 @@
+[1m bootstrap mac tui · ~/mac/macos.toml[m                                                               [1;38;2;155;227;127m[m¶
+ [1m[Tools][m[38;2;141;153;146m | [m[38;2;141;153;146mPacks[m[38;2;141;153;146m | [m[38;2;141;153;146mDetected[m                                                              [38;2;141;153;146mmacos.toml [m¶
+[38;2;141;153;146m────────────────────────────────────────────────────────────────────────────────────────────────────[m¶
+[1m Check · passed[m                                                                                     ¶
+                                                                                                    ¶
+     would write ~/.config/kegger/file0                                                             ¶
+     would write ~/.config/kegger/file1                                                             ¶
+     would write ~/.config/kegger/file2                                                             ¶
+     would write ~/.config/kegger/file3                                                             ¶
+     would write ~/.config/kegger/file4                                                             ¶
+     would write ~/.config/kegger/file5                                                             ¶
+     would write ~/.config/kegger/file6                                                             ¶
+     would write ~/.config/kegger/file7                                                             ¶
+     would write ~/.config/kegger/file8                                                             ¶
+     would write ~/.config/kegger/file9                                                             ¶
+     would write ~/.config/kegger/file10                                                            ¶
+     would write ~/.config/kegger/file11                                                            ¶
+     would write ~/.config/kegger/file12                                                            ¶
+     would write ~/.config/kegger/file13                                                            ¶
+     would write ~/.config/kegger/file14                                                            ¶
+     would write ~/.config/kegger/file15                                                            ¶
+     would write ~/.config/kegger/file16                                                            ¶
+     would write ~/.config/kegger/file17                                                           [38;2;227;192;107m▼[m¶
+[38;2;141;153;146m────────────────────────────────────────────────────────────────────────────────────────────────────[m¶
+ [38;2;141;153;146mc check again  ↑↓ scroll  esc back[m¶

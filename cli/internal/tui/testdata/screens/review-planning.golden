@@ -1,5 +1,5 @@
 [38;2;77;87;83m bootstrap tui · repo · ~/repo                                                            3 changes [m¶
-[38;2;77;87;83m Tools | [Packs] | Detected                                                       .config/bootstrap [m¶
+[38;2;77;87;83m Tools | [Packs] | Config | Detected                                              .config/bootstrap [m¶
 [38;2;77;87;83m──────────────────────────────┬─────────────────────────────────────────────────────────────────────[m¶
 [38;2;77;87;83m Packs                        │ ink                                                                 [m¶
 [38;2;77;87;83m  [=] base               1/1  │     quill          The writer of the pages             will add     [m¶
@@ -18,8 +18,8 @@
 [38;2;77;87;83m A quill with blue ink.                                                                             [m¶
 [38;2;77;87;83m                                                                                                    [m¶
 [38;2;77;87;83m Status     will add 1 tool, 2 values             Members    1                                      [m¶
+[38;2;77;87;83m Adds       quill                                                                                   [m¶
 [38;2;77;87;83m Same as: bootstrap add pack ink --project web                                                      [m¶
-[38;2;77;87;83m                                                                                                    [m¶
 [38;2;77;87;83m                                                                                                    [m¶
 [38;2;77;87;83m────────────────────────────────────────────────────────────────────────────────────────────────────[m¶
 [38;2;141;153;146m ctrl+c quit[m¶

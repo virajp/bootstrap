@@ -161,6 +161,19 @@ func openScreen(t *testing.T, mac bool, files map[string]string) *screen {
 	return s
 }
 
+// ownHome gives the case its own home folder <home>: no case reads or writes the
+// cache, the config or the manifest of this Mac.
+func ownHome(t *testing.T, home string) {
+	t.Helper()
+	t.Setenv("HOME", home)
+	for name, path := range map[string]string{
+		"XDG_CACHE_HOME": ".cache", "XDG_CONFIG_HOME": ".config", "XDG_STATE_HOME": ".state",
+		"BOOTSTRAP_CACHE": "cache", "BOOTSTRAP_CONFIG": "no-config.toml",
+	} {
+		t.Setenv(name, filepath.Join(home, path))
+	}
+}
+
 // newScreen gives the TUI of a side before it has a size: the case can change
 // a file with write, then calls open. <files> maps a path below the home
 // folder to a text: it adds a file, or replaces the file of the helper. The
@@ -172,7 +185,7 @@ func newScreen(t *testing.T, mac bool, files map[string]string) *screen {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("HOME", home)
+	ownHome(t, home)
 	// No git config of the user or of the host changes a case.
 	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
@@ -256,7 +269,8 @@ func (s *screen) typeText(text string) {
 }
 
 // run runs the command of the last message, and sends its message: the load
-// of the values, the plan after a key that starts it, or the picks after e.
+// of the values, the plan after a key that starts it, the picks after e, or the
+// check after c.
 func (s *screen) run() {
 	s.t.Helper()
 	if s.cmd == nil {
@@ -264,10 +278,10 @@ func (s *screen) run() {
 	}
 	msg := s.cmd()
 	switch msg.(type) {
-	case loadedMsg, planMsg, picksMsg:
+	case loadedMsg, planMsg, picksMsg, checkMsg:
 		s.send(msg)
 	default:
-		s.t.Fatalf("run: the command gave %T, not the load, the plan or the picks", msg)
+		s.t.Fatalf("run: the command gave %T, not the load, the plan, the picks or the check", msg)
 	}
 }
 

@@ -36,12 +36,14 @@ script. On the Mac side, a path is usable only below the values folder or a
 An open point is an item: item() prints one JSON line on stdout, and
 finish(), the last call of each script, exits 6 after an item, else 0. An
 item whose id is in `[migrations] keep` of the values file (repo.toml, or
-macos.toml) prints nothing (D48). A script prints nothing else on stdout.
+macos.toml), or in BOOTSTRAP_KEEP, prints nothing (D48). A script prints
+nothing else on stdout.
 
 The environment of the engine: BOOTSTRAP_SIDE (repo or macos), BOOTSTRAP_BIN
 (the engine, for bootstrap toml), BOOTSTRAP_CLONE, BOOTSTRAP_VALUES (the
-values folder), BOOTSTRAP_MANIFEST (the manifest of the side) and, for a
-step that gets it, BOOTSTRAP_SELECTION.
+values folder), BOOTSTRAP_MANIFEST (the manifest of the side), for a step
+that gets it, BOOTSTRAP_SELECTION, and with a keep answer that is not in the
+values file yet, BOOTSTRAP_KEEP (a JSON list of item ids).
 """
 
 import hashlib
@@ -583,7 +585,26 @@ def git(*args):
 
 
 def _keep():
-  """The answered item ids: [migrations] keep of the values file (D48)."""
+  """The answered item ids: [migrations] keep of the values file (D48), and the ids of BOOTSTRAP_KEEP."""
+  return _keep_env() + _keep_file()
+
+
+def _keep_env():
+  """The ids of BOOTSTRAP_KEEP, a JSON list of strings; none when it is not set."""
+  text = os.environ.get("BOOTSTRAP_KEEP")
+  if text is None:
+    return []
+  try:
+    ids = json.loads(text)
+  except ValueError:
+    ids = None
+  if not isinstance(ids, list) or not all(isinstance(k, str) for k in ids):
+    raise Refused(f"BOOTSTRAP_KEEP is {text!r}, not a JSON list of strings")
+  return ids
+
+
+def _keep_file():
+  """The ids of [migrations] keep of the values file."""
   v = os.environ.get("BOOTSTRAP_VALUES", "")
   if not v:
     return []
@@ -602,7 +623,7 @@ def item(id, file, question, key=None, instruction=None):
 
   <file> is the path of the file, relative to the root, that the question
   is about; <key> is its key path, when it has one; <instruction> is what
-  the AI does after the answer. An id in [migrations] keep prints nothing.
+  the AI does after the answer. An id in [migrations] keep or in BOOTSTRAP_KEEP prints nothing.
   The line has the keys in the order id, file, key, question, instruction,
   with no space between the parts.
   """

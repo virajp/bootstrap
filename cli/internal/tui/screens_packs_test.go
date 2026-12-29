@@ -98,7 +98,7 @@ sorrel = {}
 			for i, r := range tb.right.rows {
 				tr, isTool := r.(toolRow)
 				mr, isMember := r.(memberRow)
-				if (isTool && tr.tool == tool && tr.glyphs == "" && tr.group == "") || (isMember && mr.tool == tool) {
+				if (isTool && tr.tool == tool && tr.glyphs == "" && tr.group == "") || (isMember && mr.key == tool) {
 					tb.right.cursor = i
 					m.refreshAll()
 					return true
@@ -141,11 +141,11 @@ sorrel = {}
 		if !cursorOn(s.m, packsTab, c.tool) {
 			t.Fatalf("%s: no member", where)
 		}
-		want := "|The right pane is read-only."
+		want := ""
 		if c.does != "" {
-			want += " To " + c.does + " " + c.tool + ", use the Tools tab."
+			want = "|To " + c.does + " " + c.tool + ", use the Tools tab."
 		}
-		if b := plainLines(s.m.packsBottom()); !strings.HasSuffix(b, want) {
+		if b := plainLines(s.m.packsBottom()); !strings.HasSuffix(b, want) || c.does == "" && strings.Contains(b, "use the Tools tab") {
 			t.Errorf("%s: %s, want %q", where, b, want)
 		}
 
@@ -172,7 +172,7 @@ sorrel = {}
 func TestSearchKey(t *testing.T) {
 	for i, name := range tabNames {
 		for _, ro := range []bool{false, true} {
-			if got := newKeyMap().keysFor(i, ro).Search.Enabled(); got != (i == toolsTab) {
+			if got := newKeyMap().keysFor(i, ro, false).Search.Enabled(); got != (i == toolsTab) {
 				t.Errorf("%s, read-only %v: search %v", name, ro, got)
 			}
 		}
@@ -221,7 +221,7 @@ func TestPacksProjects(t *testing.T) {
 func packsDetect(t *testing.T) *screen {
 	t.Helper()
 	s := openScreen(t, repoSide, nil)
-	s.press("tab", "tab")
+	s.press("tab", "tab", "tab")
 	s.gave(true)
 	return s
 }
@@ -435,7 +435,7 @@ func detectedProjects(t *testing.T, files map[string]string, more func(d *core.D
 // another tab.
 func (s *screen) detect(more func(d *core.Detection)) {
 	s.t.Helper()
-	for s.m.cur != packsTab {
+	for s.m.cur != configTab {
 		s.press("tab")
 	}
 	s.press("tab")
