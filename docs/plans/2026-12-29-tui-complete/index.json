@@ -739,5 +739,8 @@
   },
   "gaps": [],
   "overrides": [],
-  "run": {}
+  "run": {
+    "worktree": ".worktrees/tui-complete",
+    "log": "~/Library/Caches/vwf/bootstrap/2026-12-29-tui-complete.jsonl"
+  }
 }
