@@ -625,7 +625,7 @@ func (m *Model) mergeAnswers() {
 	m.list.Answers = withAnswers(m.mine, m.asked)
 	m.effs, m.effsBad = nil, false
 	// An answer wins over the value of a pack.
-	if eff, err := m.state.Effect(m.list.Items, m.list.Answers...); err == nil {
+	if eff, err := m.after().Effect(m.list.Items, m.list.Answers...); err == nil {
 		m.eff = eff
 	}
 }
@@ -640,7 +640,7 @@ func (m *Model) dropSame() {
 	if !slices.ContainsFunc(m.mine, same) {
 		return
 	}
-	eff, err := m.state.Effect(m.list.Items)
+	eff, err := m.after().Effect(m.list.Items)
 	if err != nil {
 		return
 	}
@@ -822,46 +822,13 @@ func byOwner(picks []values.Pick) [][]values.Pick {
 // This is also true for a tool that was only a dependency (D7).
 // Cancel in a form cancels the select: no change goes on the list (D6).
 func (m *Model) selectHook(items ...core.Item) tea.Cmd {
-	return m.selectThen(func(*Model) {}, items...)
+	return m.selectEdit(func() { m.addItems(items) }, m.refuse, func(*Model) {})
 }
 
-// selectThen is selectHook, and runs <then> at its end, also after a Cancel and
-// after a problem of core.
-func (m *Model) selectThen(then func(m *Model), items ...core.Item) tea.Cmd {
-	eff, err := m.state.Effect(append(slices.Clone(m.list.Items), items...), m.list.Answers...)
-	if err != nil {
-		m.modal = errModal(err)
-		then(m)
-		return nil
-	}
-	var tools []string
-	for _, n := range m.state.Sel.Idx.Names {
-		if eff.Added[n] && !m.effect().Added[n] {
-			tools = append(tools, n)
-		}
-	}
-	groups := m.pendingOf(tools, eff)
-	if len(groups) == 0 {
-		m.push(items...)
-		then(m)
-		return nil
-	}
-	var answers []core.Answer
-	return m.askEach(groups,
-		func(tool string, n int) string { return tool + " needs " + plural(n, "value") },
-		func(_ *Model, a []core.Answer) { answers = append(answers, a...) },
-		func(m *Model) tea.Cmd {
-			if m.push(items...) {
-				m.setAnswers(answers)
-				m.refreshAll()
-			}
-			then(m)
-			return nil
-		},
-		func(m *Model) tea.Cmd {
-			then(m)
-			return nil
-		})
+// addItems puts <items> at the end of the change list, for tryEdit and
+// selectEdit.
+func (m *Model) addItems(items []core.Item) {
+	m.list.Items = append(slices.Clone(m.list.Items), items...)
 }
 
 // editForm opens the form of the tool under the cursor of the Tools tab with

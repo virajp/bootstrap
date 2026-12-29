@@ -16,6 +16,7 @@ import (
 // values to the tool n.
 func packsModel(t *testing.T, tools string) *Model {
 	t.Helper()
+	ownHome(t, t.TempDir())
 	root := dirtyRepo(t)
 	clone := t.TempDir()
 	keys := "summary = \"A tool\"\ncategory = \"core\"\ndefault_envs = []\ndepends = []\nroot_only = false\n"
@@ -290,10 +291,10 @@ func TestPackProjects(t *testing.T) {
 		t.Errorf("recorded: %s", plainLines(packs))
 	}
 
-	// No project: the window shows the command, and any key closes it.
+	// No project: a dialog says how to add one, and any key closes it.
 	m = projectsModel(t, "")
 	pressAll(m, "space")
-	if m.modal == nil || !strings.Contains(plainLines(m.modal.body), "|bootstrap config set repo.projects.<name>.folder <folder>|") {
+	if m.modal == nil || !strings.Contains(plainLines(m.modal.body), "|Add a project on the tab Config|") {
 		t.Fatalf("no project: %+v", m.modal)
 	}
 	pressAll(m, "enter")
@@ -363,6 +364,7 @@ func TestPackProjectsScroll(t *testing.T) {
 // TestMacPackProjects: the Mac side has no projects, so the select of a pack
 // opens no window and its command has no --project.
 func TestMacPackProjects(t *testing.T) {
+	ownHome(t, t.TempDir())
 	root, clone := t.TempDir(), t.TempDir()
 	vals := filepath.Join(root, "macos.toml")
 	for path, text := range map[string]string{

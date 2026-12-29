@@ -122,7 +122,7 @@ func TestRowsFillThePane(t *testing.T) {
 		{"pack", packRow{name: "base", mark: packOn, count: "3/3"}, true},
 		{"tool", toolRow{tool: "1password-safari", mark: "[x]", summary: "1Password for Safari"}, false},
 		{"dependency", toolRow{tool: "diff-so-fancy", glyphs: "   └─ ", summary: "diff-so-fancy, the git diff formatter"}, false},
-		{"member", memberRow{tool: "1password-safari", summary: "1Password for Safari", status: "selected"}, false},
+		{"member", memberRow{packMember: packMember{key: "1password-safari"}, summary: "1Password for Safari", status: "selected"}, false},
 	} {
 		for _, screen := range []int{screenW, 160, 250} {
 			lay := layoutFor(screen, screenH)

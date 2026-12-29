@@ -130,18 +130,20 @@
       "kind": "edit",
       "model": "opus",
       "owns": [
-        "cli/internal/tui/**"
+        "cli/internal/tui/**",
+        "cli/internal/core/effect.go",
+        "cli/internal/core/*_test.go"
       ],
       "depends_on": [
         "U2",
         "U3"
       ],
       "waits": "It edits tools.go, keys.go, review.go and the golden files, which U3 changes.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-29T15:51:54.445Z",
+      "ended": "2026-12-29T16:17:12.547Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 3
     },
     {
       "id": "U5",
@@ -283,8 +285,8 @@
     },
     {
       "id": "W4",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-29T15:51:54.378Z",
       "ended": ""
     },
     {
@@ -709,6 +711,15 @@
         "U7",
         "U8"
       ]
+    },
+    {
+      "id": "D37",
+      "decision": "Q1: On the tab Packs, does the counter of a pack still count a member that is installed already and that shows left out, because its tool is also in a nested pack that the user leaves out?",
+      "ruling": "Yes, count it. The counter shows the tools of the values file: it is still true after Apply, because the tool stays installed.",
+      "rejected": "No, take the ruling of D25 literally, so that the counter goes down while the pack is on the change list.",
+      "units": [
+        "U4"
+      ]
     }
   ],
   "stages": {
@@ -753,6 +764,14 @@
       "text": "The check screen shows <path>: <message> as D24 says, but the message of a finding with a path names that file already, so the line shows the path two times (cli/internal/tui/check.go:181).",
       "severity": "small",
       "state": "open"
+    },
+    {
+      "id": "G3",
+      "unit": "U4",
+      "stage": "",
+      "text": "The TUI had a copy of a rule of core (<pack> is already selected), and the copy gave a wrong refusal: members.go:272. · The Owns of U4 is wider by cli/internal/core/effect.go and the tests of core, so that Effect gives the reasons of core.",
+      "severity": "high",
+      "state": "closed"
     }
   ],
   "overrides": [],

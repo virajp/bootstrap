@@ -98,7 +98,7 @@ sorrel = {}
 			for i, r := range tb.right.rows {
 				tr, isTool := r.(toolRow)
 				mr, isMember := r.(memberRow)
-				if (isTool && tr.tool == tool && tr.glyphs == "" && tr.group == "") || (isMember && mr.tool == tool) {
+				if (isTool && tr.tool == tool && tr.glyphs == "" && tr.group == "") || (isMember && mr.key == tool) {
 					tb.right.cursor = i
 					m.refreshAll()
 					return true
@@ -141,11 +141,11 @@ sorrel = {}
 		if !cursorOn(s.m, packsTab, c.tool) {
 			t.Fatalf("%s: no member", where)
 		}
-		want := "|The right pane is read-only."
+		want := ""
 		if c.does != "" {
-			want += " To " + c.does + " " + c.tool + ", use the Tools tab."
+			want = "|To " + c.does + " " + c.tool + ", use the Tools tab."
 		}
-		if b := plainLines(s.m.packsBottom()); !strings.HasSuffix(b, want) {
+		if b := plainLines(s.m.packsBottom()); !strings.HasSuffix(b, want) || c.does == "" && strings.Contains(b, "use the Tools tab") {
 			t.Errorf("%s: %s, want %q", where, b, want)
 		}
 

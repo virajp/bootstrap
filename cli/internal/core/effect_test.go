@@ -46,3 +46,38 @@ func TestEffect(t *testing.T) {
 		t.Errorf("problems %q", problems(err))
 	}
 }
+
+// TestEffectReasons: an item with nothing to add has the reason that Plan gives. A
+// pack that gives a table to a dependency of another item has something to add.
+func TestEffectReasons(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		items []Item
+		want  []string
+	}{
+		{"a tool of the file", []Item{{Kind: AddTool, Names: []string{"a"}}}, []string{"a is already selected"}},
+		{"a new tool", []Item{{Kind: AddTool, Names: []string{"b"}}}, nil},
+		{"the same tool again", []Item{{Kind: AddTool, Names: []string{"b"}}, {Kind: AddTool, Names: []string{"b"}}}, []string{"b is already selected"}},
+		{"a table for a dependency", []Item{{Kind: AddTool, Names: []string{"b"}}, {Kind: AddTool, Names: []string{"e"}}}, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			sd := macFixture(t, "format = 3\n[tools.a]\n")
+			(&fakeSync{}).install(t, sd)
+			st, err := Open(sd)
+			if err != nil {
+				t.Fatal(problems(err))
+			}
+			e, err := st.Effect(c.items)
+			if err != nil {
+				t.Fatal(problems(err))
+			}
+			p, err := Plan(sd, List{Items: c.items}, Options{DryRun: true})
+			if err != nil {
+				t.Fatal(problems(err))
+			}
+			if !slices.Equal(e.Reasons, c.want) || !slices.Equal(p.Reasons, c.want) {
+				t.Errorf("the effect %q, the plan %q, want %q", e.Reasons, p.Reasons, c.want)
+			}
+		})
+	}
+}

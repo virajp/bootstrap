@@ -195,7 +195,7 @@ func (m *Model) packSelects(t string) string {
 			continue
 		}
 		for _, n := range it.Names {
-			if slices.Contains(m.packMembers(n), t) {
+			if _, out := m.leftOut(n, it.Exclude)[t]; !out && slices.Contains(m.packMembers(n), t) {
 				return n
 			}
 		}
@@ -437,7 +437,7 @@ func (m *Model) refreshTools() {
 		}
 	}
 	t.right.move(0)
-	t.bottom = m.toolsBottom()
+	t.bottom = append(m.saidLines(), m.toolsBottom()...)
 }
 
 // curCategory gives the category under the cursor of the left pane.
@@ -604,6 +604,9 @@ func (m *Model) cliOf(it core.Item) string {
 		return core.CmdName(mac, "add tool") + " " + strings.Join(it.Names, " ")
 	case core.AddPack:
 		cmd := core.CmdName(mac, "add pack") + " " + strings.Join(it.Names, " ")
+		for _, x := range it.Exclude {
+			cmd += " --exclude " + x
+		}
 		for _, p := range it.Projects {
 			cmd += " --project " + p
 		}
@@ -730,25 +733,18 @@ func (m *Model) choose(t string) tea.Cmd {
 }
 
 // push puts <items> at the end of the change list. When core refuses the
-// list, the list stays as it was, and a dialog shows why.
+// list, the list stays as it was, and refuse shows why.
 func (m *Model) push(items ...core.Item) bool {
 	return m.setItems(append(slices.Clone(m.list.Items), items...))
 }
 
 // setItems sets the items of the change list, after core accepts them.
 func (m *Model) setItems(items []core.Item) bool {
-	eff, err := m.state.Effect(items, m.list.Answers...)
-	if err != nil {
-		m.modal = errModal(err)
+	if err := m.tryEdit(func() { m.list.Items = items }); err != nil {
+		m.refuse(err)
 		return false
 	}
-	m.list.Items, m.eff = items, eff
-	m.effs, m.effsBad = nil, false
-	m.pruneAnswers()
-	m.syncProjects()
-	m.refreshDetected()
-	m.refreshTools()
-	m.refreshPacks()
+	m.refreshAll()
 	return true
 }
 
@@ -803,7 +799,7 @@ func (m *Model) unselect(t string) tea.Cmd {
 	}
 	it := core.Item{Kind: core.RemoveTool, Names: append([]string{t}, deps...)}
 	items := append(slices.Clone(m.list.Items), it)
-	eff, err := m.state.Effect(items)
+	eff, err := m.after().Effect(items)
 	if err != nil {
 		m.modal = errModal(err)
 		return nil

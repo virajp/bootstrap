@@ -107,6 +107,11 @@ type Model struct {
 	// state is the values file and its selection. It is nil before the load and
 	// during the migration.
 	state *core.State
+	// at is state with the edits, the accepted projects and the removed records
+	// of the change list, or nil (after).
+	at *core.State
+	// said is a message of the last key, at the top of the bottom pane (say).
+	said string
 
 	// eff is what the items of the list do to the selection of state.
 	eff *core.Effect
@@ -346,6 +351,10 @@ func (m *Model) mainKey(msg tea.KeyPressMsg) tea.Cmd {
 	if m.refused(msg) {
 		return nil
 	}
+	if m.said != "" && !key.Matches(msg, m.keys.Scroll) {
+		m.said = ""
+		m.refreshAll()
+	}
 	t := m.tabs[m.cur]
 	if m.cur == toolsTab {
 		if cmd, done := m.toolsKey(msg); done {
@@ -551,7 +560,13 @@ func (m *Model) screen() []line {
 }
 
 // keysNow gives the keys of the tab that shows.
-func (m *Model) keysNow() keyMap { return m.keys.keysFor(m.cur, m.readOnly, m.changes() == 0) }
+func (m *Model) keysNow() keyMap {
+	k := m.keys.keysFor(m.cur, m.readOnly, m.changes() == 0)
+	if m.opt.Side.Mac {
+		k.Projects.SetEnabled(false) // The Mac has no projects.
+	}
+	return k
+}
 
 // applyKey gives the key of Review and Apply, the first key of the key line:
 // bright green when the change list has a change, else dim, as r is then the

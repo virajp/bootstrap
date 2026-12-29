@@ -2,24 +2,25 @@ package tui
 
 import (
 	"slices"
+	"strings"
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
 	"github.com/virajp/bootstrap/cli/internal/core"
-	"github.com/virajp/bootstrap/cli/internal/projects"
 	"github.com/virajp/bootstrap/cli/internal/selection"
 	"github.com/virajp/bootstrap/cli/internal/source"
 )
 
 // The Packs tab (screen 2 of the design): the packs with their marks in the
-// left pane, the members of the pack under the cursor in the right pane,
-// read-only, and the details of the item under the cursor in the bottom
+// left pane, the members of the pack under the cursor in the right pane
+// (members.go), and the details of the item under the cursor in the bottom
 // pane. A pack is a shortcut: select is one AddPack item, and deselect is
 // one RemoveTool item of its members. A pack that gives values has no
 // deselect: the values file can have them from another source. On the repo
-// side, the select asks for the projects that record the pack. Each text of a
+// side, the select asks for the projects that record the pack, and p changes
+// them (records.go). Each text of a
 // pack comes from the data.
 
 // packsTab is the index of the Packs tab.
@@ -72,23 +73,6 @@ func packMarkStyle(mk string) lipgloss.Style {
 	return stPlain
 }
 
-// memberRow is a row of the right pane: a member of the pack, with no
-// selector, its summary and a dim status.
-type memberRow struct {
-	tool, summary, status string
-	nameSt                lipgloss.Style
-}
-
-func (r memberRow) render(w int, _ bool, tick int) line {
-	name, st := scaled(nameW, w), scaled(memberStW, w)
-	sum := max(w, rightRowW) - rightRowW + memberSumW + nameW + memberStW - name - st
-	return line{
-		text("     "), styled(cell(r.tool, name, tick), r.nameSt), text(" "),
-		styled(fit(r.summary, sum), stDim), text(" "),
-		styled(fit(r.status, st), stDim), text(" "),
-	}
-}
-
 // The packs of the data.
 
 // packNames gives the packs of the catalog in the order of the packs file,
@@ -119,35 +103,6 @@ func (m *Model) packSet(name string) *source.Packs {
 	return m.state.Packs
 }
 
-// packMembers gives the tools of the pack <name> in file order, a nested
-// pack "pack:<x>" expanded in turn.
-func (m *Model) packMembers(name string) []string {
-	var out []string
-	seen := map[source.Ref]bool{}
-	var walk func(at source.Ref)
-	walk = func(at source.Ref) {
-		if seen[at] {
-			return
-		}
-		seen[at] = true
-		p, n := at.Set, at.Name
-		for _, o := range p.Order {
-			if o.Pack != n || !p.HasMember(n, o.Key) {
-				continue
-			}
-			if set, rest, ok := p.Nested(n, o.Key); ok {
-				walk(source.Ref{Set: set, Name: rest})
-				continue
-			}
-			if m.manifest(o.Key) != nil && !slices.Contains(out, o.Key) {
-				out = append(out, o.Key)
-			}
-		}
-	}
-	walk(source.Ref{Set: m.packSet(name), Name: name})
-	return out
-}
-
 // usable tells if the member <t> can be selected here: a pack leaves out a
 // member with selectable = false, or that is not available here.
 func (m *Model) usable(t string) bool {
@@ -166,21 +121,25 @@ func (m *Model) packItem(name string) int {
 	return -1
 }
 
+// addItem gives the index of the item that adds the pack <name>, or -1.
+func (m *Model) addItem(name string) int {
+	if i := m.packItem(name); i >= 0 && m.list.Items[i].Kind == core.AddPack {
+		return i
+	}
+	return -1
+}
+
 // packMark gives the mark of the pack <name>, and the counter of the
 // members that the values file selects (screen 2). A member that is selected
 // only as a dependency has no table, so the counter leaves it out, and add pack
 // has something to do (D4).
 func (m *Model) packMark(name string) (string, string) {
-	all, n, now, deps := 0, 0, 0, 0
-	for _, t := range m.packMembers(name) {
-		if !m.usable(t) {
-			continue
-		}
-		all++
-		if m.state.Selected(t) && (m.inTable(t) || m.state.Required(t)) {
-			n++
-		}
+	members := m.packMembers(name)
+	n, all := m.inFilesOf(members)
+	now, deps := 0, 0
+	for _, t := range members {
 		switch {
+		case !m.usable(t):
 		case m.onlyDependency(t):
 			deps++
 		case m.selected(t):
@@ -213,7 +172,7 @@ func (m *Model) packOpen(name string) bool {
 		return false
 	}
 	items := append(slices.Clone(m.list.Items), core.Item{Kind: core.AddPack, Names: []string{name}})
-	eff, err := m.state.Effect(items, m.list.Answers...)
+	eff, err := m.after().Effect(items, m.list.Answers...)
 	return err != nil || len(eff.Values) > len(m.effect().Values)
 }
 
@@ -253,23 +212,10 @@ func (m *Model) refreshPacks() {
 	t.left.move(0)
 	t.right.title, t.right.rows = "", nil
 	if p, ok := m.curPack(); ok {
-		t.right.title = p.name
-		e := m.effect()
-		for _, tool := range m.packMembers(p.name) {
-			st := stPlain
-			switch {
-			case e.Removed[tool] && m.state.Selected(tool):
-				st = stRemove
-			case e.Added[tool]:
-				st = stAdd
-			case !m.selected(tool) && !m.usable(tool):
-				st = stDim
-			}
-			t.right.rows = append(t.right.rows, memberRow{tool: tool, summary: m.manifest(tool).Summary, status: m.memberStatus(tool), nameSt: st})
-		}
+		t.right.title, t.right.rows = p.name, m.memberRows(p.name)
 	}
 	t.right.move(0)
-	t.bottom = m.packsBottom()
+	t.bottom = append(m.saidLines(), m.packsBottom()...)
 }
 
 // curPack gives the pack under the cursor of the left pane.
@@ -303,8 +249,16 @@ func (m *Model) packsBottom() []line {
 		if !ok {
 			return nil
 		}
-		out := m.toolDetail(r.tool)
-		return append(out, line{styled(" The right pane is read-only."+m.memberHint(r.tool), stDim)})
+		out, hint := []line(nil), m.memberKeys(r)
+		if r.nested != nil {
+			out = m.nestedBottom(r)
+		} else {
+			out, hint = m.toolDetail(r.key), hint+m.memberHint(r.key)
+		}
+		if hint = strings.TrimSpace(hint); hint != "" {
+			out = append(out, line{styled(" "+hint, stDim)})
+		}
+		return out
 	}
 	p, ok := m.curPack()
 	if !ok {
@@ -320,16 +274,29 @@ func (m *Model) packsBottom() []line {
 		styled(" "+fit("Status", kvKeyW), stDim), text(fit(m.packStatus(p.name, p.mark), kvValW)),
 		styled(" "+fit("Members", kvKeyW), stDim), text(itoa(len(members))),
 	})
-	switch p.mark {
-	case packAdd:
-		for i, l := range wrap("Same as: "+m.cliOf(m.list.Items[m.packItem(p.name)]), m.lay.w-5) {
+	var same []string
+	if i := m.addItem(p.name); i >= 0 {
+		if adds := m.packAdds(p.name); len(adds) > 0 {
+			for i, l := range wrap(strings.Join(adds, ", "), m.lay.w-kvKeyW-3) {
+				key := ""
+				if i == 0 {
+					key = "Adds"
+				}
+				out = append(out, line{styled(" "+fit(key, kvKeyW), stDim), text(l)})
+			}
+		}
+		same = append(same, m.cliOf(m.list.Items[i]))
+	}
+	for _, cmd := range append(m.recordCommands(p.name), same...) {
+		for i, l := range wrap("Same as: "+cmd, m.lay.w-5) {
 			mark := " "
 			if i > 0 {
 				mark = "   "
 			}
 			out = append(out, line{styled(mark+l, stDim)})
 		}
-	case packRemove:
+	}
+	if p.mark == packRemove {
 		out = append(out, line{styled(" Same as: one "+core.CmdName(m.opt.Side.Mac, "remove tool")+" for each member (no remove pack).", stDim)})
 	}
 	for _, w := range m.state.Own().Warnings {
@@ -378,6 +345,37 @@ func (m *Model) requiredNeeds(t string) bool {
 	return false
 }
 
+// packAdds gives the members of the pack <name> that the change list adds,
+// without the ones that the pack leaves out.
+func (m *Model) packAdds(name string) []string {
+	var left map[string]string
+	if i := m.addItem(name); i >= 0 {
+		left = m.leftOut(name, m.list.Items[i].Exclude)
+	}
+	return slices.DeleteFunc(m.packMembers(name), func(t string) bool {
+		_, out := left[t]
+		return out || !m.effect().Added[t]
+	})
+}
+
+// recordStatus gives the status of the records of the pack <name> that p
+// changes, when the pack writes no tool and no value, or "".
+func (m *Model) recordStatus(name string) string {
+	var out []string
+	if i := m.addItem(name); i >= 0 {
+		if n := m.newRecords(m.list.Items[i]); n > 0 {
+			out = append(out, "add "+plural(n, "record"))
+		}
+	}
+	if n := len(m.unrecordLines(name)); n > 0 {
+		out = append(out, "remove "+plural(n, "record"))
+	}
+	if len(out) == 0 {
+		return ""
+	}
+	return "will " + strings.Join(out, ", ")
+}
+
 // packStatus gives the status of the pack <name> with the mark <mk>.
 func (m *Model) packStatus(name, mk string) string {
 	e := m.effect()
@@ -390,22 +388,31 @@ func (m *Model) packStatus(name, mk string) string {
 		if m.usable(t) && !m.selected(t) {
 			off++
 		}
-		if (mk == packAdd && e.Added[t]) || (mk == packRemove && e.Removed[t] && m.state.Selected(t)) {
+		if mk == packRemove && e.Removed[t] && m.state.Selected(t) {
 			n++
 		}
 	}
-	switch mk {
-	case packAdd:
+	records := m.recordStatus(name)
+	if m.addItem(name) >= 0 {
+		n = len(m.packAdds(name))
 		vals := 0
 		for _, v := range e.Values {
 			if slices.Contains(members, v.Tool) {
 				vals++
 			}
 		}
+		if n+vals == 0 && records != "" {
+			return records
+		}
 		if vals > 0 {
 			return "will add " + plural(n, "tool") + ", " + plural(vals, "value")
 		}
 		return "will add " + plural(n, "tool")
+	}
+	if records != "" {
+		return records
+	}
+	switch mk {
 	case packRemove:
 		return "will remove " + plural(n, "tool")
 	case packLocked:
@@ -429,16 +436,22 @@ func (m *Model) packStatus(name, mk string) string {
 // The keys of the tab.
 
 // packsKey handles a key of the Packs tab that the main screen does not
-// handle. It tells if it handled the key. Space in the right pane does
-// nothing (ruling 59).
+// handle. It tells if it handled the key. The Mac has no projects, so it has
+// no p.
 func (m *Model) packsKey(msg tea.KeyPressMsg) (tea.Cmd, bool) {
-	if m.state == nil || msg.String() != "space" {
+	if m.state == nil {
 		return nil, false
 	}
-	if m.tabs[packsTab].onRight {
+	switch k := msg.String(); {
+	case k == "space" && m.tabs[packsTab].onRight:
+		m.memberSpace()
 		return nil, true
+	case k == "space":
+		return m.packSpace(), true
+	case k == "p" && !m.opt.Side.Mac:
+		return m.packRecords(), true
 	}
-	return m.packSpace(), true
+	return nil, false
 }
 
 // afterPacksKey follows a key of the main screen on the Packs tab: a move
@@ -462,7 +475,8 @@ func (m *Model) afterPacksKey(msg tea.KeyPressMsg) {
 // packSpace selects or deselects the pack under the cursor. [=] does
 // nothing; [+] and [-] take the change of the pack off the list. [x] of a
 // pack that gives values does nothing: the values file had its tools and its
-// values before.
+// values before. A pack with removed records on the list and no item is for p
+// first (D26).
 func (m *Model) packSpace() tea.Cmd {
 	p, ok := m.curPack()
 	if !ok {
@@ -474,6 +488,12 @@ func (m *Model) packSpace() tea.Cmd {
 	case packAdd, packRemove:
 		m.setItems(slices.Delete(slices.Clone(m.list.Items), m.packItem(p.name), m.packItem(p.name)+1))
 		return nil
+	}
+	if m.removesRecords(p.name) {
+		m.say("Change the records with p first")
+		return nil
+	}
+	switch p.mark {
 	case packOn:
 		if m.packSet(p.name).GivesValues(p.name) {
 			return nil
@@ -484,113 +504,6 @@ func (m *Model) packSpace() tea.Cmd {
 		return m.selectHook(core.Item{Kind: core.AddPack, Names: []string{p.name}})
 	}
 	return m.packProjects(p.name)
-}
-
-// packProjects selects the pack <name> with the projects that record it: the
-// one project of repo.toml, else the projects that the user marks in a
-// dialog. With no project, a dialog shows the command that adds one, and the
-// pack is not added.
-func (m *Model) packProjects(name string) tea.Cmd {
-	ps := projects.Listed(m.state.Raw)
-	switch len(ps) {
-	case 0:
-		m.modal = noProjectModal(name)
-		return nil
-	case 1:
-		return m.selectHook(core.Item{Kind: core.AddPack, Names: []string{name}, Projects: []string{ps[0].Name}})
-	}
-	m.modal = projectsModal(name, ps)
-	return nil
-}
-
-// noProjectModal says that the pack <name> needs a project, with the command
-// that adds one. Any key closes it.
-func noProjectModal(name string) *modal {
-	return &modal{
-		title: "Cannot add " + name,
-		warn:  true,
-		width: 72,
-		body: []line{
-			{text("A pack needs a project, and this repository has none. Add one with:")},
-			{},
-			{text(core.CmdName(false, "config set") + " repo.projects.<name>.folder <folder>")},
-			{},
-			{styled("Press any key to close.", stDim)},
-		},
-		keys: "any key closes",
-	}
-}
-
-// projectsModal asks for the projects of the pack <name>: one row for each
-// project of <ps>, with its mark, its name and its folder. Enter adds the pack
-// with the marked projects, and does nothing with no mark. Esc closes the
-// dialog with no change.
-func projectsModal(name string, ps []projects.Project) *modal {
-	const width = 72
-	marked := make([]bool, len(ps))
-	cursor, nameCol := 0, nameW
-	for _, p := range ps {
-		nameCol = min(max(nameCol, len(p.Name)), width/2)
-	}
-	body := func() []line {
-		out := make([]line, len(ps))
-		for i, p := range ps {
-			cur, mk, st := "  ", packOff, stPlain
-			if i == cursor {
-				cur = "▸ "
-			}
-			if marked[i] {
-				mk, st = packOn, stSel
-			}
-			l := line{text(cur), styled(mk, st), text(" " + fit(p.Name, nameCol) + " "), styled(p.Folder, stDim)}
-			if i == cursor {
-				l = clip(l, width-5).pad(width - 5).cursorRow()
-			}
-			out[i] = l
-		}
-		return out
-	}
-	return &modal{
-		title: "The projects of " + name,
-		width: width,
-		body:  body(),
-		keys:  "↑↓ move  space mark  enter add the pack  esc cancel",
-		onKey: func(m *Model, k tea.KeyPressMsg) tea.Cmd {
-			d := m.modal
-			switch k.String() {
-			case "esc", "ctrl+c":
-				m.modal = nil
-				return nil
-			case "up":
-				cursor = max(cursor-1, 0)
-			case "down":
-				cursor = min(cursor+1, len(ps)-1)
-			case "space":
-				marked[cursor] = !marked[cursor]
-			case "enter":
-				var names []string
-				for i, p := range ps {
-					if marked[i] {
-						names = append(names, p.Name)
-					}
-				}
-				if len(names) == 0 {
-					return nil
-				}
-				m.modal = nil
-				return m.selectHook(core.Item{Kind: core.AddPack, Names: []string{name}, Projects: names})
-			}
-			d.body = body()
-			// The cursor row stays in view.
-			if cursor < d.top {
-				d.top = cursor
-			}
-			if n := d.rows(); cursor >= d.top+n {
-				d.top = cursor - n + 1
-			}
-			return nil
-		},
-	}
 }
 
 // packDeselect removes the selected members of the pack <name>, except a
@@ -637,7 +550,7 @@ func (m *Model) packDeselect(name string) tea.Cmd {
 		m.setItems(items)
 		return nil
 	}
-	eff, err := m.state.Effect(items)
+	eff, err := m.after().Effect(items)
 	if err != nil {
 		m.modal = errModal(err)
 		return nil

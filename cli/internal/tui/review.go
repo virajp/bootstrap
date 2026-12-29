@@ -207,6 +207,7 @@ func (m *Model) planned(msg planMsg) tea.Cmd {
 	}
 	if msg.state != nil {
 		m.state = msg.state
+		m.readAfter()
 		m.mergeAnswers()
 		m.syncEdits()
 		m.refreshAll()
@@ -586,7 +587,7 @@ func (m *Model) afterApply(msg appliedMsg) {
 		}
 		return
 	}
-	m.state, m.eff = st, nil
+	m.state, m.at, m.eff = st, nil, nil
 	m.effs, m.effsBad = nil, false
 	m.list = core.List{}
 	m.mine, m.asked, m.edits = nil, nil, nil
@@ -766,7 +767,7 @@ func (m *Model) itemEffects() []*core.Effect {
 	}
 	effs := make([]*core.Effect, len(m.list.Items))
 	for i := range effs {
-		eff, err := m.state.Effect(m.list.Items[:i+1], m.list.Answers...)
+		eff, err := m.after().Effect(m.list.Items[:i+1], m.list.Answers...)
 		if err != nil {
 			m.effs, m.effsBad = nil, true
 			return nil
@@ -886,7 +887,9 @@ func (m *Model) changes() int {
 // under it, a tool has its new dependencies under it, and an own package is
 // one line. A dependency that leaves has a line only when it is not selected
 // after the last item, and a tool that the files do not select and that a later
-// item drops has no line (D9). So an item that changes nothing after the whole
+// item drops has no line (D9). A removed record goes under the pack that the
+// list adds, else the removed records of a pack are one more change (D26). So an
+// item that changes nothing after the whole
 // list has none. When core refuses an item, each item has its line, so that no
 // change goes away in silence.
 func (m *Model) itemLines() []itemLines {
@@ -915,7 +918,10 @@ func (m *Model) itemLines() []itemLines {
 		dropped := func(n string) bool { return !m.state.Selected(n) && leaves(n) }
 		var added, removed []string
 		for _, n := range m.state.Sel.Idx.Names {
-			if eff.Added[n] && !prev.Added[n] && !leaves(n) {
+			// A pack also adds a tool that was only a dependency of an item before
+			// it: it gives the tool a table.
+			table := it.Kind == core.AddPack && eff.Direct[n] && !prev.Direct[n]
+			if eff.Added[n] && (!prev.Added[n] || table) && !leaves(n) {
 				added = append(added, n)
 			}
 			named := slices.Contains(it.Names, n) || it.Old == n
@@ -946,9 +952,14 @@ func (m *Model) itemLines() []itemLines {
 					}
 				}
 			}
+			gone := m.unrecordLines(it.Names...)
 			if known && len(added) == 0 && len(more) == 0 {
 				// Its tools left the list again, and it writes nothing.
+				add(gone...)
 				break
+			}
+			for _, x := range it.Exclude {
+				more = append(more, line{styled("     └─ ", stDim), styled("leaves out "+x, stLock)})
 			}
 			note := "adds " + listOr(added)
 			switch {
@@ -959,6 +970,7 @@ func (m *Model) itemLines() []itemLines {
 			}
 			add(changeLine("+", stAdd, strings.Join(it.Names, ", "), note))
 			add(more...)
+			add(gone...)
 		case it.Kind == core.RemoveTool && it.Pack != "":
 			o.section = inPacks
 			switch {
@@ -1001,6 +1013,26 @@ func (m *Model) itemLines() []itemLines {
 			if !leaves(it.Names[0]) {
 				add(changeLine("+", stAdd, it.Names[0]+"."+it.Key, "= "+strconv.Quote(it.Value)))
 			}
+		}
+	}
+	// The packs whose only change is a removed record.
+	var packs []string
+	for _, r := range m.list.Unrecord {
+		if !slices.Contains(packs, r.Pack) && m.addItem(r.Pack) < 0 {
+			packs = append(packs, r.Pack)
+			out = append(out, itemLines{section: inPacks, lines: m.unrecordLines(r.Pack)})
+		}
+	}
+	return out
+}
+
+// unrecordLines gives a line for each record of the packs <packs> that the
+// change list removes.
+func (m *Model) unrecordLines(packs ...string) []line {
+	var out []line
+	for _, r := range m.list.Unrecord {
+		if slices.Contains(packs, r.Pack) && slices.Contains(selection.RecordedBy(m.state.Raw, r.Pack), r.Project) {
+			out = append(out, line{styled("   - ", stRemove), text("record of " + r.Pack + " on " + r.Project)})
 		}
 	}
 	return out

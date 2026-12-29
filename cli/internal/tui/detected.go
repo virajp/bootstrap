@@ -120,14 +120,13 @@ func (m *Model) detected(msg detectMsg) {
 		return
 	}
 	m.det = msg.d
-	m.setAccepted(m.accepted)
 	m.cur = detectedTab
+	m.settleDetected()
 	m.tick = 0
 	t := m.tabs[detectedTab]
 	t.right.cursor, t.right.top = 0, 0
 	t.bottomTop = 0
-	m.refreshDetected()
-	m.refreshTools()
+	m.refreshAll()
 }
 
 // The proposals.
@@ -206,9 +205,9 @@ func (m *Model) canAccept(p projProposal) bool { return p.isNew || len(m.linked(
 // setAccepted sets the accepted projects, and builds the change list and the
 // panes again.
 func (m *Model) setAccepted(ps []projects.Project) {
-	m.accepted = ps
-	m.effs, m.effsBad = nil, false
-	m.syncProjects()
+	if err := m.tryEdit(func() { m.accepted = ps }); err != nil {
+		m.refuse(err)
+	}
 	m.refreshAll()
 }
 
@@ -239,16 +238,16 @@ func (m *Model) syncProjects() {
 	m.accepted = kept
 }
 
-// acceptProjects accepts each project of the detection that has something to
-// write.
-func (m *Model) acceptProjects() {
+// allProjects gives the accepted projects with each other project of the
+// detection that has something to write.
+func (m *Model) allProjects() []projects.Project {
 	ps := slices.Clone(m.accepted)
 	for _, p := range m.detProjects() {
 		if !slices.Contains(ps, p.Project) && m.canAccept(p) {
 			ps = append(ps, p.Project)
 		}
 	}
-	m.setAccepted(ps)
+	return ps
 }
 
 // detCategories gives the categories of <props>: in the order of the
@@ -391,7 +390,7 @@ func (m *Model) refreshDetected() {
 		}
 	}
 	t.right.move(0)
-	t.bottom = m.detectedBottom()
+	t.bottom = append(m.saidLines(), m.detectedBottom()...)
 }
 
 // openCount gives the count of the proposals of <props> that are not on the
@@ -658,7 +657,8 @@ func (m *Model) detSpace() tea.Cmd {
 // tools and the own packages, then the projects, the same as detect --add. The
 // projects come last, so that the links of the new tools count, and they come
 // also after a Cancel in the form of a tool (D18). A proposal to remove stays a
-// proposal.
+// proposal. When the list has edits of the values, a problem of core in one of
+// these parts puts back the list from before the key (D21).
 func (m *Model) acceptAll() tea.Cmd {
 	var tools []string
 	var pkgs []core.Package
@@ -673,17 +673,39 @@ func (m *Model) acceptAll() tea.Cmd {
 		}
 	}
 	items := m.detItems(tools, pkgs)
+	undo, failed := m.keepList(), false
+	bad := func(err error) {
+		if len(m.list.Config) > 0 {
+			undo()
+			failed = true
+		}
+		m.refuse(err)
+	}
+	accept := func(m *Model) {
+		if failed {
+			return
+		}
+		if err := m.tryEdit(func() { m.accepted = m.allProjects() }); err != nil {
+			bad(err)
+		}
+		m.refreshAll()
+	}
 	if len(items) == 0 || items[0].Kind != core.AddTool {
 		if len(items) > 0 {
-			m.push(items...)
+			if err := m.tryEdit(func() { m.addItems(items) }); err != nil {
+				bad(err)
+			}
 		}
-		m.acceptProjects()
+		accept(m)
 		return nil
 	}
-	if len(items) > 1 && !m.push(items[1:]...) {
-		return nil
+	if len(items) > 1 {
+		if err := m.tryEdit(func() { m.addItems(items[1:]) }); err != nil {
+			bad(err)
+			return nil
+		}
 	}
-	return m.selectThen((*Model).acceptProjects, items[0])
+	return m.selectEdit(func() { m.addItems(items[:1]) }, bad, accept)
 }
 
 // detItems gives the items that add the tools <tools> and the own packages

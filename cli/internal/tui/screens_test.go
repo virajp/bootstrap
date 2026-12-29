@@ -161,6 +161,19 @@ func openScreen(t *testing.T, mac bool, files map[string]string) *screen {
 	return s
 }
 
+// ownHome gives the case its own home folder <home>: no case reads or writes the
+// cache, the config or the manifest of this Mac.
+func ownHome(t *testing.T, home string) {
+	t.Helper()
+	t.Setenv("HOME", home)
+	for name, path := range map[string]string{
+		"XDG_CACHE_HOME": ".cache", "XDG_CONFIG_HOME": ".config", "XDG_STATE_HOME": ".state",
+		"BOOTSTRAP_CACHE": "cache", "BOOTSTRAP_CONFIG": "no-config.toml",
+	} {
+		t.Setenv(name, filepath.Join(home, path))
+	}
+}
+
 // newScreen gives the TUI of a side before it has a size: the case can change
 // a file with write, then calls open. <files> maps a path below the home
 // folder to a text: it adds a file, or replaces the file of the helper. The
@@ -172,9 +185,7 @@ func newScreen(t *testing.T, mac bool, files map[string]string) *screen {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("HOME", home)
-	// No case reads or writes the manifest of this Mac.
-	t.Setenv("BOOTSTRAP_CACHE", filepath.Join(home, "cache"))
+	ownHome(t, home)
 	// No git config of the user or of the host changes a case.
 	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")

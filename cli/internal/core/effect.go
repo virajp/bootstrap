@@ -22,6 +22,7 @@ type Effect struct {
 	Direct   map[string]bool // The tools that an item names, or that a pack of an item adds.
 	Values   []ValueChange   // The values that the packs of the items write.
 	Unneeded []string        // PlanResult.Unneeded.
+	Reasons  []string        // PlanResult.Reasons: each item with nothing to add.
 }
 
 // Effect applies the items <items> in order to the selection of <s>, as
@@ -46,7 +47,7 @@ func (s *State) Effect(items []Item, answers ...Answer) (*Effect, error) {
 			removed[t] = true
 		}
 	}
-	return &Effect{Added: pl.added(), Removed: removed, Direct: pl.direct, Values: p.PackValues, Unneeded: unneeded}, nil
+	return &Effect{Added: pl.added(), Removed: removed, Direct: pl.direct, Values: p.PackValues, Unneeded: unneeded, Reasons: p.Reasons}, nil
 }
 
 // StateOf gives the state of <st>, a state of Open, after the edits of

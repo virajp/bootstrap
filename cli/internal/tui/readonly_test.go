@@ -120,17 +120,17 @@ func TestStartCheck(t *testing.T) {
 }
 
 // TestReadOnlyKeys: read-only mode refuses each key that changes the
-// change list (space, e, a), the review (r) and its key k; the other keys,
+// change list (space, e, a, p), the review (r) and its key k; the other keys,
 // the check (c) and the text of a search work.
 func TestReadOnlyKeys(t *testing.T) {
 	m := newModel(Options{})
-	for _, k := range []string{"space", "e", "a", "k", "r", "c", "up", "tab", "q", "/"} {
+	for _, k := range []string{"space", "e", "a", "p", "k", "r", "c", "up", "tab", "q", "/"} {
 		if m.refused(press(k)) {
 			t.Errorf("writable: %s refused", k)
 		}
 	}
 	m.readOnly = true
-	for _, k := range []string{"space", "e", "a", "k", "r"} {
+	for _, k := range []string{"space", "e", "a", "p", "k", "r"} {
 		if !m.refused(press(k)) {
 			t.Errorf("read-only: %s not refused", k)
 		}
@@ -144,7 +144,7 @@ func TestReadOnlyKeys(t *testing.T) {
 	if !m.refused(press("space")) {
 		t.Error("search: space not refused")
 	}
-	for _, k := range []string{"e", "a", "k", "r", "c"} {
+	for _, k := range []string{"e", "a", "p", "k", "r", "c"} {
 		if m.refused(press(k)) {
 			t.Errorf("search: the text %s refused", k)
 		}
