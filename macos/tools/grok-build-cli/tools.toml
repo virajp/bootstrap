@@ -1,0 +1,10 @@
+# The grok-build-cli tool: Grok Build in the terminal. The desktop app is the
+# grok-build-desktop tool, and each one installs without the other.
+
+category = "ai"
+description = "Grok Build in the terminal: the grok command"
+summary = "Grok Build, the terminal coding agent"
+
+# Grok Build CLI
+[install."grok-build"]
+via = "cask"

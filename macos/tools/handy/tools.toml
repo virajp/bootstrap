@@ -1,0 +1,9 @@
+# The handy tool: Offline speech-to-text dictation.
+
+category = "ai"
+description = "Handy, offline speech-to-text dictation"
+summary = "Handy, offline speech-to-text"
+
+# Handy
+[install."handy"]
+via = "cask"

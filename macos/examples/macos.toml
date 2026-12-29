@@ -130,7 +130,13 @@ name = "Sample User"
 
 [tools.gping]
 
+[tools.grok-build-cli]
+
+[tools.grok-build-desktop]
+
 [tools.handbrake]
+
+[tools.handy]
 
 [tools.homebrew]
 
