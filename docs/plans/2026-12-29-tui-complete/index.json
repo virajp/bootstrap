@@ -9,8 +9,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "RUNNING",
-    "detail": "RUNNING since 2026-12-29 18:36 in .worktrees/tui-complete"
+    "state": "COMPLETE",
+    "detail": "COMPLETE 2026-12-30 — c518540 0824f36 a77bc40 eb41a54 20943d3 945111a ad7124a b140e2a 90d6d1e"
   },
   "consent": {
     "merge": true,
