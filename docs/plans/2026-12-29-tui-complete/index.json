@@ -188,7 +188,7 @@
       "status": "green",
       "started": "2026-12-29T18:19:10.533Z",
       "ended": "2026-12-29T18:44:51.438Z",
-      "commit": "",
+      "commit": "945111a",
       "rounds": 3
     },
     {
@@ -301,9 +301,9 @@
     },
     {
       "id": "W6",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-29T18:19:10.464Z",
-      "ended": ""
+      "ended": "2026-12-29T18:55:46.156Z"
     },
     {
       "id": "W7",
