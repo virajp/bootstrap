@@ -243,12 +243,13 @@ the `bootstrap_commit` line.
 `bootstrap mac migrate` runs the format steps of `macos/migrations/` of the
 clone, then the tool steps of the selected tools, as on the repo side (see
 [cli.md](cli.md#the-migration-scripts)). The Mac side has its own format
-numbers. The steps run in place in `$HOME`: before the run, the engine saves
-the values folder and each path that a step names in its `# PATHS` header, and
-puts all of them back after a failure, a stop with code 6 or a signal. A real
-run with no terminal and no `--yes` stops with code 2 before any step. Run
+numbers. The steps run in place in `$HOME`: before the run, the engine saves the
+values folder and each path that a step names in its `# PATHS` header, and puts
+all of them back after a failure, a stop with code 6 or a signal. A real run
+with no terminal and no `--yes` stops with code 2 before any step. Run
 `bootstrap mac migrate`. When it exits 6, paste the prompt that it prints into
-an AI app.
+an AI app. On a Mac with a manifest, a person can also do the migration in
+`bootstrap mac tui` (see [cli.md](cli.md#the-migration-of-the-tui)).
 
 | Step                    | Input                             | Output                                                                                                                                                                            |
 | ----------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -16,14 +16,14 @@ The exit code of each rule that stops the sync or the render is in
 
 ## The files of the folder
 
-| File                 | Holds                                                                                                                                           | Written by                                        |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| `repo.toml`          | The facts of the repository: names, branches, commits, members, environments                                                                    | `bootstrap migrate`, `bootstrap config`, the sync |
-| `tools.toml`         | The tool selection, the values of each tool, and the overrides                                                                                  | `bootstrap migrate`, `add`, `remove`, `config`    |
-| `releases.toml`      | The release level of each project. Optional: only `bootstrap config set` makes it                                                               | `bootstrap config set releases.<project> <level>` |
-| `packs.toml`         | The own packs of the repository. Optional: only `bootstrap config set` makes it. See [packs.md](packs.md#the-own-packs-of-a-repository)         | `bootstrap config set packs.<name> <pack>`        |
-| `repo-generated.tsv` | The manifest of the sync. See [repo.md](repo.md#the-manifest)                                                                                   | The sync                                          |
-| `config-files.toml`  | The file lists of the gates, global and for each group, from `code_files` of the `mise` tool. See [mise.md](mise.md#the-file-sets-of-the-gates) | The sync (a template file of the `mise` tool)     |
+| File                 | Holds                                                                                                                                              | Written by                                        |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `repo.toml`          | The facts of the repository: names, branches, commits, members, environments                                                                       | `bootstrap migrate`, `bootstrap config`, the sync |
+| `tools.toml`         | The tool selection, the values of each tool, and the overrides                                                                                     | `bootstrap migrate`, `add`, `remove`, `config`    |
+| `releases.toml`      | The release level of each project. Optional: only `bootstrap config set` and the TUI make it                                                       | `bootstrap config set releases.<project> <level>` |
+| `packs.toml`         | The own packs of the repository. Optional: only `bootstrap config set` and the TUI make it. See [packs.md](packs.md#the-own-packs-of-a-repository) | `bootstrap config set packs.<name> <pack>`        |
+| `repo-generated.tsv` | The manifest of the sync. See [repo.md](repo.md#the-manifest)                                                                                      | The sync                                          |
+| `config-files.toml`  | The file lists of the gates, global and for each group, from `code_files` of the `mise` tool. See [mise.md](mise.md#the-file-sets-of-the-gates)    | The sync (a template file of the `mise` tool)     |
 
 The three TOML files `repo.toml`, `tools.toml` and `releases.toml` carry
 `format = 4`. The engine writes `format` first, after the header comments, in
@@ -145,10 +145,10 @@ web = "PATCH"
 | `[home]`                            | Table           | No        | The sync writes it; `git:worktree:list`                                                                                      |
 | `[projects.<name>]`                 | Table           | No        | `detect`, `check`, `describe`; the sync, for a task entry with `each = "projects.{project}"`; vwf through `bootstrap config` |
 | `[projects.<name>].folder`          | String          | Yes       | `detect`, `check`; the sync, as `[projects.<name>]`                                                                          |
-| `[projects.<name>].packs`           | List of strings | No        | The sync, `check`, `describe`, `config unset packs.<name>`; `add pack` writes it; vwf through `bootstrap config`             |
+| `[projects.<name>].packs`           | List of strings | No        | The sync, `check`, `describe`, `config unset packs.<name>`; `add pack` and the TUI write it; vwf through `bootstrap config`  |
 | `[release.<project>.<kind>]`        | Table           | No        | The sync: one `release:<project>:<kind>` task for each table                                                                 |
 | `[release.<project>.<kind>].<key>`  | See below       | No        | `release:<project>:<kind>`                                                                                                   |
-| `[migrations].keep`                 | List of strings | No        | The migration steps; the AI writes it                                                                                        |
+| `[migrations].keep`                 | List of strings | No        | The migration steps and the removal scripts; the AI or the TUI writes it                                                     |
 
 `tools.toml`:
 
@@ -547,9 +547,10 @@ and `bootstrap describe`. See [cli.md](cli.md#add-and-remove).
   parse error. `check` with no clone examines no recorded name.
 - To change the list by hand, use
   `bootstrap config set repo.projects.<name>.packs '<JSON list>'` or
-  `bootstrap config unset repo.projects.<name>.packs`. They examine only the
-  form of the list, so they need no clone, and they also work when a wrong name
-  stops the sync.
+  `bootstrap config unset repo.projects.<name>.packs`, or `p` on the pack in the
+  TUI (see [cli.md](cli.md#the-tui)). The two commands examine only the form of
+  the list, so they need no clone, and they also work when a wrong name stops
+  the sync.
 - A name that is two times in a list is valid and has no effect.
 - `remove tool` changes no `packs` list, and the removal of a name from the list
   removes no tool.
@@ -606,13 +607,13 @@ a sync, because the sync writes the tasks.
 
 ### `[migrations].keep`
 
-A list of item ids of the migration steps, for example
-`[ "M76-env-pin" ]`. A step that exits 6 prints an item for each open point
-(see [cli.md](cli.md#the-migration-scripts)). When the user keeps a file as it
-is, the AI writes the item id into this list with `bootstrap toml`, as the
-prompt of the run says. A step prints no item for an id of the list, so it can
-finish, and that question does not come again. `[migrations]` has no other
-key.
+A list of item ids of the migration steps, for example `[ "M76-env-pin" ]`. A
+step that exits 6 prints an item for each open point (see
+[cli.md](cli.md#the-migration-scripts)). When the user keeps a file as it is,
+the AI writes the item id into this list with `bootstrap toml`, as the prompt of
+the run says. In the TUI, the key `k` keeps an item, and Apply writes its id. A
+step prints no item for an id of the list, so it can finish, and that question
+does not come again. `[migrations]` has no other key.
 
 ## The keys of `tools.toml`
 
@@ -855,7 +856,8 @@ key: another top-level key gets a warning and has no effect.
 `bootstrap config` names a pack `packs.<name>`, and reads and writes it as a
 whole. `config set` makes the file, and `config unset` of the last pack removes
 it. `config unset` stops with code 2 while a project records the pack, except
-when the catalog has a pack of that name.
+when the catalog has a pack of that name. The tab Config of the TUI makes the
+same edits (see [cli.md](cli.md#the-tab-config)).
 
 ## Reserved names
 
@@ -885,10 +887,11 @@ the tool versions, and the hint is "run bootstrap migrate, then bootstrap sync".
 The old file `.config/bootstrap.toml` alone stops each command but `migrate`
 in the same way.
 
-When a step needs a decision of the user, it prints an item, and `migrate`
-stops with code 6 and prints a prompt for an AI app. Run `bootstrap migrate`.
-When it exits 6, paste the prompt that it prints into an AI app. When the user
-keeps a file as it is, the item id goes into
+When a step needs a decision of the user, it prints an item, and `migrate` stops
+with code 6 and prints a prompt for an AI app. Run `bootstrap migrate`. When it
+exits 6, paste the prompt that it prints into an AI app. A person can also do
+the migration in the TUI (see [cli.md](cli.md#the-migration-of-the-tui)). When
+the user keeps a file as it is, the item id goes into
 [`[migrations].keep`](#migrationskeep).
 
 | Step                   | Input                                         | Output                                                                                         |

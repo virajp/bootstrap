@@ -150,7 +150,8 @@ project. `migrate` adds the pack `base` with no project and no record.
 A repository can have its own packs in `.config/bootstrap/packs.toml`, in the
 same `[pack.<name>]` form. The Mac has no own packs. The commands
 `bootstrap config set|unset packs.<name>` write the file (see
-[cli.md](cli.md#config)).
+[cli.md](cli.md#config)), and so does the tab Config of the TUI, with the same
+rules (see [cli.md](cli.md#the-tab-config)).
 
 These rules differ from the packs file of a side:
 

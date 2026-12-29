@@ -1160,12 +1160,14 @@ the module of the test (see "The test cache" below).
   `_migrate.py`). `TestCases` runs each case folder of `testdata/` (`repo-<N>/`,
   `mac-<N>/`, `tools/<side>/<tool>/<N>/` and `library/`) two times in a scratch
   tree, and compares the exit code, the item lines and the whole tree byte for
-  byte; the second run changes nothing. `TestStatic` reads each script with
-  the Python `ast` module and refuses a write, a delete or a move outside the
-  library, a network module and a subprocess call outside the library.
-  `TestCoverage` refuses a script with no old-form case, no already-new case,
-  or no case for an item id that it can print. See `docs/design/cli.md` ("The
-  migration scripts").
+  byte; the second run changes nothing. The file `keep` of a case is the value
+  of `BOOTSTRAP_KEEP` (the `library/keep-*` cases: the variable, the variable
+  with the list of the file, and two values that are not valid). `TestStatic`
+  reads each script with the Python `ast` module and refuses a write, a delete
+  or a move outside the library, a network module and a subprocess call outside
+  the library. `TestCoverage` refuses a script with no old-form case, no
+  already-new case, or no case for an item id that it can print. See
+  `docs/design/cli.md` ("The migration scripts").
 
 Each check of a case logs one line `CHECK <name>`, and each step of a case one
 line `TIMING <step> <seconds>s`. The cases run in parallel (`t.Parallel`), and
