@@ -6,18 +6,15 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/virajp/bootstrap/cli/internal/core"
 	"github.com/virajp/bootstrap/cli/internal/fail"
 	"github.com/virajp/bootstrap/cli/internal/format"
-	"github.com/virajp/bootstrap/cli/internal/projects"
 	"github.com/virajp/bootstrap/cli/internal/repo"
 	"github.com/virajp/bootstrap/cli/internal/report"
 	"github.com/virajp/bootstrap/cli/internal/schema"
 	"github.com/virajp/bootstrap/cli/internal/source"
-	"github.com/virajp/bootstrap/cli/internal/tomledit"
 	"github.com/virajp/bootstrap/cli/internal/values"
 	"github.com/virajp/bootstrap/cli/internal/yqedit"
 )
@@ -30,12 +27,17 @@ const (
 	filePacks    = "packs"
 )
 
+// configFiles gives the file of core for the first segment of a key.
+var configFiles = map[string]core.ConfigFile{
+	fileRepo:     core.RepoValues,
+	fileTools:    core.ToolValues,
+	fileReleases: core.ReleaseLevels,
+	filePacks:    core.OwnPacks,
+}
+
 // fileNames are the files of config show with no name. The own packs show
 // only with their name.
 var fileNames = []string{fileRepo, fileTools, fileReleases}
-
-// The release levels, lowest first (D10).
-var levels = []string{"NONE", "PATCH", "MINOR", "MAJOR"}
 
 // needsSync tells if a change of a key of <file> (schema key <k>) needs a
 // sync (D26, D90): each tools.toml key, and each repo.toml key with Sync in
@@ -201,39 +203,30 @@ type valuesKey struct {
 func (a *app) keyOf(sd core.Side, text string) (*valuesKey, fail.Code) {
 	segs, ok := splitKey(text)
 	bad := func(why string) (*valuesKey, fail.Code) {
-		a.fail(text+" is not a key of the values: "+why, "a key starts with repo., tools., releases. or packs., for example repo.repo_name")
-		return nil, fail.Usage
+		return nil, a.logErr(core.BadConfigKey(text, why))
 	}
 	if !ok {
 		return bad("it is not a key path")
 	}
 	k := &valuesKey{text: text, file: segs[0], path: segs[1:]}
 	if len(k.path) == 0 && k.file != filePacks {
-		return bad("it names a file and no key")
+		return bad(core.ConfigNoKey)
 	}
-	switch k.file {
-	case fileRepo:
-		k.key = schema.Find(schema.Repo, k.path)
-		k.shown = sd.Show(values.RepoFile(sd.Values))
-	case fileReleases:
-		k.key = schema.Find(schema.Releases, k.path)
-		k.shown = sd.Show(values.ReleasesFile(sd.Values))
-	case fileTools:
-		k.shown = sd.Show(values.ToolsFile(sd.Values))
-		return k, fail.OK
-	case filePacks:
-		k.shown = sd.Show(values.PacksFile(sd.Values))
-		if len(k.path) > 1 {
-			return bad("a key of the own packs is packs or packs.<name>")
-		}
-		return k, fail.OK
-	default:
+	if _, ok := configFiles[k.file]; !ok {
 		return bad("the first segment is not repo, tools, releases or packs")
 	}
-	if k.key == nil {
-		return bad("the schema of " + k.file + ".toml has no such key")
+	key := k.config()
+	if err := key.Check(); err != nil {
+		return nil, a.logErr(err)
 	}
+	k.key = key.Schema()
+	k.shown = sd.Show(k.filePath(sd))
 	return k, fail.OK
+}
+
+// config gives the key for the rules of core.
+func (k *valuesKey) config() core.ConfigKey {
+	return core.ConfigKey{File: configFiles[k.file], Path: k.docPath(), Text: k.text}
 }
 
 // filePath gives the file of the key <k>.
@@ -259,11 +252,6 @@ func (k *valuesKey) docPath() []string {
 		return append([]string{"pack"}, k.path...)
 	}
 	return k.path
-}
-
-// yqPath gives the path of the key in its file as a yq path.
-func (k *valuesKey) yqPath() string {
-	return yqedit.YQPath(k.docPath()...)
 }
 
 // readValues reads the file <path>; a missing file is an empty table. A
@@ -527,173 +515,47 @@ func (a *app) catalogIndex() (*core.Clone, *source.Index, fail.Code) {
 	return c, idx, fail.OK
 }
 
-// toolKey checks the tools.toml key <k> against the catalog <idx> (D86):
-// env, files.* and projects are always keys of a tool; any other key is a question or
-// a default of the tool.
-func (a *app) toolKey(idx *source.Index, k *valuesKey) fail.Code {
-	if len(k.path) < 2 {
-		a.fail(k.text+" names the table of a tool, not a key", "select or remove a tool with bootstrap add tool or bootstrap remove tool")
-		return fail.Usage
+// openIndex gives catalogIndex as the function that the rules of core call
+// when they need the catalog, and the function that removes its clone. A
+// problem of the catalog is already printed, so its error has no message.
+func (a *app) openIndex() (func() (*source.Index, error), func()) {
+	var c *core.Clone
+	var idx *source.Index
+	open := func() (*source.Index, error) {
+		if idx != nil {
+			return idx, nil
+		}
+		var code fail.Code
+		if c, idx, code = a.catalogIndex(); code != fail.OK {
+			return nil, &core.Problem{Code: code}
+		}
+		return idx, nil
 	}
-	tool := k.path[0]
-	if idx.Manifests[tool] == nil {
-		a.fail(k.text+" is not a key of the values: "+tool+" is not a bootstrap tool", "")
-		return fail.Usage
+	return open, func() {
+		if c != nil {
+			c.Cleanup()
+		}
 	}
-	if !schema.ToolKey(idx, tool, k.path[1]) {
-		a.fail(k.text+" is not a key of the values: "+k.path[1]+" is not a key of the tool "+tool, "its keys are env, files, projects, and its questions and defaults")
-		return fail.Usage
-	}
-	return fail.OK
 }
 
-// valueText gives the value <v> of a set as a JSON literal, typed by the
-// schema (repo.toml, releases.toml) or by the catalog (tools.toml).
-func valueText(idx *source.Index, k *valuesKey, v string) (string, error) {
-	asJSON := func() (string, error) {
-		if !json.Valid([]byte(v)) {
-			return "", fmt.Errorf("%s needs a JSON value, for example '[\"trunk\",\"next\"]', not %s", k.text, v)
-		}
-		return v, nil
-	}
-	str := func() (string, error) { return strings.TrimSpace(source.JSON(v)), nil }
-	if k.key != nil {
-		switch k.key.Type {
-		case schema.String:
-			return str()
-		case schema.Integer:
-			n, err := strconv.ParseInt(v, 10, 64)
-			if err != nil {
-				return "", fmt.Errorf("%s needs an integer, not %s", k.text, v)
-			}
-			return strconv.FormatInt(n, 10), nil
-		}
-		return asJSON()
-	}
-	tool, key := k.path[0], k.path[1]
-	if len(k.path) > 2 {
-		// A key below a table of a tool: JSON when it is JSON.
-		if json.Valid([]byte(v)) {
-			return v, nil
-		}
-		return str()
-	}
-	if key == "env" || key == "files" || key == "projects" {
-		return asJSON()
-	}
-	var def any
-	if m := idx.Manifests[tool]; m != nil && m.Raw != nil {
-		if d, ok := m.Raw.Get("defaults").(*source.Obj); ok {
-			def = d.Get(key)
-		}
-	}
-	switch def.(type) {
-	case nil, string:
-		return str()
-	case bool:
-		b, err := strconv.ParseBool(v)
-		if err != nil {
-			return "", fmt.Errorf("%s needs true or false, not %s", k.text, v)
-		}
-		return strconv.FormatBool(b), nil
-	case int64:
-		n, err := strconv.ParseInt(v, 10, 64)
-		if err != nil {
-			return "", fmt.Errorf("%s needs an integer, not %s", k.text, v)
-		}
-		return strconv.FormatInt(n, 10), nil
-	case float64:
-		if _, err := strconv.ParseFloat(v, 64); err != nil {
-			return "", fmt.Errorf("%s needs a number, not %s", k.text, v)
-		}
-		return v, nil
-	}
-	return asJSON()
-}
-
-// configSet writes <v> at the key <text> (D9, D10, D24-D27).
+// configSet writes <v> at the key <text> with the rules of core.SetConfig
+// (D9, D10, D24-D27).
 func (a *app) configSet(sd core.Side, text, v string) fail.Code {
 	k, code := a.keyOf(sd, text)
 	if code != fail.OK {
 		return code
 	}
-	if k.file == filePacks {
-		return a.setPack(sd, k, v)
-	}
-	var idx *source.Index
-	if k.file == fileTools {
-		c, ix, code := a.catalogIndex()
-		defer c.Cleanup()
-		if code != fail.OK {
-			return code
-		}
-		if code := a.toolKey(ix, k); code != fail.OK {
-			return code
-		}
-		sd.Clone, idx = c.Dir, ix
-		sel, err := core.SelectionOf(sd, sd.Values, sd.Values)
-		if err != nil {
-			return a.logErr(err)
-		}
-		selected := false
-		for _, t := range sel.Tools {
-			selected = selected || t == k.path[0]
-		}
-		if !selected {
-			a.fail(k.path[0]+" is not selected, so "+text+" cannot be set", "run bootstrap add tool "+k.path[0])
-			return fail.Usage
-		}
-	}
-	lit, err := valueText(idx, k, v)
+	open, cleanup := a.openIndex()
+	defer cleanup()
+	res, err := core.SetConfig(sd, k.config(), v, open)
 	if err != nil {
-		a.fail(err.Error(), "")
-		return fail.Usage
+		return a.logErr(err)
 	}
-	path := k.filePath(sd)
-	cur, err := os.ReadFile(path)
-	if err != nil {
-		if k.file != fileReleases || core.Exists(path) {
-			a.fail("cannot read "+k.shown, "")
-			return fail.Other
-		}
-		// A new releases.toml (D24).
-		cur = []byte("format = " + strconv.Itoa(values.Format) + "\n")
-	}
-	if k.file == fileReleases {
-		raw, code := a.readValues(sd, path)
-		if code != fail.OK {
-			return code
-		}
-		if old, ok := lookup(raw, k.path); ok {
-			o, n := rank(fmt.Sprint(old)), rank(v)
-			if o >= 0 && n >= 0 && o > n {
-				a.infof("%s stays %s: it is higher than %s", text, old, v)
-				// The file keeps the old level, so data holds it (D47).
-				a.setData(text, json.RawMessage(strings.TrimSpace(source.JSON(old))))
-				return fail.OK
-			}
-		}
-	}
-	// The line editor keeps each other line of the file; yq is for a form
-	// that it does not edit.
-	next, ok := []byte(nil), false
-	val, decoded := tomledit.Decode(lit)
-	if decoded {
-		if code := a.tomlHolds(text, k.docPath(), val); code != fail.OK {
-			return code
-		}
-		next, ok = tomledit.Set(cur, k.docPath(), val)
-	} else {
-		val = json.Number(lit) // A number that is not JSON, for example .5.
-	}
-	if !ok {
-		var err error
-		if next, err = yqedit.EditTOML(cur, yqedit.EditSet, k.docPath(), k.yqPath()+" = "+yqedit.YQ(val)); err != nil {
-			return a.logErr(err)
-		}
-	}
-	if code := a.writeValues(sd, k, idx, next); code != fail.OK {
-		return code
+	if res.Stays != nil {
+		a.infof("%s", res.Note)
+		// The file keeps the old level, so data holds it (D47).
+		a.setData(text, json.RawMessage(strings.TrimSpace(source.JSON(res.Stays))))
+		return fail.OK
 	}
 	if k.file == fileReleases {
 		a.infof("%s = %s", text, v)
@@ -701,18 +563,14 @@ func (a *app) configSet(sd core.Side, text, v string) fail.Code {
 	if needsSync(k.file, k.key) {
 		a.infof("run bootstrap sync to apply it")
 	}
-	a.setData(text, json.RawMessage(lit))
+	a.setData(text, json.RawMessage(res.Literal))
 	return fail.OK
 }
 
 // tomlHolds gives code 2, with an error that names the key <text>, for a value
 // <v> at <path> that TOML cannot hold.
 func (a *app) tomlHolds(text string, path []string, v any) fail.Code {
-	if _, ok := tomledit.Set(nil, path, v); !ok {
-		a.fail(text+" has a value that TOML cannot hold, for example null", "")
-		return fail.Usage
-	}
-	return fail.OK
+	return a.logErr(core.TOMLHolds(text, path, v))
 }
 
 // setData keeps the data of config set and config unset for the envelope
@@ -734,174 +592,24 @@ func (a *app) setData(key string, value json.RawMessage) {
 	}{key, value}
 }
 
-// rank gives the place of the release level <l>, or -1.
-func rank(l string) int {
-	for i, x := range levels {
-		if x == l {
-			return i
-		}
-	}
-	return -1
-}
-
-// configUnset removes the key <text> (D27). A required key stays; a whole
-// table can go.
+// configUnset removes the key <text> with the rules of core.UnsetConfig (D27).
 func (a *app) configUnset(sd core.Side, text string) fail.Code {
 	k, code := a.keyOf(sd, text)
 	if code != fail.OK {
 		return code
 	}
-	if k.file == filePacks {
-		return a.unsetPack(sd, k)
-	}
-	var idx *source.Index
-	if k.file == fileTools {
-		c, ix, code := a.catalogIndex()
-		defer c.Cleanup()
-		if code != fail.OK {
-			return code
-		}
-		if code := a.toolKey(ix, k); code != fail.OK {
-			return code
-		}
-		idx = ix
-	}
-	if k.key != nil && k.key.Required {
-		a.fail(text+" is a required key of "+k.file+".toml, so config unset cannot remove it", "set another value with bootstrap config set "+text+" <value>")
-		return fail.Usage
-	}
-	path := k.filePath(sd)
-	raw, code := a.readValues(sd, path)
-	if code != fail.OK {
-		return code
-	}
-	if _, ok := lookup(raw, k.docPath()); !ok {
-		a.infof("%s is not set", text)
-		a.setData(text, nil)
-		return fail.OK
-	}
-	if code := a.projectInUse(sd, k, raw); code != fail.OK {
-		return code
-	}
-	cur, err := os.ReadFile(path)
+	open, cleanup := a.openIndex()
+	defer cleanup()
+	found, err := core.UnsetConfig(sd, k.config(), open)
 	if err != nil {
-		a.fail("cannot read "+k.shown, "")
-		return fail.Other
+		return a.logErr(err)
 	}
-	kind, exprs := yqedit.EditDelete, []string{"del(" + k.yqPath() + ")"}
-	if k.file != fileTools {
-		// A table that the unset leaves empty goes too. In tools.toml, an
-		// empty [tools.<name>] table selects the tool, so it stays.
-		kind = yqedit.EditPrune
-		for n := len(k.path) - 1; n > 0; n-- {
-			p := (&valuesKey{file: k.file, path: k.path[:n]}).yqPath()
-			exprs = append(exprs, "del("+p+" | select(length == 0))")
-		}
-	}
-	next, ok := tomledit.Delete(cur, k.docPath(), k.file != fileTools)
-	if !ok {
-		var err error
-		if next, err = yqedit.EditTOML(cur, kind, k.docPath(), exprs...); err != nil {
-			return a.logErr(err)
-		}
-	}
-	if code := a.writeValues(sd, k, idx, next); code != fail.OK {
-		return code
-	}
-	if needsSync(k.file, k.key) {
+	switch {
+	case !found:
+		a.infof("%s is not set", text)
+	case needsSync(k.file, k.key):
 		a.infof("run bootstrap sync to apply it")
 	}
 	a.setData(text, nil)
-	return fail.OK
-}
-
-// projectInUse stops the unset <k> of a [projects.<name>] table, or of the
-// [projects] table, of the repo.toml values <raw> with code 2 while a tool
-// lists the project: the error names those tools (D12).
-func (a *app) projectInUse(sd core.Side, k *valuesKey, raw *source.Obj) fail.Code {
-	if k.file != fileRepo || k.path[0] != "projects" || len(k.path) > 2 {
-		return fail.OK
-	}
-	var names []string
-	for _, p := range projects.Listed(raw) {
-		if len(k.path) == 1 || p.Name == k.path[1] {
-			names = append(names, p.Name)
-		}
-	}
-	tools, code := a.readValues(sd, values.ToolsFile(sd.Values))
-	if code != fail.OK {
-		return code
-	}
-	failed := fail.OK
-	for _, n := range names {
-		var users []string
-		if t, ok := tools.Get("tools").(*source.Obj); ok {
-			for _, tool := range t.Keys() {
-				if slices.Contains(projects.Links(tools, tool), n) {
-					users = append(users, tool)
-				}
-			}
-		}
-		if len(users) > 0 {
-			a.fail("the project "+n+" is in the projects of the tools "+strings.Join(users, ", ")+", so config unset cannot remove [projects."+n+"]",
-				"remove "+n+" from tools.<tool>.projects of each of them first")
-			failed = fail.Usage
-		}
-	}
-	return failed
-}
-
-// writeValues examines the new text <next> of the file of <k> with the
-// schema, and the catalog <idx> for tools.toml, and writes it. A text that
-// breaks a rule is code 2, and nothing is written (D27).
-func (a *app) writeValues(sd core.Side, k *valuesKey, idx *source.Index, next []byte) fail.Code {
-	dir, err := os.MkdirTemp("", "bootstrap-config.")
-	if err != nil {
-		a.errorf("cannot create a temp folder")
-		return fail.Other
-	}
-	defer func() { _ = os.RemoveAll(dir) }()
-	tmp := filepath.Join(dir, k.file+".toml")
-	if err := os.WriteFile(tmp, next, 0o600); err != nil {
-		a.errorf("cannot write a temp file")
-		return fail.Other
-	}
-	raw, err := source.ReadTOML(tmp)
-	if err != nil {
-		a.fail("cannot read the new "+k.shown+": "+err.Error(), "")
-		return fail.Usage
-	}
-	switch k.file {
-	case fileRepo:
-		err = schema.CheckRepo(raw, k.shown)
-		if err == nil {
-			// The projects of the tools still name projects of repo.toml.
-			tools, code := a.readValues(sd, values.ToolsFile(sd.Values))
-			if code != fail.OK {
-				return code
-			}
-			err = schema.CheckProjects(nil, raw, tools, sd.Show(values.ToolsFile(sd.Values)))
-		}
-	case fileReleases:
-		err = schema.CheckReleases(raw, k.shown)
-	default:
-		err = schema.CheckToolsShape(raw, k.shown)
-		if err == nil && idx != nil {
-			err = schema.CheckTools(idx, raw, k.shown)
-		}
-		if err == nil {
-			repoRaw, code := a.readValues(sd, values.RepoFile(sd.Values))
-			if code != fail.OK {
-				return code
-			}
-			err = schema.CheckProjects(idx, repoRaw, raw, k.shown)
-		}
-	}
-	if err != nil {
-		return a.logErr(err)
-	}
-	if _, err := core.WriteChanges([]core.Change{{Path: k.filePath(sd), Content: next}}); err != nil {
-		return a.logErr(err)
-	}
 	return fail.OK
 }

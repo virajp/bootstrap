@@ -9,8 +9,8 @@
   "gaps_of": [],
   "execution": "teams",
   "status": {
-    "state": "APPROVED",
-    "detail": "APPROVED 2026-12-29 by the user"
+    "state": "RUNNING",
+    "detail": "RUNNING since 2026-12-29 18:36 in .worktrees/tui-complete"
   },
   "consent": {
     "merge": true,
@@ -68,11 +68,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-29T13:06:44.992Z",
+      "ended": "2026-12-29T13:21:41.269Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U2",
@@ -265,8 +265,8 @@
   "waves": [
     {
       "id": "W1",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-29T13:06:44.918Z",
       "ended": ""
     },
     {
@@ -737,7 +737,16 @@
       "ended": ""
     }
   },
-  "gaps": [],
+  "gaps": [
+    {
+      "id": "G1",
+      "unit": "U1",
+      "stage": "",
+      "text": "Five rules of the config edits have no case in the core tests (config_test.go): a value that needs JSON, a value that needs a number, a path that names no key, a path that is too long for an own pack, and a packs.toml that does not parse. The code of each rule reads correct.",
+      "severity": "small",
+      "state": "open"
+    }
+  ],
   "overrides": [],
   "run": {
     "worktree": ".worktrees/tui-complete",

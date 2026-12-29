@@ -539,6 +539,30 @@ func mergePass(in Input, ps pass) (*Result, error) {
 	return res, nil
 }
 
+// CheckChoices applies the rule of [choices] of a sync (choiceProblems) to the
+// key <path> of the table of <tool> in the values <user>, before a sync: also
+// to each key below it, and to a table above it. <idx> gives the manifest of
+// the tool. A key that the overrides <over> set is not examined: they win over
+// the values file. <shownValues> is the values file as a message names it.
+func CheckChoices(idx *source.Index, user, over *source.Obj, tool string, path []string, shownValues string) error {
+	m := idx.Manifests[tool]
+	if m == nil || user == nil {
+		return nil
+	}
+	v := source.NewObj()
+	for k := range source.Choices(m.Raw) {
+		segs := strings.Split(k, ".")
+		n := min(len(segs), len(path))
+		if !slices.Equal(segs[:n], path[:n]) || (over != nil && getpath(over.Get(tool), segs) != nil) {
+			continue
+		}
+		if val := getpath(user.Get(tool), segs); val != nil {
+			v = setPath(v, segs, val)
+		}
+	}
+	return source.Problems(choiceProblems(Input{ShownValues: shownValues}, tool, m.Raw, v))
+}
+
 // choiceProblems gives a problem for each value of the merged values <v> of
 // <tool> that is not one of its [choices] in the manifest <raw>. Each item of
 // a list must be one of them. A string for a list of [defaults], or a list for

@@ -115,6 +115,12 @@ type List struct {
 	// result in PlanResult.Detection, and plans no more: the caller asks the
 	// offers, and plans again with their items and no Scan.
 	Scan bool
+	// Config are the edits of the values files, which bootstrap config makes
+	// one by one. Plan applies the edits of repo.toml, releases.toml and
+	// packs.toml before Projects and Items, and the edits of a tool after
+	// Items, before Links, Answers and Picks. A plan with Init does not read
+	// them.
+	Config []ConfigEdit
 }
 
 // Skip is a member of a pack that add pack leaves out, and why: "hosts"
@@ -218,6 +224,10 @@ type PlanResult struct {
 	// states holds each pick of the selection, after the answers of
 	// List.Picks (PicksOf).
 	states []PickState
+	// config: the list has config edits. The plan then reads its values
+	// between two steps without the rule of the projects of the tools, because
+	// checkConfig examines the end state (D20).
+	config bool
 }
 
 // Stopped tells if a step stopped the plan for a decision (D9).
@@ -270,6 +280,7 @@ func Plan(sd Side, l List, o Options) (_ *PlanResult, planErr error) {
 	p := &PlanResult{Side: sd, MacMigrate: sd.Mac && l.Init}
 	p.FirstSetup = p.MacMigrate && macos.NeedsFirstSetup(os.Getenv)
 	var st *State
+	var cfg *configRules // The rules of List.Config, or nil with no edit.
 	if l.Init {
 		if err := p.initValues(); err != nil || p.Stopped() {
 			return p, err
@@ -281,6 +292,12 @@ func Plan(sd Side, l List, o Options) (_ *PlanResult, planErr error) {
 		}
 		p.Cur, p.Existed, p.Next = st.Cur, true, st.Cur
 		p.AskOnly = map[string]bool{}
+		if len(l.Config) > 0 {
+			cfg, p.config = p.configRules(st.Sel.Idx), true
+			if err := p.configEdits(cfg, l.Config, false); err != nil {
+				return p, err
+			}
+		}
 		if err := p.addProjects(l.Projects); err != nil {
 			return p, err
 		}
@@ -322,6 +339,12 @@ func Plan(sd Side, l List, o Options) (_ *PlanResult, planErr error) {
 		return p, nil
 	}
 
+	// The items see the edits of repo.toml, releases.toml and packs.toml.
+	if cfg != nil && len(cfg.touched) > 0 {
+		if st, err = p.tmpState(tmpValues); err != nil {
+			return p, err
+		}
+	}
 	items := l.Items
 	var dropped []string
 	newFile := l.Init && !p.Existed && !p.Migrated
@@ -363,11 +386,32 @@ func Plan(sd Side, l List, o Options) (_ *PlanResult, planErr error) {
 			}
 		}
 	}
+	if cfg != nil && slices.ContainsFunc(l.Config, func(e ConfigEdit) bool { return e.File == ToolValues }) {
+		cfg.selected = func(*source.Index) ([]string, error) {
+			sel, err := p.selection(tmpValues)
+			if err != nil {
+				return nil, err
+			}
+			tools := sel.Tools
+			cfg.selected = func(*source.Index) ([]string, error) { return tools, nil }
+			return tools, nil
+		}
+		if err := p.configEdits(cfg, l.Config, true); err != nil {
+			return p, err
+		}
+		if err := write(); err != nil {
+			return p, err
+		}
+	}
 	if len(l.Links) > 0 && st != nil {
 		var edits []yqedit.Edit
+		raw, err := rawTOML(p.Next, p.Show(p.EditFile()))
+		if err != nil {
+			return p, err
+		}
 		for _, ln := range l.Links {
-			have := projects.Links(st.Raw, ln.Tool)
-			_, inFile := keyOf(st.Raw.Get("tools"), ln.Tool, "projects").([]any)
+			have := projects.Links(raw, ln.Tool)
+			_, inFile := keyOf(raw.Get("tools"), ln.Tool, "projects").([]any)
 			var news []any
 			for _, n := range ln.Projects {
 				if !slices.Contains(have, n) && !slices.Contains(news, any(n)) {
@@ -394,7 +438,7 @@ func Plan(sd Side, l List, o Options) (_ *PlanResult, planErr error) {
 	}
 
 	// The questions and the answers.
-	sel, err := SelectionOf(sd, tmpValues, sd.Values)
+	sel, err := p.selection(tmpValues)
 	if err != nil {
 		return p, err
 	}
@@ -402,7 +446,7 @@ func Plan(sd Side, l List, o Options) (_ *PlanResult, planErr error) {
 	// The removal scripts of the dropped tools, and the overrides of the
 	// keys that no selected tool ships after the removal (D17).
 	if len(dropped) > 0 {
-		if !o.allPicks {
+		if !o.allPicks && !o.check {
 			if err := p.runRemoval(dropped); err != nil || p.Stopped() {
 				return p, err
 			}
@@ -440,8 +484,22 @@ func Plan(sd Side, l List, o Options) (_ *PlanResult, planErr error) {
 			return p, err
 		}
 	}
+	if o.check {
+		if cfg == nil {
+			return p, nil
+		}
+		if err := p.checkConfig(cfg); err != nil {
+			return p, err
+		}
+		return p, p.checkChoices(sel, l.Config)
+	}
 	if err := p.writePicks(sel, tmpValues, l.Picks, o.PicksOnly, write); err != nil {
 		return p, err
+	}
+	if cfg != nil {
+		if err := p.checkConfig(cfg); err != nil {
+			return p, err
+		}
 	}
 	if o.allPicks {
 		return p, nil
@@ -735,8 +793,8 @@ func (p *PlanResult) addProjects(ps []projects.Project) error {
 		return nil
 	}
 	repoFile := values.RepoFile(p.Values)
-	cur, err := os.ReadFile(repoFile)
-	if err != nil {
+	cur, ok := p.content(repoFile)
+	if !ok {
 		return problem(fail.Usage, "cannot read "+p.Show(repoFile), "run bootstrap migrate")
 	}
 	var edits []yqedit.Edit
@@ -749,7 +807,7 @@ func (p *PlanResult) addProjects(ps []projects.Project) error {
 	if err != nil {
 		return err
 	}
-	p.Changes = append(p.Changes, Change{
+	p.joinChange(Change{
 		Path:    repoFile,
 		Content: next,
 		Note:    "add the projects " + strings.Join(names, ", "),
@@ -789,14 +847,7 @@ func (p *PlanResult) recordPack(pack string, names []string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	note := strings.Join(notes, "; ")
-	for i := range p.Changes {
-		if ch := &p.Changes[i]; ch.Path == repoFile {
-			ch.Content, ch.Note = next, ch.Note+"; "+note
-			return true, nil
-		}
-	}
-	p.Changes = append(p.Changes, Change{Path: repoFile, Content: next, Note: note})
+	p.joinChange(Change{Path: repoFile, Content: next, Note: strings.Join(notes, "; ")})
 	return true, nil
 }
 
@@ -931,8 +982,18 @@ func (p *PlanResult) plannedManifest(tmp string) string {
 	return ""
 }
 
+// selection gives the selection of the temporary values <tmpValues> of
+// layout.
+func (p *PlanResult) selection(tmpValues string) (*Selected, error) {
+	if p.config {
+		return selectionAs(p.Side, tmpValues, p.Values, p.Show(p.Values), values.ReadRepoSteps)
+	}
+	return SelectionOf(p.Side, tmpValues, p.Values)
+}
+
 // tmpState gives the state of the temporary values <tmpValues> of layout,
-// with the edited text p.Next.
+// with the edited text p.Next. After a config edit, its own packs are the ones
+// of <tmpValues>.
 func (p *PlanResult) tmpState(tmpValues string) (*State, error) {
 	var raw *source.Obj
 	if p.Mac {
@@ -941,7 +1002,15 @@ func (p *PlanResult) tmpState(tmpValues string) (*State, error) {
 			return nil, problem(fail.Usage, "cannot read "+p.Show(p.Values), "")
 		}
 	}
-	return stateOf(p.Side, tmpValues, p.Next, raw)
+	sel, err := p.selection(tmpValues)
+	if err != nil {
+		return nil, err
+	}
+	st, err := stateOf(p.Side, sel, p.Next, raw)
+	if err == nil && p.config {
+		st.ownFile = values.PacksFile(tmpValues)
+	}
+	return st, err
 }
 
 // initValues gives the values of migrate (init): on the Mac, a new file at

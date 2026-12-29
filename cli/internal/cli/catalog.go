@@ -287,7 +287,7 @@ func (a *app) describe(o opts) fail.Code {
 	if err != nil {
 		return a.logErr(err)
 	}
-	own := core.OwnPacks(sd, sel.Idx, catalog)
+	own := core.ReadOwnPacks(sd, sel.Idx, catalog)
 	for _, w := range own.Warnings {
 		a.warnf("%s", w)
 	}

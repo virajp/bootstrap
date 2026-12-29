@@ -206,6 +206,9 @@ type Options struct {
 	// allPicks: Plan stops after the pick merge with each pick in
 	// PlanResult.states, and runs no removal script (PicksOf).
 	allPicks bool
+	// check: Plan stops after the answers and the rules of List.Config, and
+	// runs no script (CheckList).
+	check bool
 	// Stdout and Stderr take the output of the sync front-end: the sync of
 	// Apply, and the dry run of a plan that fails. Nil discards it.
 	Stdout, Stderr io.Writer
