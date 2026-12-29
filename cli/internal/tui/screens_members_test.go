@@ -516,11 +516,15 @@ func TestDetectedAcceptAllEdits(t *testing.T) {
 			t.Errorf("%s: %+v, accepted %v", where, l, s.m.accepted)
 		}
 		if b := plainLines(s.m.tabs[detectedTab].bottom); s.m.said == "" || s.m.modal != nil || !strings.Contains(b, want) {
-			t.Errorf("%s: a dialog %v, the bottom %s, want %q", where, s.m.modal != nil, b, want)
+			t.Errorf("%s: a dialog %q, the bottom %s, want %q", where, s.title(), b, want)
 		}
 	}
-	s := detectedProjects(t, nil, nil)
-	s.m.list.Config = folder("other", "docs")
+	// The detection gives two projects with one folder.
+	two := func(d *core.Detection) {
+		d.Projects = append(d.Projects, projects.Project{Name: "pages", Folder: "docs"})
+	}
+	s := detectedProjects(t, nil, two)
+	s.m.list.Config = folder("other", "other")
 	s.press("a")
 	refused("a project", s, "have the same folder docs")
 
@@ -534,8 +538,8 @@ func TestDetectedAcceptAllEdits(t *testing.T) {
 	refused("a tool", s, "pell")
 
 	asks := map[string]string{"clone/repo/tools/glim/tools.toml": repoTool("core", "A lamp for the logs", "depends = []\n[questions.hue]\nquestion = \"Which hue?\"\n")}
-	s = detectedProjects(t, asks, nil)
-	s.m.list.Config = folder("other", "docs")
+	s = detectedProjects(t, asks, two)
+	s.m.list.Config = folder("other", "other")
 	s.press("a")
 	s.answer("teal")
 	refused("an answer", s, "have the same folder docs")

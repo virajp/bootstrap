@@ -221,7 +221,7 @@ func TestPacksProjects(t *testing.T) {
 func packsDetect(t *testing.T) *screen {
 	t.Helper()
 	s := openScreen(t, repoSide, nil)
-	s.press("tab", "tab")
+	s.press("tab", "tab", "tab")
 	s.gave(true)
 	return s
 }
@@ -435,7 +435,7 @@ func detectedProjects(t *testing.T, files map[string]string, more func(d *core.D
 // another tab.
 func (s *screen) detect(more func(d *core.Detection)) {
 	s.t.Helper()
-	for s.m.cur != packsTab {
+	for s.m.cur != configTab {
 		s.press("tab")
 	}
 	s.press("tab")

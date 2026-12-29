@@ -79,20 +79,88 @@ func keyName(path []string) string {
 }
 
 // toolKeys gives the other keys of the tool <t>, in the order of the form: env,
-// files and projects (on the Mac only files), each leaf of [defaults], each key of
-// the file that no default has and that the schema permits, and each key of an edit
-// of the list that is none of them.
+// files and projects (on the Mac only files), the keys of tableKeys that are not a
+// question and not a pick, and each key of an edit of the list that is none of them.
 func (m *Model) toolKeys(t string) []toolKey {
 	mf, tab := m.manifest(t), m.fileTable(t)
-	choices := source.Choices(mf.Raw)
+	engine := []string{envKey, filesKey, projectsKey}
+	if m.opt.Side.Mac {
+		engine = []string{filesKey}
+	}
+	var out []toolKey
+	for _, k := range engine {
+		path := []string{k}
+		switch k {
+		case envKey:
+			o, _ := values.EngineOrigin(mf, nil, path)
+			def, _ := o.Value.([]any)
+			out = append(out, newToolKey(tab, path, fieldType{kind: listKind}, def, len(def) > 0))
+		case filesKey:
+			out = append(out, newToolKey(tab, path, fieldType{kind: jsonKind}, nil, false))
+		case projectsKey:
+			var names []string
+			for _, p := range projects.Listed(m.after().Raw) {
+				names = append(names, p.Name)
+			}
+			out = append(out, newToolKey(tab, path, fieldType{kind: listKind, choices: names}, nil, false))
+		}
+	}
 	// The questions and the picks have their own field, or no field.
-	var skip [][]string
+	skip := pickPaths(mf)
 	for _, q := range questions.Of(m.state.Sel.Idx, []string{t}) {
 		skip = append(skip, []string{q.Key})
 	}
-	for k := range source.ChoicesFrom(mf.Raw) {
-		skip = append(skip, strings.Split(k, "."))
+	for _, k := range engine {
+		skip = append(skip, []string{k})
 	}
+	out = append(out, m.tableKeys(t, tab, skip)...)
+	for _, e := range m.keyEdits(t) {
+		path := e.Path[2:]
+		if !hasPath(out, path) {
+			out = append(out, toolKey{path: path, typ: typeOf(source.FromMap(e.Value))})
+		}
+	}
+	return out
+}
+
+// note gives the dim line of the field of the key: its type and its default.
+func (k toolKey) note() string {
+	if k.hasDef {
+		return k.typ.label() + " · default " + k.typ.text(k.def)
+	}
+	return k.typ.label()
+}
+
+// newToolKey gives the key <path> of the table <tab>, with its type and its default.
+func newToolKey(tab *source.Obj, path []string, typ fieldType, def any, hasDef bool) toolKey {
+	k := toolKey{path: path, typ: typ, def: def, hasDef: hasDef}
+	if k.val, k.has = valueAt(tab, path); k.has && typeOf(k.val).kind != typ.kind {
+		k.typ = fieldType{kind: jsonKind} // It is not of the type of its key.
+	}
+	return k
+}
+
+// hasPath tells if <keys> has the key <path>.
+func hasPath(keys []toolKey, path []string) bool {
+	return slices.ContainsFunc(keys, func(k toolKey) bool { return slices.Equal(k.path, path) })
+}
+
+// pickPaths gives the paths of the { from } choices of the tool <mf>.
+func pickPaths(mf *source.Manifest) [][]string {
+	var out [][]string
+	for k := range source.ChoicesFrom(mf.Raw) {
+		out = append(out, strings.Split(k, "."))
+	}
+	slices.SortFunc(out, slices.Compare)
+	return out
+}
+
+// tableKeys gives the keys of the table <tab> of the tool <t>, without the paths
+// <skip>: each leaf of [defaults], then each key of the table that no default has
+// and that the schema permits.
+func (m *Model) tableKeys(t string, tab *source.Obj, skip [][]string) []toolKey {
+	mf := m.manifest(t)
+	choices := source.Choices(mf.Raw)
 	skipped := func(path []string) bool {
 		return slices.ContainsFunc(skip, func(s []string) bool { return slices.Equal(s, path) })
 	}
@@ -100,33 +168,6 @@ func (m *Model) toolKeys(t string) []toolKey {
 		return slices.ContainsFunc(skip, func(s []string) bool { return len(s) > len(path) && slices.Equal(s[:len(path)], path) })
 	}
 	var out []toolKey
-	add := func(path []string, typ fieldType, def any, hasDef bool) {
-		k := toolKey{path: path, typ: typ, def: def, hasDef: hasDef}
-		if k.val, k.has = valueAt(tab, path); k.has && typeOf(k.val).kind != typ.kind {
-			k.typ = fieldType{kind: jsonKind} // It is not of the type of its key.
-		}
-		out = append(out, k)
-	}
-	engine := []string{envKey, filesKey, projectsKey}
-	if m.opt.Side.Mac {
-		engine = []string{filesKey}
-	}
-	for _, k := range engine {
-		switch k {
-		case envKey:
-			o, _ := values.EngineOrigin(mf, nil, []string{k})
-			def, _ := o.Value.([]any)
-			add([]string{k}, fieldType{kind: listKind}, def, len(def) > 0)
-		case filesKey:
-			add([]string{k}, fieldType{kind: jsonKind}, nil, false)
-		case projectsKey:
-			var names []string
-			for _, p := range projects.Listed(m.after().Raw) {
-				names = append(names, p.Name)
-			}
-			add([]string{k}, fieldType{kind: listKind, choices: names}, nil, false)
-		}
-	}
 	leaf := func(path []string, def any, hasDef bool) {
 		from := def
 		if !hasDef {
@@ -136,13 +177,13 @@ func (m *Model) toolKeys(t string) []toolKey {
 		if c := choices[strings.Join(path, ".")]; typ.kind == textKind || typ.kind == listKind {
 			typ.choices = c
 		}
-		add(path, typ, def, hasDef)
+		out = append(out, newToolKey(tab, path, typ, def, hasDef))
 	}
 	var walk func(at []string, defs, vals *source.Obj)
 	walk = func(at []string, defs, vals *source.Obj) {
 		for _, k := range defs.Keys() {
 			path := append(slices.Clone(at), k)
-			if skipped(path) || len(at) == 0 && slices.Contains(engine, k) {
+			if skipped(path) {
 				continue
 			}
 			v, has := vals.Lookup(k)
@@ -159,7 +200,7 @@ func (m *Model) toolKeys(t string) []toolKey {
 		}
 		for _, k := range vals.Keys() {
 			path := append(slices.Clone(at), k)
-			if defs.Has(k) || skipped(path) || len(at) == 0 && (slices.Contains(engine, k) || !schema.ToolKey(m.state.Sel.Idx, t, k)) {
+			if defs.Has(k) || skipped(path) || len(at) == 0 && !schema.ToolKey(m.state.Sel.Idx, t, k) {
 				continue
 			}
 			if below, ok := vals.Get(k).(*source.Obj); ok && above(path) {
@@ -174,12 +215,6 @@ func (m *Model) toolKeys(t string) []toolKey {
 		defs = source.NewObj()
 	}
 	walk(nil, defs, tab)
-	for _, e := range m.keyEdits(t) {
-		path := e.Path[2:]
-		if !slices.ContainsFunc(out, func(k toolKey) bool { return slices.Equal(k.path, path) }) {
-			out = append(out, toolKey{path: path, typ: typeOf(source.FromMap(e.Value))})
-		}
-	}
 	return out
 }
 
@@ -197,11 +232,7 @@ func (m *Model) addKeys(f *form, t string) {
 		}
 	}
 	for _, k := range m.toolKeys(t) {
-		note := k.typ.label()
-		if k.hasDef {
-			note += " · default " + k.typ.text(k.def)
-		}
-		kf := keyField{typ: k.typ, head: head, notes: []string{note}, set: func(m *Model, v any, there bool) { m.setKey(t, k.path, v, there) }}
+		kf := keyField{typ: k.typ, head: head, notes: []string{k.note()}, set: func(m *Model, v any, there bool) { m.setKey(t, k.path, v, there) }}
 		head = ""
 		if o := m.overrideNote(t, k.path); o != "" {
 			kf.notes = append(kf.notes, o)
@@ -380,8 +411,14 @@ func (m *Model) keyCommands(t string) []string {
 	if m.opt.Side.Mac {
 		return nil
 	}
+	return m.commandsOf(m.keyEdits(t))
+}
+
+// commandsOf gives the command of the CLI for each edit of <edits>, without a set
+// whose value the command cannot read.
+func (m *Model) commandsOf(edits []core.ConfigEdit) []string {
 	var out []string
-	for _, e := range m.keyEdits(t) {
+	for _, e := range edits {
 		if e.Unset {
 			out = append(out, core.CmdName(false, "config unset")+" "+shellWord(e.Key()))
 			continue

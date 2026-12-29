@@ -41,9 +41,6 @@ func scaled(n, w int) int { return n * max(w, rightRowW) / rightRowW }
 // The text of a group of alternatives (ruling 28).
 const groupText = " · select one or none"
 
-// toolsTab is the index of the Tools tab.
-const toolsTab = 0
-
 // The mark of a tool row.
 type mark int
 

@@ -116,7 +116,7 @@ func scrollMark(i, n int, up, down bool) seg {
 
 // tab is one tab of the main screen: its two top panes, the pane with the
 // cursor, and the lines of the bottom pane with their first line that
-// shows. The tabs Tools, Packs and Detected fill them.
+// shows. The files of the tabs fill them.
 type tab struct {
 	name        string
 	left, right pane

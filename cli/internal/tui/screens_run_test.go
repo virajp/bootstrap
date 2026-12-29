@@ -810,7 +810,8 @@ func TestScreenKeyLine(t *testing.T) {
 			case "read-only":
 				s.m.readOnly = true
 			}
-			for i, name := range tabNames {
+			for _, i := range s.m.order {
+				name := tabNames[i]
 				s.m.cur = i
 				l := s.m.screen()
 				got := strings.TrimRight(l[len(l)-1].plain(), " ")

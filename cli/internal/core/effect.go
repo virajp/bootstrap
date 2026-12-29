@@ -7,7 +7,9 @@ import (
 	"strings"
 
 	"github.com/virajp/bootstrap/cli/internal/fail"
+	"github.com/virajp/bootstrap/cli/internal/schema"
 	"github.com/virajp/bootstrap/cli/internal/source"
+	"github.com/virajp/bootstrap/cli/internal/tomledit"
 	"github.com/virajp/bootstrap/cli/internal/yqedit"
 )
 
@@ -161,7 +163,26 @@ func ToolTables(sd Side, l List) (*source.Obj, error) {
 	return tools, err
 }
 
-// CommandText gives a text for the value of <e>, a set of a key of a tool, that the
+// ConfigKeys gives the keys of the values file <f> of the state: the file with the
+// edits of a StateOf state. A file that is not there has none. A file that does
+// not parse, and a releases.toml that breaks its schema, give the problem of config.
+func (s *State) ConfigKeys(f ConfigFile) (*source.Obj, error) {
+	rules := (&PlanResult{Side: s.Side, Next: s.Cur, Changes: slices.Clone(s.changes)}).configRules(s.Sel.Idx)
+	_, there, err := rules.read(f)
+	if err == nil && !there {
+		return source.NewObj(), nil
+	}
+	raw, err := rules.raw(f)
+	if err == nil && f == ReleaseLevels {
+		err = schema.CheckReleases(raw, rules.shown(f))
+	}
+	if err != nil {
+		return nil, err
+	}
+	return raw, nil
+}
+
+// CommandText gives a text for the value of <e>, a set, that the
 // command line takes and that config set reads as this value: the text of a string
 // when it can, else JSON. The command line reads a text that starts with - as a
 // flag, so JSON then has a space before it. It gives false when no such text is
@@ -175,9 +196,17 @@ func (s *State) CommandText(e ConfigEdit) (string, bool) {
 	k := ConfigKey{File: e.File, Path: e.Path, Text: e.Key()}
 	// Two values are the same when a set writes the same text.
 	written := func(v configValue) string {
-		val, _, decoded, err := v.of(k, s.Sel.Idx)
-		if err != nil {
-			return ""
+		val, decoded := v.val, true
+		if k.File == OwnPacks {
+			// An own pack is one JSON value (setPack).
+			if v.cli {
+				val, _ = tomledit.Decode(v.text)
+			}
+		} else {
+			var err error
+			if val, _, decoded, err = v.of(k, s.Sel.Idx); err != nil {
+				return ""
+			}
 		}
 		out, err := setText(nil, k.Path, val, decoded)
 		if err != nil {

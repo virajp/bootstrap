@@ -23,9 +23,6 @@ import (
 // them (records.go). Each text of a
 // pack comes from the data.
 
-// packsTab is the index of the Packs tab.
-const packsTab = 1
-
 // The widths of the columns of the Packs tab (screens.txt, "The fixed
 // columns").
 const (
@@ -76,10 +73,10 @@ func packMarkStyle(mk string) lipgloss.Style {
 // The packs of the data.
 
 // packNames gives the packs of the catalog in the order of the packs file,
-// then each pack with no member line, then the own packs. A catalog pack with
+// then each pack with no member line, then the own packs after the change list. A catalog pack with
 // the name of an own pack is not in the list: the own pack wins.
 func (m *Model) packNames() []string {
-	p, own := m.state.Packs, m.state.Own().Packs
+	p, own := m.after().Packs, m.after().Own().Packs
 	var out []string
 	for _, o := range p.Order {
 		if !slices.Contains(out, o.Pack) && p.HasPack(o.Pack) && !own.HasPack(o.Pack) {
@@ -97,10 +94,10 @@ func (m *Model) packNames() []string {
 // packSet gives the packs that have the pack <name> of the list: the own packs
 // or the packs of the catalog.
 func (m *Model) packSet(name string) *source.Packs {
-	if own := m.state.Own().Packs; own.HasPack(name) {
+	if own := m.after().Own().Packs; own.HasPack(name) {
 		return own
 	}
-	return m.state.Packs
+	return m.after().Packs
 }
 
 // usable tells if the member <t> can be selected here: a pack leaves out a
@@ -299,7 +296,7 @@ func (m *Model) packsBottom() []line {
 	if p.mark == packRemove {
 		out = append(out, line{styled(" Same as: one "+core.CmdName(m.opt.Side.Mac, "remove tool")+" for each member (no remove pack).", stDim)})
 	}
-	for _, w := range m.state.Own().Warnings {
+	for _, w := range m.after().Own().Warnings {
 		for i, l := range wrap(w, m.lay.w-5) {
 			mark := " ! "
 			if i > 0 {

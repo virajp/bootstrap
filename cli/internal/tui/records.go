@@ -165,23 +165,34 @@ func noProjectModal(name string) *modal {
 	}
 }
 
-// projectsModal is the window of the projects of the pack <name>: one row for
-// each project of <ps>, with its mark, its name and its folder. The projects
-// <start> have a mark at the start. Enter, with the text <enter> in the key line,
-// gives the marked projects to <accept>, whose second argument shows a problem in
-// the window. Esc closes the window with no change.
+// projectsModal is the window of the projects <ps> of the pack <name>.
 func projectsModal(name, enter string, ps []projects.Project, start []string, accept func(names []string, bad func(error)) tea.Cmd) *modal {
-	const width = 72
-	marked := make([]bool, len(ps))
-	cursor, nameCol := 0, nameW
+	rows := make([]markRow, len(ps))
 	for i, p := range ps {
-		nameCol = min(max(nameCol, len(p.Name)), width/2)
-		marked[i] = slices.Contains(start, p.Name)
+		rows[i] = markRow{name: p.Name, note: p.Folder}
 	}
-	var problem []line // The lines of the problem, above the projects.
+	return marksModal("The projects of "+name, enter, rows, start, accept)
+}
+
+// markRow is a row of the window of marksModal: its name and a dim note.
+type markRow struct{ name, note string }
+
+// marksModal is a window with a mark on each row of <rows>. The names <start> have a
+// mark at the start. Enter, with the text <enter> in the key line,
+// gives the marked names to <accept>, whose second argument shows a problem in
+// the window. Esc closes the window with no change.
+func marksModal(title, enter string, rows []markRow, start []string, accept func(names []string, bad func(error)) tea.Cmd) *modal {
+	const width = 72
+	marked := make([]bool, len(rows))
+	cursor, nameCol := 0, nameW
+	for i, r := range rows {
+		nameCol = min(max(nameCol, len([]rune(showText(r.name)))), width/2)
+		marked[i] = slices.Contains(start, r.name)
+	}
+	var problem []line // The lines of the problem, above the rows.
 	body := func() []line {
 		out := slices.Clone(problem)
-		for i, p := range ps {
+		for i, r := range rows {
 			cur, mk, st := "  ", packOff, stPlain
 			if i == cursor {
 				cur = "▸ "
@@ -189,7 +200,7 @@ func projectsModal(name, enter string, ps []projects.Project, start []string, ac
 			if marked[i] {
 				mk, st = packOn, stSel
 			}
-			l := line{text(cur), styled(mk, st), text(" " + fit(p.Name, nameCol) + " "), styled(p.Folder, stDim)}
+			l := line{text(cur), styled(mk, st), text(" " + fit(r.name, nameCol) + " "), styled(r.note, stDim)}
 			if i == cursor {
 				l = clip(l, width-5).pad(width - 5).cursorRow()
 			}
@@ -198,7 +209,7 @@ func projectsModal(name, enter string, ps []projects.Project, start []string, ac
 		return out
 	}
 	d := &modal{
-		title: "The projects of " + name,
+		title: title,
 		width: width,
 		body:  body(),
 		keys:  "↑↓ move  space mark  enter " + enter + "  esc cancel",
@@ -220,14 +231,14 @@ func projectsModal(name, enter string, ps []projects.Project, start []string, ac
 		case "up":
 			cursor = max(cursor-1, 0)
 		case "down":
-			cursor = min(cursor+1, len(ps)-1)
+			cursor = min(cursor+1, len(rows)-1)
 		case "space":
 			marked[cursor] = !marked[cursor]
 		case "enter":
 			var names []string
-			for i, p := range ps {
+			for i, r := range rows {
 				if marked[i] {
-					names = append(names, p.Name)
+					names = append(names, r.name)
 				}
 			}
 			return accept(names, bad)

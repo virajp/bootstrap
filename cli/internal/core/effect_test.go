@@ -233,3 +233,62 @@ func TestCommandText(t *testing.T) {
 		}
 	}
 }
+
+// TestCommandTextOwnPack: the text of an own pack is its JSON, which config set reads
+// as the same pack.
+func TestCommandTextOwnPack(t *testing.T) {
+	st, err := Open(configFixture(t, "", ""))
+	if err != nil {
+		t.Fatal(problems(err))
+	}
+	pack := map[string]any{"description": "The house.", "m": map[string]any{"count": int64(3), "items": []any{"a"}}, "n": map[string]any{}}
+	const want = `{"description":"The house.","m":{"count":3,"items":["a"]},"n":{}}`
+	if got, ok := st.CommandText(set(OwnPacks, pack, "pack", "acme")); !ok || got != want {
+		t.Errorf("the text %q, %v, want %q", got, ok, want)
+	}
+	if got, ok := st.CommandText(set(OwnPacks, map[string]any{}, "pack", "acme")); !ok || got != "{}" {
+		t.Errorf("an empty pack: %q, %v", got, ok)
+	}
+}
+
+// TestConfigKeys: the keys of a values file, with the edits of a StateOf state, a file
+// that is not there, and a file with a problem.
+func TestConfigKeys(t *testing.T) {
+	sd := configFixture(t, webTable, "")
+	keys := func(st *State, f ConfigFile) string {
+		t.Helper()
+		o, err := st.ConfigKeys(f)
+		if err != nil {
+			t.Fatal(problems(err))
+		}
+		return strings.Join(o.Keys(), " ")
+	}
+	st, err := Open(sd)
+	if err != nil {
+		t.Fatal(problems(err))
+	}
+	if got := keys(st, ReleaseLevels) + "|" + keys(st, OwnPacks); got != "|" {
+		t.Errorf("files that are not there: %q", got)
+	}
+	if o, err := st.ConfigKeys(RepoValues); err != nil || !o.Has("projects") {
+		t.Errorf("repo.toml: %v", err)
+	}
+	next, err := StateOf(st, List{Config: []ConfigEdit{set(OwnPacks, map[string]any{}, "pack", "acme"), set(ReleaseLevels, "MINOR", "web")}})
+	if err != nil {
+		t.Fatal(problems(err))
+	}
+	if got := keys(next, OwnPacks); got != "pack" {
+		t.Errorf("a new own pack: %q", got)
+	}
+	if o, err := next.ConfigKeys(ReleaseLevels); err != nil || o.Get("web") != "MINOR" {
+		t.Errorf("a new level: %v", err)
+	}
+	for _, text := range []string{"web = \"HUGE\"\n", "web = \n"} {
+		if err := os.WriteFile(values.ReleasesFile(sd.Values), []byte("format = 4\n"+text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := st.ConfigKeys(ReleaseLevels); err == nil {
+			t.Errorf("%q has no problem", text)
+		}
+	}
+}

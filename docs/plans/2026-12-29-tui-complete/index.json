@@ -176,18 +176,20 @@
       "kind": "edit",
       "model": "opus",
       "owns": [
-        "cli/internal/tui/**"
+        "cli/internal/tui/**",
+        "cli/internal/core/effect.go",
+        "cli/internal/core/*_test.go"
       ],
       "depends_on": [
         "U1",
         "U5"
       ],
       "waits": "It uses the typed fields that U5 makes.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-29T18:19:10.533Z",
+      "ended": "2026-12-29T18:44:51.438Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 3
     },
     {
       "id": "U7",
@@ -299,8 +301,8 @@
     },
     {
       "id": "W6",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-29T18:19:10.464Z",
       "ended": ""
     },
     {
@@ -790,6 +792,14 @@
       "text": "config set has no form for a value that starts with - at a top-level key of a tool: the CLI reads it as a flag, and has no -- separator. This limit is older than the plan. The line Same as: does not show for such an edit, with the reason of D27: no command does it",
       "severity": "small",
       "state": "open"
+    },
+    {
+      "id": "G6",
+      "unit": "U6",
+      "stage": "",
+      "text": "State.Raw of core has only repo.toml and tools.toml, and the TUI needs releases.toml and packs.toml with the reader of config. D36 settles it: core gives State.ConfigKeys, and the Owns of U6 is wider by cli/internal/core/effect.go and the tests of core.",
+      "severity": "medium",
+      "state": "closed"
     }
   ],
   "overrides": [],

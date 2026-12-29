@@ -21,9 +21,6 @@ import (
 // the last category has the projects of the detection. Each text of a
 // tool comes from the data.
 
-// detectedTab is the index of the Detected tab.
-const detectedTab = 2
-
 // The category of the own packages of the Mac (D11 c), and the one of the
 // projects of the repo side (D18): each is the last one of its side. Their ids
 // are no ids of the category data.
@@ -245,11 +242,11 @@ func (m *Model) syncProjects() {
 }
 
 // allProjects gives the accepted projects with each other project of the
-// detection that has something to write.
+// detection that has something to write and that is not on the tab Config.
 func (m *Model) allProjects() []projects.Project {
 	ps := slices.Clone(m.accepted)
 	for _, p := range m.detProjects() {
-		if !slices.Contains(ps, p.Project) && m.canAccept(p) {
+		if !slices.Contains(ps, p.Project) && m.canAccept(p) && !m.onConfig(p) {
 			ps = append(ps, p.Project)
 		}
 	}
@@ -634,6 +631,8 @@ func (m *Model) detSpace() tea.Cmd {
 		switch {
 		case at >= 0:
 			m.setAccepted(slices.Delete(slices.Clone(m.accepted), at, at+1))
+		case m.onConfig(*p.proj):
+			m.say(p.proj.Name + " is on the tab Config already")
 		case m.canAccept(*p.proj):
 			m.setAccepted(append(slices.Clone(m.accepted), p.proj.Project))
 		}

@@ -6,6 +6,7 @@ package tui
 // D31).
 
 import (
+	"reflect"
 	"slices"
 
 	tea "charm.land/bubbletea/v2"
@@ -99,17 +100,51 @@ func (m *Model) checkEdits() error {
 // detection no longer gives leaves the list also when an edit names it: the edit
 // stays, and the bottom pane shows the problem (D26).
 func (m *Model) settleDetected() {
-	l := m.newProjects()
-	err := m.settle(l)
-	if err != nil {
-		l.Config = nil
-		_ = m.settle(l)
-	} else {
+	err := m.settleAnyway(m.newProjects())
+	if err == nil {
 		err = m.checkEdits()
 	}
 	if err != nil {
 		m.say(err.Error())
 	}
+}
+
+// settleAnyway is settle for a list that stays also when core refuses it: the state
+// is then the one without the edits of the values, or the one of the files. The
+// problem comes back.
+func (m *Model) settleAnyway(l core.List) error {
+	err := m.settle(l)
+	if err != nil {
+		l.Config = nil
+		if m.settle(l) != nil {
+			m.at = nil
+		}
+	}
+	return err
+}
+
+// takeOff runs <change> when core refused the list before it too, and it only takes
+// edits off the list: the list stays, also when core still refuses it. So the user
+// can remove two bad edits one after the other. It tells if it did.
+func (m *Model) takeOff(change func()) bool {
+	if m.checkEdits() == nil {
+		return false
+	}
+	probe := m.keepList()
+	before := m.settle(m.list)
+	probe()
+	old, undo := slices.Clone(m.list.Config), m.keepList()
+	change()
+	err := m.settleAnyway(m.newProjects())
+	isNew := func(e core.ConfigEdit) bool {
+		return !slices.ContainsFunc(old, func(o core.ConfigEdit) bool { return reflect.DeepEqual(o, e) })
+	}
+	// A new problem of the items stops it.
+	if err != nil && before == nil || len(m.list.Config) >= len(old) || slices.ContainsFunc(m.list.Config, isNew) {
+		undo()
+		return false
+	}
+	return true
 }
 
 // newProjects sets the new projects of the change list from the accepted
@@ -127,6 +162,13 @@ func (m *Model) newProjects() core.List {
 		is := func(p projects.Project) bool { return p.Name == name }
 		return slices.ContainsFunc(old, is) && !slices.ContainsFunc(m.list.Projects, is)
 	}
+	m.dropProjects(gone)
+	return m.list
+}
+
+// dropProjects takes each project that <gone> names off the packs of the list. A
+// pack leaves with its last project (D26).
+func (m *Model) dropProjects(gone func(name string) bool) {
 	var items []core.Item
 	for _, it := range m.list.Items {
 		if slices.ContainsFunc(it.Projects, gone) {
@@ -138,7 +180,6 @@ func (m *Model) newProjects() core.List {
 		items = append(items, it)
 	}
 	m.list.Items = items
-	return m.list
 }
 
 // refuse shows why core refuses a change: in the bottom pane when the list has

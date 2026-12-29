@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"time"
 
@@ -113,6 +114,8 @@ type Model struct {
 	// at is state with the edits, the accepted projects and the removed records
 	// of the change list, or nil (after).
 	at *core.State
+	// cfg are the values files as the tab Config reads them (fileKeys).
+	cfg fileCache
 	// said is a message of the last key, at the top of the bottom pane (say).
 	said string
 
@@ -149,10 +152,11 @@ type Model struct {
 	checking bool
 	check    func(sd core.Side, noBootstrap bool) core.CheckResult
 
-	tabs  []*tab
-	cur   int    // The tab that shows.
-	modal *modal // The modal dialog over the screen, or nil.
-	form  *form  // The questions form of the modal dialog, or nil.
+	tabs  [tabCount]*tab // By the id of the tab.
+	order []int          // The ids of the tabs of the side, in their order.
+	cur   int            // The id of the tab that shows.
+	modal *modal         // The modal dialog over the screen, or nil.
+	form  *form          // The questions form of the modal dialog, or nil.
 	// review is the review screen (r), or nil; applied is the result of
 	// Apply until a key, or nil.
 	review  *review
@@ -169,8 +173,26 @@ type Model struct {
 // tickInterval is the time of one step of the scroll of a long text.
 const tickInterval = 160 * time.Millisecond
 
-// The names of the tabs, in their order.
-var tabNames = []string{"Tools", "Packs", "Detected"}
+// The ids of the tabs. An id does not tell the place of its tab (sideTabs).
+const (
+	toolsTab = iota
+	packsTab
+	configTab
+	detectedTab
+	tabCount
+)
+
+// tabNames are the names of the tabs by their ids.
+var tabNames = [tabCount]string{toolsTab: "Tools", packsTab: "Packs", configTab: "Config", detectedTab: "Detected"}
+
+// sideTabs gives the tabs of a side in their order: the Mac has no values of a
+// repository, so it has no tab Config.
+func sideTabs(mac bool) []int {
+	if mac {
+		return []int{toolsTab, packsTab, detectedTab}
+	}
+	return []int{toolsTab, packsTab, configTab, detectedTab}
+}
 
 func newModel(o Options) *Model {
 	h := help.New()
@@ -180,13 +202,17 @@ func newModel(o Options) *Model {
 	h.Styles.FullKey, h.Styles.FullDesc, h.Styles.FullSeparator = stHint, stPlain, stDim
 	h.Styles.Ellipsis = stDim
 	m := &Model{opt: o, keys: newKeyMap(), help: h, list: core.List{}, plan: planOf, picksOf: core.PicksOf, check: core.Check}
-	for _, n := range tabNames {
+	m.order = sideTabs(o.Side.Mac)
+	for id, n := range tabNames {
 		t := &tab{name: n}
 		t.left.title = "Categories"
-		if n == "Packs" {
+		switch id {
+		case packsTab:
 			t.left.title = "Packs"
+		case configTab:
+			t.left.title = "Values"
 		}
-		m.tabs = append(m.tabs, t)
+		m.tabs[id] = t
 	}
 	return m
 }
@@ -273,6 +299,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.phase = ready
 		m.refreshTools()
 		m.refreshPacks()
+		m.refreshConfig()
 		m.checkStart(m.state.Side)
 		return m, m.tickCmd()
 	case tickMsg:
@@ -371,6 +398,12 @@ func (m *Model) mainKey(msg tea.KeyPressMsg) tea.Cmd {
 		}
 		defer m.afterPacksKey(msg)
 	}
+	if m.cur == configTab {
+		if cmd, done := m.configKey(msg); done {
+			return cmd
+		}
+		defer m.afterConfigKey(msg)
+	}
 	if m.cur == detectedTab {
 		if cmd, done := m.detectedKey(msg); done {
 			return cmd
@@ -403,7 +436,7 @@ func (m *Model) mainKey(msg tea.KeyPressMsg) tea.Cmd {
 		t.onRight = msg.String() == "right"
 		m.tick = 0
 	case key.Matches(msg, m.keys.Tab):
-		next := (m.cur + 1) % len(m.tabs)
+		next := m.order[(slices.Index(m.order, m.cur)+1)%len(m.order)]
 		if next == detectedTab {
 			return m.startDetect()
 		}
@@ -609,11 +642,12 @@ func (m *Model) header() []line {
 	first := line{styled(left, stHead), text(strings.Repeat(" ", gap)), styled(right, stAdd)}
 
 	tabs := line{text(" ")}
-	for i, t := range m.tabs {
+	for i, id := range m.order {
+		t := m.tabs[id]
 		if i > 0 {
 			tabs = append(tabs, styled(" | ", stDim))
 		}
-		if i == m.cur {
+		if id == m.cur {
 			tabs = append(tabs, styled("["+t.name+"]", stHead))
 		} else {
 			tabs = append(tabs, styled(t.name, stDim))

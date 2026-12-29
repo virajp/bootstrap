@@ -2,7 +2,6 @@ package tui
 
 import (
 	"fmt"
-	"reflect"
 	"slices"
 	"strings"
 
@@ -67,6 +66,8 @@ type keyField struct {
 	// file that wins over the value.
 	notes []string
 	start string // The text of the field at the start.
+	must  bool   // Accept refuses an empty text.
+	only  bool   // Accept refuses a text that is not one of the choices of typ.
 	// set puts the value on the change list. With <there> false, the text is
 	// empty: the key is not set.
 	set func(m *Model, v any, there bool)
@@ -373,8 +374,14 @@ func (f *form) check(m *Model) bool {
 		refused := ""
 		switch {
 		case fd.key != nil:
-			if f.changed(i) && f.value(i) != "" {
-				_, refused = fd.key.typ.value(f.value(i))
+			switch v := f.value(i); {
+			case v == "" && fd.key.must:
+				refused = needText
+			case v == "" || !f.changed(i):
+			case fd.key.only && !slices.Contains(fd.key.typ.choices, v):
+				refused = "Give one of: " + strings.Join(fd.key.typ.choices, ", ")
+			default:
+				_, refused = fd.key.typ.value(v)
 			}
 		case fd.pick != nil:
 			refused = fd.pick.refuse(f.value(i))
@@ -1074,7 +1081,7 @@ func (m *Model) openEdit(t string, base []core.PickState) {
 			}
 			f.setKeys(m)
 		})
-		if err != nil && len(changed)+len(picks) == 0 && m.takeOff(f) {
+		if err != nil && len(changed)+len(picks) == 0 && m.takeOff(func() { f.setKeys(m) }) {
 			m.say(err.Error())
 			return nil
 		}
@@ -1086,26 +1093,6 @@ func (m *Model) openEdit(t string, base []core.PickState) {
 	}
 	f.cancel = func(*Model) tea.Cmd { return nil }
 	m.showForm(f)
-}
-
-// takeOff accepts the form <f> when core refused the list before the form too, and
-// the form only takes edits off the list. So the user can remove two bad edits of
-// two tools one after the other. It tells if it did.
-func (m *Model) takeOff(f *form) bool {
-	if m.checkEdits() == nil {
-		return false
-	}
-	old, undo := slices.Clone(m.list.Config), m.keepList()
-	f.setKeys(m)
-	err := m.settle(m.newProjects())
-	isNew := func(e core.ConfigEdit) bool {
-		return !slices.ContainsFunc(old, func(o core.ConfigEdit) bool { return reflect.DeepEqual(o, e) })
-	}
-	if err != nil || len(m.list.Config) >= len(old) || slices.ContainsFunc(m.list.Config, isNew) {
-		undo()
-		return false
-	}
-	return true
 }
 
 // setKeys puts the value of each changed key of the form on the change list.
@@ -1137,4 +1124,5 @@ func (m *Model) refreshAll() {
 	m.refreshDetected()
 	m.refreshTools()
 	m.refreshPacks()
+	m.refreshConfig()
 }

@@ -1,0 +1,25 @@
+[1m bootstrap tui · repo · ~/repo[m                                                            [1;38;2;155;227;127m4 changes [m¶
+ [38;2;141;153;146mTools[m[38;2;141;153;146m | [m[38;2;141;153;146mPacks[m[38;2;141;153;146m | [m[1m[Config][m[38;2;141;153;146m | [m[38;2;141;153;146mDetected[m                                              [38;2;141;153;146m.config/bootstrap [m¶
+[38;2;141;153;146m────────────────────────────────────────────────────────────────────────────────────────────────────[m¶
+[1m Review · 4 changes[m                                                                                 ¶
+                                                                                                    ¶
+[1m Config[m                                                                                             ¶
+[38;2;227;192;107m   ~ [mproduct_name      [38;2;141;153;146mRepository[m                                                                   ¶
+[38;2;141;153;146m     product_name: Sample[m[38;2;141;153;146m → [mOther                                                                   ¶
+[1;38;2;240;138;122m   - [mtools             [38;2;141;153;146mMembers[m                                                                      ¶
+[1;38;2;155;227;127m   + [mapi               [38;2;141;153;146mProjects[m                                                                     ¶
+[38;2;141;153;146m     folder: not set[m[38;2;141;153;146m → [mapps/api                                                                     ¶
+[38;2;227;192;107m   ~ [mmine              [38;2;141;153;146mOwn packs[m                                                                    ¶
+[38;2;141;153;146m     quill: {"color": "blue"}[m[38;2;141;153;146m → [mnot set                                                             ¶
+                                                                                                    ¶
+[1m Files[m[38;2;141;153;146m   same as bootstrap sync --dry-run[m                                                           ¶
+[38;2;141;153;146m   change [m.config/bootstrap/repo.toml                                                               ¶
+[38;2;141;153;146m   change [m.config/bootstrap/packs.toml                                                              ¶
+                                                                                                    ¶
+[38;2;141;153;146m Next: fenn run setup[m                                                                               ¶
+                                                                                                    ¶
+   [38;2;213;221;216;48;2;42;58;58m Apply [m     Back                                                                                 ¶
+                                                                                                    ¶
+                                                                                                    ¶
+[38;2;141;153;146m────────────────────────────────────────────────────────────────────────────────────────────────────[m¶
+ [1;38;2;155;227;127menter apply[m  [38;2;141;153;146mr plan again  ↑↓ scroll  esc back[m¶

@@ -210,6 +210,7 @@ func (m *Model) planned(msg planMsg) tea.Cmd {
 		m.readAfter()
 		m.mergeAnswers()
 		m.pruneKeys()
+		m.pruneConfig()
 		m.syncEdits()
 		m.refreshAll()
 	}
@@ -677,7 +678,7 @@ func (m *Model) reviewBody() []line {
 	if r.kind == ofList {
 		for i, lines := range m.changeLines() {
 			if len(lines) > 0 {
-				out = append(out, line{styled(" "+[sections]string{"Packs", "Tools", "Projects", "Packages"}[i], stHead)})
+				out = append(out, line{styled(" "+[sections]string{"Packs", "Tools", "Projects", "Config", "Packages"}[i], stHead)})
 				out = append(out, lines...)
 			}
 		}
@@ -779,11 +780,12 @@ func (m *Model) itemEffects() []*core.Effect {
 	return effs
 }
 
-// The sections of the items and of the accepted projects in the review.
+// The sections of the changes in the review.
 const (
 	inPacks = iota
 	inTools
 	inProjects
+	inConfig
 	inPackages
 	sections
 )
@@ -798,8 +800,8 @@ type itemLines struct {
 	named []string
 }
 
-// changeLines gives the lines of the items, of the edits of the keys of a tool and
-// of the accepted projects of the change list for each section.
+// changeLines gives the lines of the items, of the edits of the keys of a tool, of
+// the accepted projects and of the rows of the tab Config of the change list for each section.
 func (m *Model) changeLines() (out [sections][]line) {
 	items := m.itemLines()
 	for _, it := range items {
@@ -807,6 +809,7 @@ func (m *Model) changeLines() (out [sections][]line) {
 	}
 	out[inTools] = append(out[inTools], m.keyLines(items)...)
 	out[inProjects] = m.projectLines()
+	out[inConfig], _ = m.configLines()
 	return out
 }
 
@@ -818,13 +821,18 @@ func (m *Model) projectLines() []line {
 		if !slices.Contains(m.accepted, p.Project) {
 			continue
 		}
-		links := "no link"
-		if l := m.linked(p); len(l) > 0 {
-			links = "linked to " + strings.Join(l, ", ")
-		}
-		out = append(out, changeLine("+", stAdd, p.Name, p.Folder+" · "+links))
+		out = append(out, changeLine("+", stAdd, p.Name, m.projectNote(p)))
 	}
 	return out
+}
+
+// projectNote gives the folder of the project <p> of the detection and the tools
+// that get its link.
+func (m *Model) projectNote(p projProposal) string {
+	if l := m.linked(p); len(l) > 0 {
+		return p.Folder + " · linked to " + strings.Join(l, ", ")
+	}
+	return p.Folder + " · no link"
 }
 
 // answerLines gives the lines of the section Answers, with the picks <picks>,
@@ -870,8 +878,8 @@ func pickLines(picks []core.PickAnswer) []line {
 	return out
 }
 
-// changes gives the count of the changes: the items, the edits and the accepted
-// projects of the change list that have a line in the review (D25). It needs no
+// changes gives the count of the changes: the items, the edits, the accepted
+// projects and the changed rows of the tab Config of the change list that have a line in the review (D25). It needs no
 // plan. During the migration, there is none.
 func (m *Model) changes() int {
 	if m.state == nil {
@@ -879,7 +887,8 @@ func (m *Model) changes() int {
 	}
 	items := m.itemLines()
 	_, n := m.answerLines(items, m.list.Picks)
-	n += len(m.projectLines())
+	_, rows := m.configLines()
+	n += len(m.projectLines()) + rows
 	for _, it := range items {
 		if len(it.lines) > 0 {
 			n++

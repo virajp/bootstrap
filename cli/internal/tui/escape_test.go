@@ -92,9 +92,23 @@ func TestEscapeDetected(t *testing.T) {
 	s.safe("a message", "found "+safeText+". Press space")
 
 	s = openScreen(t, repoSide, nil)
-	s.press("tab", "tab")
+	s.press("tab", "tab", "tab")
 	s.send(detectMsg{seq: s.m.detSeq, d: &core.Detection{State: s.m.state, Notes: []string{rawText}}})
 	s.safe("a note with no proposal", safeText)
+}
+
+// TestEscapeConfig: a value of repo.toml and an edit show no raw control character on
+// the tab Config.
+func TestEscapeConfig(t *testing.T) {
+	const raw, safe = "\x1b[2J", `\u001b[2J`
+	s := openConfig(t, map[string]string{repoValues: strings.Replace(configFiles()[repoValues], `"Sample"`, `"a \u001b[2J"`, 1)})
+	s.toRow("Repository", "product_name")
+	s.safe("a value", safe)
+	s.m.list.Config = []core.ConfigEdit{{File: core.RepoValues, Path: []string{"product_name"}, Value: "b " + raw}}
+	s.m.refreshAll()
+	s.safe("an edit", `"b `+safe)
+	s.press("e")
+	s.safe("the form", safe)
 }
 
 // TestEscapeApplied: a sync outcome, an engine error and the path of a file that

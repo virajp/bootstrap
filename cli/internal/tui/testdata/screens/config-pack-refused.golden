@@ -1,0 +1,25 @@
+[38;2;77;87;83m bootstrap tui · repo · ~/repo                                                                      [m¶
+[38;2;77;87;83m Tools | Packs | [Config] | Detected                                              .config/bootstrap [m¶
+[38;2;77;87;83m──────────────────────────────┬─────────────────────────────────────────────────────────────────────[m¶
+[38;2;77;87;83m Values                       │ Own packs                                                           [m¶
+[38;2;77;87;83m  Repository             12   │     mine                     3 members · The pack of the house.     [m¶
+[38;2;77;87;83m  Branches                1   │     ├─ hobb                  The check of the file names            [m¶
+[38;2;77;87;83m  Members                 1   │     ├─ pack:trim             The checks of the names and the colo…  [m¶
+[38;2;77;87;83m  Projects                2   │     └─ quill                 {"color": "blue"}                      [m¶
+[38;2;77;87;83m  Release tasks           1   │     outer                    1 member                               [m¶
+[38;2;77;87;83m  Release leve[m[1m┌─ [m[1;38;2;227;192;107mNot possible[m[1m ───────────────────────────────────────────────────────┐[m[38;2;77;87;83m              [m¶
+[38;2;77;87;83m▸ Own packs   [m[1m│[m                                                                      [1m│[m[38;2;77;87;83m              [m¶
+[38;2;77;87;83m              [m[1m│ [mthe own pack mine is in the own packs outer, so config unset cannot [1m │[m[38;2;77;87;83m              [m¶
+[38;2;77;87;83m              [m[1m│ [mremove it - remove pack:mine from each of them first                [1m │[m[38;2;77;87;83m              [m¶
+[38;2;77;87;83m              [m[1m│ [m                                                                    [1m │[m[38;2;77;87;83m              [m¶
+[38;2;77;87;83m              [m[1m│ [m[38;2;141;153;146mPress any key to close.[m                                             [1m │[m[38;2;77;87;83m              [m¶
+[38;2;77;87;83m──────────────[m[1m│[m                                                                      [1m│[m[38;2;77;87;83m──────────────[m¶
+[38;2;77;87;83m mine         [m[1m└──────────────────────────────────────────────────────────────────────┘[m[38;2;77;87;83m              [m¶
+[38;2;77;87;83m description      The pack of the house.                                                            [m¶
+[38;2;77;87;83m File       packs.toml                            Status     in the file                            [m¶
+[38;2;77;87;83m                                                                                                    [m¶
+[38;2;77;87;83m                                                                                                    [m¶
+[38;2;77;87;83m                                                                                                    [m¶
+[38;2;77;87;83m                                                                                                    [m¶
+[38;2;77;87;83m────────────────────────────────────────────────────────────────────────────────────────────────────[m¶
+[38;2;141;153;146m any key closes[m¶

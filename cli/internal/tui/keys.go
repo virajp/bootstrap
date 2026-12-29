@@ -6,7 +6,10 @@ import "charm.land/bubbles/v2/key"
 // view of the help component after the key of Review, and ? shows the full
 // view in a modal dialog.
 type keyMap struct {
-	Move, Pane, Scroll, Space, Projects, AcceptAll, Edit, Check, Tab, Search, Review, Help, Quit key.Binding
+	Move, Pane, Scroll, Space, Projects, AcceptAll, Edit, New, Remove, Members, Check, Tab, Search, Review, Help, Quit key.Binding
+	// noPane leaves ←→ out of the key line, which has no place for it on the tab
+	// Config. The help has it.
+	noPane bool
 }
 
 func newKeyMap() keyMap {
@@ -19,10 +22,14 @@ func newKeyMap() keyMap {
 		Projects: key.NewBinding(key.WithKeys("p"), key.WithHelp("p", "projects"), key.WithDisabled()),
 		// AcceptAll is a key of the Detected tab only (keysFor).
 		AcceptAll: key.NewBinding(key.WithKeys("a"), key.WithHelp("a", "accept all"), key.WithDisabled()),
-		// Edit is a key of the Tools tab only (keysFor).
-		Edit:  key.NewBinding(key.WithKeys("e"), key.WithHelp("e", "values")),
-		Check: key.NewBinding(key.WithKeys("c"), key.WithHelp("c", "check")),
-		Tab:   key.NewBinding(key.WithKeys("tab"), key.WithHelp("tab", "next tab")),
+		// Edit is a key of the tabs Tools and Config only (keysFor).
+		Edit: key.NewBinding(key.WithKeys("e"), key.WithHelp("e", "values")),
+		// New, Remove and Members are keys of the tab Config only (keysFor).
+		New:     key.NewBinding(key.WithKeys("n"), key.WithHelp("n", "new"), key.WithDisabled()),
+		Remove:  key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "remove"), key.WithDisabled()),
+		Members: key.NewBinding(key.WithKeys("m"), key.WithHelp("m", "members"), key.WithDisabled()),
+		Check:   key.NewBinding(key.WithKeys("c"), key.WithHelp("c", "check")),
+		Tab:     key.NewBinding(key.WithKeys("tab"), key.WithHelp("tab", "next tab")),
 		// Search is a key of the Tools tab only (keysFor).
 		Search: key.NewBinding(key.WithKeys("/"), key.WithHelp("/", "search")),
 		Review: key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "apply")),
@@ -34,28 +41,40 @@ func newKeyMap() keyMap {
 // ShortHelp gives the keys of the key line after the key of Review, which
 // the screen shows first, in its own color (applyKey).
 func (k keyMap) ShortHelp() []key.Binding {
-	return []key.Binding{k.Move, k.Pane, k.Space, k.Projects, k.AcceptAll, k.Edit, k.Check, k.Tab, k.Search, k.Help, k.Quit}
+	if k.noPane {
+		k.Pane.SetEnabled(false)
+	}
+	return []key.Binding{k.Move, k.Pane, k.Space, k.Projects, k.AcceptAll, k.Edit, k.New, k.Remove, k.Members, k.Check, k.Tab, k.Search, k.Help, k.Quit}
 }
 
 // FullHelp gives each key of the screen, one line for each key.
 func (k keyMap) FullHelp() [][]key.Binding {
-	return [][]key.Binding{{k.Move, k.Pane, k.Scroll, k.Space, k.Projects, k.AcceptAll, k.Edit, k.Check, k.Tab, k.Search, k.Review, k.Help, k.Quit}}
+	return [][]key.Binding{{k.Move, k.Pane, k.Scroll, k.Space, k.Projects, k.AcceptAll, k.Edit, k.New, k.Remove, k.Members, k.Check, k.Tab, k.Search, k.Review, k.Help, k.Quit}}
 }
 
 // keysFor gives the keys of the tab <tab>: on the Detected tab, space
-// accepts a proposal and a accepts all of them; e and / are keys of the Tools
-// tab, and p of the Packs tab. With an empty change list <empty>, r is the sync.
+// accepts a proposal and a accepts all of them; / is a key of the Tools tab, e of
+// the tabs Tools and Config, p of the Packs tab, and n, d and m of the tab Config,
+// where space does nothing. With an empty change list <empty>, r is the sync.
 // Read-only mode <ro> has no key that changes the change list, and no r.
 func (k keyMap) keysFor(tab int, ro, empty bool) keyMap {
 	if empty {
 		k.Review.SetHelp("r", "sync")
 	}
-	k.Edit.SetEnabled(tab == toolsTab && !ro)
+	k.Edit.SetEnabled((tab == toolsTab || tab == configTab) && !ro)
 	k.Search.SetEnabled(tab == toolsTab)
 	k.Projects.SetEnabled(tab == packsTab && !ro)
 	if tab == detectedTab {
 		k.Space.SetHelp("space", "accept")
 		k.AcceptAll.SetEnabled(!ro)
+	}
+	if tab == configTab {
+		k.noPane = true
+		k.Edit.SetHelp("e", "edit")
+		k.Space.SetEnabled(false)
+		for _, b := range []*key.Binding{&k.New, &k.Remove, &k.Members} {
+			b.SetEnabled(!ro)
+		}
 	}
 	if ro {
 		k.Space.SetEnabled(false)
