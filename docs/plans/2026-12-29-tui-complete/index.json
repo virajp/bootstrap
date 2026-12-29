@@ -188,7 +188,7 @@
       "status": "green",
       "started": "2026-12-29T18:19:10.533Z",
       "ended": "2026-12-29T19:22:31.156Z",
-      "commit": "ad7124a",
+      "commit": "b140e2a",
       "rounds": 5
     },
     {
@@ -208,14 +208,14 @@
         "U6"
       ],
       "waits": "",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-29T18:56:02.595Z",
-      "ended": "",
+      "ended": "2026-12-29T19:30:10.334Z",
       "commit": "",
-      "rounds": 2,
+      "rounds": 3,
       "range": {
-        "from": "3c6f83a9d092fc92e532efda7d2d8c8a64098cf2",
-        "to": "ad7124af988125d2d13cf32a9878b66d123b31f9"
+        "from": "ad7124af988125d2d13cf32a9878b66d123b31f9",
+        "to": "b140e2a3ec9800ab0252a92c148f35d7bf46f8b2"
       }
     },
     {
@@ -307,9 +307,9 @@
     },
     {
       "id": "W7",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-29T18:56:02.528Z",
-      "ended": ""
+      "ended": "2026-12-29T19:30:38.915Z"
     },
     {
       "id": "W8",
@@ -728,28 +728,28 @@
   ],
   "stages": {
     "renders": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers in this plan",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-29T19:30:26.886Z"
     },
     "acceptance": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers in this plan",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-29T19:30:26.987Z"
     },
     "ux": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers in this plan",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-29T19:30:27.095Z"
     },
     "reconcile": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no covers and no code unit in this plan, so no step applies and no Reconcile commit exists",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-29T19:30:27.196Z"
     }
   },
   "gaps": [
