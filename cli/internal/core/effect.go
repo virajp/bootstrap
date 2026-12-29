@@ -4,8 +4,11 @@ import (
 	"errors"
 	"os"
 	"slices"
+	"strings"
 
 	"github.com/virajp/bootstrap/cli/internal/fail"
+	"github.com/virajp/bootstrap/cli/internal/source"
+	"github.com/virajp/bootstrap/cli/internal/yqedit"
 )
 
 // Effect is what the items of a change list do to the selection of a state,
@@ -23,6 +26,9 @@ type Effect struct {
 	Values   []ValueChange   // The values that the packs of the items write.
 	Unneeded []string        // PlanResult.Unneeded.
 	Reasons  []string        // PlanResult.Reasons: each item with nothing to add.
+	// Tools holds the [tools.*] tables of the values file after the items, with
+	// no answer, no edit of a key and no link.
+	Tools *source.Obj
 }
 
 // Effect applies the items <items> in order to the selection of <s>, as
@@ -47,7 +53,33 @@ func (s *State) Effect(items []Item, answers ...Answer) (*Effect, error) {
 			removed[t] = true
 		}
 	}
-	return &Effect{Added: pl.added(), Removed: removed, Direct: pl.direct, Values: p.PackValues, Unneeded: unneeded, Reasons: p.Reasons}, nil
+	p.Next = s.Cur
+	if len(pl.edits) > 0 {
+		edits := make([]yqedit.Edit, len(pl.edits))
+		for i, e := range pl.edits {
+			edits[i] = e.edit
+		}
+		if err := p.edit(edits); err != nil {
+			return nil, err
+		}
+	}
+	tools, err := p.toolTables()
+	if err != nil {
+		return nil, err
+	}
+	return &Effect{Added: pl.added(), Removed: removed, Direct: pl.direct, Values: p.PackValues, Unneeded: unneeded, Reasons: p.Reasons, Tools: tools}, nil
+}
+
+// toolTables gives the [tools.*] tables of the new values file of the plan.
+func (p *PlanResult) toolTables() (*source.Obj, error) {
+	raw, err := decodeTOML(p.Next)
+	if err != nil {
+		return nil, problem(fail.Usage, "cannot read "+p.Show(p.EditFile()), "")
+	}
+	if t, ok := raw.Get("tools").(*source.Obj); ok {
+		return t, nil
+	}
+	return source.NewObj(), nil
 }
 
 // StateOf gives the state of <st>, a state of Open, after the edits of
@@ -100,9 +132,66 @@ func StateOf(st *State, l List) (_ *State, err error) {
 // and no dry run of the sync. It gives the first problem. A question with no
 // answer is no problem.
 func CheckList(sd Side, l List) error {
+	_, err := planCheck(sd, l)
+	return err
+}
+
+// planCheck is the plan of CheckList.
+func planCheck(sd Side, l List) (*PlanResult, error) {
 	l.Init, l.Scan = false, false
-	_, err := Plan(sd, l, Options{DryRun: true, check: true})
-	return firstError(err)
+	p, err := Plan(sd, l, Options{DryRun: true, check: true})
+	return p, firstError(err)
+}
+
+// ToolTables gives the [tools.*] tables that the change list <l> gives the values
+// file of the side <sd>, with its edits, its links and its answers, but not its
+// picks. As CheckList, it writes nothing and gives the first problem. With a
+// problem, it also gives the tables up to the step that found it, or nil when no
+// step made one. The rules of the end state come after the edits and the links, so
+// the tables then have them.
+func ToolTables(sd Side, l List) (*source.Obj, error) {
+	p, err := planCheck(sd, l)
+	if err != nil && (p == nil || p.Next == nil) {
+		return nil, err
+	}
+	tools, bad := p.toolTables()
+	if err == nil {
+		err = bad
+	}
+	return tools, err
+}
+
+// CommandText gives a text for the value of <e>, a set of a key of a tool, that the
+// command line takes and that config set reads as this value: the text of a string
+// when it can, else JSON. The command line reads a text that starts with - as a
+// flag, so JSON then has a space before it. It gives false when no such text is
+// there, for example for a negative integer at a key with an integer default.
+func (s *State) CommandText(e ConfigEdit) (string, bool) {
+	v := configValue{val: e.Value}
+	texts := []string{v.shown(), " " + v.shown()}
+	if text, ok := e.Value.(string); ok {
+		texts = []string{text, source.JSON(text)}
+	}
+	k := ConfigKey{File: e.File, Path: e.Path, Text: e.Key()}
+	// Two values are the same when a set writes the same text.
+	written := func(v configValue) string {
+		val, _, decoded, err := v.of(k, s.Sel.Idx)
+		if err != nil {
+			return ""
+		}
+		out, err := setText(nil, k.Path, val, decoded)
+		if err != nil {
+			return ""
+		}
+		return string(out)
+	}
+	want := written(v)
+	for _, t := range texts {
+		if want != "" && !strings.HasPrefix(t, "-") && written(configValue{cli: true, text: t}) == want {
+			return t, true
+		}
+	}
+	return "", false
 }
 
 // firstError gives the first part of the joined error <err>.

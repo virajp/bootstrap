@@ -96,6 +96,9 @@ type Model struct {
 	list core.List
 	// accepted are the projects of the detection that the user accepted.
 	accepted []projects.Project
+	// unlinked are the links of the accepted projects that the form of e took
+	// away.
+	unlinked []toolLink
 	// mine are the answers of e, and the ones of Apply for a tool of the files.
 	// asked are the ones of the form of a select or of Apply for a tool that an
 	// item adds. An answer of asked wins, and leaves with that item, so the

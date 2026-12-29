@@ -16,11 +16,15 @@ type modal struct {
 	warn    bool // The title has the color of a warning.
 	width   int
 	body    []line
-	top     int  // The first body line that shows.
-	buttons line // The buttons of a form, or nil.
+	top     int    // The first body line that shows.
+	notes   []line // The lines above the buttons, which do not scroll, or nil.
+	buttons line   // The buttons of a form, or nil.
 	keys    string
 	onKey   func(m *Model, k tea.KeyPressMsg) tea.Cmd
 }
+
+// notesMax is the most lines of the notes of a dialog.
+const notesMax = 6
 
 // key handles a key of the dialog.
 func (d *modal) key(m *Model, k tea.KeyPressMsg) tea.Cmd {
@@ -37,7 +41,7 @@ func (d *modal) rows() int {
 	if d.buttons != nil {
 		frame++
 	}
-	return min(len(d.body), modalMax-frame)
+	return min(len(d.body), modalMax-frame-min(len(d.notes), notesMax))
 }
 
 // scroll scrolls the body by <n> lines.
@@ -67,6 +71,13 @@ func (d *modal) box() []line {
 		out = append(out, l)
 	}
 	out = append(out, blank)
+	for i, n := range d.notes[:min(len(d.notes), notesMax)] {
+		if i == notesMax-1 && len(d.notes) > notesMax {
+			n = append(clip(n, w-7), styled(" …", n[0].style))
+		}
+		l := append(line{edge("│ ")}, clip(n, w-4).pad(w-4)...)
+		out = append(out, append(l, edge(" │")))
+	}
 	if d.buttons != nil {
 		l := append(line{edge("│ ")}, clip(d.buttons, w-4).pad(w-4)...)
 		out = append(out, append(l, edge(" │")))

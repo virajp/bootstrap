@@ -193,9 +193,11 @@ func (m *Model) detProjects() []projProposal {
 
 // linked gives the tools of the project <p> that are selected after the change
 // list: only they get its link, because the table of a link selects its tool
-// (D17).
+// (D17). The form of e can take a link of an accepted project away.
 func (m *Model) linked(p projProposal) []string {
-	return slices.DeleteFunc(slices.Clone(p.tools), func(t string) bool { return !m.selected(t) })
+	return slices.DeleteFunc(slices.Clone(p.tools), func(t string) bool {
+		return !m.selected(t) || slices.Contains(m.unlinked, toolLink{t, p.Name})
+	})
 }
 
 // canAccept tells if the project <p> has something to write: a new project, or
@@ -236,6 +238,10 @@ func (m *Model) syncProjects() {
 		}
 	}
 	m.accepted = kept
+	// A project that is accepted again has each of its links again.
+	m.unlinked = slices.DeleteFunc(m.unlinked, func(l toolLink) bool {
+		return !slices.ContainsFunc(kept, func(p projects.Project) bool { return p.Name == l.project })
+	})
 }
 
 // allProjects gives the accepted projects with each other project of the

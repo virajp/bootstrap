@@ -153,18 +153,20 @@
       "kind": "edit",
       "model": "opus",
       "owns": [
-        "cli/internal/tui/**"
+        "cli/internal/tui/**",
+        "cli/internal/core/effect.go",
+        "cli/internal/core/*_test.go"
       ],
       "depends_on": [
         "U1",
         "U4"
       ],
       "waits": "It edits tools.go, form.go, review.go and the golden files, which U3 and U4 change.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-29T17:50:11.720Z",
+      "ended": "2026-12-29T18:08:04.907Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U6",
@@ -291,8 +293,8 @@
     },
     {
       "id": "W5",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-29T17:50:11.651Z",
       "ended": ""
     },
     {
@@ -772,6 +774,22 @@
       "text": "The TUI had a copy of a rule of core (<pack> is already selected), and the copy gave a wrong refusal: members.go:272. · The Owns of U4 is wider by cli/internal/core/effect.go and the tests of core, so that Effect gives the reasons of core.",
       "severity": "high",
       "state": "closed"
+    },
+    {
+      "id": "G4",
+      "unit": "U5",
+      "stage": "",
+      "text": "The TUI built the table of a tool after the items of the list with a copy of a rule of core (fileTable of toolkeys.go). · D36 settles it: core.Effect gives the tables, and the Owns of U5 is wider by cli/internal/core/effect.go and the tests of core.",
+      "severity": "medium",
+      "state": "closed"
+    },
+    {
+      "id": "G5",
+      "unit": "U5",
+      "stage": "",
+      "text": "config set has no form for a value that starts with - at a top-level key of a tool: the CLI reads it as a flag, and has no -- separator. This limit is older than the plan. The line Same as: does not show for such an edit, with the reason of D27: no command does it",
+      "severity": "small",
+      "state": "open"
     }
   ],
   "overrides": [],

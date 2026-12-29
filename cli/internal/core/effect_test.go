@@ -1,9 +1,15 @@
 package core
 
 import (
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
+
+	"github.com/virajp/bootstrap/cli/internal/source"
+	"github.com/virajp/bootstrap/cli/internal/values"
 )
 
 func TestEffect(t *testing.T) {
@@ -79,5 +85,151 @@ func TestEffectReasons(t *testing.T) {
 				t.Errorf("the effect %q, the plan %q, want %q", e.Reasons, p.Reasons, c.want)
 			}
 		})
+	}
+}
+
+// TestEffectTools: the tables of an effect are the tables of the file that Plan
+// writes for the same items.
+func TestEffectTools(t *testing.T) {
+	const keys = "[defaults]\nlabel = \"plain\"\nshades = []\n[defaults.lamp]\nsize = \"small\"\n"
+	value := Item{Kind: SetValue, Names: []string{"m"}, Key: "lamp.size", Value: "large"}
+	hues := Item{Kind: AddPack, Names: []string{"hues"}, Projects: []string{"web"}}
+	rm, add := Item{Kind: RemoveTool, Names: []string{"m"}}, Item{Kind: AddTool, Names: []string{"m"}}
+	for _, c := range []struct {
+		name  string
+		items []Item
+		tool  string
+		want  string
+	}{
+		{"no item", nil, "m", `{"label":"mine","shades":["red"]}`},
+		{"a pack", []Item{hues}, "m", `{"label":"mine","shades":["red","blue"]}`},
+		{"a value", []Item{value}, "m", `{"label":"mine","lamp":{"size":"large"},"shades":["red"]}`},
+		{"a removed tool", []Item{rm}, "m", `null`},
+		{"a new table", []Item{rm, add}, "m", `{}`},
+		{"a new table with a pack", []Item{rm, add, hues}, "m", `{"label":"pack","shades":["red","blue"]}`},
+		{"a value of a removed table", []Item{value, rm, add}, "m", `{}`},
+		{"a replace", []Item{{Kind: Replace, Old: "old", New: "new"}}, "new", `{"env":["ci"]}`},
+		{"a new tool", []Item{{Kind: AddTool, Names: []string{"new"}}}, "new", `{}`},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			sd := fixture(t, source.Repo, map[string]string{
+				"m": configKeys + keys, "top": configKeys, "old": configKeys + "parent = \"top\"\n", "new": configKeys + "parent = \"top\"\n",
+			}, "[pack.base]\n[pack.hues]\nm = { label = \"pack\", shades = [ \"red\", \"blue\" ] }\n",
+				"format = 4\n[tools.m]\nlabel = \"mine\"\nshades = [ \"red\" ]\n[tools.old]\nenv = [ \"ci\" ]\n")
+			addText(t, values.RepoFile(sd.Values), webTable)
+			scripts := filepath.Join(sd.Clone, "repo/tools/new/scripts")
+			if err := os.MkdirAll(scripts, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(scripts, "migrate-old"), []byte("#!/bin/sh\n"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			(&fakeSync{}).install(t, sd)
+			st, err := Open(sd)
+			if err != nil {
+				t.Fatal(problems(err))
+			}
+			e, err := st.Effect(c.items)
+			if err != nil {
+				t.Fatal(problems(err))
+			}
+			if got := source.JSON(e.Tools.Get(c.tool)); got != c.want {
+				t.Errorf("the table %s, want %s", got, c.want)
+			}
+			p, err := Plan(sd, List{Items: c.items}, Options{DryRun: true})
+			if err != nil {
+				t.Fatal(problems(err))
+			}
+			raw, err := decodeTOML(p.Next)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := raw.Get("tools"); !source.Equal(e.Tools, want) {
+				t.Errorf("the tables %s, the plan %s", source.JSON(e.Tools), source.JSON(want))
+			}
+		})
+	}
+}
+
+// TestToolTables: the tables after a list have its edits and its links. A list that
+// CheckList refuses gives its problem.
+func TestToolTables(t *testing.T) {
+	sd := configFixture(t, webTable+"[projects.api]\nfolder = \"api\"\n", webLink)
+	l := List{Config: []ConfigEdit{set(ToolValues, int64(4), "tools", "m", "count")}, Links: []Link{{Tool: "m", Projects: []string{"api"}}}}
+	got, err := ToolTables(sd, l)
+	if err != nil {
+		t.Fatal(problems(err))
+	}
+	if s := source.JSON(got.Get("m")); s != `{"count":4,"projects":["web","api"]}` {
+		t.Errorf("the table %s", s)
+	}
+	l.Config = []ConfigEdit{set(ToolValues, "huge", "tools", "m", "mode")}
+	got, err = ToolTables(sd, l)
+	if err == nil || err.Error() != CheckList(sd, l).Error() {
+		t.Fatalf("a wrong choice: %v", err)
+	}
+	// The tables have the edits and the links of the refused list.
+	if s := source.JSON(got.Get("m")); s != `{"mode":"huge","projects":["web","api"]}` {
+		t.Errorf("the table of a refused list %s", s)
+	}
+}
+
+// TestCommandText: config set reads the text as the value again: it writes the file
+// that the edit writes. No text is a flag for the command line.
+func TestCommandText(t *testing.T) {
+	const none = "no text"
+	for _, c := range []struct {
+		val  any
+		path []string
+		want string
+	}{
+		{"off", []string{"mode"}, "off"},
+		{"true", []string{"mode"}, "true"},
+		{"", []string{"mode"}, ""},
+		{"-x", []string{"mode"}, none},
+		{"true", []string{"files", "key"}, `"true"`},
+		{"plain", []string{"files", "key"}, "plain"},
+		{"-x", []string{"files", "key"}, `"-x"`},
+		{int64(-3), []string{"files", "key"}, " -3"},
+		{-2.5, []string{"files", "key"}, " -2.5"},
+		{true, []string{"strict"}, "true"},
+		{int64(3), []string{"count"}, "3"},
+		{int64(-3), []string{"count"}, none},
+		{[]any{"a", "-b"}, []string{"items"}, `["a","-b"]`},
+		{"x", []string{"items"}, none}, // core refuses this edit too.
+		{map[string]any{"a": int64(-1)}, []string{"files"}, `{"a":-1}`},
+	} {
+		sd := configFixture(t, webTable, webLink)
+		st, err := Open(sd)
+		if err != nil {
+			t.Fatal(problems(err))
+		}
+		e := set(ToolValues, c.val, append([]string{"tools", "m"}, c.path...)...)
+		got, ok := st.CommandText(e)
+		if !ok {
+			got = none
+		}
+		if got != c.want {
+			t.Errorf("%v at %v: %q, want %q", c.val, c.path, got, c.want)
+		}
+		if !ok {
+			continue
+		}
+		if strings.HasPrefix(got, "-") {
+			t.Errorf("%v at %v: the command line reads %q as a flag", c.val, c.path, got)
+		}
+		rules := (&PlanResult{Side: sd, Next: st.Cur}).configRules(st.Sel.Idx)
+		rules.selected = func(*source.Index) ([]string, error) { return st.Sel.Tools, nil }
+		next := func(v configValue) string {
+			var out string
+			rules.write = func(_ ConfigFile, text []byte, _ bool, _ string) { out = string(text) }
+			if _, err := rules.set(ConfigKey{File: e.File, Path: e.Path, Text: e.Key()}, v); err != nil {
+				t.Errorf("%v at %v: %v", c.val, c.path, problems(err))
+			}
+			return out
+		}
+		if a, b := next(configValue{val: c.val}), next(configValue{cli: true, text: got}); a != b {
+			t.Errorf("%v at %v: the edit writes\n%s\nthe command writes\n%s", c.val, c.path, a, b)
+		}
 	}
 }

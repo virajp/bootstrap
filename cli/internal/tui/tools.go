@@ -541,8 +541,14 @@ func (m *Model) toolDetail(t string) []line {
 	case markNotHere:
 		out = append(out, line{styled(" · "+m.notHere(t)+".", stDim)})
 	}
-	if same := m.sameAs(t); same != "" {
-		out = append(out, line{styled(" Same as: "+same, stDim)})
+	var same []string
+	if c := m.sameAs(t); c != "" {
+		same = append(same, c)
+	}
+	mark := " Same as: "
+	for _, c := range append(same, m.keyCommands(t)...) {
+		out = append(out, line{styled(mark+c, stDim)})
+		mark = strings.Repeat(" ", len(mark))
 	}
 	return out
 }

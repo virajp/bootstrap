@@ -42,11 +42,11 @@ func (m *Model) keepList() func() {
 	list.Picks, list.Config = slices.Clone(list.Picks), slices.Clone(list.Config)
 	list.Unrecord = slices.Clone(list.Unrecord)
 	accepted, edits := slices.Clone(m.accepted), slices.Clone(m.edits)
-	mine, asked := slices.Clone(m.mine), slices.Clone(m.asked)
+	mine, asked, unlinked := slices.Clone(m.mine), slices.Clone(m.asked), slices.Clone(m.unlinked)
 	at, eff := m.at, m.eff
 	return func() {
 		m.list, m.accepted, m.edits = list, accepted, edits
-		m.mine, m.asked = mine, asked
+		m.mine, m.asked, m.unlinked = mine, asked, unlinked
 		m.at, m.eff = at, eff
 		m.effs, m.effsBad = nil, false
 	}
@@ -68,8 +68,8 @@ func (m *Model) tryEdit(edit func()) error {
 }
 
 // settle sets the state and the effect of the change list <l>, then the parts of
-// the list that follow the selection: the answers, the picks, the projects and
-// the links.
+// the list that follow the selection: the answers, the picks, the edits of the keys
+// of a tool, the projects and the links.
 func (m *Model) settle(l core.List) error {
 	m.effs, m.effsBad = nil, false
 	at, err := core.StateOf(m.state, l)

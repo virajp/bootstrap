@@ -209,6 +209,7 @@ func (m *Model) planned(msg planMsg) tea.Cmd {
 		m.state = msg.state
 		m.readAfter()
 		m.mergeAnswers()
+		m.pruneKeys()
 		m.syncEdits()
 		m.refreshAll()
 	}
@@ -590,7 +591,7 @@ func (m *Model) afterApply(msg appliedMsg) {
 	m.state, m.at, m.eff = st, nil, nil
 	m.effs, m.effsBad = nil, false
 	m.list = core.List{}
-	m.mine, m.asked, m.edits = nil, nil, nil
+	m.mine, m.asked, m.edits, m.unlinked = nil, nil, nil, nil
 	// The detection was of the old values file.
 	m.det, m.accepted = nil, nil
 	if m.cur == detectedTab {
@@ -792,15 +793,19 @@ const (
 type itemLines struct {
 	section int
 	lines   []line
-	named   []string // The tools of an AddTool item, whose lines have their answers.
+	// named are the tools of an AddTool item, whose lines have their answers and
+	// the edits of their keys.
+	named []string
 }
 
-// changeLines gives the lines of the items and of the accepted projects of the
-// change list for each section.
+// changeLines gives the lines of the items, of the edits of the keys of a tool and
+// of the accepted projects of the change list for each section.
 func (m *Model) changeLines() (out [sections][]line) {
-	for _, it := range m.itemLines() {
+	items := m.itemLines()
+	for _, it := range items {
 		out[it.section] = append(out[it.section], it.lines...)
 	}
+	out[inTools] = append(out[inTools], m.keyLines(items)...)
 	out[inProjects] = m.projectLines()
 	return out
 }
@@ -823,7 +828,8 @@ func (m *Model) projectLines() []line {
 }
 
 // answerLines gives the lines of the section Answers, with the picks <picks>,
-// and the count of the tools of m.edits that have a line. An answer of mine for
+// and the count of the tools of m.edits that have a line here or in the section
+// Tools (keyLines). An answer of mine for
 // a tool that an item adds, for example with a pack, has a line with no count
 // when no line of <items> shows it.
 func (m *Model) answerLines(items []itemLines, picks []core.PickAnswer) (out []line, edits int) {
@@ -844,7 +850,7 @@ func (m *Model) answerLines(items []itemLines, picks []core.PickAnswer) (out []l
 		if len(keys) > 0 {
 			out = append(out, changeLine("~", stLock, t, "answers: "+strings.Join(keys, ", ")))
 		}
-		if len(keys) > 0 || slices.ContainsFunc(picks, func(p core.PickAnswer) bool { return p.Tool == t }) {
+		if len(keys) > 0 || len(m.keyEdits(t)) > 0 || slices.ContainsFunc(picks, func(p core.PickAnswer) bool { return p.Tool == t }) {
 			edits++
 		}
 	}
@@ -1052,6 +1058,9 @@ func (m *Model) toolLines(sign string, st lipgloss.Style, names, all []string) [
 			note = kindName(core.KindOf(m.state, n))
 		}
 		out = append(out, changeLine(sign, st, n, note))
+		if sign == "+" {
+			out = append(out, m.keyEditLines(n)...)
+		}
 	}
 	return append(out, dependencyLines(st, names, all)...)
 }
