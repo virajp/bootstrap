@@ -121,6 +121,34 @@ type List struct {
 	// Items, before Links, Answers and Picks. A plan with Init does not read
 	// them.
 	Config []ConfigEdit
+	// Unrecord are the records of packs on projects that go from repo.toml,
+	// after Projects and before Items; no tool leaves with a record. A record
+	// that is not there is no problem. A plan with Init does not read them.
+	Unrecord []Record
+	// AskAll asks each open question of a selected tool, not only the ones of
+	// the tools that the list adds. With no change in the list, the plan is of
+	// bootstrap sync (syncOnly): a pick that is still missing stops it.
+	AskAll bool
+	// Keep holds the ids of the open points that the user keeps. The steps and
+	// the removal scripts give no item for them, and a plan that does not stop
+	// adds them to [migrations] keep of repo.toml (macos.toml on the Mac).
+	Keep []string
+}
+
+// Record is the record of the pack Pack on the project Project of repo.toml.
+type Record struct{ Pack, Project string }
+
+// syncOnly tells if <l> is the list of a sync: AskAll with no change. Its
+// answers and its picks are no change of the list.
+func (l List) syncOnly() bool {
+	return l.AskAll && !l.Init && len(l.Items) == 0 && len(l.Projects) == 0 && len(l.Links) == 0 &&
+		len(l.Config) == 0 && len(l.Unrecord) == 0
+}
+
+// removes tells if an item of <l> can drop a tool, whose removal script can
+// ask for a decision.
+func (l List) removes() bool {
+	return !l.Init && slices.ContainsFunc(l.Items, func(it Item) bool { return it.Kind == RemoveTool || it.Kind == Replace })
 }
 
 // Skip is a member of a pack that add pack leaves out, and why: "hosts"
@@ -228,6 +256,19 @@ type PlanResult struct {
 	// between two steps without the rule of the projects of the tools, because
 	// checkConfig examines the end state (D20).
 	config bool
+	// The kind of the list, for DirtyFor: init is List.Init, syncOnly and
+	// removes are the functions of List. Apply reads syncOnly too.
+	init, syncOnly, removes bool
+	// keep is List.Keep.
+	keep []string
+	// records are the calls of recordPack, which rebase makes again.
+	records []packRecord
+}
+
+// packRecord is a pack that an item records on projects.
+type packRecord struct {
+	pack     string
+	projects []string
 }
 
 // Stopped tells if a step stopped the plan for a decision (D9).
@@ -246,6 +287,48 @@ func (p *PlanResult) Paths() []string {
 // Dirty is the check of the clean-target rule for the plan: each path that
 // it writes and that has changes that are not committed.
 func (p *PlanResult) Dirty() []string { return DirtyTargets(p.Paths(), nil) }
+
+// DirtyFor is Dirty with the exceptions of each kind of plan:
+//
+//   - a plan of migrate, and a plan that removes a tool, skip a values file
+//     whose one change that is not committed is in [migrations] keep: they
+//     take the answer (D69, D75).
+//   - a sync skips the values files (ValuesSkip): the plan of a list with
+//     AskAll and no change, and with <sync> the files of a sync, or the
+//     migrate that the Mac sync starts, which edits only keys of macos.toml.
+//
+// The rule applies before the first question, so that no answer is lost: with
+// a pending question, the edited file counts too. In the plan of a sync, a
+// pending question or an open pick makes each values file count. <more> are
+// more paths to examine.
+func (p *PlanResult) DirtyFor(sync bool, more ...string) []string {
+	paths := append(p.Paths(), more...)
+	open := len(p.Pending) > 0
+	if open {
+		paths = append(paths, p.EditFile())
+	}
+	var skip map[string]bool
+	switch {
+	case p.syncOnly:
+		if open || len(p.OpenPicks()) > 0 {
+			paths = append(paths, p.EditFile())
+			if !p.Mac {
+				paths = append(paths, values.RepoFile(p.Values))
+			}
+		} else if len(p.Changes) == 0 && len(p.Removal) == 0 {
+			skip = ValuesSkip(p.Values)
+		}
+	case sync && (p.Mac || !p.init):
+		skip = ValuesSkip(p.Values)
+	case p.init || p.removes:
+		file := p.Values
+		if !p.Mac {
+			file = values.RepoFile(p.Values)
+		}
+		skip = KeepOnlySkip(file)
+	}
+	return DirtyTargets(paths, skip)
+}
 
 // edit applies <edits> to p.Next.
 func (p *PlanResult) edit(edits []yqedit.Edit) error {
@@ -277,7 +360,8 @@ func tmpDir() string {
 // values file. It writes nothing. It gives each problem as an error; the
 // result also comes with an error, for its Warnings.
 func Plan(sd Side, l List, o Options) (_ *PlanResult, planErr error) {
-	p := &PlanResult{Side: sd, MacMigrate: sd.Mac && l.Init}
+	p := &PlanResult{Side: sd, MacMigrate: sd.Mac && l.Init, init: l.Init, syncOnly: l.syncOnly(), removes: l.removes(), keep: l.Keep}
+	unrecorded := false // A record left, so repo.toml changes.
 	p.FirstSetup = p.MacMigrate && macos.NeedsFirstSetup(os.Getenv)
 	var st *State
 	var cfg *configRules // The rules of List.Config, or nil with no edit.
@@ -299,6 +383,9 @@ func Plan(sd Side, l List, o Options) (_ *PlanResult, planErr error) {
 			}
 		}
 		if err := p.addProjects(l.Projects); err != nil {
+			return p, err
+		}
+		if unrecorded, err = p.unrecord(l.Unrecord); err != nil {
 			return p, err
 		}
 	}
@@ -339,8 +426,9 @@ func Plan(sd Side, l List, o Options) (_ *PlanResult, planErr error) {
 		return p, nil
 	}
 
-	// The items see the edits of repo.toml, releases.toml and packs.toml.
-	if cfg != nil && len(cfg.touched) > 0 {
+	// The items see the edits of repo.toml, releases.toml and packs.toml, and
+	// the removed records.
+	if cfg != nil && len(cfg.touched) > 0 || unrecorded {
 		if st, err = p.tmpState(tmpValues); err != nil {
 			return p, err
 		}
@@ -433,7 +521,7 @@ func Plan(sd Side, l List, o Options) (_ *PlanResult, planErr error) {
 			return p, err
 		}
 	}
-	if l.Init {
+	if l.Init || l.AskAll {
 		p.AskOnly = nil
 	}
 
@@ -450,10 +538,16 @@ func Plan(sd Side, l List, o Options) (_ *PlanResult, planErr error) {
 			if err := p.runRemoval(dropped); err != nil || p.Stopped() {
 				return p, err
 			}
+			if err := p.rebase(l, sel.Idx, tmpValues); err != nil {
+				return p, err
+			}
 		}
 		if err := p.dropOverrides(sel, write); err != nil {
 			return p, err
 		}
+	}
+	if err := p.writeKeep(tmpValues, write); err != nil {
+		return p, err
 	}
 	given, err := CheckAnswers(sel, l.Answers)
 	if err != nil {
@@ -529,6 +623,13 @@ func Plan(sd Side, l List, o Options) (_ *PlanResult, planErr error) {
 		p.Changes[0].Note = strings.Join(append(append([]string{}, p.Notes...), p.Changes[0].Note), "; ")
 	}
 
+	// The sync of bootstrap sync stops on a missing pick, so its plan runs no
+	// dry run before the first answer to an open pick: the caller asks the
+	// picks, and plans again with the answers.
+	if p.syncOnly && len(l.Picks) == 0 && len(p.OpenPicks()) > 0 {
+		return p, nil
+	}
+
 	// The plan of the sync, with the new values file.
 	run := frontEnd(sd.Mac)
 	envKey, envVal := "BOOTSTRAP_VALUES", tmpValues
@@ -547,8 +648,11 @@ func Plan(sd Side, l List, o Options) (_ *PlanResult, planErr error) {
 	if p.FirstSetup {
 		args = append(args, macos.FirstSetupFlag)
 	}
-	// A missing pick never stops a plan: the next sync stops on it (D16 b).
-	args = append(args, macos.NoPickFlag)
+	if !p.syncOnly {
+		// A missing pick never stops the plan of a change: the next sync stops
+		// on it (D16 b).
+		args = append(args, macos.NoPickFlag)
+	}
 	planned, _, pc := run(args, io.Discard, io.Discard)
 	if pc != fail.OK {
 		// Again, with the output, so the messages show.
@@ -819,6 +923,7 @@ func (p *PlanResult) addProjects(ps []projects.Project) error {
 // of <names> that does not have it, in the one change of repo.toml of the
 // plan. It tells if it adds a record. A failed sync puts the file back.
 func (p *PlanResult) recordPack(pack string, names []string) (bool, error) {
+	p.records = append(p.records, packRecord{pack, names})
 	repoFile := values.RepoFile(p.Values)
 	cur, raw, err := p.repoValues()
 	if err != nil {
@@ -849,6 +954,41 @@ func (p *PlanResult) recordPack(pack string, names []string) (bool, error) {
 	}
 	p.joinChange(Change{Path: repoFile, Content: next, Note: strings.Join(notes, "; ")})
 	return true, nil
+}
+
+// unrecord removes each record of <records> from the packs lists of repo.toml,
+// in the one change of the file, and tells if a record left. A record that is
+// not there is no problem. A list with no pack goes; the table of the project
+// stays.
+func (p *PlanResult) unrecord(records []Record) (bool, error) {
+	if len(records) == 0 || p.Mac {
+		return false, nil
+	}
+	done := false
+	for _, r := range records {
+		text, raw, err := p.repoValues()
+		if err != nil {
+			return done, err
+		}
+		if !slices.Contains(selection.RecordedBy(raw, r.Pack), r.Project) {
+			continue
+		}
+		have, _ := keyOf(raw.Get("projects"), r.Project, "packs").([]any)
+		rest := slices.DeleteFunc(slices.Clone(have), func(v any) bool { return v == any(r.Pack) })
+		path := []string{"projects", r.Project, "packs"}
+		var next []byte
+		if len(rest) == 0 {
+			next, err = unsetText(text, path, false)
+		} else {
+			next, err = setText(text, path, rest, true)
+		}
+		if err != nil {
+			return done, err
+		}
+		p.configChange(values.RepoFile(p.Values), next, false, "remove the record of the pack "+r.Pack+" on the project "+r.Project)
+		done = true
+	}
+	return done, nil
 }
 
 // repoValues gives the text and the keys of repo.toml after the changes of

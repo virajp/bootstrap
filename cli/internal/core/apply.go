@@ -129,9 +129,11 @@ func Apply(p *PlanResult, o Options) ApplyResult {
 	if p.FirstSetup {
 		args = append(args, macos.FirstSetupFlag)
 	}
-	// A missing pick does not undo the change: the next sync stops on it
-	// (D18 a).
-	args = append(args, macos.NoPickFlag)
+	if !p.syncOnly {
+		// A missing pick does not undo the change: the next sync stops on it
+		// (D18 a).
+		args = append(args, macos.NoPickFlag)
+	}
 	out, errw := o.writers()
 	edited, _ := save(p.EditFile())
 	// The scripts of the sync read the values with bootstrap config (D19).

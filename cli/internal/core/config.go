@@ -986,7 +986,7 @@ func (p *PlanResult) configRules(idx *source.Index) *configRules {
 				b, ok := p.content(path)
 				return b, ok, nil
 			}
-			return readFile(path)
+			return p.under(path)
 		},
 		write: func(f ConfigFile, next []byte, remove bool, note string) {
 			if f == ToolValues {
@@ -1001,12 +1001,13 @@ func (p *PlanResult) configRules(idx *source.Index) *configRules {
 }
 
 // configChange puts the new text <next> of the file <path>, or its removal,
-// into the one change of the file, with the line <note>. A file that is as on
-// disk again has no change: its lines go to the notes of the plan.
+// into the one change of the file, with the line <note>. A file that is as
+// before the change (under) has no change: its lines go to the notes of the
+// plan.
 func (p *PlanResult) configChange(path string, next []byte, remove bool, note string) {
-	disk, there, _ := readFile(path)
+	old, there, _ := p.under(path)
 	i := slices.IndexFunc(p.Changes, func(ch Change) bool { return ch.Path == path })
-	if remove && !there || !remove && there && bytes.Equal(next, disk) {
+	if remove && !there || !remove && there && bytes.Equal(next, old) {
 		if i >= 0 {
 			p.Notes = append(p.Notes, p.Changes[i].Note)
 			p.Changes = slices.Delete(p.Changes, i, i+1)

@@ -1010,3 +1010,26 @@ func TestParanoidTrust(t *testing.T) {
 		t.Errorf("the trusted paths of the step: %s", got)
 	}
 }
+
+// TestKeepEnv: BOOTSTRAP_KEEP is a JSON list of Options.Keep. With no id, the
+// variable is not set, also when the caller has it.
+func TestKeepEnv(t *testing.T) {
+	for _, c := range []struct {
+		keep []string
+		want []string
+	}{
+		{nil, nil},
+		{[]string{"a:1", "b \"c\""}, []string{`BOOTSTRAP_KEEP=["a:1","b \"c\""]`}},
+	} {
+		r := &runner{o: Options{Side: Macos, Keep: c.keep, Environ: []string{"BOOTSTRAP_KEEP=[\"old\"]", "X=1"}}}
+		var got []string
+		for _, kv := range r.env("") {
+			if strings.HasPrefix(kv, "BOOTSTRAP_KEEP=") {
+				got = append(got, kv)
+			}
+		}
+		if strings.Join(got, "\n") != strings.Join(c.want, "\n") {
+			t.Errorf("%q: %q, want %q", c.keep, got, c.want)
+		}
+	}
+}

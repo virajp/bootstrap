@@ -524,7 +524,7 @@ func (r *runner) env(selection string) []string {
 	}
 	drop := []string{
 		"BOOTSTRAP_BIN", "BOOTSTRAP_CLONE", "BOOTSTRAP_VALUES", "BOOTSTRAP_SIDE",
-		"BOOTSTRAP_MANIFEST", "BOOTSTRAP_SELECTION", "GIT_OPTIONAL_LOCKS",
+		"BOOTSTRAP_MANIFEST", "BOOTSTRAP_SELECTION", "BOOTSTRAP_KEEP", "GIT_OPTIONAL_LOCKS",
 		"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
 	}
 	var out []string
@@ -541,6 +541,10 @@ func (r *runner) env(selection string) []string {
 	)
 	if selection != "" {
 		out = append(out, "BOOTSTRAP_SELECTION="+selection)
+	}
+	if len(r.o.Keep) > 0 {
+		keep, _ := json.Marshal(r.o.Keep) // A list of strings has no error.
+		out = append(out, "BOOTSTRAP_KEEP="+string(keep))
 	}
 	if r.o.Side == Repo {
 		out = append(out, "GIT_DIR="+r.gitDir, "GIT_WORK_TREE="+r.cwd)

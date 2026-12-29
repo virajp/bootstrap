@@ -50,13 +50,13 @@ func (s *State) Effect(items []Item, answers ...Answer) (*Effect, error) {
 }
 
 // StateOf gives the state of <st>, a state of Open, after the edits of
-// repo.toml, releases.toml and packs.toml of the list <l> and its accepted
-// projects (D31). It reads them from a temporary copy of the values, and
+// repo.toml, releases.toml and packs.toml of the list <l>, its accepted
+// projects and its removed records (D31). It reads them from a temporary copy of the values, and
 // writes no file of the user. It applies no item and no edit of a tool, and
 // runs no in-use rule: CheckList does. With nothing to apply, it gives <st>.
 func StateOf(st *State, l List) (_ *State, err error) {
 	files := slices.ContainsFunc(l.Config, func(e ConfigEdit) bool { return e.File != ToolValues })
-	if !files && (len(l.Projects) == 0 || st.Mac) {
+	if !files && (len(l.Projects) == 0 && len(l.Unrecord) == 0 || st.Mac) {
 		return st, nil
 	}
 	p := &PlanResult{Side: st.Side, Next: st.Cur, config: true}
@@ -64,6 +64,9 @@ func StateOf(st *State, l List) (_ *State, err error) {
 		return nil, err
 	}
 	if err := p.addProjects(l.Projects); err != nil {
+		return nil, err
+	}
+	if _, err := p.unrecord(l.Unrecord); err != nil {
 		return nil, err
 	}
 	tmp, err := os.MkdirTemp(tmpDir(), "bootstrap-init.")

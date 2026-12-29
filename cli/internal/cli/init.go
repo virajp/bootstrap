@@ -12,7 +12,6 @@ import (
 	"github.com/virajp/bootstrap/cli/internal/questions"
 	"github.com/virajp/bootstrap/cli/internal/report"
 	"github.com/virajp/bootstrap/cli/internal/tui"
-	"github.com/virajp/bootstrap/cli/internal/values"
 )
 
 // init is `bootstrap [mac] migrate` (init is its old name). It never opens
@@ -153,20 +152,8 @@ func (a *app) finish(sd core.Side, o opts, l core.List) fail.Code {
 			return a.stopped(sd, l, p)
 		}
 	}
-	// The clean-target rule. The migrate that the Mac sync starts edits only
-	// keys of macos.toml, as the sync does, so it does not examine that file.
-	// migrate also skips a values file whose one change that is not
-	// committed is in [migrations] keep: it takes the answer (D69), and so
-	// do remove tool and replace tool, whose removal scripts ask too (D75).
-	var skip map[string]bool
-	if o.auto && sd.Mac {
-		skip = core.ValuesSkip(sd.Values)
-	} else if l.Init || removes(l) {
-		skip = keepSkip(sd)
-	}
-	dirty := func(p *core.PlanResult, more ...string) []string {
-		return core.DirtyTargets(append(p.Paths(), more...), skip)
-	}
+	// The clean-target rule of the plan (core.PlanResult.DirtyFor).
+	dirty := func(p *core.PlanResult, more ...string) []string { return p.DirtyFor(o.auto, more...) }
 	if o.picksOnly && len(p.OpenPicks()) == 0 {
 		return fail.OK
 	}
@@ -320,16 +307,6 @@ func (a *app) stopped(sd core.Side, l core.List, p *core.PlanResult) fail.Code {
 // whose removal scripts can stop for a decision.
 func removes(l core.List) bool {
 	return !l.Init && len(l.Items) > 0 && (l.Items[0].Kind == core.RemoveTool || l.Items[0].Kind == core.Replace)
-}
-
-// keepSkip gives the values file of <sd> with [migrations] keep (repo.toml,
-// or macos.toml on the Mac) when its one change that is not committed is in
-// that list (D69).
-func keepSkip(sd core.Side) map[string]bool {
-	if sd.Mac {
-		return core.KeepOnlySkip(sd.Values)
-	}
-	return core.KeepOnlySkip(values.RepoFile(sd.Values))
 }
 
 // scanItems gives the items of the package scan <d> of mac migrate (D27):

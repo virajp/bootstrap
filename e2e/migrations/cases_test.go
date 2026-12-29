@@ -258,13 +258,16 @@ func prepare(t *testing.T, f fixture) *scratch {
 	s.env = harness.SetEnv(harness.Env(),
 		"HOME="+home, "BOOTSTRAP_SIDE="+f.side, "BOOTSTRAP_BIN="+harness.Bin,
 		"BOOTSTRAP_CLONE="+harness.Root, "BOOTSTRAP_VALUES="+values,
-		"BOOTSTRAP_MANIFEST="+manifest, "BOOTSTRAP_SELECTION", "GIT_OPTIONAL_LOCKS=0",
+		"BOOTSTRAP_MANIFEST="+manifest, "BOOTSTRAP_SELECTION", "BOOTSTRAP_KEEP", "GIT_OPTIONAL_LOCKS=0",
 		"GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1",
 		"XDG_CONFIG_HOME="+filepath.Join(dir, "no-config"), "PYTHONDONTWRITEBYTECODE=1")
 	if b, err := os.ReadFile(filepath.Join(f.dir, "selection.json")); err == nil {
 		p := filepath.Join(dir, "selection.json")
 		harness.WriteFile(t, p, string(b))
 		s.env = harness.SetEnv(s.env, "BOOTSTRAP_SELECTION="+p)
+	}
+	if b, err := os.ReadFile(filepath.Join(f.dir, "keep")); err == nil {
+		s.env = harness.SetEnv(s.env, "BOOTSTRAP_KEEP="+strings.TrimSpace(string(b)))
 	}
 	if _, err := os.Stat(filepath.Join(f.dir, "git")); err == nil && f.side != "repo" {
 		t.Fatal("the case file git is for the repo side only")

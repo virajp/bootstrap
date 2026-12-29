@@ -350,30 +350,6 @@ func TestQuestionsText(t *testing.T) {
 	}
 }
 
-func TestWarnNotSelectable(t *testing.T) {
-	root := t.TempDir()
-	for name, text := range map[string]string{"base": catalogKeys + "selectable = false\n", "u": catalogKeys + "depends = [\"base\"]\n"} {
-		p := filepath.Join(root, "macos", "tools", name, "tools.toml")
-		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	file := filepath.Join(root, "macos.toml")
-	if err := os.WriteFile(file, []byte("[tools.base]\n[tools.u]\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	var stderr bytes.Buffer
-	a := &app{stderr: &stderr, pwd: root}
-	a.warnNotSelectable(true, root, file)
-	want := "[WARN] base is not selectable - remove [tools.base] from macos.toml; a tool that needs it selects it\n"
-	if stderr.String() != want {
-		t.Errorf("stderr = %q, want %q", stderr.String(), want)
-	}
-}
-
 // A detect with 2 or more lines gives each candidate in the JSON, with the
 // first value as the proposal, and a text line for each label. A question
 // without a detect has an empty list.

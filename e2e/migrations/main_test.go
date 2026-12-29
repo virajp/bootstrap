@@ -20,6 +20,8 @@
 //     before/ is an empty tree.
 //   - after/: the expected tree. A missing after/ is the tree of before/.
 //   - selection.json: the file that BOOTSTRAP_SELECTION names (optional).
+//   - keep: the value of BOOTSTRAP_KEEP (optional). Without it, the variable is
+//     not set.
 //   - manifest.tsv: the file that BOOTSTRAP_MANIFEST names (optional). Without
 //     it, BOOTSTRAP_MANIFEST names .config/bootstrap/repo-generated.tsv of the
 //     root on the repo side, and a missing file on the Mac side.

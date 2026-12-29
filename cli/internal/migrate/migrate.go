@@ -97,6 +97,9 @@ type Options struct {
 	Selection     Reader
 	// DryRun: on the Mac side, each saved path goes back after the run.
 	DryRun bool
+	// Keep holds the ids of the items that the user keeps and that are not in
+	// [migrations] keep of the values file yet: BOOTSTRAP_KEEP of each script.
+	Keep []string
 	// Environ is the environment of a step before the variables of the run;
 	// nil is os.Environ().
 	Environ []string
