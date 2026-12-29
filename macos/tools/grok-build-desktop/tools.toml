@@ -1,0 +1,11 @@
+# The grok-build-desktop tool: the Grok Build desktop app, which was Cursor. The
+# terminal CLI is the grok-build-cli tool, and each one installs without the
+# other.
+
+category = "ai"
+description = "Grok Build (formerly Cursor), the desktop app"
+summary = "The Grok Build desktop app, formerly Cursor"
+
+# Grok Build desktop app
+[install."grok-build-app"]
+via = "cask"

@@ -1030,6 +1030,26 @@ gping, ping with a graph.
 - **Files:** none
 - **Install:** `gping` (formula)
 
+### `grok-build-cli`
+
+Grok Build in the terminal. The cask gives the commands `grok`, `agent` and
+`agent-host`. It does not need `grok-build-desktop`.
+
+- **Packs:** none
+- **Files:** none
+- **Install:** `grok-build` (cask)
+- **Manual step:** run `grok` and sign in.
+
+### `grok-build-desktop`
+
+The Grok Build desktop app, which was Cursor. The cask `grok-build-app` replaces
+the cask `cursor`, and gives the commands `grok-build` and `cursor`. It does not
+need `grok-build-cli`.
+
+- **Packs:** none
+- **Files:** none
+- **Install:** `grok-build-app` (cask)
+
 ### `handbrake`
 
 Open-source video transcoder.
@@ -1037,6 +1057,16 @@ Open-source video transcoder.
 - **Packs:** `media`
 - **Files:** none
 - **Install:** `handbrake-app` (cask)
+
+### `handy`
+
+Handy, offline speech-to-text dictation.
+
+- **Packs:** none
+- **Files:** none
+- **Install:** `handy` (cask)
+- **Manual step:** on the first start, give Handy the microphone and the
+  accessibility permissions, then select a model.
 
 ### `homebrew`
 
