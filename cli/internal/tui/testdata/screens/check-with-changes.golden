@@ -1,0 +1,25 @@
+[1m bootstrap tui · repo · ~/repo[m                                                             [1;38;2;155;227;127m1 change [m¶
+ [1m[Tools][m[38;2;141;153;146m | [m[38;2;141;153;146mPacks[m[38;2;141;153;146m | [m[38;2;141;153;146mDetected[m                                                       [38;2;141;153;146m.config/bootstrap [m¶
+[38;2;141;153;146m────────────────────────────────────────────────────────────────────────────────────────────────────[m¶
+[1m Check · 2 errors · 3 warnings[m                                                                      ¶
+                                                                                                    ¶
+[38;2;141;153;146m The check examines the files on disk, not the 1 change of the list.[m                                ¶
+                                                                                                    ¶
+[38;2;227;192;107m   ! [mpell is not selectable - remove [tools.pell] from .config/bootstrap/tools.toml; a tool that    ¶
+[38;2;227;192;107m     [mneeds it selects it                                                                            ¶
+                                                                                                    ¶
+[1;38;2;240;138;122m   ✗ [mvalues                                                                                         ¶
+[1;38;2;240;138;122m     ✗ [m.config/bootstrap/tools.toml: hue of hobb is not a text                                      ¶
+[1;38;2;240;138;122m     ✗ [mfenn has no branch                                                                           ¶
+[38;2;141;153;146m   – [mtemplates[38;2;141;153;146m skipped[m                                                                              ¶
+[38;2;127;209;155m   ✓ [mprojects                                                                                       ¶
+[38;2;227;192;107m     ! [mapps/api is no project                                                                       ¶
+                                                                                                    ¶
+[38;2;227;192;107m   ! [mthe folder apps/web is not there                                                               ¶
+                                                                                                    ¶
+                                                                                                    ¶
+                                                                                                    ¶
+                                                                                                    ¶
+                                                                                                    ¶
+[38;2;141;153;146m────────────────────────────────────────────────────────────────────────────────────────────────────[m¶
+ [38;2;141;153;146mc check again  ↑↓ scroll  esc back[m¶

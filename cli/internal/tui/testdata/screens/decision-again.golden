@@ -1,25 +1,25 @@
-[1m bootstrap tui · repo · ~/repo[m                                                            [1;38;2;155;227;127m2 changes [m¶
+[1m bootstrap tui · repo · ~/repo[m                                                             [1;38;2;155;227;127m1 change [m¶
  [1m[Tools][m[38;2;141;153;146m | [m[38;2;141;153;146mPacks[m[38;2;141;153;146m | [m[38;2;141;153;146mDetected[m                                                       [38;2;141;153;146m.config/bootstrap [m¶
 [38;2;141;153;146m────────────────────────────────────────────────────────────────────────────────────────────────────[m¶
-[1m Review · 2 changes[m                                                                                 ¶
+[1m Review · 1 change[m                                                                                  ¶
                                                                                                     ¶
 [1m Tools[m                                                                                              ¶
 [1;38;2;240;138;122m   - [mhobb              [38;2;141;153;146m[m                                                                             ¶
-[1;38;2;240;138;122m   - [mmott-east         [38;2;141;153;146mreplaced by mott-west[m                                                        ¶
-[1;38;2;155;227;127m   + [mmott-west         [38;2;141;153;146mreplaces mott-east; its migrate script runs first[m                            ¶
                                                                                                     ¶
-[1m Decision[m                                                                                           ¶
-[38;2;227;192;107m   ! [mbootstrap did not write this map. Delete the file?                                             ¶
-[38;2;141;153;146m     maps/east.map · north[m                                                                          ¶
-                                                                                                    ¶
-   Run in the terminal:                                                                             ¶
-[1;38;2;116;184;214m     bootstrap remove tool hobb[m                                                                     ¶
-[1;38;2;116;184;214m     bootstrap replace tool mott-east mott-west[m                                                     ¶
-   Then open the TUI again.                                                                         ¶
+[1m Decision · 1 open[m                                                                                  ¶
+[38;2;127;209;155m   [x] [mbootstrap did not write this map. Delete the file?                                           ¶
+[38;2;141;153;146m       maps/east.map · north[m                                                                        ¶
+[38;2;141;153;146m       Delete the file when no other program reads it. Keep it when it has your own points.[m         ¶
+[38;2;127;209;155m   [x] [mIs this log yours?                                                                           ¶
+[38;2;141;153;146m       maps/east.log[m                                                                                ¶
+[38;2;141;153;146m       Delete the log.[m                                                                              ¶
+[38;2;227;192;107;48;2;42;58;58m   [ ] [m[38;2;213;221;216;48;2;42;58;58mIs this map yours?[m[38;2;213;221;216;48;2;42;58;58m                                                                          [m ¶
+[38;2;141;153;146m       maps/west.map[m                                                                                ¶
+[38;2;141;153;146m       Delete the map.[m                                                                              ¶
                                                                                                     ¶
 [38;2;141;153;146m Next: fenn run setup[m                                                                               ¶
                                                                                                     ¶
     Apply      Back                                                                                 ¶
                                                                                                     ¶
 [38;2;141;153;146m────────────────────────────────────────────────────────────────────────────────────────────────────[m¶
- [38;2;141;153;146m↑↓ scroll  esc back[m¶
+ [38;2;141;153;146mk keep  r plan again  ↑↓ move  esc back[m¶

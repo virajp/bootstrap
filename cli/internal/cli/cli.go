@@ -41,7 +41,7 @@ Repository
                        the members of the pack base, ask the questions
                        without an answer, then sync
   tui                  open the TUI on the values file of the repository;
-                       when migrate has a change to make, run migrate first
+                       when a step of migrate waits, show the migration first
   sync                 sync the repository of the current folder; when
                        migrate has a change to make, migrate first
   check                examine the values file of the repository

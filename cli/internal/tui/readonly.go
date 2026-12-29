@@ -58,8 +58,8 @@ func (m *Model) checkStart(sd core.Side) {
 }
 
 // refused tells if read-only mode refuses the key <k>: each key that
-// changes the change list (space, e, a) and the review (r). In a search,
-// a letter is text.
+// changes the change list (space, e, a), the review (r) and its key k. The
+// check (c) works. In a search, a letter is text.
 func (m *Model) refused(k tea.KeyPressMsg) bool {
 	if !m.readOnly {
 		return false
@@ -68,5 +68,5 @@ func (m *Model) refused(k tea.KeyPressMsg) bool {
 	if m.cur == toolsTab && m.search {
 		return s == "space"
 	}
-	return s == "space" || s == "e" || s == "a" || s == "r"
+	return s == "space" || s == "e" || s == "a" || s == "k" || s == "r"
 }

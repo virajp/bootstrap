@@ -110,7 +110,7 @@ func (r toolRow) render(w int, _ bool, tick int) line {
 
 // The tools of the data.
 
-func (m *Model) manifest(t string) *source.Manifest { return m.state.Manifest(t) }
+func (m *Model) manifest(t string) *source.Manifest { return m.sel().Idx.Manifests[t] }
 
 // listed gives the tools that have a row with a selector: the selectable
 // tools, in the order of their names.

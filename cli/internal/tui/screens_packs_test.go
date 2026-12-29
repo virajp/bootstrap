@@ -172,7 +172,7 @@ sorrel = {}
 func TestSearchKey(t *testing.T) {
 	for i, name := range tabNames {
 		for _, ro := range []bool{false, true} {
-			if got := newKeyMap().keysFor(i, ro).Search.Enabled(); got != (i == toolsTab) {
+			if got := newKeyMap().keysFor(i, ro, false).Search.Enabled(); got != (i == toolsTab) {
 				t.Errorf("%s, read-only %v: search %v", name, ro, got)
 			}
 		}

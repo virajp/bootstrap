@@ -3,6 +3,7 @@ package tui
 import (
 	"errors"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -11,7 +12,6 @@ import (
 
 	"github.com/virajp/bootstrap/cli/internal/core"
 	"github.com/virajp/bootstrap/cli/internal/fail"
-	"github.com/virajp/bootstrap/cli/internal/migrate"
 	"github.com/virajp/bootstrap/cli/internal/questions"
 	"github.com/virajp/bootstrap/cli/internal/report"
 	"github.com/virajp/bootstrap/cli/internal/target"
@@ -119,7 +119,7 @@ func TestReviewFilesKey(t *testing.T) {
 		keyLine := func(when, want string) {
 			t.Helper()
 			l := s.m.reviewScreen()
-			if got := l[len(l)-1].plain(); got != " enter apply  "+want+"↑↓ scroll  esc back" {
+			if got := l[len(l)-1].plain(); got != " enter apply  r plan again  "+want+"↑↓ scroll  esc back" {
 				t.Errorf("%d files, %d questions, %s: the key line %q", c.files, c.pending, when, got)
 			}
 		}
@@ -589,44 +589,6 @@ func TestReviewPickOverridden(t *testing.T) {
 	}
 }
 
-// TestReviewStopped: a removal script that needs a decision. The review shows
-// the open item and the command of each removal, Apply is off, and the change
-// list stays. A tool that the files do not select gets no command.
-func TestReviewStopped(t *testing.T) {
-	s := openScreen(t, repoSide, nil)
-	s.press("down", "down", "right", "down", "down", "down", "space")
-	s.m.push(core.Item{Kind: core.AddTool, Names: []string{"glim"}})
-	s.m.push(core.Item{Kind: core.RemoveTool, Names: []string{"glim"}})
-	s.m.push(core.Item{Kind: core.Replace, Old: "mott-east", New: "mott-west"})
-	// The two items of glim cancel each other.
-	if n := s.m.changes(); n != 2 {
-		t.Fatalf("%d changes, want 2", n)
-	}
-	stop := &core.PlanResult{Side: s.m.opt.Side, Existed: true, Items: []migrate.Item{{
-		Step: "repo/tools/mott-east/migrations/remove.py", ID: "mott-east-map", File: "maps/east.map", Key: "north",
-		Question: "bootstrap did not write this map. Delete the file?",
-	}}}
-	s.m.plan = func(core.Side, core.List, bool) (*core.PlanResult, error) { return stop, nil }
-	s.press("r")
-	s.run()
-	s.golden("review-stopped")
-	s.press("enter")
-	s.gave(false)
-	if s.m.modal != nil || s.m.review == nil || s.m.changes() != 2 {
-		t.Errorf("enter: a dialog %v, the review %v, %d changes", s.m.modal != nil, s.m.review != nil, s.m.changes())
-	}
-
-	// A plan that stops after the questions of Apply shows the same review.
-	s.m.review.plan = &core.PlanResult{Side: s.m.opt.Side, Pending: []questions.Question{{Tool: "glim", Key: "oil", Text: "Which oil?"}}}
-	s.press("enter")
-	s.typeText("fish")
-	s.press("enter")
-	s.run()
-	if body := plainLines(s.m.reviewBody()); s.m.modal != nil || !strings.Contains(body, "|Decision|") {
-		t.Errorf("after the question: the dialog %q over %s", s.title(), body)
-	}
-}
-
 // TestReviewBack: a dependency that leaves with a removal, and that a later
 // item needs again, has no line under the removal. A tool that an item removes
 // by its name has both lines.
@@ -749,7 +711,7 @@ func TestReviewReplace(t *testing.T) {
 	check("~ mott-west leaves again, but its migrate script for mott-east runs first", east2, swap, core.Item{Kind: core.RemoveTool, Names: []string{"mott-west"}})
 }
 
-// counted fails when the header, the review and Discard or r do not have the
+// counted fails when the header, the review and Discard do not have the
 // count <want>.
 func (s *screen) counted(what string, want int) {
 	s.t.Helper()
@@ -769,11 +731,17 @@ func (s *screen) counted(what string, want int) {
 	if _, ok := s.cmd().(tea.QuitMsg); !ok || s.m.modal != nil || strings.Contains(header, "change") {
 		s.t.Errorf("%s: q does not quit at once, the dialog %q, the header %q", what, s.title(), header)
 	}
+	// r plans the sync: no item goes in its list.
+	var list core.List
+	plan := s.m.plan
+	s.m.plan = func(_ core.Side, l core.List, _ bool) (*core.PlanResult, error) { list = l; return nil, nil }
 	s.press("r")
-	s.gave(false)
-	if s.m.planning || s.m.modal != nil {
-		s.t.Errorf("%s: r plans", what)
+	s.gave(true)
+	s.cmd()
+	if !reflect.DeepEqual(list, core.List{AskAll: true}) {
+		s.t.Errorf("%s: r plans %+v", what, list)
 	}
+	s.m.plan, s.m.planning, s.m.modal = plan, false, nil
 }
 
 // TestCountPack: a pack of the list counts while it writes something: a tool, a

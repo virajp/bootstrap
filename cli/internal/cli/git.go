@@ -13,13 +13,18 @@ import (
 // stopDirty prints each dirty target and gives code 2, or gives 0 when
 // <dirty> is empty.
 func (a *app) stopDirty(dirty []string) fail.Code {
+	return a.stopDirtyFix(dirty, "commit or discard the changes of these targets, then run the command again")
+}
+
+// stopDirtyFix is stopDirty with the hint <fix>.
+func (a *app) stopDirtyFix(dirty []string, fix string) fail.Code {
 	if len(dirty) == 0 {
 		return fail.OK
 	}
 	for _, p := range dirty {
 		a.errorf("%s has changes that are not committed", a.show(p))
 	}
-	a.fail("nothing written", "commit or discard the changes of these targets, then run the command again")
+	a.fail("nothing written", fix)
 	return fail.Usage
 }
 

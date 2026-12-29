@@ -116,11 +116,11 @@
         "U2"
       ],
       "waits": "It calls the functions of core that U2 makes.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-29T15:29:46.992Z",
+      "ended": "2026-12-29T15:45:56.639Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U4",
@@ -277,8 +277,8 @@
     },
     {
       "id": "W3",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-29T15:29:46.921Z",
       "ended": ""
     },
     {
@@ -743,6 +743,14 @@
       "unit": "U1",
       "stage": "",
       "text": "Five rules of the config edits have no case in the core tests (config_test.go): a value that needs JSON, a value that needs a number, a path that names no key, a path that is too long for an own pack, and a packs.toml that does not parse. The code of each rule reads correct.",
+      "severity": "small",
+      "state": "open"
+    },
+    {
+      "id": "G2",
+      "unit": "U3",
+      "stage": "",
+      "text": "The check screen shows <path>: <message> as D24 says, but the message of a finding with a path names that file already, so the line shows the path two times (cli/internal/tui/check.go:181).",
       "severity": "small",
       "state": "open"
     }

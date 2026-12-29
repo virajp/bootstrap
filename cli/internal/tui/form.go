@@ -105,7 +105,7 @@ type form struct {
 // the start text of a question that has one.
 func (m *Model) newForm(title, tool string, qs []questions.Question, current func(questions.Question) (string, bool)) *form {
 	f := &form{title: title, tool: tool}
-	dir := m.state.Home()
+	dir := m.opt.Side.Home()
 	for _, q := range qs {
 		in := newInput()
 		fd := formField{q: q, cand: -1}
@@ -336,15 +336,30 @@ func (f *form) groupFilled(m *Model, q questions.Question) bool {
 			}
 		}
 	}
-	for _, o := range questions.Members(questions.Of(m.state.Sel.Idx, []string{q.Tool}), q) {
+	for _, o := range questions.Members(questions.Of(m.sel().Idx, []string{q.Tool}), q) {
 		if slices.Contains(in, o.Name()) {
 			continue
 		}
-		if v, ok := m.answerOf(o); ok && v != "" {
+		if v, ok := m.outside(o); ok && v != "" {
 			return true
 		}
 	}
 	return false
+}
+
+// outside gives the answer of <q> outside the form. In the review of a sync or
+// of a migration, no answer of the change list counts.
+func (m *Model) outside(q questions.Question) (string, bool) {
+	r := m.review
+	if r == nil || r.kind == ofList {
+		return m.answerOf(q)
+	}
+	for _, a := range r.answers {
+		if a.Name == q.Name() {
+			return a.Value, true
+		}
+	}
+	return m.fileAnswer(q)
 }
 
 // answers gives the answers of the questions of the form.
@@ -513,7 +528,7 @@ func (m *Model) answerOf(q questions.Question) (string, bool) {
 
 // fileAnswer gives the answer of <q> in the files.
 func (m *Model) fileAnswer(q questions.Question) (string, bool) {
-	return answerText(questions.Answer(m.state.Sel.User, m.state.Sel.Over, q))
+	return answerText(questions.Answer(m.sel().User, m.sel().Over, q))
 }
 
 // answerText gives the text of the answer <v> of a file. <ok> tells if the file

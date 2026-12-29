@@ -22,4 +22,4 @@
 [1;38;2;155;227;127m   write  [m.config/glim.toml[38;2;141;153;146m   new file[m                                                              ¶
 [1;38;2;240;138;122m   remove [m.config/hobb.toml                                                                        [38;2;227;192;107m▼[m¶
 [38;2;141;153;146m────────────────────────────────────────────────────────────────────────────────────────────────────[m¶
- [1;38;2;155;227;127menter apply[m  [38;2;141;153;146mf all files  ↑↓ scroll  esc back[m¶
+ [1;38;2;155;227;127menter apply[m  [38;2;141;153;146mr plan again  f all files  ↑↓ scroll  esc back[m¶

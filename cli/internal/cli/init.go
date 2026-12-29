@@ -8,9 +8,11 @@ import (
 	"github.com/virajp/bootstrap/cli/internal/core"
 	"github.com/virajp/bootstrap/cli/internal/fail"
 	"github.com/virajp/bootstrap/cli/internal/field"
+	"github.com/virajp/bootstrap/cli/internal/macos"
 	"github.com/virajp/bootstrap/cli/internal/migrate"
 	"github.com/virajp/bootstrap/cli/internal/questions"
 	"github.com/virajp/bootstrap/cli/internal/report"
+	"github.com/virajp/bootstrap/cli/internal/source"
 	"github.com/virajp/bootstrap/cli/internal/tui"
 )
 
@@ -48,7 +50,8 @@ func (a *app) init(mac bool, o opts) fail.Code {
 }
 
 // tui is `bootstrap [mac] tui`: the TUI on the values file of the side. It
-// needs a terminal, and stops when migrate has a change to make.
+// needs a terminal. With a step of migrate that did not run, it opens with the
+// migration.
 func (a *app) tui(mac bool, o opts) fail.Code {
 	if !a.interactive() {
 		a.fail(cmdName(mac, "tui")+" needs a terminal", "use: "+cmdName(mac, "add tool")+", "+cmdName(mac, "remove tool")+" or "+cmdName(mac, "migrate"))
@@ -61,9 +64,7 @@ func (a *app) tui(mac bool, o opts) fail.Code {
 	return a.runTUI(sd, o)
 }
 
-// runTUI takes the clone of the side <sd> and runs the TUI on it. When
-// migrate has a change to make, it stops with code 2 and the hint to run
-// migrate first.
+// runTUI takes the clone of the side <sd> and runs the TUI on it.
 func (a *app) runTUI(sd core.Side, o opts) fail.Code {
 	c, code := a.openClone(sd.Mac, false)
 	defer c.Cleanup()
@@ -71,23 +72,59 @@ func (a *app) runTUI(sd core.Side, o opts) fail.Code {
 		return code
 	}
 	sd.Clone = c.Dir
-	// The TUI asks a question without an answer at Apply.
-	need, err := core.MigrateNeeded(sd, false)
-	if err != nil {
-		return a.logErr(err)
+	migration, code := a.tuiStart(sd)
+	if code != fail.OK {
+		return code
 	}
-	if need {
-		a.fail(cmdName(sd.Mac, "migrate")+" has a change to make", "run "+cmdName(sd.Mac, "migrate")+", then "+cmdName(sd.Mac, "tui")+" again")
-		return fail.Usage
-	}
-	code, err = tui.Run(tui.Options{
-		Side: sd, NoBootstrap: o.noBootstrap,
+	code, err := tui.Run(tui.Options{
+		Side: sd, NoBootstrap: o.noBootstrap, Migrate: migration,
 		Home: a.getenv("HOME"), Stdin: a.stdin, Stdout: a.stdout,
 	})
 	if err != nil {
 		a.printErr(err)
 	}
 	return code
+}
+
+// tuiStart tells if the TUI of the side <sd> opens with the migration: a step
+// of migrate did not run (D18). It stops with code 2 when the repository, on
+// the Mac the clone of the key backup, has a change that is not committed,
+// outside the values files. Another change of migrate stops with code 2 and the
+// hint to run it first: a missing file of the values folder, and on a Mac with
+// no manifest a step, because migrate then runs the first setup.
+func (a *app) tuiStart(sd core.Side) (migration bool, code fail.Code) {
+	// The TUI asks a question without an answer at Apply.
+	need, err := core.MigrateNeeded(sd, false)
+	if err != nil {
+		return false, a.logErr(err)
+	}
+	if !need {
+		return false, fail.OK
+	}
+	pending, err := core.StepsPending(sd)
+	if err != nil {
+		return false, a.logErr(err)
+	}
+	if pending == "" || core.CheckLayout(sd, false) != nil || sd.Mac && macos.NeedsFirstSetup(a.getenv) {
+		a.fail(cmdName(sd.Mac, "migrate")+" has a change to make", "run "+cmdName(sd.Mac, "migrate")+", then "+cmdName(sd.Mac, "tui")+" again")
+		return false, fail.Usage
+	}
+	root := sd.Root
+	if sd.Mac {
+		// core.Open refuses the old format, so this reads the plain TOML.
+		raw, err := source.ReadTOML(sd.Values)
+		if err != nil {
+			a.fail("cannot read "+a.show(sd.Values), "")
+			return false, fail.Usage
+		}
+		backup, _ := raw.Get("backup").(string)
+		root = macos.BackupClone(backup, a.getenv("HOME"), sd.Pwd)
+	}
+	if root == "" {
+		return true, fail.OK
+	}
+	dirty := core.DirtyRepo(root, core.ValuesSkip(sd.Values))
+	return true, a.stopDirtyFix(dirty, "commit or discard the changes, then run "+cmdName(sd.Mac, "tui")+" again")
 }
 
 // side does the preflight of a command of the side and takes its clone. The

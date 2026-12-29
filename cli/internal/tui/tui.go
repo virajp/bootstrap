@@ -34,6 +34,9 @@ type Options struct {
 	Side core.Side
 	// NoBootstrap skips each mise bootstrap step of the Mac sync at Apply.
 	NoBootstrap bool
+	// Migrate: a step of bootstrap migrate did not run. The TUI asks to show the
+	// migration before it reads the values (D18).
+	Migrate bool
 	// Home is the home folder, shown as ~ in the header.
 	Home   string
 	Stdin  io.Reader
@@ -42,7 +45,8 @@ type Options struct {
 
 // Run runs the TUI to its end and gives its exit code. A quit by the user
 // gives code 0. A problem before the TUI opens (the size of the terminal,
-// the values file) gives its code and the error, which the caller prints.
+// the values file) gives its code and the error, which the caller prints. A
+// migration that failed gives its code: the TUI showed the problem.
 // Run never exits the process.
 func Run(o Options) (fail.Code, error) {
 	m := newModel(o)
@@ -54,10 +58,14 @@ func Run(o Options) (fail.Code, error) {
 	if err != nil {
 		return fail.Other, &core.Problem{Code: fail.Other, Msg: "the TUI stopped: " + err.Error()}
 	}
-	if fm, ok := end.(*Model); ok && fm.err != nil {
+	fm, ok := end.(*Model)
+	switch {
+	case !ok:
+		return fail.OK, nil
+	case fm.err != nil:
 		return fail.CodeOf(fm.err), fm.err
 	}
-	return fail.OK, nil
+	return fm.code, nil
 }
 
 // The phases of the TUI.
@@ -78,6 +86,8 @@ type Model struct {
 	w, h  int
 	lay   layout // The size of the screen: the terminal, at least screenW × screenH.
 	err   error  // The problem that stops the TUI before it opens.
+	// code is the exit code after a migration that failed.
+	code fail.Code
 
 	// The change list of core: the items, the answers and the picks. The picks
 	// that Apply asks are not in it: they are in the review (review.picks).
@@ -94,7 +104,8 @@ type Model struct {
 	// edits are the tools with an answer of mine that changes the files, or with
 	// a pick of e, when no item of the list adds them: each one is a change.
 	edits []string
-	// state is the values file and its selection, when it has the new form.
+	// state is the values file and its selection. It is nil before the load and
+	// during the migration.
 	state *core.State
 
 	// eff is what the items of the list do to the selection of state.
@@ -125,6 +136,10 @@ type Model struct {
 	planning bool
 	// plan plans the change list: planOf, or the function of a test.
 	plan func(sd core.Side, list core.List, noBootstrap bool) (*core.PlanResult, error)
+	// checking tells that the dialog "Checking ..." shows, and check runs the
+	// check: core.Check, or the function of a test.
+	checking bool
+	check    func(sd core.Side, noBootstrap bool) core.CheckResult
 
 	tabs  []*tab
 	cur   int    // The tab that shows.
@@ -134,6 +149,8 @@ type Model struct {
 	// Apply until a key, or nil.
 	review  *review
 	applied *applied
+	// checked is the screen of the check (c), or nil.
+	checked *checked
 	// readOnly is read-only mode: a target had changes that are not
 	// committed at the start (startDirty), and the user continued.
 	readOnly   bool
@@ -154,7 +171,7 @@ func newModel(o Options) *Model {
 	h.Styles.ShortKey, h.Styles.ShortDesc, h.Styles.ShortSeparator = stDim, stDim, stDim
 	h.Styles.FullKey, h.Styles.FullDesc, h.Styles.FullSeparator = stHint, stPlain, stDim
 	h.Styles.Ellipsis = stDim
-	m := &Model{opt: o, keys: newKeyMap(), help: h, list: core.List{}, plan: planOf, picksOf: core.PicksOf}
+	m := &Model{opt: o, keys: newKeyMap(), help: h, list: core.List{}, plan: planOf, picksOf: core.PicksOf, check: core.Check}
 	for _, n := range tabNames {
 		t := &tab{name: n}
 		t.left.title = "Categories"
@@ -183,8 +200,8 @@ type (
 // Init is a part of tea.Model. The TUI waits for the size of the terminal.
 func (m *Model) Init() tea.Cmd { return nil }
 
-// load reads the values file. tui needs a values file of the new form:
-// the cli stops it before, when bootstrap migrate has a change to make.
+// load reads the values file, which has the new form: with a step of bootstrap
+// migrate that did not run, the TUI opens with the migration (Options.Migrate).
 func (m *Model) load() tea.Msg {
 	st, err := core.Open(m.opt.Side)
 	return loadedMsg{state: st, err: err}
@@ -201,8 +218,6 @@ func (m *Model) small() bool { return m.w < screenW || m.h < screenH }
 // again, so that a long text wraps at the new width.
 func (m *Model) resize() {
 	m.lay = layoutFor(m.w, m.h)
-	// The key line: a space, the key of Review, two spaces, the help.
-	m.help.SetWidth(m.lay.w - 3 - m.applyKey().width())
 	for _, t := range m.tabs {
 		t.left.height, t.right.height = m.lay.paneH, m.lay.paneH
 	}
@@ -235,6 +250,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.err = &core.Problem{Code: fail.Usage, Msg: m.sizeText(cmd), Fix: fix}
 			return m, tea.Quit
 		}
+		if m.opt.Migrate {
+			m.phase, m.modal = ready, m.migrateModal()
+			return m, m.tickCmd()
+		}
 		m.phase = loading
 		return m, m.load
 	case loadedMsg:
@@ -256,6 +275,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.planning && m.modal != nil {
 			m.modal.body = m.planningBody()
 		}
+		if m.checking && m.modal != nil {
+			m.modal.body = m.checkingBody()
+		}
 		if m.reading && m.modal != nil {
 			m.modal.body = m.readingBody()
 		}
@@ -265,6 +287,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case planMsg:
 		return m, m.planned(msg)
+	case checkMsg:
+		m.checkEnded(msg)
+		return m, nil
 	case picksMsg:
 		m.picksRead(msg)
 		return m, nil
@@ -279,8 +304,16 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		if m.applied != nil {
-			// Any key goes back to the main screen (screen 8).
+			// Any key goes back to the main screen (screen 8). After a migration
+			// that failed, it quits, and after one of the Mac, r syncs.
+			a := m.applied
+			if a.quit {
+				return m, tea.Quit
+			}
 			m.applied = nil
+			if a.sync && m.modal == nil && key.Matches(msg, m.keys.Review) {
+				return m, m.openReview()
+			}
 			return m, nil
 		}
 		if m.modal != nil {
@@ -294,6 +327,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.review != nil {
 			return m, m.reviewKey(msg)
+		}
+		if m.checked != nil {
+			return m, m.checkKey(msg)
 		}
 		return m, m.mainKey(msg)
 	default:
@@ -336,6 +372,8 @@ func (m *Model) mainKey(msg tea.KeyPressMsg) tea.Cmd {
 		m.modal = m.helpModal()
 	case key.Matches(msg, m.keys.Review):
 		return m.openReview()
+	case key.Matches(msg, m.keys.Check):
+		return m.startCheck()
 	case key.Matches(msg, m.keys.Scroll):
 		if msg.String() == "shift+up" {
 			t.scrollBottom(-1, m.lay.bottom)
@@ -390,7 +428,7 @@ func (m *Model) quit() tea.Cmd {
 // each key, with the full view of the help component (D4).
 func (m *Model) helpModal() *modal {
 	var body []line
-	for _, l := range strings.Split(m.help.FullHelpView(m.keys.keysFor(m.cur, m.readOnly).FullHelp()), "\n") {
+	for _, l := range strings.Split(m.help.FullHelpView(m.keysNow().FullHelp()), "\n") {
 		body = append(body, line{{text: l, raw: true}})
 	}
 	return &modal{
@@ -428,6 +466,9 @@ func (m *Model) View() tea.View {
 		lines = m.smallLines()
 	default:
 		lines = m.screen()
+		if m.checked != nil {
+			lines = m.checkScreen()
+		}
 		if m.review != nil {
 			lines = m.reviewScreen()
 		}
@@ -494,7 +535,10 @@ func (m *Model) screen() []line {
 	out = append(out, line{styled(strings.Repeat("─", lw)+"┴"+strings.Repeat("─", rw), stDim)})
 	out = append(out, t.bottomLines(m.lay.w, m.lay.bottom)...)
 	out = append(out, line{styled(strings.Repeat("─", m.lay.w), stDim)})
-	keys := append(m.applyKey(), text("  "), seg{text: m.help.ShortHelpView(m.keys.keysFor(m.cur, m.readOnly).ShortHelp()), raw: true})
+	// The key line: a space, the key of Review, two spaces, the help.
+	first := m.applyKey()
+	m.help.SetWidth(m.lay.w - 3 - first.width())
+	keys := append(first, text("  "), seg{text: m.help.ShortHelpView(m.keysNow().ShortHelp()), raw: true})
 	if m.cur == toolsTab && m.search {
 		hint := "type to search  ↑↓ move  space select  esc close search"
 		if m.readOnly {
@@ -506,14 +550,17 @@ func (m *Model) screen() []line {
 	return out
 }
 
+// keysNow gives the keys of the tab that shows.
+func (m *Model) keysNow() keyMap { return m.keys.keysFor(m.cur, m.readOnly, m.changes() == 0) }
+
 // applyKey gives the key of Review and Apply, the first key of the key line:
-// bright green when the change list has a change, else dim, as r then does
-// nothing.
+// bright green when the change list has a change, else dim, as r is then the
+// sync.
 func (m *Model) applyKey() line {
 	if m.readOnly {
 		return line{styled("read-only", stLock)}
 	}
-	h := m.keys.Review.Help()
+	h := m.keysNow().Review.Help()
 	st := stDim
 	if m.changes() > 0 {
 		st = stAdd
