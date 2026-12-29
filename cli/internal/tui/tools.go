@@ -604,20 +604,20 @@ func (m *Model) cliOf(it core.Item) string {
 	mac := m.opt.Side.Mac
 	switch it.Kind {
 	case core.AddTool:
-		return core.CmdName(mac, "add tool") + " " + strings.Join(it.Names, " ")
+		return core.CmdName(mac, "add tool") + " " + shellWords(it.Names)
 	case core.AddPack:
-		cmd := core.CmdName(mac, "add pack") + " " + strings.Join(it.Names, " ")
+		cmd := core.CmdName(mac, "add pack") + " " + shellWords(it.Names)
 		for _, x := range it.Exclude {
-			cmd += " --exclude " + x
+			cmd += " --exclude " + shellWord(x)
 		}
 		for _, p := range it.Projects {
-			cmd += " --project " + p
+			cmd += " --project " + shellWord(p)
 		}
 		return cmd
 	case core.RemoveTool:
-		return core.CmdName(mac, "remove tool") + " " + strings.Join(it.Names, " ")
+		return core.CmdName(mac, "remove tool") + " " + shellWords(it.Names)
 	case core.Replace:
-		return core.CmdName(mac, "replace tool") + " " + it.Old + " " + it.New
+		return core.CmdName(mac, "replace tool") + " " + shellWord(it.Old) + " " + shellWord(it.New)
 	}
 	return ""
 }

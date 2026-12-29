@@ -572,12 +572,28 @@ func (m *Model) configBottom() []line {
 	mark := " Same as: "
 	for _, c := range m.rowCommands(r) {
 		// A command with a whole table is long, so its text goes on in the next lines.
-		for part := range slices.Chunk([]rune(showText(c)), m.lay.w-len(mark)-2) {
-			out = append(out, line{styled(mark+string(part), stDim)})
+		for _, part := range commandLines(showText(c), m.lay.w-len(mark)-2) {
+			out = append(out, line{styled(mark+part, stDim)})
 			mark = strings.Repeat(" ", len(mark))
 		}
 	}
 	return out
+}
+
+// commandLines cuts the command <s> into lines of <w> characters. No cut comes after a
+// backslash: in a copy of the lines, it then escapes the line break and not the quote.
+func commandLines(s string, w int) []string {
+	var out []string
+	r := []rune(s)
+	for len(r) > w {
+		n := w
+		for n > 1 && r[n-1] == '\\' {
+			n--
+		}
+		out = append(out, string(r[:n]))
+		r = r[n:]
+	}
+	return append(out, string(r))
 }
 
 // fieldLines gives a line for each field of the row <r>: its value, with the old one

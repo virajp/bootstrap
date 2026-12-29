@@ -400,3 +400,79 @@ func TestMacPackProjects(t *testing.T) {
 		t.Errorf("bottom %s", b)
 	}
 }
+
+// TestHostileNames: a name of the repository is one word of each command that the
+// panes show.
+func TestHostileNames(t *testing.T) {
+	const bad, inner, proj = `x\';id;$HOME#`, "y;id", "w';id;'"
+	m := packsModel(t, "")
+	path := filepath.Join(m.opt.Side.Values, "packs.toml")
+	text := `[pack."x\\';id;$HOME#"]` + "\n\"pack:y;id\" = {}\n[pack.\"y;id\"]\no = {}\n"
+	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	st, err := core.Open(m.opt.Side)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.state, m.eff = st, nil
+	m.refreshAll()
+	if names := m.packNames(); !slices.Contains(names, bad) || !slices.Contains(names, inner) {
+		t.Fatalf("the packs %q", names)
+	}
+	for _, c := range []struct {
+		it    core.Item
+		start string
+		want  []string
+	}{
+		{
+			core.Item{Kind: core.AddPack, Names: []string{bad}, Exclude: []string{"pack:" + inner, "pack:" + bad}, Projects: []string{proj}},
+			"bootstrap add pack ",
+			[]string{bad, "--exclude", "pack:" + inner, "--exclude", "pack:" + bad, "--project", proj},
+		},
+		{core.Item{Kind: core.AddTool, Names: []string{bad, "n"}}, "bootstrap add tool ", []string{bad, "n"}},
+		{core.Item{Kind: core.RemoveTool, Names: []string{bad, "n"}}, "bootstrap remove tool ", []string{bad, "n"}},
+		{core.Item{Kind: core.Replace, Old: bad, New: inner}, "bootstrap replace tool ", []string{bad, inner}},
+	} {
+		words, ok := strings.CutPrefix(m.cliOf(c.it), c.start)
+		if !ok {
+			t.Errorf("the command %s, want %s", m.cliOf(c.it), c.start)
+			continue
+		}
+		sameInShells(t, words, c.want...)
+	}
+
+	// The tab Packs shows the command of a selected own pack in quotes.
+	for i := range m.packNames() {
+		m.tabs[packsTab].left.cursor = i
+		if p, _ := m.curPack(); p.name == inner {
+			break
+		}
+	}
+	pressAll(m, "space")
+	if b := plainLines(m.packsBottom()); !strings.Contains(b, "|Same as: bootstrap add pack 'y;id' --project web") {
+		t.Errorf("the bottom %s", b)
+	}
+}
+
+// TestHostileRecords: the list of the packs that stay is one word of the command of a
+// removed record. Core refuses a project name that is not lower case with hyphens.
+func TestHostileRecords(t *testing.T) {
+	const bad, key = `x\';id;$HOME#`, "repo.projects.web.packs"
+	m := projectsModel(t, "[projects.web]\nfolder = \"apps/web\"\npacks = [ \"p\", \"x\\\\';id;$HOME#\" ]\n")
+	for _, c := range []struct {
+		pack, start string
+		want        []string
+	}{
+		{"p", "bootstrap config set ", []string{key, `["x\\';id;$HOME#"]`}},
+		{bad, "bootstrap config unset ", []string{key}},
+	} {
+		m.list.Unrecord = append(m.list.Unrecord, core.Record{Pack: c.pack, Project: "web"})
+		m.readAfter()
+		cmds := m.recordCommands(c.pack)
+		if len(cmds) != 1 || !strings.HasPrefix(cmds[0], c.start) {
+			t.Fatalf("the commands %q, want %s", cmds, c.start)
+		}
+		sameInShells(t, strings.TrimPrefix(cmds[0], c.start), c.want...)
+	}
+}

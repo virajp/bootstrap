@@ -140,11 +140,11 @@ func (m *Model) recordCommands(name string) []string {
 			}
 		}
 		if len(packs) == 0 {
-			out = append(out, core.CmdName(false, "config unset")+" "+key)
+			out = append(out, core.CmdName(false, "config unset")+" "+shellWord(key))
 			continue
 		}
 		list, _ := json.Marshal(packs)
-		out = append(out, core.CmdName(false, "config set")+" "+key+" '"+string(list)+"'")
+		out = append(out, core.CmdName(false, "config set")+" "+shellWord(key)+" "+shellWord(string(list)))
 	}
 	return out
 }

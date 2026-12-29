@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"os"
+	"os/exec"
 	"strings"
 	"testing"
 
@@ -152,12 +154,49 @@ func TestFieldLabel(t *testing.T) {
 	}
 }
 
-// TestShellWord: a value is one word of a shell.
+// TestShellWord: a value is one word, and each shell reads the word as the value.
 func TestShellWord(t *testing.T) {
 	for in, want := range map[string]string{
-		"a-b.c": "a-b.c", "": "''", "a b": "'a b'", "it's": `'it'\''s'`, "$x": "'$x'", `["a"]`: `'["a"]'`, "~/a": "'~/a'",
+		"a-b.c": "a-b.c", "pack:x": "pack:x", "": "''", "a b": "'a b'", "it's": `'it'\''s'`, "$x": "'$x'", `["a"]`: `'["a"]'`, "~/a": "'~/a'",
+		"%self": "'%self'", `a\b`: `'a'\\'b'`, `a\`: `'a'\\''`, `\'`: `''\\''\'''`, `a\\'b`: `'a'\\''\\''\''b'`,
+		`x\';id;#`: `'x'\\''\'';id;#'`, `x';id;'`: `'x'\'';id;'\'''`, "$(id)`id`!": "'$(id)`id`!'", "a\nb": "'a\nb'",
 	} {
 		if got := shellWord(in); got != want {
+			t.Errorf("%q: %s, want %s", in, got, want)
+		}
+		sameInShells(t, shellWord(in), in)
+	}
+}
+
+// sameInShells fails when a shell does not read <words>, a part of a command, as the
+// arguments <want>. The shells only print them. A shell that is not on PATH is left out.
+func sameInShells(t *testing.T, words string, want ...string) {
+	t.Helper()
+	home := t.TempDir()
+	for _, sh := range [][]string{{"sh", "-c"}, {"bash", "--noprofile", "--norc", "-c"}, {"zsh", "-f", "-c"}, {"fish", "--no-config", "-c"}} {
+		bin, err := exec.LookPath(sh[0])
+		if err != nil {
+			continue
+		}
+		cmd := exec.Command(bin, append(sh[1:], `printf '<%s>' `+words)...)
+		cmd.Dir = home
+		cmd.Env = []string{
+			"PATH=" + os.Getenv("PATH"), "HOME=" + home, "XDG_CONFIG_HOME=" + home + "/config", "XDG_CACHE_HOME=" + home + "/cache",
+			"XDG_STATE_HOME=" + home + "/state", "XDG_DATA_HOME=" + home + "/data", "XDG_RUNTIME_DIR=" + home,
+		}
+		out, err := cmd.CombinedOutput()
+		if w := "<" + strings.Join(want, "><") + ">"; err != nil || string(out) != w {
+			t.Errorf("%s: %s prints %q, %v, want %q", sh[0], words, out, err, w)
+		}
+	}
+}
+
+// TestCommandLines: a cut never comes after a backslash, and the lines keep the text.
+func TestCommandLines(t *testing.T) {
+	for in, want := range map[string]string{
+		"abcdefgh": "abcd|efgh", "": "", `abc\'d`: `abc|\'d`, `ab\\'d`: `ab|\\'d`, `\\\\\\a`: `\|\|\|\\\a`,
+	} {
+		if got := strings.Join(commandLines(in, 4), "|"); got != want {
 			t.Errorf("%q: %s, want %s", in, got, want)
 		}
 	}

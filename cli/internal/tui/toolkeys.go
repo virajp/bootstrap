@@ -430,13 +430,26 @@ func (m *Model) commandsOf(edits []core.ConfigEdit) []string {
 	return out
 }
 
-// shellWord gives <s> as one word of a shell.
+// shellQuotes takes each quote and each backslash of a word out of its single quotes:
+// fish reads a backslash before a quote as an escape inside single quotes too.
+var shellQuotes = strings.NewReplacer("'", `'\''`, `\`, `'\\'`)
+
+// shellWord gives <s> as one word that sh, bash, zsh and fish read the same way.
 func shellWord(s string) string {
 	plain := func(r rune) bool {
-		return r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("-_./:@%+,", r)
+		return r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("-_./:@+,", r)
 	}
 	if s != "" && strings.IndexFunc(s, func(r rune) bool { return !plain(r) }) < 0 {
 		return s
 	}
-	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+	return "'" + shellQuotes.Replace(s) + "'"
+}
+
+// shellWords gives each name of <l> as one word of a shell.
+func shellWords(l []string) string {
+	out := make([]string, len(l))
+	for i, s := range l {
+		out[i] = shellWord(s)
+	}
+	return strings.Join(out, " ")
 }
