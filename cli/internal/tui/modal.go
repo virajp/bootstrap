@@ -87,7 +87,8 @@ func (d *modal) box() []line {
 
 // over gives the lines of the screen <bg> of the layout <lay> with the
 // dialog over its center: the screen is dimmed, and its key line shows the
-// keys of the dialog.
+// keys of the dialog. A command shows in full, or not at all when the dialog covers a
+// part of it.
 func (d *modal) over(bg []line, lay layout) []line {
 	box := d.box()
 	top := modalTop + (lay.h-screenH+modalMax-len(box))/2
@@ -95,6 +96,12 @@ func (d *modal) over(bg []line, lay layout) []line {
 	out := make([]line, len(bg))
 	for i, l := range bg {
 		plain := []rune(fit(l.plain(), lay.w))
+		if first, end, ok := commandAt(bg, i); ok {
+			plain = []rune(l.plain())
+			if first < top+len(box) && end > top {
+				plain = []rune(fit("", lay.w))
+			}
+		}
 		switch {
 		case i == len(bg)-1:
 			out[i] = line{styled(" "+d.keys, stDim)}

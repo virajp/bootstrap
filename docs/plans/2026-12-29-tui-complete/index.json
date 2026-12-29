@@ -187,9 +187,9 @@
       "waits": "It uses the typed fields that U5 makes.",
       "status": "green",
       "started": "2026-12-29T18:19:10.533Z",
-      "ended": "2026-12-29T19:05:12.358Z",
-      "commit": "945111a",
-      "rounds": 4
+      "ended": "2026-12-29T19:22:31.156Z",
+      "commit": "ad7124a",
+      "rounds": 5
     },
     {
       "id": "U7",
@@ -212,10 +212,10 @@
       "started": "2026-12-29T18:56:02.595Z",
       "ended": "",
       "commit": "",
-      "rounds": 1,
+      "rounds": 2,
       "range": {
-        "from": "64578ac1e83e43e27bcfecf549c1cf75408c289c",
-        "to": "3c6f83a9d092fc92e532efda7d2d8c8a64098cf2"
+        "from": "3c6f83a9d092fc92e532efda7d2d8c8a64098cf2",
+        "to": "ad7124af988125d2d13cf32a9878b66d123b31f9"
       }
     },
     {

@@ -20,11 +20,13 @@ import (
 
 // seg is a text with its style. A raw segment holds text that is styled
 // already, for example the view of the help component: it never holds a text of
-// the data.
+// the data. A line of a command is one segment, line <part> of the <parts> lines of
+// the command (commandBlock).
 type seg struct {
-	text  string
-	style lipgloss.Style
-	raw   bool
+	text        string
+	style       lipgloss.Style
+	raw         bool
+	part, parts int
 }
 
 // line is one line of the screen.

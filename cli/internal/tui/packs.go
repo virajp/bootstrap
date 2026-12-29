@@ -284,15 +284,7 @@ func (m *Model) packsBottom() []line {
 		}
 		same = append(same, m.cliOf(m.list.Items[i]))
 	}
-	for _, cmd := range append(m.recordCommands(p.name), same...) {
-		for i, l := range wrap("Same as: "+cmd, m.lay.w-5) {
-			mark := " "
-			if i > 0 {
-				mark = "   "
-			}
-			out = append(out, line{styled(mark+l, stDim)})
-		}
-	}
+	out = append(out, m.sameLines(append(m.recordCommands(p.name), same...)...)...)
 	if p.mark == packRemove {
 		out = append(out, line{styled(" Same as: one "+core.CmdName(m.opt.Side.Mac, "remove tool")+" for each member (no remove pack).", stDim)})
 	}

@@ -105,8 +105,10 @@ func (s *screen) sameAsLine(where string, want ...string) {
 	for _, l := range strings.Split(s.bottom(), "|") {
 		if cmd, ok := strings.CutPrefix(l, "Same as: "); ok {
 			got = append(got, cmd)
-		} else if len(got) > 0 && l != "" {
-			got[len(got)-1] += " " + l
+		} else if len(got) > 0 && strings.HasPrefix(l, "bootstrap ") {
+			got = append(got, l)
+		} else if len(got) > 0 {
+			got[len(got)-1] += l
 		}
 	}
 	if !slices.Equal(got, want) {

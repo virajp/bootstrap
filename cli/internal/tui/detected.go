@@ -498,7 +498,7 @@ func (m *Model) proposalDetail(p proposal) []line {
 		out := []line{{styled(" "+p.pkg.Key, stHead)}, {text(" An installed package that no Mac tool has.")}, {}}
 		out = append(out, pairLines([][2]string{{"Proposal", prop}, {"Category", ownTitle}, {"Table", p.pkg.Table()}, {"Evidence", p.pkg.Key}})...)
 		if on {
-			return append(out, line{styled(" Same as: "+core.CmdName(true, "detect")+" --add", stDim)})
+			return append(out, m.sameLines(core.CmdName(true, "detect")+" --add")...)
 		}
 		return append(out, line{styled(" "+sign+" Space adds it to "+p.pkg.Table()+" of macos.toml.", st)})
 	}
@@ -523,7 +523,7 @@ func (m *Model) proposalDetail(p proposal) []line {
 		return append(out, line{styled(" ! "+t+" is required by the pack "+m.requiredBy(t)+". You cannot remove it.", stLock)})
 	case on:
 		if same := m.sameAs(t); same != "" {
-			out = append(out, line{styled(" Same as: "+same, stDim)})
+			out = append(out, m.sameLines(same)...)
 		}
 		return out
 	}

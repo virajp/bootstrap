@@ -139,7 +139,8 @@ func (t *tab) scrollBottom(d, h int) {
 }
 
 // bottomLines gives the <h> lines of the bottom pane at <w> columns, the
-// scroll mark in the last column.
+// scroll mark in the last column. A command that has a line above or below the pane
+// shows as scrollText: a part of it can have a quote with no end.
 func (t *tab) bottomLines(w, h int) []line {
 	t.scrollBottom(0, h)
 	out := make([]line, h)
@@ -147,6 +148,13 @@ func (t *tab) bottomLines(w, h int) []line {
 		var l line
 		if n := t.bottomTop + i; n < len(t.bottom) {
 			l = t.bottom[n]
+			top := t.bottomTop
+			if first, end, ok := commandAt(t.bottom, n); ok && (first < top || end > top+h) {
+				l = nil
+				if n == max(first, top) {
+					l = line{styled(" "+scrollText, stDim)}
+				}
+			}
 		}
 		l = clip(l, w-1).pad(w - 1)
 		out[i] = append(l, scrollMark(i, h, t.bottomTop > 0, t.bottomTop+h < len(t.bottom)))

@@ -190,14 +190,3 @@ func sameInShells(t *testing.T, words string, want ...string) {
 		}
 	}
 }
-
-// TestCommandLines: a cut never comes after a backslash, and the lines keep the text.
-func TestCommandLines(t *testing.T) {
-	for in, want := range map[string]string{
-		"abcdefgh": "abcd|efgh", "": "", `abc\'d`: `abc|\'d`, `ab\\'d`: `ab|\\'d`, `\\\\\\a`: `\|\|\|\\\a`,
-	} {
-		if got := strings.Join(commandLines(in, 4), "|"); got != want {
-			t.Errorf("%q: %s, want %s", in, got, want)
-		}
-	}
-}

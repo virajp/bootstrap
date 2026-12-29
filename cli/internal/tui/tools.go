@@ -542,12 +542,7 @@ func (m *Model) toolDetail(t string) []line {
 	if c := m.sameAs(t); c != "" {
 		same = append(same, c)
 	}
-	mark := " Same as: "
-	for _, c := range append(same, m.keyCommands(t)...) {
-		out = append(out, line{styled(mark+c, stDim)})
-		mark = strings.Repeat(" ", len(mark))
-	}
-	return out
+	return append(out, m.sameLines(append(same, m.keyCommands(t)...)...)...)
 }
 
 // kindName gives the text of the kind <k> of a Mac tool (ruling 41): its
@@ -928,13 +923,10 @@ func (m *Model) replaceModal(old, new string) *modal {
 	d := &modal{title: "Replace " + old + " with " + new + "?", warn: true, width: 72}
 	r := m.state.Runner()
 	if r.Has(new, source.MigratePrefix+old) {
-		d.body = []line{
-			{text("The migrate script of " + new + " for " + old + " runs at apply.")},
-			{},
-			{styled("Same as: "+m.cliOf(core.Item{Kind: core.Replace, Old: old, New: new}), stDim)},
-			{},
-			{text("Replace " + old + " with " + new + "? "), styled("[y/N]", stHead)},
-		}
+		d.body = []line{{text("The migrate script of " + new + " for " + old + " runs at apply.")}, {}}
+		// The screen shows at the two sides of the dialog, so the command has one line.
+		d.body = append(d.body, commandBlock(sameMark, []string{m.cliOf(core.Item{Kind: core.Replace, Old: old, New: new})}, d.width-5, 1)...)
+		d.body = append(d.body, line{}, line{text("Replace " + old + " with " + new + "? "), styled("[y/N]", stHead)})
 		d.keys = "y replace  any other key cancels"
 		d.onKey = func(m *Model, k tea.KeyPressMsg) tea.Cmd {
 			m.modal = nil
