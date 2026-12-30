@@ -76,7 +76,7 @@
       "status": "green",
       "started": "2026-12-30T08:32:20.330Z",
       "ended": "2026-12-30T10:21:37.470Z",
-      "commit": "7baa973",
+      "commit": "62afa9a",
       "rounds": 2
     },
     {
@@ -139,14 +139,14 @@
         "U3"
       ],
       "waits": "",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-30T10:14:55.636Z",
-      "ended": "",
+      "ended": "2026-12-30T10:23:49.122Z",
       "commit": "",
-      "rounds": 1,
+      "rounds": 2,
       "range": {
-        "from": "a74b3eeda8c5d83da7ae9d0e09fcacd01864df06",
-        "to": "b8d11b00423537df4786fe74950de4077f53041d"
+        "from": "b8d11b00423537df4786fe74950de4077f53041d",
+        "to": "62afa9ab3be627dcbe4b5f1decec21cadcb581e4"
       }
     },
     {
@@ -217,9 +217,9 @@
     },
     {
       "id": "W4",
-      "status": "running",
+      "status": "green",
       "started": "2026-12-30T10:14:55.600Z",
-      "ended": ""
+      "ended": "2026-12-30T10:24:37.387Z"
     },
     {
       "id": "W5",
@@ -436,28 +436,28 @@
   ],
   "stages": {
     "renders": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "no kept renders",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-30T10:24:37.459Z"
     },
     "acceptance": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "the plan has no covers",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-30T10:24:37.567Z"
     },
     "ux": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "the plan has no covers",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-30T10:24:37.673Z"
     },
     "reconcile": {
-      "state": "pending",
-      "detail": "",
+      "state": "skipped",
+      "detail": "the plan has no covers and no code unit",
       "started": "",
-      "ended": ""
+      "ended": "2026-12-30T10:24:37.784Z"
     }
   },
   "gaps": [
