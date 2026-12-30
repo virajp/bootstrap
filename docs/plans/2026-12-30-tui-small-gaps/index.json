@@ -169,11 +169,11 @@
         "U4"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-30T03:46:39.354Z",
+      "ended": "2026-12-30T04:07:12.173Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     }
   ],
   "waves": [
@@ -197,9 +197,9 @@
     },
     {
       "id": "W4",
-      "status": "pending",
-      "started": "",
-      "ended": ""
+      "status": "green",
+      "started": "2026-12-30T03:46:39.317Z",
+      "ended": "2026-12-30T04:07:12.274Z"
     }
   ],
   "shared_files": [
