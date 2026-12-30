@@ -415,7 +415,8 @@ func (m *Model) keyCommands(t string) []string {
 }
 
 // commandsOf gives the command of the CLI for each edit of <edits>, without a set
-// whose value the command cannot read.
+// whose value the command cannot read. The word -- comes before a value that starts
+// with -, because the command line reads such a value as a flag.
 func (m *Model) commandsOf(edits []core.ConfigEdit) []string {
 	var out []string
 	for _, e := range edits {
@@ -424,7 +425,11 @@ func (m *Model) commandsOf(edits []core.ConfigEdit) []string {
 			continue
 		}
 		if v, ok := m.state.CommandText(e); ok {
-			out = append(out, core.CmdName(false, "config set")+" "+shellWord(e.Key())+" "+shellWord(v))
+			end := " "
+			if strings.HasPrefix(v, "-") {
+				end = " -- "
+			}
+			out = append(out, core.CmdName(false, "config set")+" "+shellWord(e.Key())+end+shellWord(v))
 		}
 	}
 	return out

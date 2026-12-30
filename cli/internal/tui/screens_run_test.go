@@ -687,7 +687,7 @@ var (
 		Loose:    []repo.Finding{{Severity: repo.SevWarning, Message: "the folder apps/web is not there"}},
 		Stages: []repo.Stage{
 			{Name: "values", Status: repo.StageFail, Findings: []repo.Finding{
-				{Code: fail.Usage, Severity: repo.SevError, Message: "hue of hobb is not a text", Path: ".config/bootstrap/tools.toml"},
+				{Code: fail.Usage, Severity: repo.SevError, Message: "hue of hobb in .config/bootstrap/tools.toml is not a text", Path: ".config/bootstrap/tools.toml"},
 				{Code: fail.Usage, Severity: repo.SevError, Message: "fenn has no branch"},
 			}},
 			{Name: "templates", Status: repo.StageSkipped},

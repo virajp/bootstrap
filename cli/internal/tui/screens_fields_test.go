@@ -509,13 +509,13 @@ func TestFieldsRefusedList(t *testing.T) {
 	}
 }
 
-// TestFieldsDash: no command shows with a value that the command line reads as a
-// flag.
+// TestFieldsDash: the command of a value that starts with - has the word -- before
+// the value.
 func TestFieldsDash(t *testing.T) {
 	s := fields(t, "")
 	s.set("limit", "-3")
 	s.edited("a negative number", "tools.hobb.limit -3", 1)
-	if got := plainLines(s.m.tabs[toolsTab].bottom); strings.Contains(got, "Same as") {
-		t.Errorf("the bottom pane: %s", got)
+	if got, want := plainLines(s.m.tabs[toolsTab].bottom), "Same as: bootstrap config set tools.hobb.limit -- -3"; !strings.Contains(got, want) {
+		t.Errorf("the bottom pane: %s, want %s", got, want)
 	}
 }

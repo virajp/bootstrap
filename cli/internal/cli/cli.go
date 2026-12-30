@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"text/tabwriter"
@@ -133,6 +134,8 @@ Flags
   --url <url>          each command except version: the clone URL
   --clone <path>       each command except version: a clone of bootstrap,
                        with no fetch
+  --                   each command: the end of the flags, for a value that
+                       starts with -
 `
 
 // argsOf gives the arguments of a command in its usage line.
@@ -292,9 +295,10 @@ type app struct {
 	// progress: stderr is a terminal and the command has no --json, so a
 	// slow step shows a spinner.
 	progress bool
-	// json: the arguments hold --json, so the command prints the envelope on
-	// stdout and each human line on stderr. command is the full command words
-	// of the envelope, data its result, and errors and warnings its items.
+	// json: the arguments hold --json before a word --, so the command prints
+	// the envelope on stdout and each human line on stderr. command is the full
+	// command words of the envelope, data its result, and errors and warnings
+	// its items.
 	json             bool
 	command          string
 	data             any
@@ -323,13 +327,16 @@ type opts struct {
 }
 
 // Run runs the command of <args> and gives its exit code. With a literal
-// --json anywhere in <args>, it prints the envelope of the command on stdout,
-// also for a usage error, and its exit code is the code of the envelope.
+// --json in <args>, before the first word --, it prints the envelope of the
+// command on stdout, also for a usage error, and its exit code is the code of
+// the envelope.
 func Run(version string, args []string, stdin io.Reader, stdout, stderr io.Writer) fail.Code {
 	a := &app{version: version, start: time.Now(), stdin: stdin, stdout: stdout, stderr: stderr, getenv: os.Getenv}
-	for _, arg := range args {
-		a.json = a.json || arg == "--json"
+	flags, _ := endOfFlags(args)
+	if len(args) > 0 && args[0] == "toml" {
+		flags = args // The hidden command toml has no end of the flags.
 	}
+	a.json = slices.Contains(flags, "--json")
 	code := a.run(args)
 	if !a.json {
 		return code
@@ -556,14 +563,24 @@ func (a *app) kindWord(mac bool, cmd, own string, o *opts) fail.Code {
 	return fail.OK
 }
 
+// endOfFlags splits <args> at the first word --: the words before it, and the
+// words after it, which are never a flag.
+func endOfFlags(args []string) (before, after []string) {
+	if i := slices.Index(args, "--"); i >= 0 {
+		return args[:i], args[i+1:]
+	}
+	return args, nil
+}
+
 // parse reads the flags of <flags> (names without dashes) and, with
-// <names>, the arguments.
+// <names>, the arguments. The first word -- ends the flags.
 func parse(cmd string, args []string, flags string, names bool) (opts, error) {
 	o := opts{values: map[string]string{}}
 	has := map[string]bool{}
 	for _, f := range strings.Fields(flags) {
 		has[f] = true
 	}
+	args, after := endOfFlags(args)
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		name, value, withValue := strings.Cut(strings.TrimLeft(arg, "-"), "=")
@@ -642,6 +659,10 @@ func parse(cmd string, args []string, flags string, names bool) (opts, error) {
 			o.values[name] = value
 		}
 	}
+	if len(after) > 0 && !names {
+		return o, fmt.Errorf("%s takes no argument %s", cmd, after[0])
+	}
+	o.names = append(o.names, after...)
 	return o, nil
 }
 

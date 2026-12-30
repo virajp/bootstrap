@@ -70,6 +70,60 @@ func TestGrammar(t *testing.T) {
 	}
 }
 
+// TestEndOfFlags: the first word -- ends the flags, and each word after it is a
+// name, also when it starts with -.
+func TestEndOfFlags(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		args  []string
+		names []string
+		json  bool
+	}{
+		{"a value", []string{"set", "k", "--", "-3"}, []string{"set", "k", "-3"}, false},
+		{"a flag before it", []string{"set", "--json", "k", "--", "-3"}, []string{"set", "k", "-3"}, true},
+		{"a flag after it", []string{"set", "k", "--", "--json"}, []string{"set", "k", "--json"}, false},
+		{"the help after it", []string{"set", "k", "--", "-h"}, []string{"set", "k", "-h"}, false},
+		{"a second one", []string{"set", "k", "--", "--"}, []string{"set", "k", "--"}, false},
+		{"the last word", []string{"get", "k", "--"}, []string{"get", "k"}, false},
+	} {
+		o, err := parse("config", c.args, "format json", true)
+		if err != nil || !reflect.DeepEqual(o.names, c.names) || o.json != c.json || o.help {
+			t.Errorf("%s: %v %+v", c.name, err, o)
+		}
+	}
+	for _, c := range []struct {
+		name string
+		args []string
+		msg  string
+		json bool
+	}{
+		{"after a flag that needs a value", []string{"config", "get", "k", "--format", "--", "json"}, "--format needs a value", false},
+		{"no argument", []string{"sync", "--", "-x"}, "sync takes no argument -x", false},
+		{"no argument, --json after it", []string{"sync", "--", "--json"}, "sync takes no argument --json", false},
+		{"no argument, --json before it", []string{"sync", "--json", "--", "-x"}, "sync takes no argument -x", true},
+		{"the last word, no argument", []string{"sync", "--bogus", "--"}, "sync has no flag --bogus", false},
+		{"before the command", []string{"--", "sync"}, "-- is not a command", false},
+		{"mac, before the command", []string{"mac", "--", "sync"}, "mac -- is not a command", false},
+		{"toml, --json after it", []string{"toml", "--", "--json"}, "bootstrap toml needs set", true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			setupEnv(t, "/nonexistent/bootstrap/config.toml")
+			var stdout, stderr bytes.Buffer
+			if code := Run("dev", c.args, strings.NewReader(""), &stdout, &stderr); code != fail.Usage || !strings.Contains(stderr.String(), c.msg) {
+				t.Errorf("code %d; stderr %q lacks %q", code, stderr.String(), c.msg)
+			}
+			if got := stdout.Len() > 0; got != c.json {
+				t.Errorf("an envelope: %v, want %v: %q", got, c.json, stdout.String())
+			}
+		})
+	}
+	// A last -- has no effect: the command runs.
+	var stdout, stderr bytes.Buffer
+	if code := Run("dev", []string{"version", "--"}, strings.NewReader(""), &stdout, &stderr); code != fail.OK || stdout.String() != "dev\n" {
+		t.Errorf("version --: code %d stdout %q stderr %q", code, stdout.String(), stderr.String())
+	}
+}
+
 // TestParseKind: the kind word, the names after it, --exclude, --project and
 // the flags of init and detect.
 func TestParseKind(t *testing.T) {

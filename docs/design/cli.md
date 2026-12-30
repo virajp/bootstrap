@@ -195,6 +195,19 @@ takes `--flag value` and
 `--flag=value`. An empty value is a usage error, except the
 empty answer `--answer <tool>.<key>=`. See [The questions](#the-questions).
 
+The first word `--` of the arguments ends the flags of each command:
+
+- Each word after it is a name, a key or a value, also when it starts with `-`,
+  for example `bootstrap config set tools.github.min_age -- -3`. Put each flag
+  before it.
+- It ends the flags also right after a flag that needs a value: that flag stops
+  with `<flag> needs a value`.
+- A `--` that is the last word has no effect.
+- A command that takes no argument refuses a word after it:
+  `sync takes no argument -x`.
+- A `--` before the command word is a usage error: `-- is not a command`.
+- The hidden command `toml` has no end of the flags.
+
 A flag that a command does not take, an unknown command, and `add`, `remove`
 or `replace` without a name are usage errors (code 2). `add`, `remove` and
 `replace` without a kind word stop with code 2 and the hint of the new form,
@@ -204,9 +217,9 @@ and the hint `use: bootstrap add tool <names>`. A usage error prints the
 problem, the usage line of that command only, and a pointer to the help. See
 [The output of a run](#the-output-of-a-run). `bootstrap --help` and
 `bootstrap <command> --help` print the full help on stdout, in the groups
-`Repository`, `Mac` and `Flags`. With `--json` anywhere in the arguments, the
-help goes to stderr, and a usage error also prints the envelope on stdout. See
-[The JSON contract](#the-json-contract).
+`Repository`, `Mac` and `Flags`. With `--json` in the arguments before the first
+word `--`, the help goes to stderr, and a usage error also prints the envelope
+on stdout. See [The JSON contract](#the-json-contract).
 
 ### The preflight
 
@@ -881,9 +894,10 @@ that changes the change list (`space`, `e`, `a`, `n`, `d`, `m`, `p`), the review
     that is not possible, or when it needs more lines than the pane, the pane
     shows `the command is too long to show here`. When only a part of a command
     is in the pane, it shows `Scroll to see the full command.`
+  - A value that starts with `-` comes after the word `--`:
+    `bootstrap config set <key> -- <value>`. Each other command has no `--`.
   - An edit that no command can make has no line: a key of a tool on the Mac,
-    and a value that the command line cannot read, for example one that starts
-    with `-`.
+    and a value that `config set` cannot read from a text.
 - On the Mac, the detail of a tool and its removed line show its kind: the
   `kind` of the `[installers.<via>]` table of the side for the via of its
   `[install]` entries (see [tools.md](tools.md)), or `mise tool` for
@@ -991,7 +1005,9 @@ change list, and the screen says so when the list has a change.
 - The title is `Check · passed`, `Check · <n> errors` or
   `Check · exit code <n>`, with the count of the warnings.
 - The repo side shows each stage with `✓`, `✗` or `–` (skipped), and its
-  findings below it. The Mac shows the lines of the dry run of the sync.
+  findings below it. A finding shows its message alone: when the finding has a
+  path, the message already names it. The Mac shows the lines of the dry run of
+  the sync.
 - `c` runs the check again, `↑` and `↓` scroll, and `esc` goes back.
 
 #### The migration of the TUI
@@ -1638,7 +1654,7 @@ double-quoted, as in yq:
 | Subcommand                 | Job                                                                                                                                                                                                                                                                            |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `config get <key>`         | Prints the object of the key: `{"key": <key>, "value": <value>, "source": "file" \| "default" \| "contributed" \| "derived" \| "unselected"}`, with `"contributed_by": [<tool>, …]` when other tools contributed to the value. The value is a scalar, a list or a whole table. |
-| `config set <key> <value>` | Writes the value, typed by the schema or by the catalog: a string as it is, an integer, and a list or a table as JSON, for example `'["main"]'`.                                                                                                                               |
+| `config set <key> <value>` | Writes the value, typed by the schema or by the catalog: a string as it is, an integer, and a list or a table as JSON, for example `'["main"]'`. A value that starts with `-` comes after the word `--`: see [The command line](#the-command-line).                            |
 | `config unset <key>`       | Removes the key, or a whole table such as `repo.members.<name>` or `repo.branches.<b>`.                                                                                                                                                                                        |
 | `config show [<file>]`     | Prints `repo`, `tools`, `releases` or `packs`, or the first three files as one table by file name.                                                                                                                                                                             |
 
@@ -1768,8 +1784,10 @@ never `null`.
 - Each human line goes to stderr: the clone line, the change list, the trees,
   the output of the sync, the info lines and the errors. stdout holds the
   envelope only.
-- The engine looks for a literal `--json` anywhere in the arguments before the
-  parse. With one, a usage error also prints the envelope, with code 2, and the
+- Before the parse, the engine looks for a literal `--json` in the arguments
+  before the first word `--`. A `--json` after that word is text. The hidden
+  command `toml` is the exception: there, the engine looks in all the words.
+  With a `--json`, a usage error also prints the envelope, with code 2, and the
   help goes to stderr. `--json` on a command that does not take it, for
   example `list` or `tui`, is such a usage error.
 - On the Mac side, only `mac questions` takes `--json`. Each other `mac`

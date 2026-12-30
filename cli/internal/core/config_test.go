@@ -19,7 +19,7 @@ const configKeys = "default_envs = [ \"dev\" ]\ndepends = []\nroot_only = false\
 func configFixture(t *testing.T, repoExtra, tools string) Side {
 	t.Helper()
 	sd := fixture(t, source.Repo, map[string]string{
-		"m": configKeys + "[defaults]\nitems = []\nstrict = true\ncount = 1\nmode = \"on\"\n[choices]\nmode = [ \"on\", \"off\" ]\n",
+		"m": configKeys + "[defaults]\nitems = []\nstrict = true\ncount = 1\nratio = 0.5\nmode = \"on\"\n[choices]\nmode = [ \"on\", \"off\" ]\n",
 		"n": configKeys + "[questions.who]\nquestion = \"Who?\"\n",
 		"d": strings.Replace(configKeys, "[]", "[ \"m\" ]", 1),
 	}, "[pack.base]\n[pack.inner]\nm = {}\n", "format = 4\n"+tools)
@@ -170,6 +170,12 @@ func TestPlanConfigProblems(t *testing.T) {
 			want: "tools.m.strict needs true or false, not x"},
 		{name: "no integer", tools: "[tools.m]\n", edits: []ConfigEdit{set(ToolValues, 1.5, "tools", "m", "count")},
 			want: "tools.m.count needs an integer, not 1.5"},
+		{name: "no JSON", tools: "[tools.m]\n", edits: []ConfigEdit{set(ToolValues, "x", "tools", "m", "items")},
+			want: "tools.m.items needs a JSON value"},
+		{name: "no number", tools: "[tools.m]\n", edits: []ConfigEdit{set(ToolValues, "x", "tools", "m", "ratio")},
+			want: "tools.m.ratio needs a number, not x"},
+		{name: "a file and no key", edits: []ConfigEdit{set(RepoValues, "x")},
+			want: "repo is not a key of the values: it names a file and no key"},
 		{name: "a value that breaks the schema", edits: []ConfigEdit{set(RepoValues, int64(5), "repo_name")},
 			want: "repo_name in .config/bootstrap/repo.toml must be a string"},
 		{name: "an unset of a required key", edits: []ConfigEdit{unset(RepoValues, "repo_name")},
@@ -194,6 +200,10 @@ func TestPlanConfigProblems(t *testing.T) {
 			want: "packs names each own pack"},
 		{name: "a bad name of a pack", edits: []ConfigEdit{set(OwnPacks, map[string]any{}, "pack", "a/b")},
 			want: "\"a/b\" is not a name of a pack"},
+		{name: "a path that is too long for an own pack", edits: []ConfigEdit{set(OwnPacks, map[string]any{}, "pack", "acme", "m")},
+			want: "packs.acme.m is not a key of the values: a key of the own packs is packs or packs.<name>"},
+		{name: "a packs.toml that does not parse", packs: "[pack\n", edits: []ConfigEdit{set(OwnPacks, map[string]any{}, "pack", "acme")},
+			want: "cannot read .config/bootstrap/packs.toml: "},
 		{name: "a pack that is no table", edits: []ConfigEdit{set(OwnPacks, "x", "pack", "acme")},
 			want: "packs.acme needs a JSON object, not x"},
 		{name: "the name of a catalog pack", edits: []ConfigEdit{set(OwnPacks, map[string]any{}, "pack", "inner")},
