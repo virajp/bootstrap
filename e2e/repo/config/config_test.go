@@ -941,6 +941,21 @@ func TestConfigSetProject(t *testing.T) {
 		Message: "run bootstrap sync to apply it"})
 }
 
+// The word -- ends the flags of config set, so a value can start with -.
+func TestConfigSetDash(t *testing.T) {
+	rc.Run(t, rc.Spec{Name: "config set of a negative number, then get", Values: devValues + "\n[tools.github]",
+		Call: func(c *rc.Case) int {
+			if code := c.Engine("config", "set", "tools.github.min_age", "--", "-3"); code != 0 {
+				return code
+			}
+			return c.Engine("config", "get", "tools.github.min_age")
+		},
+		Message: `{"key":"tools.github.min_age","value":-3,"source":"file"}`,
+		Check: func(c *rc.Case) {
+			c.CheckThat("config set: the line of the value", hasLine(c.ToolsValues, "min_age = -3"))
+		}})
+}
+
 // The own packs of the repository: config set, get, show and unset of
 // packs.<name>, and the warnings of check.
 func TestOwnPacks(t *testing.T) {

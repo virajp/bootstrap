@@ -13,8 +13,8 @@
   ],
   "execution": "teams",
   "status": {
-    "state": "APPROVED",
-    "detail": "APPROVED 2026-12-30 by the user"
+    "state": "RUNNING",
+    "detail": "RUNNING since 2026-12-30T09:00 in .worktrees/tui-small-gaps"
   },
   "consent": {
     "merge": true,
@@ -80,11 +80,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-30T03:31:13.894Z",
+      "ended": "2026-12-30T03:34:50.132Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 2
     },
     {
       "id": "U2",
@@ -101,11 +101,11 @@
       ],
       "depends_on": [],
       "waits": "",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-30T03:31:13.972Z",
+      "ended": "2026-12-30T03:34:50.231Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U3",
@@ -179,8 +179,8 @@
   "waves": [
     {
       "id": "W1",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-30T03:31:13.855Z",
       "ended": ""
     },
     {

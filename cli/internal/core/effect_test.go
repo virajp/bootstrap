@@ -175,7 +175,7 @@ func TestToolTables(t *testing.T) {
 }
 
 // TestCommandText: config set reads the text as the value again: it writes the file
-// that the edit writes. No text is a flag for the command line.
+// that the edit writes. A text can start with -.
 func TestCommandText(t *testing.T) {
 	const none = "no text"
 	for _, c := range []struct {
@@ -186,15 +186,15 @@ func TestCommandText(t *testing.T) {
 		{"off", []string{"mode"}, "off"},
 		{"true", []string{"mode"}, "true"},
 		{"", []string{"mode"}, ""},
-		{"-x", []string{"mode"}, none},
+		{"-x", []string{"mode"}, "-x"},
 		{"true", []string{"files", "key"}, `"true"`},
 		{"plain", []string{"files", "key"}, "plain"},
-		{"-x", []string{"files", "key"}, `"-x"`},
-		{int64(-3), []string{"files", "key"}, " -3"},
-		{-2.5, []string{"files", "key"}, " -2.5"},
+		{"-x", []string{"files", "key"}, "-x"},
+		{int64(-3), []string{"files", "key"}, "-3"},
+		{-2.5, []string{"files", "key"}, "-2.5"},
 		{true, []string{"strict"}, "true"},
 		{int64(3), []string{"count"}, "3"},
-		{int64(-3), []string{"count"}, none},
+		{int64(-3), []string{"count"}, "-3"},
 		{[]any{"a", "-b"}, []string{"items"}, `["a","-b"]`},
 		{"x", []string{"items"}, none}, // core refuses this edit too.
 		{map[string]any{"a": int64(-1)}, []string{"files"}, `{"a":-1}`},
@@ -214,9 +214,6 @@ func TestCommandText(t *testing.T) {
 		}
 		if !ok {
 			continue
-		}
-		if strings.HasPrefix(got, "-") {
-			t.Errorf("%v at %v: the command line reads %q as a flag", c.val, c.path, got)
 		}
 		rules := (&PlanResult{Side: sd, Next: st.Cur}).configRules(st.Sel.Idx)
 		rules.selected = func(*source.Index) ([]string, error) { return st.Sel.Tools, nil }

@@ -4,7 +4,6 @@ import (
 	"errors"
 	"os"
 	"slices"
-	"strings"
 
 	"github.com/virajp/bootstrap/cli/internal/fail"
 	"github.com/virajp/bootstrap/cli/internal/schema"
@@ -182,14 +181,14 @@ func (s *State) ConfigKeys(f ConfigFile) (*source.Obj, error) {
 	return raw, nil
 }
 
-// CommandText gives a text for the value of <e>, a set, that the
-// command line takes and that config set reads as this value: the text of a string
-// when it can, else JSON. The command line reads a text that starts with - as a
-// flag, so JSON then has a space before it. It gives false when no such text is
-// there, for example for a negative integer at a key with an integer default.
+// CommandText gives a text for the value of <e>, a set, that config set reads as
+// this value: the text of a string when it can, else JSON. The command line reads a
+// text that starts with - as a flag, so the caller puts the word -- before it. It
+// gives false when no such text is there, for example for a string at a key with a
+// list default.
 func (s *State) CommandText(e ConfigEdit) (string, bool) {
 	v := configValue{val: e.Value}
-	texts := []string{v.shown(), " " + v.shown()}
+	texts := []string{v.shown()}
 	if text, ok := e.Value.(string); ok {
 		texts = []string{text, source.JSON(text)}
 	}
@@ -216,7 +215,7 @@ func (s *State) CommandText(e ConfigEdit) (string, bool) {
 	}
 	want := written(v)
 	for _, t := range texts {
-		if want != "" && !strings.HasPrefix(t, "-") && written(configValue{cli: true, text: t}) == want {
+		if want != "" && written(configValue{cli: true, text: t}) == want {
 			return t, true
 		}
 	}
