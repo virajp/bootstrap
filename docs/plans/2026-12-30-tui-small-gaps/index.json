@@ -1,0 +1,320 @@
+{
+  "format": 1,
+  "type": "vwf-change-plan",
+  "title": "The three small gaps of the TUI plan",
+  "requires": [
+    "docs/plans/2026-12-29-tui-complete"
+  ],
+  "source": [],
+  "backlog": [],
+  "backlog_pieces": [],
+  "gaps_of": [
+    "docs/plans/2026-12-29-tui-complete"
+  ],
+  "execution": "teams",
+  "status": {
+    "state": "APPROVED",
+    "detail": "APPROVED 2026-12-30 by the user"
+  },
+  "consent": {
+    "merge": true,
+    "end_all_run": false
+  },
+  "gates": {
+    "unit": [
+      "mise x -- mise run code:format --all"
+    ],
+    "wave": [
+      "mise x -- mise run code:lint --all"
+    ],
+    "plan": [
+      "mise x -- mise run code:precommit --all",
+      "mise x -- mise run test"
+    ],
+    "keeps": []
+  },
+  "after_landing": [
+    {
+      "id": "A1",
+      "step": "In the main checkout, on a clean main after the landing: mise run setup:configs. If the main checkout is not clean or is not on main, skip the step and report it.",
+      "mode": "run",
+      "notes": "The self-sync of CLAUDE.md step 4 (standing consent). It commits, lands and pushes on main."
+    },
+    {
+      "id": "A2",
+      "step": "plan-management archive docs/plans/2026-12-29-tui-complete, whose gaps this plan took, when the folder is still live",
+      "mode": "run",
+      "notes": "The standing consent to archive a finished plan. The archive folder is gitignored: copy the folder to docs/plans/archived/ of the main checkout before a landing worktree goes."
+    },
+    {
+      "id": "A3",
+      "step": "plan-management archive docs/plans/2026-12-30-tui-small-gaps, only when the gaps list of this folder has no open entry and the folder is still live",
+      "mode": "run",
+      "notes": "As A2."
+    }
+  ],
+  "release_levels": [
+    {
+      "id": "bootstrap",
+      "level": "MINOR",
+      "reason": "A new form of the command line, --. No command and no file format changes. The recorded level is already MAJOR and stays."
+    }
+  ],
+  "dependencies": [],
+  "units": [
+    {
+      "id": "U1",
+      "title": "The word -- ends the flags",
+      "wave": 1,
+      "file": "01-end-of-flags.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "cli/internal/cli/**",
+        "cli/internal/core/effect.go",
+        "cli/internal/core/effect_test.go",
+        "cli/internal/tui/toolkeys.go",
+        "cli/internal/tui/command_test.go",
+        "cli/internal/tui/screens_fields_test.go",
+        "e2e/repo/config/config_test.go"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U2",
+      "title": "The check screen and the five core tests",
+      "wave": 1,
+      "file": "02-check-and-tests.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "cli/internal/tui/check.go",
+        "cli/internal/tui/screens_run_test.go",
+        "cli/internal/tui/testdata/screens/check-*.golden",
+        "cli/internal/core/config_test.go"
+      ],
+      "depends_on": [],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U3",
+      "title": "Review: the parser and the screen",
+      "wave": 2,
+      "file": "03-review.md",
+      "kind": "review",
+      "model": "opus",
+      "owns": [],
+      "depends_on": [
+        "U1",
+        "U2"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0,
+      "range": {
+        "from": "",
+        "to": ""
+      }
+    },
+    {
+      "id": "U4",
+      "title": "Docs",
+      "wave": 3,
+      "file": "04-docs.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [
+        "CLAUDE.md",
+        "README.md",
+        "docs/design/**",
+        "docs/setup/**",
+        "docs/sync/**",
+        "docs/memory/decisions/2026-12-30-end-of-flags.md"
+      ],
+      "depends_on": [
+        "U1",
+        "U2",
+        "U3"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    },
+    {
+      "id": "U5",
+      "title": "Gates",
+      "wave": 4,
+      "file": "05-gates.md",
+      "kind": "edit",
+      "model": "opus",
+      "owns": [],
+      "depends_on": [
+        "U4"
+      ],
+      "waits": "",
+      "status": "pending",
+      "started": "",
+      "ended": "",
+      "commit": "",
+      "rounds": 0
+    }
+  ],
+  "waves": [
+    {
+      "id": "W1",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W2",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W3",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    },
+    {
+      "id": "W4",
+      "status": "pending",
+      "started": "",
+      "ended": ""
+    }
+  ],
+  "shared_files": [
+    {
+      "id": "S1",
+      "file": "docs/design/cli.md",
+      "why": "U1 and U2 change what it says",
+      "owner": "U4"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "decision": "How does a command line give a value that starts with -?",
+      "ruling": "The word -- ends the flags of each command. Each word after it is a name, a key or a value, also when it starts with -. The first word -- of the arguments always ends the flags, also right after a flag that needs a value: that flag then stops with <flag> needs a value. A -- that is the last word has no effect. A command that takes no argument refuses a word after the -- with the message of today. A -- before the command word stays the error of today, -- is not a command. The hidden command toml does not change.",
+      "rejected": "A rule for config set only: the parser is one function for all commands, and -- is the usual form of a command line. A flag --value: a second form for the same value.",
+      "units": [
+        "U1",
+        "U4"
+      ]
+    },
+    {
+      "id": "D2",
+      "decision": "Does a --json after the -- start the JSON output?",
+      "ruling": "No. The search for --json in Run stops at the first word --, so a later --json is text.",
+      "rejected": "A search of all words, as today: a value --json would change the output.",
+      "units": [
+        "U1",
+        "U4"
+      ]
+    },
+    {
+      "id": "D3",
+      "decision": "What does Same as: show for a value that starts with -?",
+      "ruling": "bootstrap config set <key> -- <value>, with the -- only when the text of the value starts with -. CommandText gives the first text that config set reads as the value, also one that starts with -, and no text with a space before it. The function that builds the command (commandsOf) adds the --.",
+      "rejected": "No line, as today: a command does it now. The -- in each command: more to read with no gain.",
+      "units": [
+        "U1",
+        "U4"
+      ]
+    },
+    {
+      "id": "D4",
+      "decision": "How does the check screen show a finding that has a path?",
+      "ruling": "It shows the message alone, for each finding. The path of a finding always comes from its message (findingPath of cli/internal/repo/repo.go), so no information goes. The field path of the JSON does not change. This reverses the form <path>: <message> of D24 of the plan 2026-12-29-tui-complete.",
+      "rejected": "The path before the message when the message does not have it: that case is not possible. A message with no path in repo: it changes the CLI and the JSON.",
+      "units": [
+        "U2",
+        "U4"
+      ]
+    },
+    {
+      "id": "D5",
+      "decision": "How do the five rules of the config edits get a test?",
+      "ruling": "Five rows in the table of TestPlanConfigProblems. The code of the rules does not change.",
+      "rejected": "A new test function: the table already runs Plan and CheckList for each row.",
+      "units": [
+        "U2"
+      ]
+    },
+    {
+      "id": "D6",
+      "decision": "Is a review unit necessary?",
+      "ruling": "Yes, one: U3 covers U1 and U2, because the change lands runnable code, and D1 lets a word that starts with - get past the parser.",
+      "rejected": "The wave review alone.",
+      "units": [
+        "U3"
+      ]
+    },
+    {
+      "id": "D7",
+      "decision": "Which execution mode?",
+      "ruling": "teams, the default. No technical reason forces solo.",
+      "rejected": "solo",
+      "units": [
+        "U5"
+      ]
+    },
+    {
+      "id": "D8",
+      "decision": "Do the usage lines and the hints show the --?",
+      "ruling": "Neither shows it. The usage line of each command (argsOf, configUsage) and the hint use: bootstrap add tool <names> stay as they are. The help has the one line on --, and each usage error points to the help.",
+      "rejected": "A -- in each usage line and hint: more text in each error, for a case that is rare.",
+      "units": [
+        "U1"
+      ]
+    }
+  ],
+  "stages": {
+    "renders": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "acceptance": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "ux": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    },
+    "reconcile": {
+      "state": "pending",
+      "detail": "",
+      "started": "",
+      "ended": ""
+    }
+  },
+  "gaps": [],
+  "overrides": [],
+  "run": {}
+}
