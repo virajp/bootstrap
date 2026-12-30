@@ -1,0 +1,19 @@
+# Security review: commit 6de262d (`macos/setup`)
+
+No HIGH or MEDIUM findings.
+
+Scope: this round covers commit 6de262d only, as the dispatch states, not the
+rest of the branch delta that `/security-review` listed. The review was done
+inline, by reading the commit, the whole of `macos/setup` and its diff against
+`origin/main`. The engine's identification and false-positive sub-tasks were
+not started, because the commit changes one comment line. Nothing was run.
+
+- `macos/setup:7`: the commit changes only a comment of the usage text. No
+  executed line changes, so it adds no input, command, credential path or
+  privilege boundary.
+- The new form, `curl -fsSL … | CONFIG_REPO=<owner>/<repo> sh`, sets the
+  variable for the `sh` that runs the script. The old form set it for `curl`
+  only, so the script did not get it from that line and asked for the repository.
+- The value that the line documents is checked against
+  `^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$` and is quoted where the script uses it in
+  the clone path, the clone URL and the remote URL.
