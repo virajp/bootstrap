@@ -170,17 +170,14 @@ func (m *Model) checkBody() []line {
 }
 
 // findingLines gives the finding <f> after <indent>: its mark, then
-// `<path>: <message>`, or the message alone with no path.
+// the message alone. A finding with a path has it from its message, so the
+// path does not show a second time.
 func (m *Model) findingLines(f repo.Finding, indent string) []line {
 	mark, st := "✗ ", stRemove
 	if f.Severity == repo.SevWarning {
 		mark, st = "! ", stLock
 	}
-	msg := f.Message
-	if f.Path != "" {
-		msg = f.Path + ": " + msg
-	}
-	return m.wrapped(indent+mark, st, msg)
+	return m.wrapped(indent+mark, st, f.Message)
 }
 
 // wrapped gives the text <s> after the mark <mark>, wrapped to the screen.
