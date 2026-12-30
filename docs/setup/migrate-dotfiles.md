@@ -168,12 +168,11 @@ in each entry.
 Write `macos.toml` at `<clone>/dotfiles/.config/bootstrap/macos.toml`, then
 link the folder: `ln -s <clone>/dotfiles/.config/bootstrap ~/.config/bootstrap`.
 The engine reads `macos.toml` only at `~/.config/bootstrap/`, and the link puts
-it in the backup clone. Write `backup = "<clone>"` as a top-level key, before
-the first table. Use `macos/examples/macos.toml` as the model, with its
-`format = 3` and the tables of the members of `base`. Use
-the answers of steps 2 and 3. The migration writes this file by
-hand, because step 6 needs it before the first `bootstrap mac migrate`. Move the
-values of `[vars]` of
+it in the config repo. Write `config_repo = "<clone>"` as a top-level key,
+before the first table. Use `macos/examples/macos.toml` as the model, with its
+`format = 4` and the tables of the members of `base`. Use the answers of steps 2
+and 3. The migration writes this file by hand, because step 6 needs it before
+the first `bootstrap mac migrate`. Move the values of `[vars]` of
 `dotfiles/.config/mise/conf.d/identity.toml` to these keys:
 
 | `[vars]` key               | `macos.toml` key                                                     |
@@ -195,9 +194,9 @@ values of `[vars]` of
   `signing_key`. Ask the owner. Write `""` for each key question of a forge
   with no email.
 
-- `backup`, the top-level key: the path of `<clone>`. The sync links the
+- `config_repo`, the top-level key: the path of `<clone>`. The sync links the
   synced files into `<clone>/dotfiles/`, and writes the targets of the
-  `root = "backup"` entries as real files at the root of the clone.
+  `root = "config-repo"` entries as real files at the root of the clone.
 - `dock_orientation` of `[tools.macos-defaults]`. The pack `base` always adds
   that tool, so this answer is always necessary. Ask the owner.
 - `signed_in` of `[tools.mas]`: `"yes"` when an Apple ID is signed in to the
@@ -256,12 +255,12 @@ env -u XDG_CONFIG_HOME -u XDG_CACHE_HOME -u XDG_STATE_HOME -u XDG_DATA_HOME -u M
 ```
 
 Before the command, copy `macos.toml` to
-`<scratch>/.config/bootstrap/macos.toml`, and remove its `backup` line in the
-copy. With `backup`, the scratch run moves the scratch files into the real
-clone. The `XDG_*` variables stay out of the command, because otherwise the run
-writes to the real cache and reads the real `macos.toml`. The command runs the
-CLI without `mise x`. The scratch `HOME` has no manifest, so the run
-also prints the warning `no sync finished on this Mac yet`. That is correct.
+`<scratch>/.config/bootstrap/macos.toml`, and remove its `config_repo` line in
+the copy. With `config_repo`, the scratch run moves the scratch files into the
+real clone. The `XDG_*` variables stay out of the command, because otherwise the
+run writes to the real cache and reads the real `macos.toml`. The command runs
+the CLI without `mise x`. The scratch `HOME` has no manifest, so the run also
+prints the warning `no sync finished on this Mac yet`. That is correct.
 **Pass:** The run exits 0.
 
 **2. Compare the plain files.** Each file outside `.config/mise/conf.d/` is
@@ -343,10 +342,10 @@ an intended change, and the owner decides.
 The links into `dotfiles/` stay, for example `~/.config/mise`, `~/.zshrc` and
 `~/.ssh/config`. The Mac sync resolves each target through its links and writes
 to the real path. Thus the generated files land in `dotfiles/` of the private
-repo, and the repo keeps them as a backup.
+repo, and the repo holds them.
 
-Only a linked path has this backup. A path that is not a link, for example
-`~/.config/fish`, is a plain file and has no backup.
+The repo holds only the linked paths. A path that is not a link, for example
+`~/.config/fish`, is a plain file, and the repo does not hold it.
 
 Many paths exist in `dotfiles/` and in `macos/tools/`. The sync replaces them
 through the links. This is correct.
@@ -438,7 +437,7 @@ In each case, then run `bootstrap mac sync`. For the other exit codes, see
 **Pass:** The last run exits 0, `bootstrap_commit` of `macos.toml` is not empty,
 and `mise dot status` shows each personal file of step 3.
 
-You wrote `macos.toml` by hand at `format = 3`, so `bootstrap mac migrate` ran
+You wrote `macos.toml` by hand at `format = 4`, so `bootstrap mac migrate` ran
 no package scan. Before the first `mise run updateall`, add each installed
 Homebrew and App Store entry that no tool lists to the own `[install]` of
 `macos.toml`. Else the cleanup of the first `upgrade:brew` uninstalls each
@@ -470,5 +469,5 @@ git push
 ## Step 11: What the owner does later
 
 The migration deletes nothing else, and it never deletes the `dotfiles/` folder.
-The folder holds the personal files and the backup. The owner decides what
+The folder holds the personal files and the synced files. The owner decides what
 happens to the rest of it. Tell the owner this, then stop.

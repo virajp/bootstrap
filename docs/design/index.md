@@ -52,6 +52,8 @@ A Mac uses the same two parts. The AI reads `docs/setup/index.md`, and runs
 `bootstrap mac migrate`, which writes `macos.toml`. After that, the
 `updateall:configs` task runs `bootstrap mac sync`, which reads `macos.toml`
 and renders the selected tools into `$HOME`.
+`bootstrap mac config get|set|unset|show` reads and writes one value of
+`macos.toml`.
 
 The repository solves two problems: add tools and dependencies to many
 repositories without manual edits that drift, and keep the updates in sync.

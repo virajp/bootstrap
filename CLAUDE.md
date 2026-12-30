@@ -150,7 +150,7 @@ files are for this repository only:
   module of the end-to-end tests).
 - `e2e/`: the end-to-end tests, Go tests of the root module (see "Tests").
 - `repo/migrations/` and `macos/migrations/`: the format steps of each side
-  (`<N>.py`; the newest repo format is 4 and the newest Mac format is 3), the
+  (`<N>.py`; the newest repo format is 4 and the newest Mac format is 4), the
   frozen packs of the old format steps (`packs-v2/`), the prompt template
   `prompt.md.tmpl`, and the guarded library `repo/migrations/_migrate.py` that
   each step uses. `bootstrap migrate` and `bootstrap mac migrate` run them from
@@ -162,20 +162,17 @@ files are for this repository only:
   `internal/`), the CLI `bootstrap` with the commands `migrate`, `tui`, `check`,
   `sync`, `questions`, `detect`, `add`, `remove`, `replace`, `list`, `config`
   (`get`, `set`, `unset` and `show` of a value or an own pack of
-  `.config/bootstrap/`),
-  `settings`, `contract`, `catalog`, `describe`, `lsp` and the group `mac`,
-  and the hidden command `toml` (the TOML writer of the migration scripts, not
-  for users). A
-  plugin
+  `.config/bootstrap/`), `settings`, `contract`, `catalog`, `describe`, `lsp`
+  and the group `mac` (`mac config` reads and writes `config_repo`, the own
+  packages and the keys of the tools of `macos.toml`), and the hidden command
+  `toml` (the TOML writer of the migration scripts, not for users). A plugin
   reads and drives it through the JSON envelope of `--json`: see
-  `docs/design/cli.md` ("The JSON contract").
-  No Go
-  file of the engine names a tool: `TestEngineNamesNoTool` examines this rule,
-  and `TestEngineNamesNoGitValue` examines the values of the `git` tool and
-  the vias of the `[installers.<via>]` tables.
-  The engine also names no other domain knowledge (task groups, ports, task
-  paths, env names, branch names, package kinds, pack names, tool history):
-  the tool config owns it (see
+  `docs/design/cli.md` ("The JSON contract"). No Go file of the engine names a
+  tool: `TestEngineNamesNoTool` examines this rule, and
+  `TestEngineNamesNoGitValue` examines the values of the `git` tool and the vias
+  of the `[installers.<via>]` tables. The engine also names no other domain
+  knowledge (task groups, ports, task paths, env names, branch names, package
+  kinds, pack names, tool history): the tool config owns it (see
   `docs/memory/decisions/2026-11-28-engine-names-no-domain-knowledge.md`). The
   pack name `base` is a frame name of the engine (see
   `docs/memory/decisions/2026-12-13-base-pack-frame-name.md`).
@@ -1085,7 +1082,7 @@ the module of the test (see "The test cache" below).
   cases render a contribution template with `.install`, with and without an
   `[overrides.install]` of the entry. The stop cases: a pending format step
   stops `mac sync` and `mac check` with code 2 and the hint (D29). The
-  migrate cases: a new `macos.toml` has `format = 3`; a step that needs a
+  migrate cases: a new `macos.toml` has `format = 4`; a step that needs a
   decision stops `mac migrate` with code 6 and the prompt; a stop after a
   finished step writes nothing; the keep loop of `mac remove tool` (code 6,
   the keep answer with no commit, then code 0); the package scan
@@ -1094,8 +1091,19 @@ the module of the test (see "The test cache" below).
   `macos.toml`). The before cases: the first setup runs the `before` script
   of each init-stage tool after it writes the manifest and before
   `mise bootstrap`; a script that exits 1 stops it with code 1; a sync,
-  `--no-bootstrap` and a dry run run no `before` script. Each case has its
-  own temporary `HOME`.
+  `--no-bootstrap` and a dry run run no `before` script. The config repo cases
+  sync with the key `config_repo`: the links into the clone, a dry run, and a
+  conflict and a missing clone (code 2 each). They also sync a target with
+  `root = "config-repo"` and examine its `@config-repo/` row. Two of them run
+  `mac migrate` with the old key `backup` and an old `@backup/` row, then a
+  sync: the key and the row get the new names, and the file of the clone stays.
+  When the old file does not select the tool, the sync removes that file. The
+  config cases (`TestConfig`) run `mac config set` and `unset` of `config_repo`,
+  of a key of a tool, and of an own package, with the added
+  `version = "latest"`. They set a via that no selected tool declares (code 2),
+  and a new `config_repo` with links into the old folder (two lines, then code 2
+  of the sync). They also run `show`, and `get` of a default, a derived value
+  and a file value. Each case has its own temporary `HOME`.
 - `e2e/macostools`: `bootstrap mac sync` with each tool of `macos/tools/` and a
   copy of `macos/examples/macos.toml`, in a temporary `HOME`. No `[files]`
   table gives `mode = "seed"` to a JSON, YAML or TOML target; the example
@@ -1120,13 +1128,13 @@ the module of the test (see "The test cache" below).
   the `chromium` pick, and nothing with no pick. A real sync of the example
   exits 0, or 1 with only the error of the `default-ssh-agent` script of
   `1password`, the `ssh-agent` pick of the example, because a scratch `HOME`
-  has no agent socket. The claude cases: with `backup`,
+  has no agent socket. The claude cases: with `config_repo`,
   `~/.claude/skills/secrets/`, the npm hook and its `PreToolUse` item are in
   `$HOME`, `~/.claude/skills/git-workflow/` with its six files is in `$HOME`,
   and its seed `references/local.md` keeps a change of the user,
   `mac-setup/` and `git-identity/` are real files in the clone, and a
   foreign item of `~/.claude/skills/` stays a real item in `$HOME`; without
-  `backup`, the two skills of the clone are skipped; with `skills = false`,
+  `config_repo`, the two skills of the clone are skipped; with `skills = false`,
   no skill file is below `$HOME`; the skill limits case examines the line
   limits of each source file of `git-workflow` and the 80 characters of each
   counted line; the hook cases run the
