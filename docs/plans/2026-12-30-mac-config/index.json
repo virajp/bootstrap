@@ -119,11 +119,11 @@
         "U2"
       ],
       "waits": "It uses the config file MacValues, the rules and the function for the vias that U2 adds to core.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-30T09:48:37.766Z",
+      "ended": "2026-12-30T10:12:46.759Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 3
     },
     {
       "id": "U4",
@@ -211,8 +211,8 @@
     },
     {
       "id": "W3",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-30T09:48:37.732Z",
       "ended": ""
     },
     {

@@ -405,23 +405,18 @@ func (m *Model) keyEditLines(t string) []line {
 }
 
 // keyCommands gives the command of the CLI for each edit of a key of the tool
-// <t>. The Mac has none, because no command does it (D27, D3), and so has a value
-// that the command cannot read.
-func (m *Model) keyCommands(t string) []string {
-	if m.opt.Side.Mac {
-		return nil
-	}
-	return m.commandsOf(m.keyEdits(t))
-}
+// <t>.
+func (m *Model) keyCommands(t string) []string { return m.commandsOf(m.keyEdits(t)) }
 
-// commandsOf gives the command of the CLI for each edit of <edits>, without a set
-// whose value the command cannot read. The word -- comes before a value that starts
-// with -, because the command line reads such a value as a flag.
+// commandsOf gives the command of the CLI of the side for each edit of <edits>,
+// without a set whose value the command cannot read. The word -- comes before a
+// value that starts with -, because the command line reads such a value as a flag.
 func (m *Model) commandsOf(edits []core.ConfigEdit) []string {
 	var out []string
+	mac := m.opt.Side.Mac
 	for _, e := range edits {
 		if e.Unset {
-			out = append(out, core.CmdName(false, "config unset")+" "+shellWord(e.Key()))
+			out = append(out, core.CmdName(mac, "config unset")+" "+shellWord(e.Key()))
 			continue
 		}
 		if v, ok := m.state.CommandText(e); ok {
@@ -429,7 +424,7 @@ func (m *Model) commandsOf(edits []core.ConfigEdit) []string {
 			if strings.HasPrefix(v, "-") {
 				end = " -- "
 			}
-			out = append(out, core.CmdName(false, "config set")+" "+shellWord(e.Key())+end+shellWord(v))
+			out = append(out, core.CmdName(mac, "config set")+" "+shellWord(e.Key())+end+shellWord(v))
 		}
 	}
 	return out

@@ -1189,7 +1189,7 @@ func TestMacTools(t *testing.T) {
 // tool has.
 func TestMacDetected(t *testing.T) {
 	s := openScreen(t, macSide, nil)
-	s.press("tab", "tab")
+	s.press("tab", "tab", "tab")
 	s.gave(true)
 	s.send(detectMsg{seq: s.m.detSeq, d: &core.Detection{
 		State:   s.m.state,
