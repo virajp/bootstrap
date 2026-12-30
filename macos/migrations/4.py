@@ -44,6 +44,11 @@ def parse(text):
     return None
 
 
+def same(a, b):
+  """True when the values are equal. It compares their text, because nan is not equal to nan."""
+  return repr(a) == repr(b)
+
+
 def rename_line(old):
   """Renames the key on its own line, when the key is one plain line. It gives True when it did."""
   with open(MAC, encoding="utf-8", newline="") as f:
@@ -51,11 +56,11 @@ def rename_line(old):
   want = {NEW if k == OLD else k: v for k, v in values().items()}
   for i, line in enumerate(lines):
     new = re.sub(rf"^([ \t]*){OLD}(?=[ \t]*=)", rf"\g<1>{NEW}", line)
-    if new == line or parse(line.rstrip("\r")) != {OLD: old}:
+    if new == line or not same(parse(line.rstrip("\r")), {OLD: old}):
       continue
     # A line of a table or of a long string can look the same.
     text = "\n".join([*lines[:i], new, *lines[i + 1 :]])
-    if parse(text) == want:
+    if same(parse(text), want):
       _migrate.write_text(MAC, text)
       return True
   return False

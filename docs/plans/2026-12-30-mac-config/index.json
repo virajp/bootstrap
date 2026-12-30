@@ -75,9 +75,9 @@
       "waits": "",
       "status": "green",
       "started": "2026-12-30T08:32:20.330Z",
-      "ended": "2026-12-30T08:41:00.475Z",
+      "ended": "2026-12-30T10:21:37.470Z",
       "commit": "7baa973",
-      "rounds": 1
+      "rounds": 2
     },
     {
       "id": "U2",
@@ -139,14 +139,14 @@
         "U3"
       ],
       "waits": "",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-30T10:14:55.636Z",
       "ended": "",
       "commit": "",
-      "rounds": 0,
+      "rounds": 1,
       "range": {
-        "from": "",
-        "to": ""
+        "from": "a74b3eeda8c5d83da7ae9d0e09fcacd01864df06",
+        "to": "b8d11b00423537df4786fe74950de4077f53041d"
       }
     },
     {
@@ -217,8 +217,8 @@
     },
     {
       "id": "W4",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-30T10:14:55.600Z",
       "ended": ""
     },
     {
@@ -481,9 +481,9 @@
       "id": "G3",
       "unit": "U2",
       "stage": "",
-      "text": "Some edited doc comments are not wrapped again: toolsGet and openIndex in cli/internal/cli/values.go, StateOf in cli/internal/core/effect.go, List.Config in cli/internal/core/plan.go",
+      "text": "Some edited doc comments of values.go, effect.go and plan.go were not wrapped again · U1 wrapped them in the fix of review round 1",
       "severity": "small",
-      "state": "open"
+      "state": "closed"
     }
   ],
   "overrides": [],

@@ -1,0 +1,9 @@
+format = 4
+# The clone of my files.
+config_repo = "~/macos-setup"  # the clone
+# After the key.
+bootstrap_commit = ""
+
+[overrides.mise.env]
+A = nan
+B = [ -nan, inf, 1979-05-27T07:32:00Z ]

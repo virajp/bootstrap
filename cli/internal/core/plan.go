@@ -117,9 +117,9 @@ type List struct {
 	Scan bool
 	// Config are the edits of the values files, which bootstrap config makes
 	// one by one. Plan applies the edits of repo.toml, releases.toml and
-	// packs.toml, and the ones of MacValues, before Projects and Items, and the edits of a tool after
-	// Items, before Links, Answers and Picks. A plan with Init does not read
-	// them.
+	// packs.toml, and the ones of MacValues, before Projects and Items, and
+	// the edits of a tool after Items, before Links, Answers and Picks. A
+	// plan with Init does not read them.
 	Config []ConfigEdit
 	// Unrecord are the records of packs on projects that go from repo.toml,
 	// after Projects and before Items; no tool leaves with a record. A record

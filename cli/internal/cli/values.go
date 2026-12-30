@@ -395,10 +395,10 @@ func (a *app) configGet(sd core.Side, text, form string) fail.Code {
 // catalog, the derive scripts of the catalog, the file and its overrides;
 // D15, D20, D33, D35), or, for an engine key such as env, the file value,
 // else the engine default. The whole table of a tool also has its env
-// (D36). On the Mac, a tool has no engine key. A tool that is not selected gives null with the source
-// "unselected". The catalog is
-// --clone or BOOTSTRAP_CLONE, else the cache clone; get never fetches (D23,
-// D27). With no catalog, get stops with code 2 (D34).
+// (D36). On the Mac, a tool has no engine key. A tool that is not selected
+// gives null with the source "unselected". The catalog is --clone or
+// BOOTSTRAP_CLONE, else the cache clone; get never fetches (D23, D27). With
+// no catalog, get stops with code 2 (D34).
 func (a *app) toolsGet(sd core.Side, k *valuesKey, raw, env *source.Obj, form string) fail.Code {
 	c, err := core.OpenClone(core.CloneOptions{
 		Getenv: a.getenv, Version: a.version, CacheOnly: true,
@@ -598,9 +598,10 @@ func (a *app) catalogIndex(side source.Side) (*core.Clone, *source.Index, fail.C
 	return c, idx, fail.OK
 }
 
-// openIndex gives catalogIndex of the side <sd> as the function that the rules of core call
-// when they need the catalog, and the function that removes its clone. A
-// problem of the catalog is already printed, so its error has no message.
+// openIndex gives catalogIndex of the side <sd> as the function that the
+// rules of core call when they need the catalog, and the function that
+// removes its clone. A problem of the catalog is already printed, so its
+// error has no message.
 func (a *app) openIndex(sd core.Side) (func() (*source.Index, error), func()) {
 	side := source.Repo
 	if sd.Mac {
