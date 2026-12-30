@@ -451,5 +451,8 @@
   },
   "gaps": [],
   "overrides": [],
-  "run": {}
+  "run": {
+    "worktree": ".worktrees/mac-config",
+    "log": "~/Library/Caches/vwf/bootstrap/2026-12-30-mac-config.jsonl"
+  }
 }
