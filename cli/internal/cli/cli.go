@@ -95,6 +95,14 @@ Mac
   mac add tool|pack, mac remove tool, mac replace tool, mac detect
                        the selection commands for macos.toml
   mac list, mac ls     print the selected Mac tools as a tree
+  mac config get <key> print the value of a key of macos.toml, with its
+                       source: config_repo, install.<key> or
+                       tools.<tool>.<key>
+  mac config set <key> <value>
+                       write a key of macos.toml
+  mac config unset <key>
+                       remove a key of macos.toml
+  mac config show      print macos.toml
 
 Flags
   --dry-run            migrate, sync, add, remove, replace, detect: show the
@@ -108,21 +116,22 @@ Flags
   --project <name>     add pack, required: a [projects.<name>] table of
                        repo.toml that records the packs (repeatable); mac
                        add pack does not have it
-  --config-repo <path>      mac migrate: the config repo, the key config_repo of
+  --config-repo <path> mac migrate: the config repo, the key config_repo of
                        macos.toml
   --answer <tool>.<key>=<value>
                        migrate, sync, add, replace, detect --add: the answer
                        of a question (repeatable); --answer <tool>.<key>= writes
                        an empty answer for an optional or a group question
   --json               contract, catalog, describe, lsp, check, questions, mac
-                       questions, config get|set|unset|show, migrate, sync,
-                       add, remove, replace, detect: print one JSON envelope
-                       on stdout, and each other line on stderr; migrate,
-                       add, remove, replace and detect --add also need --yes
-                       or --dry-run
+                       questions, config get|set|unset|show, mac config
+                       get|set|unset|show, migrate, sync, add, remove,
+                       replace, detect: print one JSON envelope on stdout,
+                       and each other line on stderr; migrate, add, remove,
+                       replace and detect --add also need --yes or --dry-run
   --format json|yaml|toml
-                       config get, config show: the output format (default:
-                       json when stdout is not a terminal, else toml)
+                       config get|show, mac config get|show: the output
+                       format (default: json when stdout is not a terminal,
+                       else toml)
   --no-bootstrap       mac migrate, mac sync: skip the mise bootstrap of the
                        first setup of a Mac
   --jobs <n>           the jobs at a time (default: 2 x the CPU count)
@@ -173,7 +182,7 @@ func usageLine(mac bool, cmd, flags string) string {
 func cmdWord(mac bool, cmd string) string { return core.CmdWord(mac, cmd) }
 
 // allowed gives the own flags of each command; a name that it does not have
-// is not a command. The Mac side takes json only on questions.
+// is not a command. The Mac side takes json only on questions and config.
 var allowed = map[string]string{
 	"migrate":   "dry-run yes answer jobs verbose json",
 	"tui":       "jobs verbose",
@@ -218,14 +227,14 @@ var configSubs = []string{"get", "set", "unset", "show"}
 
 // repoOnly are the commands that the Mac side does not have.
 var repoOnly = map[string]bool{
-	"version": true, "settings": true, "config": true, "contract": true,
+	"version": true, "settings": true, "contract": true,
 	"catalog": true, "describe": true, "lsp": true,
 }
 
 // takesJSON tells if the command <cmd> of the side takes --json: on the Mac
-// side, only questions.
+// side, only questions and config.
 func takesJSON(mac bool, cmd string) bool {
-	if mac && cmd != "questions" {
+	if mac && cmd != "questions" && cmd != "config" {
 		return false
 	}
 	return hasWord(allowed[cmd], "json")
@@ -235,21 +244,18 @@ func takesJSON(mac bool, cmd string) bool {
 // example "config get" and "mac questions".
 func jsonCommands() []string {
 	var out []string
-	for _, cmd := range commandOrder {
-		if !takesJSON(false, cmd) {
-			continue
-		}
-		if cmd == "config" {
-			for _, sub := range configSubs {
-				out = append(out, "config "+sub)
+	for _, mac := range []bool{false, true} {
+		for _, cmd := range commandOrder {
+			if !takesJSON(mac, cmd) || mac && repoOnly[cmd] {
+				continue
 			}
-			continue
-		}
-		out = append(out, cmd)
-	}
-	for _, cmd := range commandOrder {
-		if takesJSON(true, cmd) {
-			out = append(out, cmdWord(true, cmd))
+			if cmd == "config" {
+				for _, sub := range configSubs {
+					out = append(out, cmdWord(mac, "config "+sub))
+				}
+				continue
+			}
+			out = append(out, cmdWord(mac, cmd))
 		}
 	}
 	return out
@@ -418,7 +424,7 @@ func (a *app) run(args []string) fail.Code {
 		// kindWord names the kind of the command that has no --project.
 		own = withoutWord(own, "project")
 	}
-	if mac && cmd != "questions" {
+	if mac && cmd != "questions" && cmd != "config" {
 		flags += " no-bootstrap"
 	}
 	if cmd != "version" {
@@ -482,7 +488,7 @@ func (a *app) run(args []string) fail.Code {
 	case "settings":
 		return a.printSettings(o)
 	case "config":
-		return a.configCmd(o)
+		return a.configCmd(mac, o)
 	case "catalog":
 		return a.catalogCmd(o)
 	case "describe":
@@ -959,11 +965,7 @@ func (a *app) sync(mac bool, o opts) fail.Code {
 		o.answers = nil
 	}
 	if len(o.answers) > 0 {
-		how := cmdName(false, "config set") + " tools.<tool>.<key> <value>"
-		if mac {
-			// The Mac has no config command (D14).
-			how = "add <key> = <value> to [tools.<tool>] of " + w.Show(w.EditFile())
-		}
+		how := cmdName(mac, "config set") + " tools.<tool>.<key> <value>"
 		a.fail("sync --answer is only for a question of a migrate", "use: "+how)
 		return fail.Usage
 	}

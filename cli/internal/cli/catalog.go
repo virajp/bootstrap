@@ -135,7 +135,7 @@ func packsOf(p *source.Packs) packsData {
 // catalogCmd is `bootstrap catalog`: the tool catalog of the repo side of
 // the clone (D14, D29). It needs no repository.
 func (a *app) catalogCmd(o opts) fail.Code {
-	c, idx, code := a.catalogIndex()
+	c, idx, code := a.catalogIndex(source.Repo)
 	defer c.Cleanup()
 	if code != fail.OK {
 		return code
@@ -259,7 +259,7 @@ func (a *app) describe(o opts) fail.Code {
 		a.fail(sd.Show(sd.Values)+" is not there", "run bootstrap migrate")
 		return fail.Usage
 	}
-	c, idx, code := a.catalogIndex()
+	c, idx, code := a.catalogIndex(source.Repo)
 	defer c.Cleanup()
 	if code != fail.OK {
 		return code

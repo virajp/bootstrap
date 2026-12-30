@@ -33,8 +33,8 @@ func TestDecisionData(t *testing.T) {
 	}
 }
 
-// TestPendingJSONHint: the hint of a pending question names config set on the
-// repo side only: the Mac has no config command (D14).
+// TestPendingJSONHint: the hint of a pending question names config set of
+// the side.
 func TestPendingJSONHint(t *testing.T) {
 	const answer = ", or give it with --answer <tool>.<key>=<value>"
 	for _, c := range []struct {
@@ -42,7 +42,7 @@ func TestPendingJSONHint(t *testing.T) {
 		want string
 	}{
 		{repoSide, "set each with bootstrap config set tools.<tool>.<key> <value>" + answer},
-		{macSide, "add each to its [tools.<tool>] table of macos.toml" + answer},
+		{macSide, "set each with bootstrap mac config set tools.<tool>.<key> <value>" + answer},
 	} {
 		a, _, _ := pickApp("", false, true)
 		a.pendingJSON(&core.PlanResult{Side: c.sd, Pending: []questions.Question{{Tool: "q", Key: "k"}}}, opts{})

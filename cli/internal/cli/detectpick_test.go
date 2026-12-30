@@ -74,7 +74,7 @@ func TestAskPicksYes(t *testing.T) {
 	}
 	a, _, stderr := pickApp("", false, false)
 	a.pickLines(macSide, []values.Pick{twoCands, oneCand})
-	line := `defaults.features.f of o has no pick - set f = "a" in the table [tools.o.defaults.features] of macos.toml, or press e on o in bootstrap mac tui (the candidates are "a" and "b")`
+	line := `defaults.features.f of o has no pick - run bootstrap mac config set tools.o.defaults.features.f <candidate> (the candidates are "a" and "b")`
 	if !strings.Contains(stderr.String()+stdout.String(), line) {
 		t.Errorf("no line %q in:\n%s", line, stderr.String())
 	}
@@ -90,7 +90,7 @@ func TestPickLinesJSON(t *testing.T) {
 	a.pickLines(macSide, []values.Pick{twoCands})
 	if len(a.warnings) != 2 ||
 		a.warnings[0].Message != `defaults.features.f of o has no pick - run bootstrap config set tools.o.defaults.features.f <candidate> (the candidates are "a" and "b")` ||
-		!strings.Contains(a.warnings[1].Message, `set f = "a" in the table [tools.o.defaults.features] of macos.toml`) {
+		!strings.Contains(a.warnings[1].Message, `run bootstrap mac config set tools.o.defaults.features.f <candidate>`) {
 		t.Errorf("warnings = %+v", a.warnings)
 	}
 }

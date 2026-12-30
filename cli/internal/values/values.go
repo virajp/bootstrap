@@ -322,6 +322,12 @@ type Macos struct {
 
 const macosKeys = "config_repo, bootstrap_commit, format, [tools.<name>], [install.\"<key>\"], [migrations], [overrides.install.\"<key>\"], [overrides.mise.<path>] and [mise.*]"
 
+// BackupMessage is the problem of the key backup in the Mac values file
+// <shown>.
+func BackupMessage(shown string) string {
+	return "backup in " + shown + " has the new name config_repo - rename the key"
+}
+
 // ReadMacos reads the Mac values file <path> if it exists, as `_ss_read_values`
 // does. <shown> is the path as a message names it. The error holds each message
 // of bash in order; its code is 3 when a name is not in bootstrap, else 2.
@@ -367,7 +373,7 @@ func ReadMacos(path, shown string) (*Macos, error) {
 			}
 		case "backup":
 			// The name of config_repo before format 4.
-			bad("backup in %s has the new name config_repo - rename the key", shown)
+			bad("%s", BackupMessage(shown))
 		case "config_repo":
 			if s, ok := x.(string); !ok || s == "" {
 				typeBad(k)

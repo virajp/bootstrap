@@ -91,17 +91,19 @@
         "cli/internal/core/**",
         "cli/internal/values/**",
         "e2e/mac/**",
-        "cli/internal/tui/testdata/screens/review-picks.golden"
+        "cli/internal/tui/testdata/screens/review-picks.golden",
+        "cli/internal/tui/testdata/screens/review-pick-form.golden",
+        "cli/internal/tui/testdata/screens/review-pick-refused.golden"
       ],
       "depends_on": [
         "U1"
       ],
       "waits": "It edits the files of core, cli and values that U1 changes, and it writes the key config_repo that U1 adds.",
-      "status": "pending",
-      "started": "",
-      "ended": "",
+      "status": "green",
+      "started": "2026-12-30T08:43:41.769Z",
+      "ended": "2026-12-30T08:58:13.368Z",
       "commit": "",
-      "rounds": 0
+      "rounds": 1
     },
     {
       "id": "U3",
@@ -203,8 +205,8 @@
     },
     {
       "id": "W2",
-      "status": "pending",
-      "started": "",
+      "status": "running",
+      "started": "2026-12-30T08:43:41.734Z",
       "ended": ""
     },
     {
@@ -421,6 +423,15 @@
       "units": [
         "U6"
       ]
+    },
+    {
+      "id": "D19",
+      "decision": "Q1: Does the stop of D8 for two or more of version, path, prefix and ref apply to each own package, or only to one with via mise?",
+      "ruling": "Only via mise",
+      "rejected": "Each package, whatever its via",
+      "units": [
+        "U2"
+      ]
     }
   ],
   "stages": {
@@ -454,7 +465,23 @@
       "id": "G1",
       "unit": "U1",
       "stage": "",
-      "text": "The help line of --config-repo in cli/internal/cli/cli.go:111 is not aligned with the other flags",
+      "text": "The help line of --config-repo in cli/internal/cli/cli.go:111 is not aligned with the other flags · U2 aligned it, and the wave review 2 confirmed it",
+      "severity": "small",
+      "state": "closed"
+    },
+    {
+      "id": "G2",
+      "unit": "U2",
+      "stage": "",
+      "text": "The third hint of D11 also changes review-pick-form.golden and review-pick-refused.golden, which U2 did not own · the owns list of U2 has the two files now, because the ruling and the green tests need them",
+      "severity": "small",
+      "state": "closed"
+    },
+    {
+      "id": "G3",
+      "unit": "U2",
+      "stage": "",
+      "text": "Some edited doc comments are not wrapped again: toolsGet and openIndex in cli/internal/cli/values.go, StateOf in cli/internal/core/effect.go, List.Config in cli/internal/core/plan.go",
       "severity": "small",
       "state": "open"
     }

@@ -82,6 +82,45 @@ func selectionAs(sd Side, file, overridesOf, shown string, read func(dir, shown,
 	return s, nil
 }
 
+// MacSelection gives the selection of the Mac <sd> for a read command: it
+// examines no rule of macos.toml, so another problem of the file does not stop
+// the command.
+func MacSelection(sd Side) (*Selected, error) {
+	idx, err := source.Source{Root: sd.Clone, Side: source.Macos}.Open()
+	if err != nil {
+		return nil, err
+	}
+	v, err := values.ReadMacosSelection(sd.Values, sd.Show(sd.Values))
+	if err != nil {
+		return nil, err
+	}
+	res, err := selection.ResolveMacos(idx, v)
+	if err != nil {
+		return nil, err
+	}
+	s := &Selected{Idx: idx, Tools: res.Tools, Res: res, User: v.User, Items: v.Sel, ConfigRepo: v.ConfigRepo}
+	ov := values.OverridesPath(sd.Values)
+	if s.Over, err = values.ReadOverrides(ov, sd.Show(ov)); err != nil {
+		return nil, err
+	}
+	return s, nil
+}
+
+// FormatStop gives the stop of D29 for the values file <f> of <sd>, when it is
+// at an older format, or nil. A format that cannot be read is no stop.
+func FormatStop(sd Side, f string) error {
+	side := migrate.Repo
+	if sd.Mac {
+		side = migrate.Macos
+	}
+	if n, err := migrate.FormatOf("", f); err == nil {
+		if msg := migrate.FormatStop(sd.Show(f), n, newestFormat(sd.Mac)); msg != "" {
+			return problem(fail.Usage, msg, migrate.Hint(side))
+		}
+	}
+	return nil
+}
+
 // State is what each selection command reads first: the values file and its
 // selection.
 type State struct {
@@ -126,14 +165,12 @@ func Open(sd Side) (*State, error) {
 // ReadRaw reads the values <file> of <sd> (the values folder of a repo).
 // A values file at an older format is the stop of D29.
 func ReadRaw(sd Side, file string) (*source.Obj, error) {
-	f, side := file, migrate.Macos
+	f := file
 	if !sd.Mac {
-		f, side = values.RepoFile(file), migrate.Repo
+		f = values.RepoFile(file)
 	}
-	if n, err := migrate.FormatOf("", f); err == nil {
-		if msg := migrate.FormatStop(sd.Show(f), n, newestFormat(sd.Mac)); msg != "" {
-			return nil, problem(fail.Usage, msg, migrate.Hint(side))
-		}
+	if err := FormatStop(sd, f); err != nil {
+		return nil, err
 	}
 	if !sd.Mac {
 		// No catalog index is open here (D9, D13): main is "", so the usage

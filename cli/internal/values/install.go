@@ -117,13 +117,6 @@ func Install(in InstallInput) (map[string]any, error) {
 	for _, t := range in.Selected {
 		selected[t] = true
 	}
-	declared := func(via string) bool {
-		if via == source.MiseVia {
-			return true
-		}
-		k, ok := in.Index.Installer(via)
-		return ok && selected[k.Tool]
-	}
 	var probs []*fail.Error
 	bad := func(format string, args ...any) { probs = append(probs, fail.New(fail.Usage, format, args...)) }
 	render1 := func(s string, ctx map[string]any) (string, error) {
@@ -203,8 +196,8 @@ func Install(in InstallInput) (map[string]any, error) {
 			owner[id] = tool
 			kv := it.key + "\x00" + it.via
 			shipped[kv] = append(shipped[kv], scope{it.env, tool, entryEnvs(it)})
-			if !declared(it.via) {
-				bad("%s%s has via = %s, but no selected tool declares [installers.%s] - select the tool that declares it", at, entryName(it.env, it.key), source.JSON(it.via), it.via)
+			if msg := UndeclaredVia(in.Index, selected, at, it.env, it.key, it.via); msg != "" {
+				bad("%s", msg)
 				continue
 			}
 			items = append(items, it)
@@ -256,11 +249,11 @@ func Install(in InstallInput) (map[string]any, error) {
 		}
 	}
 	for _, it := range own {
-		if !declared(it.via) {
+		if msg := UndeclaredVia(in.Index, selected, ownAt, it.env, it.key, it.via); msg != "" {
 			if side == source.Repo {
 				bad("%s%s has via = %s - an own entry of a repo installs only through \"%s\"", ownAt, entryName(it.env, it.key), source.JSON(it.via), source.MiseVia)
 			} else {
-				bad("%s%s has via = %s, but no selected tool declares [installers.%s] - select the tool that declares it", ownAt, entryName(it.env, it.key), source.JSON(it.via), it.via)
+				bad("%s", msg)
 			}
 			continue
 		}
@@ -336,6 +329,20 @@ func Install(in InstallInput) (map[string]any, error) {
 		byKey[it.key] = v
 	}
 	return out, nil
+}
+
+// UndeclaredVia gives the message of the install entry <key> (<env> as for
+// entryName) whose via <via> is not mise and is of no installer that a tool of
+// <selected> declares, else "". <at> starts the message: the file and ": ".
+// The sync and config use this one rule.
+func UndeclaredVia(idx *source.Index, selected map[string]bool, at, env, key, via string) string {
+	if via == source.MiseVia {
+		return ""
+	}
+	if k, ok := idx.Installer(via); ok && selected[k.Tool] {
+		return ""
+	}
+	return fmt.Sprintf("%s%s has via = %s, but no selected tool declares [installers.%s] - select the tool that declares it", at, entryName(env, key), source.JSON(via), via)
 }
 
 // entryName names the entry <key> of [install], or of [install_env.<env>]

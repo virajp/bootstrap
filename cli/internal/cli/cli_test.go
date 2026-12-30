@@ -207,7 +207,10 @@ func TestConfigErrors(t *testing.T) {
 	}{
 		{"unknown key", []string{"settings"}, "verbose = true\n", ": verbose: unknown key"},
 		{"unknown key before the preflight", []string{"sync"}, "[mac]\nverbose = 1\n", ": mac.verbose: unknown key"},
-		{"mac config", []string{"mac", "config"}, "", "mac config is not a command"},
+		{"mac config", []string{"mac", "config"}, "", "mac config needs get, set, unset or show; the settings of the engine are bootstrap settings"},
+		{"mac config with an unknown subcommand", []string{"mac", "config", "list"}, "", "mac config has no subcommand list"},
+		{"format of mac config set", []string{"mac", "config", "set", "config_repo", "x", "--format", "json"}, "", "mac config set has no flag --format"},
+		{"no-bootstrap of mac config", []string{"mac", "config", "show", "--no-bootstrap"}, "", "mac config has no flag --no-bootstrap"},
 		{"mac settings", []string{"mac", "settings"}, "", "mac settings is not a command"},
 		{"empty url", []string{"settings", "--url="}, "", "--url needs a value"},
 		{"verbose of settings", []string{"settings", "--verbose"}, "", "settings has no flag --verbose"},
