@@ -66,7 +66,7 @@ of `bootstrap` in `~/.cache/bootstrap/`. This file uses these commands:
 | Command                                         | Use                                                                                                                                                                                                  |
 | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `bootstrap mac questions [tool…] --json`        | Prints a JSON envelope whose `data` lists the questions of the tools, with the proposal and the answer of each. Without a tool, it uses the selected tools.                                          |
-| `bootstrap mac migrate`                         | Writes `~/.config/bootstrap/macos.toml` with the members of `base`, or runs the migration steps of an old form, asks the questions. `--backup <clone>` sets the backup clone.                        |
+| `bootstrap mac migrate`                         | Writes `~/.config/bootstrap/macos.toml` with the members of `base`, or runs the migration steps of an old form, asks the questions. `--config-repo <clone>` sets the config repo.                    |
 | `bootstrap mac add pack <pack> [--exclude <m>]` | Writes a `[tools.<name>]` table for each member of the pack that is not selected, or only as a dependency, and the values that the pack gives, also into the table of a selected member, then syncs. |
 | `bootstrap mac add tool <tool…>`                | Writes a `[tools.<name>]` table for each named tool, then syncs. A new dependency gets no table.                                                                                                     |
 | `bootstrap mac remove tool <tool…>`             | Removes the tables of the named tools, and each dependency with no table that no other tool needs, then syncs. It names each other tool that no tool needs any more.                                 |
@@ -74,11 +74,10 @@ of `bootstrap` in `~/.cache/bootstrap/`. This file uses these commands:
 
 `bootstrap mac migrate` takes no tool names. Each `mac` command uses the fixed
 file `~/.config/bootstrap/macos.toml` (below `$XDG_CONFIG_HOME` when it is
-set), from any folder. The key `backup` names the clone: the sync links the
+set), from any folder. The key `config_repo` names the clone: the sync links the
 synced files into `<clone>/dotfiles/`, and writes the targets of the
-`root = "backup"` entries as real files at the root of the clone, so the owner
-commits them in the clone. See
-[mac.md](../design/mac.md#the-backup-clone).
+`root = "config-repo"` entries as real files at the root of the clone, so the
+owner commits them in the clone. See [mac.md](../design/mac.md#the-config-repo).
 
 An agent has no terminal for a prompt of the CLI. Thus give each answer with
 `--answer <tool>.<key>=<value>`, also an empty answer with
@@ -106,7 +105,7 @@ command again.
 - Do not create a branch in the clone, and do not switch it off its default
   branch: `$HOME` links into it, so a switch changes the live files of the
   Mac. Make each change in a git worktree with its own branch. See
-  [mac.md](../design/mac.md#the-backup-clone).
+  [mac.md](../design/mac.md#the-config-repo).
 - Do not delete `dotfiles/`, and do not remove a symlink. The sync keeps a link
   and writes through it to its source.
 - Do not edit a file that the sync writes. That file has the header
@@ -114,9 +113,9 @@ command again.
   `macos.toml`.
 - Let `bootstrap mac migrate`, `bootstrap mac add` and `bootstrap mac remove`
   write the `[tools.<name>]` tables and the answers. Write by hand only
-  `[install]`, `[overrides.install.*]`, `[overrides.mise.*]`, `[mise.*]`, and
-  a value of a tool that is not a
-  question: a feature pick in `[tools.mise.defaults.features]`,
+  `[overrides.install.*]`, `[overrides.mise.*]` and `[mise.*]`. Write by hand,
+  or with `bootstrap mac config set`, `[install]` and a value of a tool that is
+  not a question: a feature pick in `[tools.mise.defaults.features]`,
   `<forge>_match` and `<forge>_agent` of `[tools.git]`, and `build` of
   `[tools.bitwarden]`. `macos.toml` keeps no record of a pack: do not write a
   `[packs.<name>]` table.
@@ -184,8 +183,8 @@ A new Mac with no mise and no clone cannot pass these items. Tell the owner to
 run the script `macos/setup` of bootstrap in a terminal, then stop. See
 [mac.md](../design/mac.md#the-entry-tasks) for its steps:
 
-```shell
-BACKUP_REPO= < owner > / < repo > curl -fsSL https://raw.githubusercontent.com/virajp/bootstrap/main/macos/setup | sh
+```text
+curl -fsSL https://raw.githubusercontent.com/virajp/bootstrap/main/macos/setup | CONFIG_REPO=<owner>/<repo> sh
 ```
 
 ## Which path
@@ -312,7 +311,7 @@ scope, ask the owner to run
 Give one `--answer` for each answer of step 2 of a tool of `base`:
 
 ```text
-bootstrap mac migrate --backup <clone> --answer <tool>.<key>=<value> … --dry-run
+bootstrap mac migrate --config-repo <clone> --answer <tool>.<key>=<value> … --dry-run
 ```
 
 `<clone>` is the path of the clone of requirement 4. The change list shows each
@@ -340,7 +339,7 @@ Ask the owner whether to write the changes. Then the same command runs with
 `--yes` in place of `--dry-run`:
 
 ```text
-bootstrap mac migrate --backup <clone> --answer <tool>.<key>=<value> … --yes
+bootstrap mac migrate --config-repo <clone> --answer <tool>.<key>=<value> … --yes
 ```
 
 On a Mac where no sync finished, the command does the first setup: it runs
@@ -377,17 +376,17 @@ not empty. A failed run does not set it.
 #### The package scan
 
 The real run of `bootstrap mac migrate` scans the installed Homebrew packages
-and App Store apps when it writes a new `macos.toml`, or moves the file to
-`format = 3`. It runs the `inventory` scripts of `homebrew` and `mas`. Each
-installed entry of a tool that is not selected offers that tool. Each other
-installed entry, also each leaf formula that no formula needs now, goes into
-the own `[install]` of `macos.toml`. Thus the first cleanup of `upgrade:brew`
-uninstalls nothing that the Mac has now. With `--yes`, the command selects
-each offered tool. On a terminal, it asks one question for each offered tool,
-and a declined tool gives its entries to the own `[install]`. Before the real
-run, tell the owner about this scan. After it, show the owner the own
-`[install]` entries: to uninstall a package, the owner removes its entry, and
-the next `upgrade:brew` uninstalls it.
+and App Store apps. It does so when it writes a new `macos.toml`, or moves the
+file from a format below 3. It runs the `inventory` scripts of `homebrew` and
+`mas`. Each installed entry of a tool that is not selected offers that tool.
+Each other installed entry, also each leaf formula that no formula needs now,
+goes into the own `[install]` of `macos.toml`. Thus the first cleanup of
+`upgrade:brew` uninstalls nothing that the Mac has now. With `--yes`, the
+command selects each offered tool. On a terminal, it asks one question for each
+offered tool, and a declined tool gives its entries to the own `[install]`.
+Before the real run, tell the owner about this scan. After it, show the owner
+the own `[install]` entries: to uninstall a package, the owner removes its
+entry, and the next `upgrade:brew` uninstalls it.
 
 ### Step 5: Add the packs and the tools
 
@@ -407,9 +406,11 @@ one pack name. Run `mac add tool` for the other tools of step 1, and
 
 Pass: each command exits 0.
 
-### Step 6: Write the tables that the CLI does not write
+### Step 6: Write the other tables
 
-Add these tables to `macos.toml` when the owner needs them:
+Add these tables to `macos.toml` when the owner needs them.
+`bootstrap mac config set` writes a key of `[tools.<name>]` and an
+`[install."<key>"]` entry. Write each other table by hand:
 
 | Table                            | Write                                                                                                    |
 | -------------------------------- | -------------------------------------------------------------------------------------------------------- |
@@ -513,10 +514,10 @@ Do each command of these items in the clone.
    question with no answer.
 5. Do a dry run: `bootstrap mac migrate --answer … --dry-run`. It runs the
    migration steps: the format steps of `macos/migrations/` (for example a
-   file without `format = 3`), then the step of each selected tool with an
+   file without `format = 4`), then the step of each selected tool with an
    older version. Read the change list with the owner. Pass: exit 0.
 
-   When the real run moves the file to `format = 3`, it then scans the
+   When the real run moves the file from a format below 3, it then scans the
    installed Homebrew packages and App Store apps (see
    [The package scan](#the-package-scan)). A dry run runs no scan.
 
@@ -536,14 +537,13 @@ Do each command of these items in the clone.
    `sudo`.
 7. Each sync with a new commit changes `macos.toml`. On a Mac that
    [`migrate-dotfiles.md`](migrate-dotfiles.md) moved, the links stay, so each
-   sync also writes through them into `dotfiles/` of the clone. That folder is
-   the backup. The sync also writes the targets of the `root = "backup"`
-   entries at the root of the clone: the output of the sync shows their paths
-   in the clone. Show `git status --short` of the clone to the owner. Commit
-   `macos.toml`, `dotfiles` if the clone has that folder, and each of these
-   targets, in the clone as `ops: sync bootstrap`. Ask the owner before you
-   push. Pass: `git status --short -- macos.toml dotfiles <target…>` shows
-   nothing.
+   sync also writes through them into `dotfiles/` of the clone. The sync also
+   writes the targets of the `root = "config-repo"` entries at the root of the
+   clone: the output of the sync shows their paths in the clone. Show `git
+   status --short` of the clone to the owner. Commit `macos.toml`, `dotfiles` if
+   the clone has that folder, and each of these targets, in the clone as `ops:
+   sync bootstrap`. Ask the owner before you push. Pass: `git status --short --
+   macos.toml dotfiles <target…>` shows nothing.
 
 ## Exit codes
 

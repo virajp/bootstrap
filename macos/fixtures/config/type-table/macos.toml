@@ -1,6 +1,6 @@
 # A scalar over the table of the base tool core.
 
-format = 3
+format = 4
 
 [tools.core]
 table = "x"

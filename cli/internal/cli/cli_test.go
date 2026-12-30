@@ -207,7 +207,10 @@ func TestConfigErrors(t *testing.T) {
 	}{
 		{"unknown key", []string{"settings"}, "verbose = true\n", ": verbose: unknown key"},
 		{"unknown key before the preflight", []string{"sync"}, "[mac]\nverbose = 1\n", ": mac.verbose: unknown key"},
-		{"mac config", []string{"mac", "config"}, "", "mac config is not a command"},
+		{"mac config", []string{"mac", "config"}, "", "mac config needs get, set, unset or show; the settings of the engine are bootstrap settings"},
+		{"mac config with an unknown subcommand", []string{"mac", "config", "list"}, "", "mac config has no subcommand list"},
+		{"format of mac config set", []string{"mac", "config", "set", "config_repo", "x", "--format", "json"}, "", "mac config set has no flag --format"},
+		{"no-bootstrap of mac config", []string{"mac", "config", "show", "--no-bootstrap"}, "", "mac config has no flag --no-bootstrap"},
 		{"mac settings", []string{"mac", "settings"}, "", "mac settings is not a command"},
 		{"empty url", []string{"settings", "--url="}, "", "--url needs a value"},
 		{"verbose of settings", []string{"settings", "--verbose"}, "", "settings has no flag --verbose"},
@@ -216,6 +219,10 @@ func TestConfigErrors(t *testing.T) {
 		{"format of config set", []string{"config", "set", "repo.repo_name", "x", "--format", "json"}, "", "config set has no flag --format"},
 		{"a bad format", []string{"config", "get", "repo.repo_name", "--format", "xml"}, "", "--format needs json, yaml or toml, not xml"},
 		{"repo-path of mac sync, a removed flag", []string{"mac", "sync", "--repo-path", "/r"}, "", "mac sync has no flag --repo-path"},
+		{"backup of mac migrate, the old name", []string{"mac", "migrate", "--backup", "/r"}, "", "mac migrate has no flag --backup - use --config-repo"},
+		{"backup of mac migrate, with =", []string{"mac", "migrate", "--backup=/r"}, "", "mac migrate has no flag --backup - use --config-repo"},
+		{"empty config-repo", []string{"mac", "migrate", "--config-repo="}, "", "--config-repo needs a value"},
+		{"config-repo of migrate", []string{"migrate", "--config-repo", "/r"}, "", "migrate has no flag --config-repo"},
 		{"config of version", []string{"version", "--config", "/c"}, "", "version has no flag --config"},
 	}
 	for _, c := range cases {

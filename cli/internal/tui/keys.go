@@ -24,7 +24,8 @@ func newKeyMap() keyMap {
 		AcceptAll: key.NewBinding(key.WithKeys("a"), key.WithHelp("a", "accept all"), key.WithDisabled()),
 		// Edit is a key of the tabs Tools and Config only (keysFor).
 		Edit: key.NewBinding(key.WithKeys("e"), key.WithHelp("e", "values")),
-		// New, Remove and Members are keys of the tab Config only (keysFor).
+		// New, Remove and Members are keys of the tab Config only (keysFor), and
+		// Members of the repo side only (keysNow).
 		New:     key.NewBinding(key.WithKeys("n"), key.WithHelp("n", "new"), key.WithDisabled()),
 		Remove:  key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "remove"), key.WithDisabled()),
 		Members: key.NewBinding(key.WithKeys("m"), key.WithHelp("m", "members"), key.WithDisabled()),

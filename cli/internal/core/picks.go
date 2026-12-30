@@ -3,7 +3,6 @@ package core
 import (
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/virajp/bootstrap/cli/internal/source"
 	"github.com/virajp/bootstrap/cli/internal/values"
@@ -87,13 +86,6 @@ func MissingPickLine(sd Side, pk values.Pick) string {
 	if len(pk.Candidates) < 2 || pk.Tool != "" {
 		return ""
 	}
-	how := fmt.Sprintf("run %s tools.%s.%s <candidate>", CmdName(false, "config set"), pk.Owner, pk.Key)
-	if sd.Mac {
-		// The Mac has no config command (D14).
-		path := append([]string{"tools", pk.Owner}, strings.Split(pk.Key, ".")...)
-		last := len(path) - 1
-		how = fmt.Sprintf("set %s = %s in the table [%s] of %s, or press e on %s in %s",
-			path[last], q(pk.Candidates[0]), strings.Join(path[:last], "."), sd.Show(sd.EditFile()), pk.Owner, CmdName(true, "tui"))
-	}
+	how := fmt.Sprintf("run %s tools.%s.%s <candidate>", CmdName(sd.Mac, "config set"), pk.Owner, pk.Key)
 	return fmt.Sprintf("%s of %s has no pick - %s (the candidates are %s)", pk.Key, pk.Owner, how, source.ChoiceList(pk.Candidates))
 }

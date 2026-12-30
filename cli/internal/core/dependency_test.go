@@ -26,7 +26,7 @@ func depFixture(t *testing.T, tables string) Side {
 		"p":  "",
 		"l1": "parent = \"p\"\ndepends = [ \"y\" ]\n",
 		"l2": "parent = \"p\"\n",
-	}, "[pack.base]\na = { required = true }\n[pack.kit]\ny = { list = [ \"i\" ] }\nw = {}\n", "format = 3\n[tools.a]\n"+tables)
+	}, "[pack.base]\na = { required = true }\n[pack.kit]\ny = { list = [ \"i\" ] }\nw = {}\n", "format = 4\n[tools.a]\n"+tables)
 	script := filepath.Join(sd.Clone, "macos/tools/l2/scripts/migrate-l1")
 	if err := os.MkdirAll(filepath.Dir(script), 0o755); err != nil {
 		t.Fatal(err)

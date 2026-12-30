@@ -1,15 +1,17 @@
 package tui
 
-// The tab Config of the repo side: the values of repo.toml, releases.toml and
-// packs.toml. The left pane has the groups, the right pane the rows of the group,
-// and the bottom pane the fields of the row. e edits a row, n adds one and d
-// removes one: each makes edits of List.Config, and core examines the list with
-// them (D21). The keys, their types and their choices come from the schema. The own
-// packs are in config_packs.go.
+// The tab Config: on the repo side, the values of repo.toml, releases.toml and
+// packs.toml, and on the Mac, the ones of macos.toml that are not of a tool. The left
+// pane has the groups, the right pane the rows of the group, and the bottom pane the
+// fields of the row. e edits a row, n adds one and d removes one: each makes edits of
+// List.Config, and core examines the list with them (D21). On the repo side, the keys,
+// their types and their choices come from the schema. The own packs are in
+// config_packs.go, and the rows of the Mac in config_mac.go.
 
 import (
 	"errors"
 	"maps"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -24,7 +26,8 @@ import (
 	"github.com/virajp/bootstrap/cli/internal/values"
 )
 
-// The groups of the tab Config, in their order.
+// The ids of the groups of the tab Config, in their order. An id does not tell the place
+// of its group (sideGroups).
 const (
 	inRepository = iota
 	inBranches
@@ -33,13 +36,15 @@ const (
 	inReleaseTasks
 	inReleaseLevels
 	inOwnPacks
+	inConfigRepo
+	inOwnPackages
 )
 
 // configGroup is a group of the tab Config.
 type configGroup struct {
 	title string
 	file  core.ConfigFile
-	// base is the table of repo.toml that has one table for each row, or "".
+	// base is the table of the file that has one table for each row, or "".
 	base string
 	// names are the labels of the names of a row, which n asks first.
 	names []string
@@ -47,6 +52,7 @@ type configGroup struct {
 	noNew string
 }
 
+// configGroups are the groups by their ids.
 var configGroups = []configGroup{
 	inRepository:    {title: "Repository", file: core.RepoValues, noNew: "Edit a row with e"},
 	inBranches:      {title: "Branches", file: core.RepoValues, base: "branches", names: []string{"name"}, noNew: "Add the branch to " + coreBranches + " of Repository"},
@@ -55,6 +61,21 @@ var configGroups = []configGroup{
 	inReleaseTasks:  {title: "Release tasks", file: core.RepoValues, base: "release", names: []string{"project", "kind"}},
 	inReleaseLevels: {title: "Release levels", file: core.ReleaseLevels, names: []string{"name"}},
 	inOwnPacks:      {title: "Own packs", file: core.OwnPacks, names: []string{"name"}},
+	inConfigRepo:    {title: "Config repo", file: core.MacValues, noNew: "Edit the row with e"},
+	inOwnPackages:   {title: ownTitle, file: core.MacValues, base: installTable, names: []string{"key"}},
+}
+
+// sideGroups gives the ids of the groups of a side in their order.
+func sideGroups(mac bool) []int {
+	if mac {
+		return []int{inConfigRepo, inOwnPackages}
+	}
+	return []int{inRepository, inBranches, inMembers, inProjectTables, inReleaseTasks, inReleaseLevels, inOwnPacks}
+}
+
+// curGroup gives the id of the group under the cursor of the left pane.
+func (m *Model) curGroup() int {
+	return sideGroups(m.opt.Side.Mac)[m.tabs[configTab].left.cursor]
 }
 
 const (
@@ -76,7 +97,8 @@ const packsField = "packs"
 type configField struct {
 	name string
 	path []string
-	key  *schema.Key
+	key  *schema.Key // The key of the schema, or nil for a key of macos.toml.
+	mac  keyField    // With no key, the type, the notes and must of the field.
 	// shown tells that the bottom pane shows the key, and the form does not.
 	shown bool
 }
@@ -91,10 +113,10 @@ type configRow struct {
 	mark   string // [+], [~], [-], [!] or "".
 	value  string // Its value or a summary.
 	valSt  lipgloss.Style
-	prop   *projProposal // The accepted project of the detection that it is, or nil.
-	bad    string        // The problem of the file or of the own pack, or "".
-	member string        // The key of a member of an own pack, or "".
-	last   bool          // The last member of its pack.
+	found  bool   // It is an accepted project or an accepted package of the detection.
+	bad    string // The problem of the file or of the own pack, or "".
+	member string // The key of a member of an own pack, or "".
+	last   bool   // The last member of its pack.
 }
 
 // The marks of a row, besides packAdd and packRemove.
@@ -141,18 +163,21 @@ type fileCache struct {
 
 // fileKeys gives the keys of the values file <f> with no edit. With a problem, the
 // keys are empty.
-func (m *Model) fileKeys(f core.ConfigFile) (*source.Obj, error) {
-	if m.cfg.state != m.state {
-		m.cfg = fileCache{state: m.state, keys: map[core.ConfigFile]*source.Obj{}, errs: map[core.ConfigFile]error{}}
+func (m *Model) fileKeys(f core.ConfigFile) (*source.Obj, error) { return m.cfg.of(m.state, f) }
+
+// of gives the keys of the values file <f> of <st>, and its problem.
+func (c *fileCache) of(st *core.State, f core.ConfigFile) (*source.Obj, error) {
+	if c.state != st {
+		*c = fileCache{state: st, keys: map[core.ConfigFile]*source.Obj{}, errs: map[core.ConfigFile]error{}}
 	}
-	if m.cfg.keys[f] == nil {
-		keys, err := m.state.ConfigKeys(f)
+	if c.keys[f] == nil {
+		keys, err := st.ConfigKeys(f)
 		if err != nil {
 			keys = source.NewObj()
 		}
-		m.cfg.keys[f], m.cfg.errs[f] = keys, err
+		c.keys[f], c.errs[f] = keys, err
 	}
-	return m.cfg.keys[f], m.cfg.errs[f]
+	return c.keys[f], c.errs[f]
 }
 
 // oldAt gives the value at <path> of the file <f>.
@@ -163,8 +188,12 @@ func (m *Model) oldAt(f core.ConfigFile, path []string) (any, bool) {
 
 // nowAt gives the value at <path> of the file <f>, or the one of the last edit of the
 // list of this path or of a table above it. It reads the list also when core refuses
-// it, so the user always sees each edit.
+// it, so the user always sees each edit. On the Mac, core can add a value to the edits,
+// so the value comes from core when it accepts the list.
 func (m *Model) nowAt(f core.ConfigFile, path []string) (any, bool) {
+	if keys := m.coreKeys(f); keys != nil {
+		return valueAt(keys, path)
+	}
 	v, has := m.oldAt(f, path)
 	for _, e := range m.list.Config {
 		if e.File != f || !under(path, e.Path) {
@@ -287,6 +316,10 @@ func (m *Model) tryConfig(change func()) error {
 		m.say(err.Error())
 		return nil
 	}
+	if err == nil && m.opt.Side.Mac {
+		// The value that core adds can be the one of the file.
+		m.pruneConfig()
+	}
 	return err
 }
 
@@ -368,6 +401,8 @@ func (m *Model) configRows(i int) []configRow {
 		return m.packConfigRows()
 	case inRepository:
 		rows = repositoryRows()
+	case inConfigRepo:
+		rows = configRepoRows()
 	case inReleaseLevels:
 		keys, err := m.fileKeys(g.file)
 		if err != nil {
@@ -403,7 +438,11 @@ func (m *Model) configRows(i int) []configRow {
 			paths = all
 		}
 		for _, p := range paths {
-			rows = append(rows, configRow{name: strings.Join(p[1:], "."), path: p, table: true, fields: groupFields(g, p)})
+			fields := groupFields(g, p)
+			if i == inOwnPackages {
+				fields = m.packageFields(p)
+			}
+			rows = append(rows, configRow{name: strings.Join(p[1:], "."), path: p, table: true, fields: fields})
 		}
 	}
 	for n := range rows {
@@ -414,9 +453,12 @@ func (m *Model) configRows(i int) []configRow {
 	if i == inProjectTables {
 		for _, p := range m.detProjects() {
 			if p.isNew && slices.Contains(m.accepted, p.Project) {
-				rows = append(rows, configRow{group: i, name: p.Name, path: []string{g.base, p.Name}, table: true, mark: packAdd, value: m.projectNote(p), prop: &p})
+				rows = append(rows, configRow{group: i, name: p.Name, path: []string{g.base, p.Name}, table: true, mark: packAdd, value: m.projectNote(p), found: true})
 			}
 		}
+	}
+	if i == inOwnPackages {
+		rows = m.acceptedPackages(rows)
 	}
 	return rows
 }
@@ -472,24 +514,24 @@ func (m *Model) rowMark(g configGroup, path []string) string {
 // refreshConfig builds the panes of the tab Config again. The cursors stay where they
 // are.
 func (m *Model) refreshConfig() {
-	if m.state == nil || m.opt.Side.Mac {
+	if m.state == nil {
 		return
 	}
 	t := m.tabs[configTab]
 	var rows []row
-	for i, g := range configGroups {
+	for _, i := range sideGroups(m.opt.Side.Mac) {
 		n := 0
 		for _, r := range m.configRows(i) {
 			if len(r.path) > 0 && r.member == "" {
 				n++
 			}
 		}
-		rows = append(rows, catRow{title: g.title, count: itoa(n)})
+		rows = append(rows, catRow{title: configGroups[i].title, count: itoa(n)})
 	}
 	t.left.rows = rows
 	t.left.move(0)
-	t.right.title, t.right.rows = configGroups[t.left.cursor].title, nil
-	for _, r := range m.configRows(t.left.cursor) {
+	t.right.title, t.right.rows = configGroups[m.curGroup()].title, nil
+	for _, r := range m.configRows(m.curGroup()) {
 		t.right.rows = append(t.right.rows, r)
 	}
 	if len(t.right.rows) == 0 {
@@ -530,6 +572,8 @@ func fileName(f core.ConfigFile) string {
 		return values.ReleasesName
 	case core.OwnPacks:
 		return values.PacksName
+	case core.MacValues:
+		return "macos.toml"
 	}
 	return values.RepoName
 }
@@ -538,10 +582,13 @@ func fileName(f core.ConfigFile) string {
 // on a row, its fields, its file, its status and its commands.
 func (m *Model) configBottom() []line {
 	t := m.tabs[configTab]
-	i := t.left.cursor
+	i := m.curGroup()
 	if !t.onRight {
-		g := configGroups[i]
-		out := []line{{styled(" "+g.title, stHead)}, {text(" The values of " + fileName(g.file) + " in " + showText(m.opt.Side.Show(m.opt.Side.Values)) + ".")}}
+		g, dir := configGroups[i], m.opt.Side.Show(m.opt.Side.Values)
+		if m.opt.Side.Mac {
+			dir = m.home(filepath.Dir(m.opt.Side.Values)) // The values are one file.
+		}
+		out := []line{{styled(" "+g.title, stHead)}, {text(" The values of " + fileName(g.file) + " in " + showText(dir) + ".")}}
 		if g.noNew != "" {
 			return append(out, line{styled(" "+g.noNew+".", stDim)})
 		}
@@ -564,7 +611,7 @@ func (m *Model) configBottom() []line {
 	if len(r.path) == 0 {
 		return out
 	}
-	if r.prop != nil {
+	if r.found {
 		return append(out, line{text(" " + r.value)}, line{styled(" The detection found it. Change it on the tab Detected.", stDim)})
 	}
 	out = append(out, m.fieldLines(r)...)
@@ -584,7 +631,7 @@ func (m *Model) fieldLines(r configRow) []line {
 		old, was := m.oldAt(file, fd.path)
 		now, is := m.nowAt(file, fd.path)
 		l := diffLine(fd.name, old, was, now, is)
-		if !is && fd.key.Default != nil {
+		if !is && fd.key != nil && fd.key.Default != nil {
 			l = append(l, styled(" · default "+valueText(fd.key.Default), stDim))
 		}
 		out = append(out, l)
@@ -630,10 +677,13 @@ func (m *Model) rowStatus(r configRow) string {
 
 // rowCommands gives the commands of the CLI for the edits of the row <r>. config
 // examines the file after each command, so a table with two edits or more, and a new
-// table, is one command.
+// table, is one command. An own package of the Mac has its own rule (packageCommands).
 func (m *Model) rowCommands(r configRow) []string {
 	file := configGroups[r.group].file
 	edits := m.editsAt(file, r.path)
+	if r.group == inOwnPackages && len(edits) > 1 {
+		return m.packageCommands(r.path, edits)
+	}
 	if r.table && len(edits) > 1 {
 		vals := map[string]any{}
 		for _, fd := range r.fields {
@@ -689,7 +739,7 @@ func (m *Model) configKey(msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		return nil, true
 	}
 	switch {
-	case r.prop != nil && k != "m":
+	case r.found && k != "m":
 		m.say("Change it on the tab Detected")
 	case r.bad != "" && (k != "d" || len(r.path) == 0):
 		m.say(r.bad)
@@ -723,6 +773,13 @@ func (m *Model) afterConfigKey(msg tea.KeyPressMsg) {
 // fieldOf gives the field of the form for the key <fd> of the group <group>, with the
 // value <v> at the start.
 func (m *Model) fieldOf(group int, fd configField, v any, has bool) keyField {
+	if fd.key == nil {
+		k := fd.mac
+		if has {
+			k.start = k.typ.text(v)
+		}
+		return k
+	}
 	typ := fieldType{kind: textKind, choices: fd.key.Enum}
 	switch fd.key.Type {
 	case schema.Integer:
@@ -796,7 +853,7 @@ func (m *Model) showConfigForm(f *form, removed bool, back func()) {
 // newRow opens the form of a new row of the group under the cursor (n): its names, then
 // its fields.
 func (m *Model) newRow() {
-	i := m.tabs[configTab].left.cursor
+	i := m.curGroup()
 	g := configGroups[i]
 	if _, err := m.fileKeys(g.file); err != nil {
 		m.say(err.Error())
@@ -832,12 +889,15 @@ func (m *Model) newRow() {
 		fields = []configField{levelField("")}
 		fields[0].name = "level"
 	}
+	if i == inOwnPackages {
+		fields = m.packageFields(nil)
+	}
 	for _, fd := range fields {
 		if fd.shown {
 			continue
 		}
 		k := m.fieldOf(i, fd, nil, false)
-		k.must = i == inReleaseLevels
+		k.must = k.must || i == inReleaseLevels
 		k.set = func(_ *Model, v any, _ bool) { vals[fd.name] = v }
 		f.addKey(fd.name, k)
 	}
@@ -945,7 +1005,8 @@ func (m *Model) configLines() (out []line, n int) {
 	if !slices.ContainsFunc(m.list.Config, func(e core.ConfigEdit) bool { return e.File != core.ToolValues }) {
 		return nil, 0
 	}
-	for i, g := range configGroups {
+	for _, i := range sideGroups(m.opt.Side.Mac) {
+		g := configGroups[i]
 		for _, r := range m.configRows(i) {
 			if len(r.path) == 0 || r.member != "" || len(m.editsAt(g.file, r.path)) == 0 {
 				continue

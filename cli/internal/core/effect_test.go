@@ -13,7 +13,7 @@ import (
 )
 
 func TestEffect(t *testing.T) {
-	sd := macFixture(t, "format = 3\n[tools.a]\n[tools.b]\n")
+	sd := macFixture(t, "format = 4\n[tools.a]\n[tools.b]\n")
 	st, err := Open(sd)
 	if err != nil {
 		t.Fatal(problems(err))
@@ -37,7 +37,7 @@ func TestEffect(t *testing.T) {
 		t.Errorf("added %v direct %v removed %v", sortedKeys(e.Added), sortedKeys(e.Direct), sortedKeys(e.Removed))
 	}
 	// A new tool: it is direct, its dependency is not.
-	st, err = Open(macFixture(t, "format = 3\n[tools.a]\n"))
+	st, err = Open(macFixture(t, "format = 4\n[tools.a]\n"))
 	if err != nil {
 		t.Fatal(problems(err))
 	}
@@ -67,7 +67,7 @@ func TestEffectReasons(t *testing.T) {
 		{"a table for a dependency", []Item{{Kind: AddTool, Names: []string{"b"}}, {Kind: AddTool, Names: []string{"e"}}}, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			sd := macFixture(t, "format = 3\n[tools.a]\n")
+			sd := macFixture(t, "format = 4\n[tools.a]\n")
 			(&fakeSync{}).install(t, sd)
 			st, err := Open(sd)
 			if err != nil {

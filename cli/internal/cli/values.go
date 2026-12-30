@@ -11,6 +11,7 @@ import (
 	"github.com/virajp/bootstrap/cli/internal/core"
 	"github.com/virajp/bootstrap/cli/internal/fail"
 	"github.com/virajp/bootstrap/cli/internal/format"
+	"github.com/virajp/bootstrap/cli/internal/macos"
 	"github.com/virajp/bootstrap/cli/internal/repo"
 	"github.com/virajp/bootstrap/cli/internal/report"
 	"github.com/virajp/bootstrap/cli/internal/schema"
@@ -25,6 +26,9 @@ const (
 	fileTools    = "tools"
 	fileReleases = "releases"
 	filePacks    = "packs"
+	// fileMac is macos.toml, for its keys that are not of a tool: such a key
+	// has no word of a file before it.
+	fileMac = ""
 )
 
 // configFiles gives the file of core for the first segment of a key.
@@ -33,6 +37,7 @@ var configFiles = map[string]core.ConfigFile{
 	fileTools:    core.ToolValues,
 	fileReleases: core.ReleaseLevels,
 	filePacks:    core.OwnPacks,
+	fileMac:      core.MacValues,
 }
 
 // fileNames are the files of config show with no name. The own packs show
@@ -40,11 +45,11 @@ var configFiles = map[string]core.ConfigFile{
 var fileNames = []string{fileRepo, fileTools, fileReleases}
 
 // needsSync tells if a change of a key of <file> (schema key <k>) needs a
-// sync (D26, D90): each tools.toml key, and each repo.toml key with Sync in
-// the schema.
+// sync (D26, D90): each tools.toml key, each macos.toml key, and each
+// repo.toml key with Sync in the schema.
 func needsSync(file string, k *schema.Key) bool {
 	switch file {
-	case fileTools:
+	case fileTools, fileMac:
 		return true
 	case fileRepo:
 		return k != nil && k.Sync
@@ -52,34 +57,46 @@ func needsSync(file string, k *schema.Key) bool {
 	return false
 }
 
-// configUsage is the usage line of config.
-const configUsage = "bootstrap config get <key> | set <key> <value> | unset <key> | show [repo|tools|releases|packs] [--format json|yaml|toml] [--json]"
+// The usage lines of config, of the repo side and of the Mac side.
+const (
+	configUsage    = "bootstrap config get <key> | set <key> <value> | unset <key> | show [repo|tools|releases|packs] [--format json|yaml|toml] [--json]"
+	macConfigUsage = "bootstrap mac config get <key> | set <key> <value> | unset <key> | show [--format json|yaml|toml] [--json]"
+)
 
 // configCmd is `bootstrap config get|set|unset|show`: it reads and writes
-// the values of the repo in .config/bootstrap/ (D3, D21-D27).
-func (a *app) configCmd(o opts) fail.Code {
+// the values of the repo in .config/bootstrap/ (D3, D21-D27), and with <mac>
+// macos.toml (`bootstrap mac config`).
+func (a *app) configCmd(mac bool, o opts) fail.Code {
+	word, usage := cmdWord(mac, "config"), configUsage
+	if mac {
+		usage = macConfigUsage
+	}
 	if len(o.names) == 0 {
-		a.usageErr("config needs get, set, unset or show; the settings of the engine are bootstrap settings", configUsage)
+		a.usageErr(word+" needs get, set, unset or show; the settings of the engine are bootstrap settings", usage)
 		return fail.Usage
 	}
 	sub, args := o.names[0], o.names[1:]
 	want := map[string][2]int{"get": {1, 1}, "set": {2, 2}, "unset": {1, 1}, "show": {0, 1}}
+	if mac {
+		want["show"] = [2]int{0, 0}
+	}
 	n, ok := want[sub]
 	if !ok {
-		a.usageErr("config has no subcommand "+sub+" - use get, set, unset or show; the settings of the engine are bootstrap settings", configUsage)
+		a.usageErr(word+" has no subcommand "+sub+" - use get, set, unset or show; the settings of the engine are bootstrap settings", usage)
 		return fail.Usage
 	}
-	a.command = "config " + sub
+	word += " " + sub
+	a.command = word
 	if len(args) < n[0] || len(args) > n[1] {
-		a.usageErr("config "+sub+" takes the wrong number of arguments", configUsage)
+		a.usageErr(word+" takes the wrong number of arguments", usage)
 		return fail.Usage
 	}
 	if o.format != "" && (sub == "set" || sub == "unset") {
-		a.usageErr("config "+sub+" has no flag --format", configUsage)
+		a.usageErr(word+" has no flag --format", usage)
 		return fail.Usage
 	}
 	if o.json && o.format != "" {
-		a.usageErr("config "+sub+" takes --json or --format, not both", configUsage)
+		a.usageErr(word+" takes --json or --format, not both", usage)
 		return fail.Usage
 	}
 	switch o.format {
@@ -95,10 +112,14 @@ func (a *app) configCmd(o opts) fail.Code {
 		}
 	case "json", "yaml", "toml":
 	default:
-		a.usageErr("--format needs json, yaml or toml, not "+o.format, configUsage)
+		a.usageErr("--format needs json, yaml or toml, not "+o.format, usage)
 		return fail.Usage
 	}
-	sd, code := a.valuesSide()
+	side := a.valuesSide
+	if mac {
+		side = a.macSide
+	}
+	sd, code := side()
 	if code != fail.OK {
 		return code
 	}
@@ -148,6 +169,31 @@ func (a *app) valuesSide() (core.Side, fail.Code) {
 			a.fail(sd.Show(sd.Values)+" has no "+filepath.Base(f), "run bootstrap migrate")
 			return sd, fail.Usage
 		}
+	}
+	return sd, fail.OK
+}
+
+// macSide finds macos.toml of mac config. No file, a file at an older format
+// and the old key backup stop with code 2. Another problem of the file does
+// not stop here (D12).
+func (a *app) macSide() (core.Side, fail.Code) {
+	sd := core.Side{Mac: true, Pwd: a.pwd}
+	dir := macos.ValuesDir(a.getenv)
+	if dir == "" {
+		a.fail("HOME is not set", "")
+		return sd, fail.Usage
+	}
+	sd.Root, sd.Values = dir, dir+"/macos.toml"
+	if !sd.Present() {
+		a.fail(sd.Show(sd.Values)+" is not there", "run "+cmdName(true, "migrate"))
+		return sd, fail.Usage
+	}
+	if err := core.FormatStop(sd, sd.Values); err != nil {
+		return sd, a.logErr(err)
+	}
+	if raw, err := source.ReadTOML(sd.Values); err == nil && raw.Has("backup") {
+		a.fail(values.BackupMessage(sd.Show(sd.Values)), "")
+		return sd, fail.Usage
 	}
 	return sd, fail.OK
 }
@@ -203,20 +249,30 @@ type valuesKey struct {
 func (a *app) keyOf(sd core.Side, text string) (*valuesKey, fail.Code) {
 	segs, ok := splitKey(text)
 	bad := func(why string) (*valuesKey, fail.Code) {
-		return nil, a.logErr(core.BadConfigKey(text, why))
+		return nil, a.logErr(core.BadConfigKey(sd.Mac, text, why))
 	}
 	if !ok {
 		return bad("it is not a key path")
 	}
 	k := &valuesKey{text: text, file: segs[0], path: segs[1:]}
-	if len(k.path) == 0 && k.file != filePacks {
-		return bad(core.ConfigNoKey)
-	}
-	if _, ok := configFiles[k.file]; !ok {
-		return bad("the first segment is not repo, tools, releases or packs")
+	if sd.Mac {
+		switch k.file {
+		case fileTools:
+		case "config_repo", "install":
+			k.file, k.path = fileMac, segs
+		default:
+			return bad("the first segment is not config_repo, install or tools")
+		}
+	} else {
+		if len(k.path) == 0 && k.file != filePacks {
+			return bad(core.ConfigNoKey)
+		}
+		if _, ok := configFiles[k.file]; !ok {
+			return bad("the first segment is not repo, tools, releases or packs")
+		}
 	}
 	key := k.config()
-	if err := key.Check(); err != nil {
+	if err := key.Check(sd.Mac); err != nil {
 		return nil, a.logErr(err)
 	}
 	k.key = key.Schema()
@@ -231,6 +287,9 @@ func (k *valuesKey) config() core.ConfigKey {
 
 // filePath gives the file of the key <k>.
 func (k *valuesKey) filePath(sd core.Side) string {
+	if sd.Mac {
+		return sd.Values
+	}
 	switch k.file {
 	case fileRepo:
 		return values.RepoFile(sd.Values)
@@ -336,10 +395,10 @@ func (a *app) configGet(sd core.Side, text, form string) fail.Code {
 // catalog, the derive scripts of the catalog, the file and its overrides;
 // D15, D20, D33, D35), or, for an engine key such as env, the file value,
 // else the engine default. The whole table of a tool also has its env
-// (D36). A tool that is not selected gives null with the source
-// "unselected". The catalog is
-// --clone or BOOTSTRAP_CLONE, else the cache clone; get never fetches (D23,
-// D27). With no catalog, get stops with code 2 (D34).
+// (D36). On the Mac, a tool has no engine key. A tool that is not selected
+// gives null with the source "unselected". The catalog is --clone or
+// BOOTSTRAP_CLONE, else the cache clone; get never fetches (D23, D27). With
+// no catalog, get stops with code 2 (D34).
 func (a *app) toolsGet(sd core.Side, k *valuesKey, raw, env *source.Obj, form string) fail.Code {
 	c, err := core.OpenClone(core.CloneOptions{
 		Getenv: a.getenv, Version: a.version, CacheOnly: true,
@@ -350,11 +409,16 @@ func (a *app) toolsGet(sd core.Side, k *valuesKey, raw, env *source.Obj, form st
 		return a.logErr(err)
 	}
 	if c.Dir == "" {
-		a.fail("config get "+k.text+" needs the catalog, and no clone is cached (get never fetches)", "run bootstrap catalog to fetch the clone, or pass --clone <path>")
+		a.fail(cmdWord(sd.Mac, "config get")+" "+k.text+" needs the catalog, and no clone is cached (get never fetches)", "run bootstrap catalog to fetch the clone, or pass --clone <path>")
 		return fail.Usage
 	}
 	sd.Clone = c.Dir
-	sel, err := core.SelectionOf(sd, sd.Values, sd.Values)
+	var sel *core.Selected
+	if sd.Mac {
+		sel, err = core.MacSelection(sd)
+	} else {
+		sel, err = core.SelectionOf(sd, sd.Values, sd.Values)
+	}
 	if err != nil {
 		return a.logErr(err)
 	}
@@ -370,10 +434,14 @@ func (a *app) toolsGet(sd core.Side, k *valuesKey, raw, env *source.Obj, form st
 	}
 	entry, _ := lookup(raw, []string{"tools", tool})
 	entryObj, _ := entry.(*source.Obj)
-	if o, ok := values.EngineOrigin(sel.Idx.Manifests[tool], entryObj, k.path[1:]); ok {
+	if o, ok := values.EngineOrigin(sel.Idx.Manifests[tool], entryObj, k.path[1:]); ok && !sd.Mac {
 		env.Set("value", o.Value)
 		env.Set("source", o.Source)
 		return a.printDoc(env, form, true)
+	}
+	derive := repo.Derive(sd.Root, sd.Values, sel.Idx, a.stderr)
+	if sd.Mac {
+		derive = macos.Derive(sd.Home(), sel.Idx, a.stderr)
 	}
 	res, err := values.Merge(values.Input{
 		Index:       sel.Idx,
@@ -383,7 +451,7 @@ func (a *app) toolsGet(sd core.Side, k *valuesKey, raw, env *source.Obj, form st
 		ShownRoot:   sel.Idx.Source.ToolsShown(),
 		ShownValues: k.shown,
 		Overrides:   sel.Over,
-		Derive:      repo.Derive(sd.Root, sd.Values, sel.Idx, a.stderr),
+		Derive:      derive,
 		// A read command never stops on a missing pick (D19 d).
 		NoPickCheck:   true,
 		InstallValues: values.InstallValuesOf(raw),
@@ -393,7 +461,15 @@ func (a *app) toolsGet(sd core.Side, k *valuesKey, raw, env *source.Obj, form st
 		return a.logErr(err)
 	}
 	o := values.OriginOf(sel.Idx, res, sel.User, sel.Over, sel.Tools, tool, k.path[1:])
-	if t, ok := o.Value.(*source.Obj); ok && len(k.path) == 1 {
+	if t, ok := o.Value.(*source.Obj); ok && len(k.path) == 1 && sd.Mac {
+		own := source.NewObj()
+		for _, key := range t.Keys() {
+			if !slices.Contains(values.EngineKeys, key) {
+				own.Set(key, t.Get(key))
+			}
+		}
+		o.Value = own
+	} else if ok && len(k.path) == 1 {
 		// The whole table: its env, as get of tools.<tool>.env gives it
 		// (D36). The source stays the one of the table.
 		e, _ := values.EngineOrigin(sel.Idx.Manifests[tool], entryObj, []string{"env"})
@@ -419,8 +495,15 @@ func (a *app) toolsGet(sd core.Side, k *valuesKey, raw, env *source.Obj, form st
 
 // configShow prints the file <file> (repo, tools, releases or packs), or the
 // files of fileNames as one table by file name. A missing releases.toml or
-// packs.toml is an empty table (D24).
+// packs.toml is an empty table (D24). On the Mac, it prints macos.toml.
 func (a *app) configShow(sd core.Side, file, form string) fail.Code {
+	if sd.Mac {
+		raw, code := a.readValues(sd, sd.Values)
+		if code != fail.OK {
+			return code
+		}
+		return a.printDoc(raw, form, false)
+	}
 	files := fileNames
 	if file != "" {
 		if file != filePacks && !slices.Contains(fileNames, file) {
@@ -487,12 +570,12 @@ func (a *app) printDoc(doc *source.Obj, form string, compact bool) fail.Code {
 	return fail.OK
 }
 
-// catalogIndex opens the clone and the index of the repo side for a catalog
-// read: a set or an unset of a tools.toml key, catalog and describe. The
+// catalogIndex opens the clone and the index of the side <side> for a catalog
+// read: a set or an unset of a config key, catalog and describe. The
 // clone follows the fetch rule of the catalog reads (D5, D6), and a fetch
 // that failed before the cached clone is a warning. The caller defers
 // Cleanup.
-func (a *app) catalogIndex() (*core.Clone, *source.Index, fail.Code) {
+func (a *app) catalogIndex(side source.Side) (*core.Clone, *source.Index, fail.Code) {
 	stop := func() {}
 	if a.getenv("BOOTSTRAP_CLONE") == "" {
 		stop = a.spin("Updating the clone of bootstrap ...")
@@ -508,17 +591,22 @@ func (a *app) catalogIndex() (*core.Clone, *source.Index, fail.Code) {
 	if c.Warning != "" {
 		a.warnf("%s", c.Warning)
 	}
-	idx, err := source.Source{Root: c.Dir, Side: source.Repo}.Open()
+	idx, err := source.Source{Root: c.Dir, Side: side}.Open()
 	if err != nil {
 		return c, nil, a.logErr(err)
 	}
 	return c, idx, fail.OK
 }
 
-// openIndex gives catalogIndex as the function that the rules of core call
-// when they need the catalog, and the function that removes its clone. A
-// problem of the catalog is already printed, so its error has no message.
-func (a *app) openIndex() (func() (*source.Index, error), func()) {
+// openIndex gives catalogIndex of the side <sd> as the function that the
+// rules of core call when they need the catalog, and the function that
+// removes its clone. A problem of the catalog is already printed, so its
+// error has no message.
+func (a *app) openIndex(sd core.Side) (func() (*source.Index, error), func()) {
+	side := source.Repo
+	if sd.Mac {
+		side = source.Macos
+	}
 	var c *core.Clone
 	var idx *source.Index
 	open := func() (*source.Index, error) {
@@ -526,7 +614,7 @@ func (a *app) openIndex() (func() (*source.Index, error), func()) {
 			return idx, nil
 		}
 		var code fail.Code
-		if c, idx, code = a.catalogIndex(); code != fail.OK {
+		if c, idx, code = a.catalogIndex(side); code != fail.OK {
 			return nil, &core.Problem{Code: code}
 		}
 		return idx, nil
@@ -545,7 +633,7 @@ func (a *app) configSet(sd core.Side, text, v string) fail.Code {
 	if code != fail.OK {
 		return code
 	}
-	open, cleanup := a.openIndex()
+	open, cleanup := a.openIndex(sd)
 	defer cleanup()
 	res, err := core.SetConfig(sd, k.config(), v, open)
 	if err != nil {
@@ -560,8 +648,11 @@ func (a *app) configSet(sd core.Side, text, v string) fail.Code {
 	if k.file == fileReleases {
 		a.infof("%s = %s", text, v)
 	}
+	for _, line := range res.Links {
+		a.infof("%s", line)
+	}
 	if needsSync(k.file, k.key) {
-		a.infof("run bootstrap sync to apply it")
+		a.infof("run %s to apply it", cmdName(sd.Mac, "sync"))
 	}
 	a.setData(text, json.RawMessage(res.Literal))
 	return fail.OK
@@ -598,7 +689,7 @@ func (a *app) configUnset(sd core.Side, text string) fail.Code {
 	if code != fail.OK {
 		return code
 	}
-	open, cleanup := a.openIndex()
+	open, cleanup := a.openIndex(sd)
 	defer cleanup()
 	found, err := core.UnsetConfig(sd, k.config(), open)
 	if err != nil {
@@ -608,7 +699,7 @@ func (a *app) configUnset(sd core.Side, text string) fail.Code {
 	case !found:
 		a.infof("%s is not set", text)
 	case needsSync(k.file, k.key):
-		a.infof("run bootstrap sync to apply it")
+		a.infof("run %s to apply it", cmdName(sd.Mac, "sync"))
 	}
 	a.setData(text, nil)
 	return fail.OK

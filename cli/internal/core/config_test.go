@@ -1,6 +1,7 @@
 package core
 
 import (
+	"encoding/json"
 	"os"
 	"slices"
 	"strings"
@@ -88,6 +89,9 @@ func TestConfigKey(t *testing.T) {
 		"packs.acme":               set(OwnPacks, nil, "pack", "acme"),
 		"tools.go.env":             set(ToolValues, nil, "tools", "go", "env"),
 		`tools.go.files.".x.yml"`:  set(ToolValues, nil, "tools", "go", "files", ".x.yml"),
+		"config_repo":              set(MacValues, "x", "config_repo"),
+		"install.jq.version":       set(MacValues, "x", "install", "jq", "version"),
+		`install."a.b"`:            set(MacValues, nil, "install", "a.b"),
 	} {
 		if got := e.Key(); got != want {
 			t.Errorf("Key = %s, want %s", got, want)
@@ -470,5 +474,187 @@ func TestStateOf(t *testing.T) {
 	}
 	if same, err := StateOf(st, List{Config: l.Config[3:]}); err != nil || same != st {
 		t.Errorf("an edit of a tool only: a new state, %v", err)
+	}
+}
+
+// viaFixture is a Mac with the tool back, which declares the vias f and g, and
+// the tool other, which declares the via h. a is selected.
+func viaFixture(t *testing.T, values string) Side {
+	t.Helper()
+	return fixture(t, source.Macos, map[string]string{
+		"a":     "[defaults]\nword = \"x\"\n",
+		"back":  "[installers.f]\nkind = \"app\"\nrank = 1\n[installers.g]\nkind = \"app\"\nrank = 2\n",
+		"other": "[installers.h]\nkind = \"app\"\nrank = 1\n",
+	}, "[pack.base]\na = { required = true }\n", "# Head.\nformat = 4\n\n"+values)
+}
+
+const (
+	backTable = "[tools.back]\n"
+	noVia     = `macos.toml: [install."x"] has via = "f", but no selected tool declares [installers.f] - select the tool that declares it`
+)
+
+// TestMacEdits: the edits of MacValues in a plan and in config: the text of
+// macos.toml, or the problem.
+func TestMacEdits(t *testing.T) {
+	entry := func(kv ...string) map[string]any {
+		m := map[string]any{}
+		for i := 0; i < len(kv); i += 2 {
+			m[kv[i]] = kv[i+1]
+		}
+		return m
+	}
+	for _, c := range []struct {
+		name, values string
+		items        []Item
+		edits        []ConfigEdit
+		want, bad    string // The end of macos.toml, or a part of the problem.
+	}{
+		{name: "config_repo", edits: []ConfigEdit{set(MacValues, "~/x", "config_repo")}, want: "# Head.\nconfig_repo = \"~/x\"\nformat = 4\n"},
+		{name: "unset of config_repo", values: "config_repo = \"/r\"\n", edits: []ConfigEdit{unset(MacValues, "config_repo")}, want: "format = 4\n\n[tools.a]\n"},
+		{name: "an empty config_repo", edits: []ConfigEdit{set(MacValues, "", "config_repo")}, bad: "config_repo needs a text that is not empty"},
+		{name: "a config_repo of another type", edits: []ConfigEdit{set(MacValues, true, "config_repo")}, bad: "config_repo in macos.toml must be a string"},
+		{name: "an entry of mise gets a version", edits: []ConfigEdit{set(MacValues, entry("via", "mise"), "install", "x")},
+			want: "[install.x]\nversion = \"latest\"\nvia = \"mise\"\n"},
+		{name: "an entry of mise with a path", edits: []ConfigEdit{set(MacValues, entry("via", "mise", "path", "/p"), "install", "x")},
+			want: "[install.x]\npath = \"/p\"\nvia = \"mise\"\n"},
+		{name: "the properties one by one", edits: []ConfigEdit{set(MacValues, "mise", "install", "x", "via"), set(MacValues, "1", "install", "x", "ref")},
+			want: "[install.x]\nref = \"1\"\nvia = \"mise\"\n"},
+		{name: "a set that adds a path to a version", values: "[install.x]\nvia = \"mise\"\nversion = \"1\"\n", edits: []ConfigEdit{set(MacValues, "/p", "install", "x", "path")},
+			bad: `[install."x"] in macos.toml has version and path - mise takes only one of version, path, prefix and ref, so set the whole entry`},
+		{name: "unset of version", values: "[install.x]\nvia = \"mise\"\nversion = \"1\"\n", edits: []ConfigEdit{unset(MacValues, "install", "x", "version")},
+			want: "[install.x]\nversion = \"latest\"\nvia = \"mise\"\n\n[tools.a]\n"},
+		{name: "version to path", values: "[install.x]\nvia = \"mise\"\nversion = \"1\"\n",
+			edits: []ConfigEdit{unset(MacValues, "install", "x", "version"), set(MacValues, "/p", "install", "x", "path")},
+			want:  "[install.x]\npath = \"/p\"\nvia = \"mise\"\n\n[tools.a]\n"},
+		{name: "unset of via", values: "[install.x]\nvia = \"mise\"\nversion = \"1\"\n", edits: []ConfigEdit{unset(MacValues, "install", "x", "via")},
+			bad: `[install."x"] in macos.toml needs via, a string`},
+		{name: "unset of the last entry", values: "[install.x]\nvia = \"mise\"\nversion = \"1\"\n", edits: []ConfigEdit{unset(MacValues, "install", "x")},
+			want: "# Head.\nformat = 4\n\n[tools.a]\n"},
+		{name: "requires_found", edits: []ConfigEdit{set(MacValues, map[string]any{"via": "mise", "requires_found": "y"}, "install", "x")},
+			bad: "requires_found is only for an entry of a tool"},
+		{name: "an entry that is no object", edits: []ConfigEdit{set(MacValues, "mise", "install", "x")}, bad: "install.x needs a JSON object, not mise"},
+		{name: "each entry", edits: []ConfigEdit{unset(MacValues, "install")}, bad: "install names each own package - set or unset one package with install.<key>"},
+		{name: "another key", edits: []ConfigEdit{unset(MacValues, "overrides", "install")}, bad: "a key of the Mac is config_repo, install.<key> or tools.<tool>.<key>"},
+		{name: "a via that no selected tool declares", edits: []ConfigEdit{set(MacValues, entry("via", "f"), "install", "x")}, bad: noVia},
+		{name: "a via of a selected tool", values: backTable, edits: []ConfigEdit{set(MacValues, entry("via", "f"), "install", "x")}, want: "[install.x]\nvia = \"f\"\n"},
+		{name: "a via of a tool that the list adds", items: []Item{addTool("back")}, edits: []ConfigEdit{set(MacValues, entry("via", "f"), "install", "x")}, want: "[tools.back]\n"},
+		{name: "a via of a tool that the list removes", values: backTable, items: []Item{removeTool("back")}, edits: []ConfigEdit{set(MacValues, entry("via", "f"), "install", "x")}, bad: noVia},
+		{name: "a via with a template", edits: []ConfigEdit{set(MacValues, entry("via", "<% .x %>"), "install", "x")}, want: "[install.x]\nvia = \"<% .x %>\"\n"},
+		{name: "a bad via that no edit names", values: "[install.x]\nvia = \"f\"\n", edits: []ConfigEdit{set(MacValues, "/r", "config_repo")}, want: "[install.x]\nvia = \"f\"\n\n[tools.a]\n"},
+		{name: "an unset of an entry with a bad via", values: "[install.x]\nvia = \"f\"\nn = 1\n", edits: []ConfigEdit{unset(MacValues, "install", "x", "n")}, want: "[install.x]\nvia = \"f\"\n\n[tools.a]\n"},
+		{name: "with a package and a tool key", items: []Item{{Kind: AddPackage, Package: Package{"mise", "y"}}},
+			edits: []ConfigEdit{set(MacValues, "/r", "config_repo"), set(ToolValues, "z", "tools", "a", "word")}, want: "[tools.a]\nword = \"z\"\n"},
+		{name: "env of a tool", edits: []ConfigEdit{set(ToolValues, []any{"dev"}, "tools", "a", "env")}, bad: "env is not a key of the tool a - its keys are files, and its questions and defaults"},
+		{name: "projects of a tool", edits: []ConfigEdit{unset(ToolValues, "tools", "a", "projects")}, bad: "projects is not a key of the tool a"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			sd := viaFixture(t, c.values+"\n[tools.a]\n")
+			l := List{Items: c.items, Config: c.edits}
+			p, err := planCheck(sd, l)
+			got := ""
+			if err != nil {
+				got = strings.Join(problems(err), "|")
+			}
+			if c.bad == "" && err != nil || c.bad != "" && (fail.CodeOf(err) != fail.Usage || !strings.Contains(got, c.bad)) {
+				t.Fatalf("problem %q, want %q", got, c.bad)
+			}
+			if c.bad == "" && !strings.Contains(string(p.Next), c.want) {
+				t.Errorf("macos.toml has no\n%s:\n%s", c.want, p.Next)
+			}
+			if c.bad == "" && (!strings.HasPrefix(string(p.Next), "# Head.\n") || !strings.Contains(string(p.Next), "\nformat = 4\n")) {
+				t.Errorf("the head changed:\n%s", p.Next)
+			}
+			if len(c.items) > 0 || len(c.edits) > 1 {
+				return
+			}
+			// The command gives the same text or problem for the one edit.
+			e := c.edits[0]
+			before, _ := os.ReadFile(sd.Values)
+			idx := func() (*source.Index, error) { return source.Source{Root: sd.Clone, Side: source.Macos}.Open() }
+			k := ConfigKey{File: e.File, Path: e.Path, Text: e.Key()}
+			if e.Unset {
+				_, err = UnsetConfig(sd, k, idx)
+			} else {
+				text, isText := e.Value.(string)
+				if !isText {
+					b, _ := json.Marshal(e.Value)
+					text = string(b)
+				}
+				if e.Value == true {
+					return // The command writes it as a text.
+				}
+				_, err = SetConfig(sd, k, text, idx)
+			}
+			after, _ := os.ReadFile(sd.Values)
+			switch {
+			case c.bad == "" && (err != nil || string(after) != string(p.Next)):
+				t.Errorf("command: %v\n%s\nwant\n%s", err, after, p.Next)
+			case c.bad != "" && (fail.CodeOf(err) != fail.Usage || !strings.Contains(strings.Join(problems(err), "|"), c.bad) || string(after) != string(before)):
+				t.Errorf("command: %v, want %q and no write", err, c.bad)
+			}
+		})
+	}
+}
+
+// TestMacState: StateOf and ConfigKeys of the edits of MacValues, with the
+// version that core adds, the text of an edit for the command, and the tables
+// of the tools.
+func TestMacState(t *testing.T) {
+	sd := viaFixture(t, "[tools.a]\n"+backTable)
+	st, err := Open(sd)
+	if err != nil {
+		t.Fatal(problems(err))
+	}
+	l := List{Config: []ConfigEdit{
+		set(MacValues, map[string]any{"via": "mise"}, "install", "x"),
+		set(MacValues, "/r", "config_repo"),
+		set(ToolValues, "z", "tools", "a", "word"),
+	}}
+	got, err := StateOf(st, l)
+	if err != nil {
+		t.Fatal(problems(err))
+	}
+	keys, err := got.ConfigKeys(MacValues)
+	if err != nil {
+		t.Fatal(problems(err))
+	}
+	if v, _ := lookup(keys, []string{"install", "x", "version"}); v != "latest" || keys.Get("config_repo") != "/r" || got.ConfigRepo() != "/r" {
+		t.Errorf("keys %s, config repo %q", source.JSON(keys), got.ConfigRepo())
+	}
+	tools, err := ToolTables(sd, l)
+	if err != nil {
+		t.Fatal(problems(err))
+	}
+	if v, _ := lookup(tools, []string{"a", "word"}); v != "z" {
+		t.Errorf("tools %s", source.JSON(tools))
+	}
+	if v := Vias(st.Sel.Idx, st.Sel.Tools); !slices.Equal(v, []string{"mise", "f", "g"}) {
+		t.Errorf("vias %q", v)
+	}
+	if v := Vias(st.Sel.Idx, nil); !slices.Equal(v, []string{"mise"}) {
+		t.Errorf("vias of no tool %q", v)
+	}
+	for _, c := range []struct {
+		e    ConfigEdit
+		want string
+	}{
+		{set(MacValues, "~/r", "config_repo"), "~/r"},
+		{set(MacValues, map[string]any{"via": "mise"}, "install", "x"), `{"via":"mise"}`},
+		{set(MacValues, "1.2", "install", "x", "version"), "1.2"},
+		{set(MacValues, "1.2", "install", "x", "ref"), `"1.2"`},
+		{set(MacValues, []any{"a"}, "install", "x", "os"), `["a"]`},
+	} {
+		if text, ok := st.CommandText(c.e); !ok || text != c.want {
+			t.Errorf("%s: text %q %v, want %q", c.e.Key(), text, ok, c.want)
+		}
+	}
+}
+
+// TestMacValuesRepo: the repo side refuses an edit of MacValues.
+func TestMacValuesRepo(t *testing.T) {
+	sd := configFixture(t, "", "[tools.m]\n")
+	err := CheckList(sd, List{Config: []ConfigEdit{set(MacValues, "/r", "config_repo")}})
+	if got := problems(err); fail.CodeOf(err) != fail.Usage || !slices.Equal(got, []string{"config_repo is only for the Mac side"}) {
+		t.Errorf("problems %q", got)
 	}
 }

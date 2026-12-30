@@ -1,0 +1,4 @@
+config_repo = "~/macos-setup"
+format = 4
+
+[tools.git]

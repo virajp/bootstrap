@@ -99,7 +99,7 @@ func TestContractJSON(t *testing.T) {
 	if e.Command != "contract" || e.Code != fail.OK || len(e.Warnings) != 0 {
 		t.Errorf("envelope = %+v", e)
 	}
-	want := `{"versions":[1],"cli_version":"dev","commands":["contract","catalog","describe","lsp","migrate","sync","check","questions","add","remove","replace","detect","config get","config set","config unset","config show","mac questions"],` +
+	want := `{"versions":[1],"cli_version":"dev","commands":["contract","catalog","describe","lsp","migrate","sync","check","questions","add","remove","replace","detect","config get","config set","config unset","config show","mac questions","mac config get","mac config set","mac config unset","mac config show"],` +
 		`"ports":` + catalogPorts + `}`
 	if string(e.Data) != want {
 		t.Errorf("data = %s, want %s", e.Data, want)
@@ -243,7 +243,9 @@ func TestJSONUsageErrors(t *testing.T) {
 		{[]string{"mac", "check", "--json"}, "mac check", "mac check has no flag --json"},
 		{[]string{"mac", "contract", "--json"}, "", "mac contract is not a command"},
 		{[]string{"mac", "describe", "--json"}, "", "mac describe is not a command"},
-		{[]string{"mac", "config", "get", "x", "--json"}, "", "mac config is not a command"},
+		{[]string{"mac", "config", "get", "--json"}, "mac config get", "mac config get takes the wrong number of arguments"},
+		{[]string{"mac", "config", "show", "tools", "--json"}, "mac config show", "mac config show takes the wrong number of arguments"},
+		{[]string{"mac", "config", "show", "--format=json", "--json"}, "mac config show", "mac config show takes --json or --format, not both"},
 		{[]string{"config", "--json"}, "config", "config needs get, set, unset or show"},
 		{[]string{"config", "get", "--json"}, "config get", "config get takes the wrong number of arguments"},
 		{[]string{"config", "get", "repo.repo_name", "--json", "--format", "toml"}, "config get", "config get takes --json or --format, not both"},

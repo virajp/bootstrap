@@ -123,8 +123,8 @@ func TestFieldsForm(t *testing.T) {
 	s.edited("an unchanged form", "", 0)
 }
 
-// TestFieldsMac: the form on the Mac has no env and no projects, and no command
-// does its edits.
+// TestFieldsMac: the form on the Mac has no env and no projects, and its edits have
+// the commands of the Mac.
 func TestFieldsMac(t *testing.T) {
 	s := openScreen(t, macSide, map[string]string{
 		"clone/macos/tools/lomp/tools.toml": macFiles["clone/macos/tools/lomp/tools.toml"] + "[defaults]\nclock = true\n",
@@ -137,7 +137,7 @@ func TestFieldsMac(t *testing.T) {
 	s.put("clock", "")
 	s.press("ctrl+p", "enter")
 	s.edited("an edit", "tools.lomp.clock false", 1)
-	if got := plainLines(s.m.tabs[toolsTab].bottom); strings.Contains(got, "Same as") {
+	if got := plainLines(s.m.tabs[toolsTab].bottom); !strings.HasSuffix(got, "Same as: bootstrap mac config set tools.lomp.clock false") {
 		t.Errorf("the bottom pane: %s", got)
 	}
 }

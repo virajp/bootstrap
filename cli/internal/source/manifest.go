@@ -38,9 +38,9 @@ type FileEntry struct {
 	// parts: the sync renders the entry one time for each table at that
 	// path. Empty: one file.
 	Each string
-	// Backup: the key root = "backup" of a Mac [files] entry. The target is
-	// then relative to the backup clone, not to $HOME.
-	Backup bool
+	// ConfigRepo: the key root = "config-repo" of a Mac [files] entry. The
+	// target is then relative to the config repo, not to $HOME.
+	ConfigRepo bool
 	// Dispatches holds the groups of `dispatches` of a [tasks] entry (repo
 	// side): the folders, relative to the task root, whose parts the task
 	// runs; nil when unset.
@@ -105,7 +105,7 @@ type Manifest struct {
 	Hosts []string
 	Stage string // Mac side: "init", or empty.
 	// Runtime holds the paths of `runtime` (Mac side), relative to $HOME:
-	// the files that the program of the tool writes, which the backup clone
+	// the files that the program of the tool writes, which the config repo
 	// must not hold.
 	Runtime     []string
 	Depends     []string // The tool names of `depends`.

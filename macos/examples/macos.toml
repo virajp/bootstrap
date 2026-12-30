@@ -1,14 +1,14 @@
 # Example: the values file of the Mac side.
 # This file is at ~/.config/bootstrap/macos.toml.
-# backup = "~/Projects/github.com/janedoe/macos-setup" names a git clone: the
-# sync links the synced files into its dotfiles/ folder. See
-# docs/design/mac.md ("The backup clone").
+# config_repo = "~/Projects/github.com/janedoe/macos-setup" names a git clone:
+# the sync links the synced files into its dotfiles/ folder. See
+# docs/design/mac.md ("The config repo").
 # Each [tools.<name>] table selects a tool and gives its values.
 # The file holds tools only: it has no [packs.<name>] table.
 
 # The bootstrap commit of the last sync. The sync writes it.
 bootstrap_commit = ""
-format = 3
+format = 4
 
 [tools.1password]
 # The answer to the question ssh_vault of 1password.

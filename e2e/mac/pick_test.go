@@ -25,7 +25,7 @@ func TestPick(t *testing.T) {
 		{"pick: 2 candidates and a pick", casePickSet},
 		{"pick: a pick that is not a candidate stops the sync", casePickWrong},
 		{"pick: 1 candidate is the pick", casePickOne},
-		{"sync --answer: the hint names macos.toml", caseSyncAnswer},
+		{"sync --answer: the hint names mac config set", caseSyncAnswer},
 		{"pick: a plan of add tool with no pick prints the line", casePickAdd},
 		{"pick: remove tool removes the wrong pick of the values file", casePickRemoveUser},
 		{"pick: remove tool clears the wrong pick of a default", casePickRemoveLower},
@@ -79,7 +79,7 @@ func pickTools(c *mcase) {
 // pickValues writes macos.toml with the required tools, pickowner, the
 // tools <tools>, and the lines <ls> in [tools.pickowner].
 func (c *mcase) pickValues(tools []string, ls ...string) {
-	lines := []string{"format = 3", "", "[tools.core]", "", "[tools.mise]", "", "[tools.pickowner]"}
+	lines := []string{"format = 4", "", "[tools.core]", "", "[tools.mise]", "", "[tools.pickowner]"}
 	lines = append(lines, ls...)
 	for _, n := range tools {
 		lines = append(lines, "", "[tools."+n+"]")
@@ -123,12 +123,12 @@ func casePickOne(c *mcase) {
 	c.check("the rendered file shows the pick", hasStr(filepath.Join(c.home, ".config", "pickowner", "pick.txt"), "pick=pa\n"))
 }
 
-// The hint of sync --answer: the Mac has no config command (D14).
+// The hint of sync --answer names the config command of the Mac.
 func caseSyncAnswer(c *mcase) {
 	c.useConfig("ok")
 	c.mac("sync", "--dry-run", "--answer", "x.y=z")
 	c.exit(2)
-	c.has("sync --answer is only for a question of a migrate - use: add <key> = <value> to [tools.<tool>] of macos.toml")
+	c.has("sync --answer is only for a question of a migrate - use: bootstrap mac config set tools.<tool>.<key> <value>")
 }
 
 // The dry run of a plan merges with no pick check, so add tool shows its
@@ -139,7 +139,7 @@ func casePickAdd(c *mcase) {
 	c.pickValues([]string{"pa"})
 	c.mac("add", "tool", "pb", "--dry-run")
 	c.exit(0)
-	c.has(`defaults.features.f of pickowner has no pick - set f = "pa" in the table [tools.pickowner.defaults.features] of macos.toml, or press e on pickowner in bootstrap mac tui (the candidates are "pa" and "pb")`)
+	c.has(`defaults.features.f of pickowner has no pick - run bootstrap mac config set tools.pickowner.defaults.features.f <candidate> (the candidates are "pa" and "pb")`)
 }
 
 // A set pick of the values file that is not a candidate of the new
@@ -399,7 +399,7 @@ func casePickDetectMissingRuns(c *mcase) {
 	c.mac("detect", "--add", "--dry-run", "--no-bootstrap")
 	c.exit(0)
 	c.has("No tool to add")
-	c.has(`defaults.features.f of pickowner has no pick - set f = "pa" in the table [tools.pickowner.defaults.features] of macos.toml, or press e on pickowner in bootstrap mac tui (the candidates are "pa" and "pb")`)
+	c.has(`defaults.features.f of pickowner has no pick - run bootstrap mac config set tools.pickowner.defaults.features.f <candidate> (the candidates are "pa" and "pb")`)
 	c.check(fmt.Sprintf("the derive script runs 1 time, not %d", runs(marker)), runs(marker) == 1)
 }
 
@@ -462,7 +462,7 @@ func casePickDetectMissingYes(c *mcase) {
 	c.noPackages()
 	c.mac("detect", "--add", "--yes", "--no-bootstrap")
 	c.exit(0)
-	c.has(`defaults.features.f of pickowner has no pick - set f = "pa" in the table [tools.pickowner.defaults.features] of macos.toml, or press e on pickowner in bootstrap mac tui`)
+	c.has(`defaults.features.f of pickowner has no pick - run bootstrap mac config set tools.pickowner.defaults.features.f <candidate>`)
 	c.check("the drifted file stays", harness.ReadFile(drifted) == "drifted\n")
 }
 

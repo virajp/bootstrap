@@ -84,9 +84,9 @@ type File struct {
 	// one expanded file: each {name} of Each, and `value`, the table.
 	Each string
 	Vars map[string]any
-	// Backup: root = "backup" of a Mac entry. Target is then relative to
-	// the backup clone, not to $HOME.
-	Backup bool
+	// ConfigRepo: root = "config-repo" of a Mac entry. Target is then relative
+	// to the config repo, not to $HOME.
+	ConfigRepo bool
 }
 
 // Files gives the files that <tool> ships, from the entries of its
@@ -99,7 +99,7 @@ func (x *Index) Files(tool string) []File {
 	}
 	out := make([]File, 0, len(m.Files))
 	for _, fe := range m.Files {
-		out = append(out, File{Path: fe.Source, Target: fe.Target, Backup: fe.Backup, Tmpl: fe.Tmpl, When: fe.When, Each: fe.Each, Perm: fe.Perm, DirPerm: fe.DirPerm})
+		out = append(out, File{Path: fe.Source, Target: fe.Target, ConfigRepo: fe.ConfigRepo, Tmpl: fe.Tmpl, When: fe.When, Each: fe.Each, Perm: fe.Perm, DirPerm: fe.DirPerm})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Target < out[j].Target })
 	return out
@@ -295,14 +295,14 @@ func (s Source) entries(shown, dir string, raw *Obj) ([]FileEntry, []*fail.Error
 			if v, has := e.Lookup("root"); has && s.Side == Macos && kind.table == "files" {
 				r, isStr := v.(string)
 				switch {
-				case !isStr || !oneOf(r, []string{"home", "backup"}):
-					fail1("root must be \"home\" or \"backup\"")
-				case r == "backup":
-					fe.Backup = true
+				case !isStr || !oneOf(r, []string{"home", "config-repo"}):
+					fail1("root must be \"home\" or \"config-repo\"")
+				case r == "config-repo":
+					fe.ConfigRepo = true
 					if path.Clean(key) != key {
-						fail1("a target of root = \"backup\" needs a clean path, with no empty or . part")
-					} else if badBackupPath(key) {
-						fail1("a target of root = \"backup\" cannot be below dotfiles/ or a .git folder of the backup clone")
+						fail1("a target of root = \"config-repo\" needs a clean path, with no empty or . part")
+					} else if badConfigRepoPath(key) {
+						fail1("a target of root = \"config-repo\" cannot be below dotfiles/ or a .git folder of the config repo")
 					}
 				}
 			}
@@ -393,8 +393,8 @@ func (s Source) entries(shown, dir string, raw *Obj) ([]FileEntry, []*fail.Error
 				for _, it := range items {
 					if k == "requires" && badRelPath(it) {
 						where := "the repository root"
-						if fe.Backup {
-							where = "the backup clone"
+						if fe.ConfigRepo {
+							where = "the config repo"
 						} else if s.Side == Macos {
 							where = "$HOME"
 						}
@@ -453,8 +453,8 @@ func (s Source) entries(shown, dir string, raw *Obj) ([]FileEntry, []*fail.Error
 			} else if len(EachVars(key)) > 0 {
 				fail1("a {name} part of the path needs each")
 			}
-			if mode == "merge" && fe.Backup {
-				fail1("root = \"backup\" works only with mode = \"copy\", \"template\" or \"seed\"")
+			if mode == "merge" && fe.ConfigRepo {
+				fail1("root = \"config-repo\" works only with mode = \"copy\", \"template\" or \"seed\"")
 			}
 			if mode == "merge" && isStr && !strings.HasSuffix(src, ".merge.toml") {
 				fail1("the source of a shared file is a merge spec <name>.merge.toml")

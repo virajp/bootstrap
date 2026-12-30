@@ -186,7 +186,7 @@ def main():
     helpers.print_success(f"macos.toml has the {len(own)} own Vorssaint keys already.")
     return
 
-  # Write through a link of macos.toml into the backup clone: the link stays.
+  # Write through a link of macos.toml into the config repo: the link stays.
   real = os.path.realpath(path)
   fd, tmp = tempfile.mkstemp(dir=os.path.dirname(real), prefix=".macos.toml.")
   try:

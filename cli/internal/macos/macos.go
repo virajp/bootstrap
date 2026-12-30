@@ -78,7 +78,7 @@ const NoPickFlag = "--no-pick-check"
 // Format is the value of the key format of macos.toml: the highest format
 // step of macos/migrations of the clone (TestFormats). bootstrap config
 // checks it with no clone, so it is a constant.
-const Format = 3
+const Format = 4
 
 // versionRows gives the version row of each selected tool, at its version
 // of the catalog (D31, D44): a sync runs only when no tool step is pending.
@@ -150,13 +150,13 @@ type badTool struct {
 
 // planItem is one file of the plan: a line of _SS_PLAN.
 type planItem struct {
-	tool   string
-	path   string // Relative to the tool folder, or absolute for a generated file.
-	target string // Relative to $HOME, or to the backup clone with backup.
-	backup bool   // root = "backup": the target is in the backup clone.
-	mode   string // generated, seed or merge.
-	format string // The `format` key, or "-".
-	tmpl   bool   // The source is a template.
+	tool       string
+	path       string // Relative to the tool folder, or absolute for a generated file.
+	target     string // Relative to $HOME, or to the config repo with configRepo.
+	configRepo bool   // root = "config-repo": the target is in the config repo.
+	mode       string // generated, seed or merge.
+	format     string // The `format` key, or "-".
+	tmpl       bool   // The source is a template.
 }
 
 // state is the state of one run, as the _SS_* variables of bash.
@@ -173,8 +173,8 @@ type state struct {
 	home     string // _SS_HOME
 	homeReal string // _SS_HOME_REAL
 	work     string // _SS_WORK
-	// clone is the absolute path of the backup clone, and cloneReal its real
-	// path; empty when macos.toml has no backup.
+	// clone is the absolute path of the config repo, and cloneReal its real
+	// path; empty when macos.toml has no config_repo.
 	clone, cloneReal string
 
 	values  *values.Macos
@@ -328,7 +328,7 @@ func (s *state) run(args []string) fail.Code {
 	if code := s.readValues(); code != fail.OK {
 		return code
 	}
-	s.clone = BackupClone(s.values.Backup, s.home, s.pwd)
+	s.clone = ConfigRepoDir(s.values.ConfigRepo, s.home, s.pwd)
 	idx, err := s.src.Open()
 	if err != nil {
 		return s.logAll(err)
@@ -415,9 +415,9 @@ func (s *state) run(args []string) fail.Code {
 		s.r.Summary(int(code))
 		return code
 	}
-	// The links of the backup clone, before any file: the render writes
+	// The links of the config repo, before any file: the render writes
 	// through them.
-	if code := s.backup(dryRun); code != fail.OK {
+	if code := s.linkConfigRepo(dryRun); code != fail.OK {
 		return code
 	}
 	firstRun := !exists(manifestFile)
@@ -453,7 +453,7 @@ func (s *state) run(args []string) fail.Code {
 		s.r.Summary(0)
 		return fail.OK
 	}
-	if manifest.Write(s.e, manifestFile, append(append(append(s.rows, s.keptItems()...), s.keptBackup()...), s.versionRows()...)) != fail.OK {
+	if manifest.Write(s.e, manifestFile, append(append(append(s.rows, s.keptItems()...), s.keptConfigRepo()...), s.versionRows()...)) != fail.OK {
 		s.r.Summary(1)
 		return fail.Other
 	}
@@ -732,16 +732,16 @@ func (s *state) keptItems() []manifest.Row {
 	return out
 }
 
-// keptBackup gives the old rows of the targets in the backup clone when
-// macos.toml has no backup: the run cannot find these files, so it keeps
-// their rows, and a later run with backup can still remove the files.
-func (s *state) keptBackup() []manifest.Row {
+// keptConfigRepo gives the old rows of the targets in the config repo when
+// macos.toml has no config_repo: the run cannot find these files, so it keeps
+// their rows, and a later run with config_repo can still remove the files.
+func (s *state) keptConfigRepo() []manifest.Row {
 	if s.clone != "" {
 		return nil
 	}
 	var out []manifest.Row
 	for _, r := range s.oldRows {
-		if _, ok := cutBackup(r.Path); ok && r.Item == "" {
+		if _, ok := cutConfigRepo(r.Path); ok && r.Item == "" {
 			out = append(out, r)
 		}
 	}
@@ -760,13 +760,13 @@ func (s *state) oldRowsOf(stage string) []manifest.Row {
 }
 
 // stale is `_ss_stale`: the stale rule for the old rows of <stage>. The
-// rows of $HOME use $HOME as the root. The @backup/ rows use the backup
-// clone as the root; without backup, these rows stay and the rule removes
+// rows of $HOME use $HOME as the root. The @config-repo/ rows use the config
+// repo as the root; without config_repo, these rows stay and the rule removes
 // none of their files.
 func (s *state) stale(stage string) fail.Code {
 	var homeRows, cloneRows []manifest.Row
 	for _, r := range s.oldRowsOf(stage) {
-		if rel, ok := cutBackup(r.Path); ok {
+		if rel, ok := cutConfigRepo(r.Path); ok {
 			r.Path = rel
 			cloneRows = append(cloneRows, r)
 		} else {
@@ -775,7 +775,7 @@ func (s *state) stale(stage string) fail.Code {
 	}
 	var homeHandled, cloneHandled []string
 	for _, h := range s.handled {
-		if rel, ok := cutBackup(h); ok {
+		if rel, ok := cutConfigRepo(h); ok {
 			cloneHandled = append(cloneHandled, rel)
 		} else {
 			homeHandled = append(homeHandled, h)
@@ -788,15 +788,15 @@ func (s *state) stale(stage string) fail.Code {
 	return rc
 }
 
-// BackupClone gives the absolute path of the backup clone from the value
-// <backup> of the key backup of macos.toml: a ~ at the start is $HOME
-// <home>, and a relative path is below <pwd>. It gives "" when <backup> is
+// ConfigRepoDir gives the absolute path of the config repo from the value
+// <configRepo> of the key config_repo of macos.toml: a ~ at the start is $HOME
+// <home>, and a relative path is below <pwd>. It gives "" when <configRepo> is
 // empty.
-func BackupClone(backup, home, pwd string) string {
-	if backup == "" {
+func ConfigRepoDir(configRepo, home, pwd string) string {
+	if configRepo == "" {
 		return ""
 	}
-	clone := backup
+	clone := configRepo
 	if clone == "~" || strings.HasPrefix(clone, "~/") {
 		clone = home + clone[1:]
 	}
@@ -807,10 +807,10 @@ func BackupClone(backup, home, pwd string) string {
 }
 
 // TargetPath gives the absolute path of the target <target> of a [files]
-// entry: below $HOME <home>, or with <backup> below the backup clone
-// <clone>. It gives "" for a backup target when <clone> is empty.
-func TargetPath(home, clone, target string, backup bool) string {
-	if !backup {
+// entry: below $HOME <home>, or with <configRepo> below the config repo
+// <clone>. It gives "" for a target in the config repo when <clone> is empty.
+func TargetPath(home, clone, target string, configRepo bool) string {
+	if !configRepo {
 		return home + "/" + target
 	}
 	if clone == "" {
@@ -820,18 +820,18 @@ func TargetPath(home, clone, target string, backup bool) string {
 }
 
 // rowPath gives the path of the manifest row of a target: the target, or
-// @backup/<target> for a target in the backup clone.
-func rowPath(target string, backup bool) string {
-	if backup {
-		return source.BackupRow + "/" + target
+// @config-repo/<target> for a target in the config repo.
+func rowPath(target string, configRepo bool) string {
+	if configRepo {
+		return source.ConfigRepoRow + "/" + target
 	}
 	return target
 }
 
-// cutBackup gives the target of the row path <p> of a target in the backup
-// clone, and true; else <p> and false.
-func cutBackup(p string) (string, bool) {
-	return strings.CutPrefix(p, source.BackupRow+"/")
+// cutConfigRepo gives the target of the row path <p> of a target in the config
+// repo, and true; else <p> and false.
+func cutConfigRepo(p string) (string, bool) {
+	return strings.CutPrefix(p, source.ConfigRepoRow+"/")
 }
 
 // showPath gives the absolute path <p> as an output line shows it: ~/...

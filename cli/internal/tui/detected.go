@@ -643,6 +643,10 @@ func (m *Model) detSpace() tea.Cmd {
 			m.setItems(slices.Delete(slices.Clone(m.list.Items), i, i+1))
 			return nil
 		}
+		if m.pkgOnConfig(p.pkg) {
+			m.say(p.pkg.Key + " is on the tab Config already")
+			return nil
+		}
 		m.push(m.detItems(nil, []core.Package{p.pkg})...)
 		return nil
 	}
@@ -662,8 +666,9 @@ func (m *Model) detSpace() tea.Cmd {
 // tools and the own packages, then the projects, the same as detect --add. The
 // projects come last, so that the links of the new tools count, and they come
 // also after a Cancel in the form of a tool (D18). A proposal to remove stays a
-// proposal. When the list has edits of the values, a problem of core in one of
-// these parts puts back the list from before the key (D21).
+// proposal, and so does an own package with an edit on the tab Config. When the
+// list has edits of the values, a problem of core in one of these parts puts back
+// the list from before the key (D21).
 func (m *Model) acceptAll() tea.Cmd {
 	var tools []string
 	var pkgs []core.Package
@@ -672,7 +677,9 @@ func (m *Model) acceptAll() tea.Cmd {
 			continue
 		}
 		if p.isPkg {
-			pkgs = append(pkgs, p.pkg)
+			if !m.pkgOnConfig(p.pkg) {
+				pkgs = append(pkgs, p.pkg)
+			}
 		} else {
 			tools = append(tools, p.tool)
 		}

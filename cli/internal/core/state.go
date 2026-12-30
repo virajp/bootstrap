@@ -23,9 +23,9 @@ type Selected struct {
 	Raw   *source.Obj // The repo side: the values, values.Combine of the folder.
 	Res   *selection.Resolved
 	Items []values.Item // The [tools.*] and [packs.*] entries of the values file.
-	// Backup is the key backup of macos.toml as the file has it; empty on
+	// ConfigRepo is the key config_repo of macos.toml as the file has it; empty on
 	// the repo side.
-	Backup string
+	ConfigRepo string
 }
 
 // SelectionOf reads the values <file> of the side <sd> and resolves its
@@ -55,7 +55,7 @@ func selectionAs(sd Side, file, overridesOf, shown string, read func(dir, shown,
 		if err != nil {
 			return nil, err
 		}
-		s.User, s.Items, s.Backup = v.User, v.Sel, v.Backup
+		s.User, s.Items, s.ConfigRepo = v.User, v.Sel, v.ConfigRepo
 		if res, err = selection.ResolveMacos(idx, v); err != nil {
 			return nil, err
 		}
@@ -80,6 +80,45 @@ func selectionAs(sd Side, file, overridesOf, shown string, read func(dir, shown,
 		return nil, err
 	}
 	return s, nil
+}
+
+// MacSelection gives the selection of the Mac <sd> for a read command: it
+// examines no rule of macos.toml, so another problem of the file does not stop
+// the command.
+func MacSelection(sd Side) (*Selected, error) {
+	idx, err := source.Source{Root: sd.Clone, Side: source.Macos}.Open()
+	if err != nil {
+		return nil, err
+	}
+	v, err := values.ReadMacosSelection(sd.Values, sd.Show(sd.Values))
+	if err != nil {
+		return nil, err
+	}
+	res, err := selection.ResolveMacos(idx, v)
+	if err != nil {
+		return nil, err
+	}
+	s := &Selected{Idx: idx, Tools: res.Tools, Res: res, User: v.User, Items: v.Sel, ConfigRepo: v.ConfigRepo}
+	ov := values.OverridesPath(sd.Values)
+	if s.Over, err = values.ReadOverrides(ov, sd.Show(ov)); err != nil {
+		return nil, err
+	}
+	return s, nil
+}
+
+// FormatStop gives the stop of D29 for the values file <f> of <sd>, when it is
+// at an older format, or nil. A format that cannot be read is no stop.
+func FormatStop(sd Side, f string) error {
+	side := migrate.Repo
+	if sd.Mac {
+		side = migrate.Macos
+	}
+	if n, err := migrate.FormatOf("", f); err == nil {
+		if msg := migrate.FormatStop(sd.Show(f), n, newestFormat(sd.Mac)); msg != "" {
+			return problem(fail.Usage, msg, migrate.Hint(side))
+		}
+	}
+	return nil
 }
 
 // State is what each selection command reads first: the values file and its
@@ -126,14 +165,12 @@ func Open(sd Side) (*State, error) {
 // ReadRaw reads the values <file> of <sd> (the values folder of a repo).
 // A values file at an older format is the stop of D29.
 func ReadRaw(sd Side, file string) (*source.Obj, error) {
-	f, side := file, migrate.Macos
+	f := file
 	if !sd.Mac {
-		f, side = values.RepoFile(file), migrate.Repo
+		f = values.RepoFile(file)
 	}
-	if n, err := migrate.FormatOf("", f); err == nil {
-		if msg := migrate.FormatStop(sd.Show(f), n, newestFormat(sd.Mac)); msg != "" {
-			return nil, problem(fail.Usage, msg, migrate.Hint(side))
-		}
+	if err := FormatStop(sd, f); err != nil {
+		return nil, err
 	}
 	if !sd.Mac {
 		// No catalog index is open here (D9, D13): main is "", so the usage
@@ -158,7 +195,7 @@ func stateOf(sd Side, sel *Selected, cur []byte, raw *source.Obj) (*State, error
 		raw = sel.Raw
 	}
 	if sd.Mac {
-		sd.backup = macos.BackupClone(sel.Backup, sd.Home(), sd.Pwd)
+		sd.configRepo = macos.ConfigRepoDir(sel.ConfigRepo, sd.Home(), sd.Pwd)
 	}
 	s := &State{Side: sd, Cur: cur, Raw: raw, Sel: sel, Res: sel.Res, Named: map[string]bool{}}
 	for _, it := range sel.Items {

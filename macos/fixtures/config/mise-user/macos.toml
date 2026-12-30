@@ -1,4 +1,4 @@
-format = 3
+format = 4
 
 [mise.shell_alias]
 fixture = "echo fixture"

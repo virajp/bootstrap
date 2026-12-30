@@ -1,0 +1,1 @@
+{"id":"config-repo-both","file":"@ROOT@/.config/bootstrap/macos.toml","key":"config_repo","question":"macos.toml has both config_repo = '~/new' and backup = '~/old', the old name of the key: which folder is the config repo? A keep of this item keeps config_repo.","instruction":"Write the folder in config_repo, then delete backup."}

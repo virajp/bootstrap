@@ -1,0 +1,5 @@
+format = 4
+# The new folder.
+config_repo = "~/new"
+
+[tools.git]

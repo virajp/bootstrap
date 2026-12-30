@@ -1,4 +1,4 @@
-# The git tool: git, the git aliases, the global git config, the ignore file, the identity files, the commit guidelines, the Claude skill git-identity of the backup clone and the Claude skill git-workflow in ~/.claude/skills/.
+# The git tool: git, the git aliases, the global git config, the ignore file, the identity files, the commit guidelines, the Claude skill git-identity of the config repo and the Claude skill git-workflow in ~/.claude/skills/.
 # The identity values are questions, one flat set for each forge (github,
 # gitlab): <forge>_email, <forge>_auth_key, <forge>_signing_key, <forge>_match
 # and <forge>_agent. A forge is selected when its email is set. The agent of a
@@ -9,7 +9,7 @@
 
 category = "dev"
 depends = [ "cli", "diff-so-fancy" ]
-description = "git, its global config, the commit identity per forge (GitHub, GitLab), the git aliases, the Claude skill git-identity of the backup clone and the Claude skill git-workflow"
+description = "git, its global config, the commit identity per forge (GitHub, GitLab), the git aliases, the Claude skill git-identity of the config repo and the Claude skill git-workflow"
 summary = "git, its config and the git skills"
 
 [defaults]
@@ -117,23 +117,23 @@ source = ".config/git/ignore"
 [files.".github/git-commit-guidelines.md"]
 source = ".github/git-commit-guidelines.md"
 
-# The Claude skill git-identity in the backup clone, when the claude tool is
+# The Claude skill git-identity in the config repo, when the claude tool is
 # selected and its value skills is true. local.md is a seed: the own rules of
 # the user.
 [files.".claude/skills/git-identity/SKILL.md"]
 mode = "template"
-root = "backup"
+root = "config-repo"
 source = ".claude/skills/git-identity/SKILL.md.tmpl"
 when = "claude.skills"
 
 [files.".claude/skills/git-identity/references/conventions.md"]
-root = "backup"
+root = "config-repo"
 source = ".claude/skills/git-identity/references/conventions.md"
 when = "claude.skills"
 
 [files.".claude/skills/git-identity/references/local.md"]
 mode = "seed"
-root = "backup"
+root = "config-repo"
 source = ".claude/skills/git-identity/references/local.md"
 when = "claude.skills"
 

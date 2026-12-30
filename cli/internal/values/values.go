@@ -314,13 +314,19 @@ type Macos struct {
 	Sel []Item
 	// User holds the `[tools.<name>]` tables.
 	User *source.Obj
-	// Backup is the key `backup`: the clone that holds the backup of the
-	// synced files, as the file has it (a ~ at the start is not expanded).
-	// Empty: no backup.
-	Backup string
+	// ConfigRepo is the key `config_repo`: the clone that holds the synced
+	// files, as the file has it (a ~ at the start is not expanded). Empty: no
+	// config repo.
+	ConfigRepo string
 }
 
-const macosKeys = "backup, bootstrap_commit, format, [tools.<name>], [install.\"<key>\"], [migrations], [overrides.install.\"<key>\"], [overrides.mise.<path>] and [mise.*]"
+const macosKeys = "config_repo, bootstrap_commit, format, [tools.<name>], [install.\"<key>\"], [migrations], [overrides.install.\"<key>\"], [overrides.mise.<path>] and [mise.*]"
+
+// BackupMessage is the problem of the key backup in the Mac values file
+// <shown>.
+func BackupMessage(shown string) string {
+	return "backup in " + shown + " has the new name config_repo - rename the key"
+}
 
 // ReadMacos reads the Mac values file <path> if it exists, as `_ss_read_values`
 // does. <shown> is the path as a message names it. The error holds each message
@@ -352,7 +358,7 @@ func ReadMacos(path, shown string) (*Macos, error) {
 		switch name {
 		case "packs":
 			bad("packs in %s must be [packs.<name>] tables - the top-level keys are %s", shown, macosKeys)
-		case "bootstrap_commit", "backup":
+		case "bootstrap_commit", "config_repo":
 			bad("%s in %s must be a string", name, shown)
 		default:
 			bad("%s in %s must be a table - the top-level keys are %s", name, shown, macosKeys)
@@ -366,10 +372,13 @@ func ReadMacos(path, shown string) (*Macos, error) {
 				typeBad(k)
 			}
 		case "backup":
+			// The name of config_repo before format 4.
+			bad("%s", BackupMessage(shown))
+		case "config_repo":
 			if s, ok := x.(string); !ok || s == "" {
 				typeBad(k)
 			} else {
-				v.Backup = s
+				v.ConfigRepo = s
 			}
 		case "format":
 			// FormatOf and FormatStop of the package migrate examine its value.
@@ -464,9 +473,20 @@ func ReadMacos(path, shown string) (*Macos, error) {
 	return v, nil
 }
 
+// ConfigRepoOf gives the key config_repo of the Mac values file <raw> at any
+// format, else the key backup, its name before format 4.
+func ConfigRepoOf(raw *source.Obj) string {
+	if s, _ := raw.Get("config_repo").(string); s != "" {
+		return s
+	}
+	s, _ := raw.Get("backup").(string)
+	return s
+}
+
 // ReadMacosSelection reads the selection of the Mac values file <path> at
-// any format from 2: its [tools.*] and [packs.*] tables and the key backup,
-// without the rules of the newest format (D31). It reads no install table.
+// any format from 2: its [tools.*] and [packs.*] tables and the key
+// config_repo (ConfigRepoOf), without the rules of the newest format (D31). It
+// reads no install table.
 // A missing file has an empty selection.
 func ReadMacosSelection(path, shown string) (*Macos, error) {
 	v := &Macos{Path: path, User: source.NewObj()}
@@ -478,7 +498,7 @@ func ReadMacosSelection(path, shown string) (*Macos, error) {
 		return v, usage("cannot read %s", shown)
 	}
 	v.Exists = true
-	v.Backup, _ = raw.Get("backup").(string)
+	v.ConfigRepo = ConfigRepoOf(raw)
 	for _, kind := range []string{"packs", "tools"} {
 		t, ok := raw.Get(kind).(*source.Obj)
 		if !ok {

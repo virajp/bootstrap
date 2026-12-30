@@ -7,26 +7,25 @@ it to select the tools of a Mac (see [`index.md`](index.md)).
 
 Each tool is a folder `macos/tools/<tool>/` with a `tools.toml`. Its `[files]`
 table gives each target below `$HOME` and its source in `files/`. An entry with
-`root = "backup"` gives a target below the backup clone, the key `backup` of
-`macos.toml`, instead. Its `[tasks]`
-table gives each task below `~/.config/mise/tasks/` and its source in `tasks/`.
-A tool can also have scripts in `scripts/`. The sync runs a script, and never
-copies it. The schema of `tools.toml` is in
-[`docs/design/tools.md`](../design/tools.md). The rules of the Mac sync are in
-[`docs/design/mac.md`](../design/mac.md).
+`root = "config-repo"` gives a target below the config repo, the key
+`config_repo` of `macos.toml`, instead. Its `[tasks]` table gives each task
+below `~/.config/mise/tasks/` and its source in `tasks/`. A tool can also have
+scripts in `scripts/`. The sync runs a script, and never copies it. The schema
+of `tools.toml` is in [`docs/design/tools.md`](../design/tools.md). The rules of
+the Mac sync are in [`docs/design/mac.md`](../design/mac.md).
 
 `bootstrap mac sync` renders the selected tools into `$HOME`, and the
-`root = "backup"` targets into the backup clone. It installs nothing. The task
-`mise run updateall:configs` of the tool `mise` runs that
-command, and `updateall` then runs `mise bootstrap` and `upgrade:brew`. Only
-the first setup of a Mac, which `bootstrap mac migrate` does, runs the
-`before` script of `homebrew` and `mise bootstrap` itself.
+`root = "config-repo"` targets into the config repo. It installs nothing. The
+task `mise run updateall:configs` of the tool `mise` runs that command, and
+`updateall` then runs `mise bootstrap` and `upgrade:brew`. Only the first setup
+of a Mac, which `bootstrap mac migrate` does, runs the `before` script of
+`homebrew` and `mise bootstrap` itself.
 
 `macos.toml`, at the fixed place `~/.config/bootstrap/macos.toml`, selects
 the tools:
 
-- `format = 3`: the form of the file.
-- `backup`: the backup clone, for example the private `macos-setup` clone.
+- `format = 4`: the form of the file.
+- `config_repo`: the config repo, for example the private `macos-setup` clone.
 - `bootstrap_commit`: the commit of the last clean run that changed a file.
   The sync writes it.
 - `[tools.<name>]`: a table. It adds the tool. A table for a required tool of
@@ -40,7 +39,9 @@ of the pack `base` and each tool in `depends`, transitively.
 `bootstrap mac remove tool <tool…>`, `bootstrap mac replace tool <old> <new>`
 and `bootstrap mac detect --add` change the `[tools.<name>]` tables.
 `bootstrap mac detect --add` also adds an installed package that no tool has to
-the own `[install]` table of `macos.toml`.
+the own `[install]` table of `macos.toml`. `bootstrap mac config set` and
+`bootstrap mac config unset` change `config_repo`, one key of a tool or one own
+package: see [`docs/design/cli.md`](../design/cli.md#mac-config).
 
 A key of `[tools.<name>]` sets a value of that tool. It answers a question of
 the tool, or it replaces a key of `[defaults]` of its `tools.toml`. A key of
@@ -184,8 +185,8 @@ Each section below gives these items for one tool:
   missing. `merge` adds the items of a merge spec (`files/<name>.merge.toml`)
   to the live file, and the other items of the live file stay. The keys
   `format`, `perm`, `dir_perm`, `when` and `root` of the `[files]` table
-  follow. `<backup>/` starts the target of a `root = "backup"` entry: a real
-  file in the backup clone, the key `backup` of `macos.toml`.
+  follow. `<config_repo>/` starts the target of a `root = "config-repo"` entry:
+  a real file in the config repo, the key `config_repo` of `macos.toml`.
 - **Tasks:** each task file below `~/.config/mise/tasks/`. `library` marks a
   library, on any path, which is not a task.
 - **Scripts:** the scripts in `scripts/` of the tool. The sync runs them, and
@@ -214,9 +215,9 @@ Each section below gives these items for one tool:
   to version `N` (see [How a tool works](#how-a-tool-works)).
 - **Runtime:** the `runtime` paths of `tools.toml`: the files and folders
   below `$HOME` that the program of the tool writes. They must not go into
-  git, so the backup clone does not link a folder that holds one: it links the
+  git, so the config repo does not link a folder that holds one: it links the
   synced items of that folder one by one. See
-  [`docs/design/mac.md`](../design/mac.md#the-backup-clone).
+  [`docs/design/mac.md`](../design/mac.md#the-config-repo).
 - **Skill `<skill>`:** the Claude Code skill that the tool owns, in short: its
   rules, and where the sync writes it. Each `[files]` entry of the skill has
   `when = "claude.skills"`. See
@@ -449,14 +450,14 @@ on it, so the sync adds it with either one.
 - **Defaults:** `settings`, `lists`, `skills`. `skills = true` (the default)
   ships the skills of the Mac tools: `secrets` of `fnox` and `git-workflow` of
   `git` in `~/.claude/skills/`, and `mac-setup` of `mise` and `git-identity` of
-  `git` in the backup clone. Each skill entry has
-  `when = "claude.skills"`, so `skills = false` stops all of them.
+  `git` in the config repo. Each skill entry has `when = "claude.skills"`, so
+  `skills = false` stops all of them.
 - **Mise sections:** none
 - **Runtime:** `~/.claude/history.jsonl`, `~/.claude/hooks`,
   `~/.claude/projects`, `~/.claude/sessions`, `~/.claude/skills`. Thus the
-  backup clone links the synced files of `~/.claude` one by one. Other
+  config repo links the synced files of `~/.claude` one by one. Other
   programs also write items into `~/.claude/skills` and `~/.claude/hooks`, so
-  the backup clone links each synced item of these two folders one by one,
+  the config repo links each synced item of these two folders one by one,
   and each other item stays a real item in `$HOME`.
 - **Settings:** Claude Code rewrites `~/.claude/settings.json`, so the merge
   spec adds only `$schema`, the install keys of `env`
@@ -761,7 +762,7 @@ The path `/opt/homebrew/bin/fish` goes to the `/etc/shells` block of the tool
 - **Defaults:** `login_shell`
 - **Install:** `fish` (formula)
 - **Mise sections:** `[mise.bootstrap.user]`
-- **Runtime:** `~/.config/fish/fish_variables`. Thus the backup clone links
+- **Runtime:** `~/.config/fish/fish_variables`. Thus the config repo links
   `conf.d/`, `functions/` and `config.fish`, not `~/.config/fish`.
 
 ### `fnox`
@@ -839,7 +840,7 @@ the spec adds only `version`, `git_protocol`, `editor`, `pager` and the alias
 - **Contributes to `git`:** the line `gh` of `skill.lines` (the skill
   `git-identity`)
 - **Install:** `gh` (formula)
-- **Runtime:** `~/.config/gh/hosts.yml`. Thus the backup clone links
+- **Runtime:** `~/.config/gh/hosts.yml`. Thus the config repo links
   `config.yml`, not `~/.config/gh`.
 - **Question `editor`:**
   [`macos/tools/gh/tools.toml`](../../macos/tools/gh/tools.toml)
@@ -858,7 +859,7 @@ MesloLGS Nerd Font, so the tool depends on `fonts`.
 ### `git`
 
 git, its global config, the commit identity per forge (GitHub, GitLab), the
-git aliases, the Claude skill `git-identity` of the backup clone and the Claude
+git aliases, the Claude skill `git-identity` of the config repo and the Claude
 skill `git-workflow` in `~/.claude/skills/`. Each forge
 (`github`, `gitlab`) has one set of flat values: `<forge>_email`,
 `<forge>_auth_key`, `<forge>_signing_key`, `<forge>_match` and
@@ -891,12 +892,12 @@ and the git alias `p` push only the current branch.
   - `~/.config/git/identity` — template
   - `~/.config/git/ignore` — copy
   - `~/.github/git-commit-guidelines.md` — copy
-  - `<backup>/.claude/skills/git-identity/SKILL.md` — template,
-    `root = "backup"`, `when = "claude.skills"`
-  - `<backup>/.claude/skills/git-identity/references/conventions.md` — copy,
-    `root = "backup"`, `when = "claude.skills"`
-  - `<backup>/.claude/skills/git-identity/references/local.md` — seed,
-    `root = "backup"`, `when = "claude.skills"`
+  - `<config_repo>/.claude/skills/git-identity/SKILL.md` — template,
+    `root = "config-repo"`, `when = "claude.skills"`
+  - `<config_repo>/.claude/skills/git-identity/references/conventions.md` —
+    copy, `root = "config-repo"`, `when = "claude.skills"`
+  - `<config_repo>/.claude/skills/git-identity/references/local.md` — seed,
+    `root = "config-repo"`, `when = "claude.skills"`
   - `~/.claude/skills/git-workflow/SKILL.md` — template,
     `when = "claude.skills"`
   - `~/.claude/skills/git-workflow/references/conventions.md` — copy,
@@ -922,8 +923,9 @@ and the git alias `p` push only the current branch.
   signed with SSH, by the signing program of the agent of that forge, else by
   `ssh-keygen`. If a signature fails, tell the user to unlock the SSH agent,
   and never turn off signing. Use `gh auth status` and `glab auth status`, and
-  never print a token. `<backup>` is the backup clone (`macos-setup`), the key
-  `backup` of `macos.toml`. Without `backup`, the sync skips the skill.
+  never print a token. `<config_repo>` is the config repo (`macos-setup`), the
+  key `config_repo` of `macos.toml`. Without `config_repo`, the sync skips the
+  skill.
 - **Skill `git-workflow`:** the git workflow of an agent in each repository: a
   change in a worktree (`git:worktree:create` and `git:worktree:delete`), the
   commit with `code:precommit`, the push and the landing by the values of
@@ -935,7 +937,7 @@ and the git alias `p` push only the current branch.
   caller can give its preferences, and with a recorded consent the skill asks
   nothing, except for a safety rule. `references/plain-git.md` is for a
   repository without the `git:*` tasks. `references/local.md` is a seed for the
-  own rules of the Mac. The skill does not need `backup`.
+  own rules of the Mac. The skill does not need `config_repo`.
 - **Question `name`:**
   [`macos/tools/git/tools.toml`](../../macos/tools/git/tools.toml)
 - **Question `github_email`:**
@@ -1349,8 +1351,8 @@ Microsoft Word, from the Mac App Store.
 ### `mise`
 
 mise: its user-level config, its activation in bash, zsh and fish, ~/.zprofile,
-the entry tasks of the Mac sync and the Claude skill `mac-setup` of the backup
-clone. The activation files read `projects_dir` of the `cli` tool, so the tool
+the entry tasks of the Mac sync and the Claude skill `mac-setup` of the config
+repo. The activation files read `projects_dir` of the `cli` tool, so the tool
 depends on `cli`. The entry tasks are Python uv scripts, so the tool also
 depends on `python` and `uv`: both are then in the init stage, and the first
 setup installs them before its exit 4. `~/.zprofile` puts `~/.local/bin`, the
@@ -1373,7 +1375,7 @@ sets in `[tools.mise.defaults.features]` of `macos.toml` (see
 `CHROME_EXECUTABLE` as the `executable` of the `chromium` pick, only when a
 pick exists. The place of `macos.toml` is fixed, at
 `~/.config/bootstrap/macos.toml`, so the tool has no question `config_path`:
-`mac migrate` moves an old answer to the key `backup`. See
+`mac migrate` moves an old answer to the key `config_repo`. See
 [mac.md](../design/mac.md#the-place-of-macostoml).
 
 - **Packs:** `base` (required)
@@ -1385,12 +1387,12 @@ pick exists. The place of `macos.toml` is fixed, at
   - `~/.config/mise/miserc.toml` — copy
   - `~/.config/zsh/01b-mise.zsh` — template
   - `~/.zprofile` — copy
-  - `<backup>/.claude/skills/mac-setup/SKILL.md` — template,
-    `root = "backup"`, `when = "claude.skills"`
-  - `<backup>/.claude/skills/mac-setup/references/conventions.md` — copy,
-    `root = "backup"`, `when = "claude.skills"`
-  - `<backup>/.claude/skills/mac-setup/references/local.md` — seed,
-    `root = "backup"`, `when = "claude.skills"`
+  - `<config_repo>/.claude/skills/mac-setup/SKILL.md` — template,
+    `root = "config-repo"`, `when = "claude.skills"`
+  - `<config_repo>/.claude/skills/mac-setup/references/conventions.md` — copy,
+    `root = "config-repo"`, `when = "claude.skills"`
+  - `<config_repo>/.claude/skills/mac-setup/references/local.md` — seed,
+    `root = "config-repo"`, `when = "claude.skills"`
 - **Tasks:**
   - `~/.config/mise/tasks/_scripts/helpers.py` — library
   - `~/.config/mise/tasks/updateall/_default.py`
@@ -1431,9 +1433,9 @@ pick exists. The place of `macos.toml` is fixed, at
   the others from Homebrew. A file with the `Synced from bootstrap` header is
   changed in `bootstrap`. `SKILL.md` shows one bullet for each key of
   `skill.lines`, in key order. `references/local.md` is a seed: the own rules
-  of the Mac. `<backup>` is the backup clone (`macos-setup`). The sync writes
-  the skill only when the `claude` tool is selected and its value `skills` is
-  true. Without `backup`, the sync skips the skill.
+  of the Mac. `<config_repo>` is the config repo (`macos-setup`). The sync
+  writes the skill only when the `claude` tool is selected and its value
+  `skills` is true. Without `config_repo`, the sync skips the skill.
 - **CA certificates:** the formula entry `ca-certificates` installs them.
   It is in this tool, because each Mac must have it.
 - **Entry of the Mac sync:** `updateall:configs` runs `bootstrap mac sync`,
@@ -1789,8 +1791,8 @@ other users can read, so `dir_perm` keeps it at mode 700.
   - `~/.ssh/gitlab.com.pub` — template, `perm` `644`, `dir_perm` `700`
 - **Contributes to `git`:** the line `ssh` of `skill.lines` (the skill
   `git-identity`)
-- **Runtime:** `~/.ssh/known_hosts`, `~/.ssh/known_hosts.old`. Thus the backup
-  clone links the synced files of `~/.ssh` one by one.
+- **Runtime:** `~/.ssh/known_hosts`, `~/.ssh/known_hosts.old`. Thus the config
+  repo links the synced files of `~/.ssh` one by one.
 - **Question `user`:**
   [`macos/tools/ssh/tools.toml`](../../macos/tools/ssh/tools.toml)
 
@@ -2008,7 +2010,7 @@ change to bootstrap. The task skips:
   list. The task names each of these keys.
 
 When a value of the table changes, the task writes the whole table again, and
-it writes through the link of `macos.toml` into the backup clone. It compares
+it writes through the link of `macos.toml` into the config repo. It compares
 the values, not the text, so it keeps the format that dprint gives the table. It
 prints each new, changed and removed
 key. The two comment lines of the table are inside it, right after its header:
@@ -2027,10 +2029,10 @@ at another time:
 
 1. Change the settings in the app.
 2. Run `mise run vorssaint:backup`.
-3. Examine the diff of `macos.toml` in the backup clone. If a new key is the
+3. Examine the diff of `macos.toml` in the config repo. If a new key is the
    state of one Mac, add its name to `backup_skip` of `[tools.vorssaint]` in
    `macos.toml`, run `mise run updateall:configs`, then run the task again.
-4. Commit `macos.toml` in the backup clone.
+4. Commit `macos.toml` in the config repo.
 
 - **Packs:** `base` (required)
 - **Files:** none

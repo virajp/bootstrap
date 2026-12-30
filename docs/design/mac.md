@@ -32,9 +32,9 @@ this place stops each `mac sync` and `mac migrate` with code 2:
 to <folder>, then run bootstrap mac migrate`. Without this stop, the run selects
 only
 the members of `base`, and the stale rule removes the files of each other
-tool. The backup of `macos.toml` in git comes from the key `backup`:
-the sync links `~/.config/bootstrap/` into the backup clone. See
-[The backup clone](#the-backup-clone).
+tool. The key `config_repo` puts `macos.toml` in git: the sync links
+`~/.config/bootstrap/` into the config repo. See [The config
+repo](#the-config-repo).
 
 The engine sets `BOOTSTRAP_VALUES` to a temporary folder for the plan of a
 change, as on the repo side. Thus the dry run of a plan reads the planned
@@ -43,7 +43,8 @@ change, as on the repo side. Thus the dry run of a plan reads the planned
 Old forms: the flag `--repo-path`, the variable `MACOS_SETUP_REPO_PATH`, the
 setting `mac.repo_path` and the answer `config_path` of `[tools.mise]` are
 gone. The format step 2 of `mac migrate` moves the answer `config_path` to the
-key `backup`, and the format step 3 gives an item for each other old form. See
+key `backup`, the old name of `config_repo`. The format step 4 renames that key.
+The format step 3 gives an item for each other old form. See
 [The format steps](#the-format-steps).
 
 ## The entry tasks
@@ -142,26 +143,27 @@ time and no success line of a step shows.
 A new Mac has no mise and no clone. The script `macos/setup` of bootstrap
 prepares it:
 
-```shell
-BACKUP_REPO= < owner > / < repo > curl -fsSL https://raw.githubusercontent.com/virajp/bootstrap/main/macos/setup | sh
+```text
+curl -fsSL https://raw.githubusercontent.com/virajp/bootstrap/main/macos/setup | CONFIG_REPO=<owner>/<repo> sh
 ```
 
 1. It installs Homebrew (with the Xcode Command Line Tools and git) and the
    standalone mise, each only when it is missing.
-2. It reads the backup repository from `BACKUP_REPO`, else it asks for it.
+2. It reads the config repo from `CONFIG_REPO`, else it asks for it.
    The clone goes to `${PROJECTS_DIR:-~/Projects}/github.com/<owner>/<repo>`.
 3. When gh has no login, it runs `gh auth login` through `mise x`. It clones
    the private repository with the token of gh for that one clone, and sets
    the remote to the ssh URL. The token is not written to the clone.
 4. When the clone has `dotfiles/.config/bootstrap/macos.toml`, it links
    `~/.config/bootstrap` to that folder and runs `bootstrap mac migrate`. The
-   file already has `backup`. Else it runs
-   `bootstrap mac migrate --backup <clone>`, which writes a new `macos.toml`
-   and asks the questions in the terminal. It stops with code 2 when
-   `~/.config/bootstrap` exists and is not that link.
+   file already names the config repo: in `config_repo`, or at format 3 in
+   `backup`, which `bootstrap mac migrate` renames. Else it runs
+   `bootstrap mac migrate --config-repo <clone>`, which writes a new
+   `macos.toml` and asks the questions in the terminal. It stops with code 2
+   when `~/.config/bootstrap` exists and is not that link.
 5. It runs the engine with `mise x github:virajp/bootstrap@latest --`, so no
-   mise config is written before the backup step makes the link
-   `~/.config/mise`.
+   mise config is written before the first setup makes the link
+   `~/.config/mise` into the config repo.
 6. On exit 4 of the first setup, it tells the owner to open a new terminal and
    run `mise run updateall`, then parks the old terminal.
 
@@ -201,8 +203,8 @@ overrides file is `macos.overrides.toml` next to it. See
 
 | Key                           | Meaning                                                                                                                                                                                                                   |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `backup`                      | A string, not empty. The backup clone. `~` at the start is `$HOME`. See [The backup clone](#the-backup-clone).                                                                                                            |
-| `format`                      | The integer `3`, the form of the file. A lower value, or no key `format`, is an old form: run `bootstrap mac migrate`.                                                                                                    |
+| `config_repo`                 | A string, not empty. The config repo. `~` at the start is `$HOME`. See [The config repo](#the-config-repo).                                                                                                               |
+| `format`                      | The integer `4`, the form of the file. A lower value, or no key `format`, is an old form: run `bootstrap mac migrate`.                                                                                                    |
 | `bootstrap_commit`            | A string. The commit of the last clean run that changed a file. The sync writes it. See [cli.md](cli.md#bootstrap_commit).                                                                                                |
 | `[tools.<name>]`              | A table. It selects the tool, and each key is a value of the tool. See [cli.md](cli.md#the-values-of-a-tool).                                                                                                             |
 | `[install."<key>"]`           | An own install entry of the user, with `via` = `mise`, `formula`, `cask` or `mas`. It wins over the entry of a selected tool with the same key and the same `via`. See [The Brewfile](#the-brewfile).                     |
@@ -216,7 +218,7 @@ These stop the sync:
 - Any other top-level key.
 - `tools = [...]`, the old format.
 - `env` in a `[tools.<name>]` table: the Mac side has no environments.
-- A `format` above `3`.
+- A `format` above `4`.
 - `[install_env]`, `[overrides.install_env]` and `[overrides.mise_env]`: the
   Mac side has no environments.
 - Any other key of `[overrides]`.
@@ -226,16 +228,18 @@ These stop the sync:
   and the old override paths `[overrides.mise.tools]` and `packages` of
   `[overrides.mise.bootstrap]`. The message names the `[install]` form.
 - A `[tools.<name>]` that is not a table, a `[mise]` that is not a table, a
-  `bootstrap_commit` that is not a string, and a `backup` that is not a string
-  or is empty.
-- An old form (a `format` below `3`, or no key `format`), and a tool step that
+  `bootstrap_commit` that is not a string, and a `config_repo` that is not a
+  string or is empty.
+- The key `backup`, the old name of `config_repo`:
+  `backup in macos.toml has the new name config_repo - rename the key`.
+- An old form (a `format` below `4`, or no key `format`), and a tool step that
   did not run. The sync stops with code 2 and writes nothing, also with
   `--dry-run`, and the hint is "run bootstrap mac migrate, then bootstrap mac
   sync". See [The format steps](#the-format-steps).
 
 Without `macos.toml`, the selection is only the required members of the pack
 `base` and their `depends`. A clean real run creates a missing file with a
-header comment, `format = 3`, a table for each required member of `base`, and
+header comment, `format = 4`, a table for each required member of `base`, and
 the `bootstrap_commit` line.
 
 ### The format steps
@@ -255,10 +259,11 @@ an AI app. On a Mac with a manifest, a person can also do the migration in
 | ----------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `macos/migrations/2.py` | `macos.toml` with no key `format` | `format = 2`: a table for each tool of the old packs (`macos/migrations/packs-v2/macos.toml`), the table of the old entry tool into `[tools.mise]`, and `config_path` to `backup` |
 | `macos/migrations/3.py` | `macos.toml` with `format = 2`    | `format = 3`: the old install tables of `macos.toml` in the own `[install]`, and the old Mac files and keys                                                                       |
+| `macos/migrations/4.py` | `macos.toml` with `format = 3`    | `format = 4`: the key `backup` with its new name `config_repo`                                                                                                                    |
 
 The engine runs each step from the format of the file to the newest. For a
-file at format 2 or 3, it runs that step again first: a clean file finishes it
-with no change. Each step is idempotent, and writes its format number last.
+file at format 2, 3 or 4, it runs that step again first: a clean file finishes
+it with no change. Each step is idempotent, and writes its format number last.
 
 Step 3 moves `[mise.tools]` and the `packages` table of `[mise.bootstrap]` to
 the own `[install]` table, with the `via` of each key (`mise`, `formula`,
@@ -268,8 +273,21 @@ its entries. It also does the Mac part of the old items, for example the old
 cache folders, the old place of `macos.toml` and the old git keys of the
 forges: the deterministic part as code, each decision as an item.
 
-After the steps, when the run moved `macos.toml` to format 3 or makes a new
-`macos.toml`, `mac migrate` runs the package scan of `mac detect` (the
+Step 4 renames the top-level key `backup` to `config_repo`:
+
+- A key that is one plain line gets only the new name, so the value, the
+  comments and the order of the file stay. For each other form, the step sets
+  the new key and deletes the old one. The value stays, and a comment on the
+  lines of the old key can go.
+- With both keys and the same value, the old key goes. With two values, the step
+  gives the item `config-repo-both`: the user writes the folder in `config_repo`
+  and deletes `backup`. A keep of the item keeps `config_repo`, and the step
+  then removes `backup`.
+- With no key `backup`, only the format changes.
+- The step does not change the manifest. See [The manifest](#the-manifest).
+
+After the steps, when the run moved `macos.toml` from a format below 3, or makes
+a new `macos.toml`, `mac migrate` runs the package scan of `mac detect` (the
 `inventory` script of each tool). Each installed entry of a catalog tool offers
 that tool: on a terminal the user accepts or declines each offer, and with
 `--yes` each offered tool is selected. Each other installed entry, and each
@@ -395,12 +413,12 @@ Two Mac sources do not follow this rule, each from its old copy:
    the `.install` of the templates, and generates the mise config of each tool
    and of `macos.toml` into a work folder.
 6. It makes the file plan: each file of a selected tool, relative to `$HOME`
-   (or to the backup clone with `root = "backup"`), with the `.config/mise/`
+   (or to the config repo with `root = "config-repo"`), with the `.config/mise/`
    files first and the generated mise files first of
    all.
-7. It makes the links of the backup clone (see
-   [The backup clone](#the-backup-clone)), then writes each file of the plan in
-   one pass, and applies the stale rule.
+7. It makes the links of the config repo (see [The config
+   repo](#the-config-repo)), then writes each file of the plan in one pass, and
+   applies the stale rule.
 8. It writes the manifest, runs the `after` scripts, then runs the
    `default-<feature>` script of the picked tool of each `{ from }` choice, one
    after another, in the order of the picks. Then it sets `bootstrap_commit`.
@@ -419,8 +437,8 @@ order: the real path of its target, the seed gate, `requires`, the unblock of a
 folder path, the `dir_perm` of its folder, then the render or the copy, the
 parse check, the merge and the compare.
 
-`requires` holds paths relative to `$HOME`, or to the backup clone for a
-`root = "backup"` entry. An owned file with an entry that is
+`requires` holds paths relative to `$HOME`, or to the config repo for a
+`root = "config-repo"` entry. An owned file with an entry that is
 not there is not handled, so the stale rule removes a listed copy with the
 header. A seed and a shared file stay as they are.
 
@@ -433,8 +451,8 @@ linked file.
 The first setup installs what `mise bootstrap` and the entry tasks need on a
 new Mac: Homebrew, the shells, mise, `uv` and Python. A Mac needs it when no
 sync finished on it: the cache has no manifest `macos-generated.tsv`. The
-manifest is per Mac, so a second Mac with a clone of the backup also needs
-it.
+manifest is per Mac, so a second Mac with a clone of the config repo also
+needs it.
 
 `bootstrap mac migrate` runs no sync. It writes `macos.toml`, and on a Mac with
 no manifest it runs the first setup in place of the sync:
@@ -542,25 +560,35 @@ missing. A symlink loop fails that target.
 The repo side never follows a link, because a link can point outside the
 repository. This difference is on purpose.
 
-## The backup clone
+## The config repo
 
-The key `backup` of `macos.toml` names a git clone of the user, for example the
-private `macos-setup` clone. The clone holds the backup of the synced files
-below `<backup>/dotfiles/`, with the same paths as in `$HOME`. The sync links
-the targets into the clone, and then writes through the links (see
-[Symlinks](#symlinks)). bootstrap never commits: the user examines the clone
-with git and commits the changes. Without `backup`, the sync writes real files
-and makes no link.
+The config repo is a git clone of the user, for example the private
+`macos-setup` clone. The key `config_repo` of `macos.toml` names it. The clone
+holds the synced files below `<config_repo>/dotfiles/`, with the same paths as
+in `$HOME`. The sync links the targets into the clone, and then writes through
+the links (see [Symlinks](#symlinks)). bootstrap never commits: the user
+examines the clone with git and commits the changes. Without `config_repo`, the
+sync writes real files and makes no link.
 
-A `[files]` entry with `root = "backup"` (see
+To change the key, use an edit by hand,
+`bootstrap mac config set config_repo <path>` (see [cli.md](cli.md#mac-config))
+or the tab Config of `bootstrap mac tui`. A change moves no file and no link,
+and examines no folder. The links of `$HOME` into the old folder then stop the
+next sync, with code 2 before any change. The sync names each link: replace it
+by hand. The link that holds `macos.toml` must point to the new folder, and the
+new folder must have the file. The sync makes each other link again when it is
+gone. A removal of the key keeps the links.
+
+A `[files]` entry with `root = "config-repo"` (see
 [tools.md](tools.md#the-files-table)) writes its target as a real file at
-`<backup>/<target>`, at the root of the clone, not below `dotfiles/`. The link
-rule ignores it: it gets no link from `$HOME`. A dry run and `mac check` show
-its path in the clone: `~/...` when the clone is below `$HOME`, else the
-absolute path. Without `backup`, the sync skips the entry as a skipped target,
-with the line `skip file  @backup/<target> (no backup in macos.toml)`.
-bootstrap never commits these files: the user commits them in the clone, as
-the changes below `dotfiles/`.
+`<config_repo>/<target>`, at the root of the clone, not below `dotfiles/`. The
+link rule ignores it: it gets no link from `$HOME`. A dry run and `mac check`
+show its path in the clone: `~/...` when the clone is below `$HOME`, else the
+absolute path. Without `config_repo`, the sync skips the entry as a skipped
+target, with the line
+`skip file  @config-repo/<target> (no config_repo in macos.toml)`. bootstrap
+never commits these files: the user commits them in the clone, as the changes
+below `dotfiles/`.
 
 The link rule picks the level of each link:
 
@@ -569,7 +597,7 @@ The link rule picks the level of each link:
    child folder with the same rule, and a child file as a file.
 3. `~` and `~/.config` are never linked, so their children are linked one by
    one. `~/.config/bootstrap/` is a folder link, so `macos.toml` is in the
-   backup.
+   config repo.
 
 A runtime file is a file that the program of a tool writes, which must not go
 into git, for example `.config/fish/fish_variables`. A runtime path can also be
@@ -585,7 +613,7 @@ no `[mise.dotfiles]` entry for them: mise reads its entries from
 `~/.config/mise`, and it refuses an entry whose source is missing. The own
 `[mise.dotfiles]` entries of the user in `macos.toml` stay with mise.
 
-Each run with `backup` (`mac sync`, and the first setup of `mac migrate`)
+Each run with `config_repo` (`mac sync`, and the first setup of `mac migrate`)
 does these steps before it writes a file:
 
 1. It stops with code 2 when the clone is not a folder.
@@ -611,15 +639,15 @@ does these steps before it writes a file:
 | A folder above the link is a link (the rule now splits that folder)                 | conflict: replace the link with a folder                  |
 
 A dry run examines the links, stops on a conflict, and shows
-`would move <path> into the backup <clone path>` and
+`would move <path> into the config repo <clone path>` and
 `would link <path> to <clone path>`. It changes nothing, so the render of the
 dry run compares the targets at their place of today. A real run shows
-`moved <path> into the backup` and `linked <path> to <clone path>`.
+`moved <path> into the config repo` and `linked <path> to <clone path>`.
 
-A link stays when its tool is no longer selected: the files in the clone are
-the user's backup. bootstrap never commits and never runs git in the clone.
+A link stays when its tool is no longer selected: the files in the clone belong
+to the user. bootstrap never commits and never runs git in the clone.
 
-Keep the main checkout of the backup clone on its default branch. Do not
+Keep the main checkout of the config repo on its default branch. Do not
 create a branch in it and do not switch it. `$HOME` links into this checkout,
 so a `git switch` changes the live files of the Mac at once, for example
 `~/.config/mise`, `~/.config/git` and `~/.ssh/config.identity`. A branch with
@@ -638,24 +666,24 @@ The manifest is `macos-generated.tsv` of the cache. It is outside the clone, so
 
 Each owned target of a selected tool, each generated mise file, and each item
 that bootstrap added to a shared file has one row. The row of a target in the
-backup clone (`root = "backup"`) has the path `@backup/<target>`. The file
-`conf.d/<own folder>/mise.toml` has the tool `<own folder>` (`own_folder` of
-`[runner]`). A clean run writes the
-manifest after the stale rule. The first setup writes the rows of the init
-stage before its `mise bootstrap`. A
-dry run prints the stale files and writes no manifest. The stale rule examines
-the rows of each tool, also of a tool that is not selected.
+config repo (`root = "config-repo"`) has the path `@config-repo/<target>`. The
+sync reads an old row `@backup/<target>` as that path, and writes the new form.
+The file `conf.d/<own folder>/mise.toml` has the tool `<own folder>`
+(`own_folder` of `[runner]`). A clean run writes the manifest after the stale
+rule. The first setup writes the rows of the init stage before its
+`mise bootstrap`. A dry run prints the stale files and writes no manifest. The
+stale rule examines the rows of each tool, also of a tool that is not selected.
 
 ## Where the Mac side writes
 
 - `$HOME`, and the sources that its symlinks point to.
-- The backup clone: the moves and the empty folders of the links, below
-  `<backup>/dotfiles/`, and the targets of the `root = "backup"` entries, at
-  the root of the clone.
+- The config repo: the moves and the empty folders of the links, below
+  `<config_repo>/dotfiles/`, and the targets of the `root = "config-repo"`
+  entries, at the root of the clone.
 - The cache: the clone, the lock and `macos-generated.tsv`.
 - `macos.toml`: `bootstrap_commit`, the tables of the required members of
   `base`, and the writes of `mac migrate`, `mac add`, `mac remove`,
-  `mac replace` and `mac detect --add`.
+  `mac replace`, `mac detect --add`, `mac config set` and `mac config unset`.
 - Temp folders, which it removes on exit.
 
 `mise bootstrap` writes where mise writes.

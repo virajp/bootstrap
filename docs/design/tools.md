@@ -15,10 +15,10 @@ the sync is in [cli.md](cli.md#the-exit-codes).
 
 ## The two sides
 
-| Side    | Tools root     | A file goes to                                                           | Reads the tools of   |
-| ------- | -------------- | ------------------------------------------------------------------------ | -------------------- |
-| `repo`  | `repo/tools/`  | The path in the repository                                               | `bootstrap sync`     |
-| `macos` | `macos/tools/` | The path below `$HOME`, or below the backup clone with `root = "backup"` | `bootstrap mac sync` |
+| Side    | Tools root     | A file goes to                                                               | Reads the tools of   |
+| ------- | -------------- | ---------------------------------------------------------------------------- | -------------------- |
+| `repo`  | `repo/tools/`  | The path in the repository                                                   | `bootstrap sync`     |
+| `macos` | `macos/tools/` | The path below `$HOME`, or below the config repo with `root = "config-repo"` | `bootstrap mac sync` |
 
 A tool folder has five parts:
 
@@ -58,7 +58,7 @@ sync.
 | `hosts`                                         | Optional  | Refused   | A list of the mise OS names `macos`, `linux` and `windows`: the hosts where a command can select the tool. No key: each host.                                                                                                                                                                                               |
 | `parent`                                        | Optional  | Optional  | The name of another tool, for example `parent = "node"` in `pnpm` and `aube`. Tools with the same parent can replace each other.                                                                                                                                                                                            |
 | `stage`                                         | Not read  | Optional  | `"init"` puts the tool in the first setup of a Mac. See [mac.md](mac.md#the-first-setup-and-exit-4).                                                                                                                                                                                                                        |
-| `runtime`                                       | Not read  | Optional  | A list of paths relative to `$HOME`: the files that the program of the tool writes. See [mac.md](mac.md#the-backup-clone).                                                                                                                                                                                                  |
+| `runtime`                                       | Not read  | Optional  | A list of paths relative to `$HOME`: the files that the program of the tool writes. See [mac.md](mac.md#the-config-repo).                                                                                                                                                                                                   |
 | `[files."<target>"]`                            | Optional  | Optional  | The source, the mode and the condition of one config file. See [The `[files]` table](#the-files-table).                                                                                                                                                                                                                     |
 | `[tasks."<path>"]`                              | Optional  | Optional  | The source, the mode and the condition of one task file. See [The `[tasks]` table](#the-tasks-table).                                                                                                                                                                                                                       |
 | `workspace_reader`                              | Optional  | Refused   | A string: the `[tasks]` key of the workspace reader of the tool, a library in `_scripts/`, for example `"_scripts/workspace_pnpm.py"`. `detect` and `check` run it from the clone; a key that names no such entry stops the run with code 2, and the Mac side refuses the key. See [Workspace readers](#workspace-readers). |
@@ -461,22 +461,23 @@ version record are in [cli.md](cli.md#the-migration-scripts).
 A `[files."<target>"]` table of a `tools.toml` is the entry of one config file
 of the tool. The key is the target: the path in the repository, or the path
 below `$HOME` on the Mac side, with no `~/`. A target has no `..` part and does
-not start with `/`. The first segment of a target is not `@backup`, on both
-sides: that segment starts the manifest row of a target in the backup clone. On
-the Mac side, `root = "backup"` puts the target below the backup clone.
+not start with `/`. The first segment of a target is not `@config-repo` or its
+old name `@backup`, on both sides: that segment starts the manifest row of a
+target in the config repo. On the Mac side, `root = "config-repo"` puts the
+target below the config repo.
 
-| Key              | Side | Meaning                                                                                                                                                                                                                                                           |
-| ---------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `source`         | Both | Necessary. The path below `files/`, with no `..` part. A folder copies each regular file below it, to the same path below the target. For `merge`, a spec `<name>.merge.toml`.                                                                                    |
-| `mode`           | Both | `copy` (the default): copied on each run. `template`: rendered on each run. `seed`: written only when it is missing. `merge`: a shared file, merged item by item from its spec.                                                                                   |
-| `render`         | Both | Only with `seed`. `true` renders the seed at its first write.                                                                                                                                                                                                     |
-| `requires`       | Both | A list of exact paths. Each path must exist. It is relative to the root of the repository, or to `$HOME` on the Mac side (to the backup clone with `root = "backup"`). It has no `..` part.                                                                       |
-| `requires_found` | Repo | A list of file names, met when any one of them is found. See [repo.md](repo.md#requires_found). On the Mac side, it stops the sync.                                                                                                                               |
-| `format`         | Both | `text`, `json`, `jsonc`, `yaml` or `toml`: the type of the file, not the extension. It selects the parse check and the merge. The default comes from the extension.                                                                                               |
-| `when`           | Both | A condition, or a list of conditions. The entry applies only when each condition is true. See [The `when` conditions](#the-when-conditions).                                                                                                                      |
-| `perm`           | Both | The mode of the file, an octal string, for example `"600"`. The default is the mode of the source.                                                                                                                                                                |
-| `dir_perm`       | Both | The mode of the folder of the target, an octal string, for example `"700"` for each file below `~/.ssh`.                                                                                                                                                          |
-| `root`           | Mac  | `home` (the default): the target is below `$HOME`. `backup`: the target is a real file below the backup clone, the key `backup` of `macos.toml`. See [mac.md](mac.md#the-backup-clone). Any other value stops the sync. On the repo side, the key stops the sync. |
+| Key              | Side | Meaning                                                                                                                                                                                                                                                                   |
+| ---------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `source`         | Both | Necessary. The path below `files/`, with no `..` part. A folder copies each regular file below it, to the same path below the target. For `merge`, a spec `<name>.merge.toml`.                                                                                            |
+| `mode`           | Both | `copy` (the default): copied on each run. `template`: rendered on each run. `seed`: written only when it is missing. `merge`: a shared file, merged item by item from its spec.                                                                                           |
+| `render`         | Both | Only with `seed`. `true` renders the seed at its first write.                                                                                                                                                                                                             |
+| `requires`       | Both | A list of exact paths. Each path must exist. It is relative to the root of the repository, or to `$HOME` on the Mac side (to the config repo with `root = "config-repo"`). It has no `..` part.                                                                           |
+| `requires_found` | Repo | A list of file names, met when any one of them is found. See [repo.md](repo.md#requires_found). On the Mac side, it stops the sync.                                                                                                                                       |
+| `format`         | Both | `text`, `json`, `jsonc`, `yaml` or `toml`: the type of the file, not the extension. It selects the parse check and the merge. The default comes from the extension.                                                                                                       |
+| `when`           | Both | A condition, or a list of conditions. The entry applies only when each condition is true. See [The `when` conditions](#the-when-conditions).                                                                                                                              |
+| `perm`           | Both | The mode of the file, an octal string, for example `"600"`. The default is the mode of the source.                                                                                                                                                                        |
+| `dir_perm`       | Both | The mode of the folder of the target, an octal string, for example `"700"` for each file below `~/.ssh`.                                                                                                                                                                  |
+| `root`           | Mac  | `home` (the default): the target is below `$HOME`. `config-repo`: the target is a real file below the config repo, the key `config_repo` of `macos.toml`. See [mac.md](mac.md#the-config-repo). Any other value stops the sync. On the repo side, the key stops the sync. |
 
 The `.tmpl` suffix of a source is a name convention for a template. The `mode`
 key, not the suffix, makes a file a template. A `copy` or `template` file is an
@@ -492,10 +493,10 @@ Any other key stops the sync. `requires` and `requires_found` must
 be
 non-empty lists.
 
-A `root = "backup"` entry has mode `copy`, `template` or `seed`. Mode `merge`
-stops the sync. Its target must be a clean path, with no empty or `.` part and
-no `/` at the end. Its first segment is not `dotfiles` (the links of the
-`$HOME` targets are there), and no segment is `.git` (the git folder of the
+A `root = "config-repo"` entry has mode `copy`, `template` or `seed`. Mode
+`merge` stops the sync. Its target must be a clean path, with no empty or `.`
+part and no `/` at the end. Its first segment is not `dotfiles` (the links of
+the `$HOME` targets are there), and no segment is `.git` (the git folder of the
 clone). These two checks ignore case. Each error stops the sync.
 
 When a `requires` path is not there, or no name of `requires_found` is found,
@@ -1217,44 +1218,44 @@ plugin, not a skill: it has a `.claude-plugin/plugin.json` and no `SKILL.md`.
 `setup:ai` of the `claude` tool writes it, and `skills = false` does not stop
 it. See [repo.md](repo.md#the-lsp-plugin).
 
-| Side | Skill             | Owner             | Contributors                                  | Target                               |
-| ---- | ----------------- | ----------------- | --------------------------------------------- | ------------------------------------ |
-| Repo | `typescript`      | `node`            | None                                          | The repository                       |
-| Repo | `pnpm`            | `pnpm`            | None                                          | The repository                       |
-| Repo | `kotlin`          | `kotlin`          | None                                          | The repository                       |
-| Repo | `gradle`          | `java`            | None                                          | The repository                       |
-| Repo | `swift`           | `swift`           | None                                          | The repository                       |
-| Repo | `swiftui`         | `swift`           | None                                          | The repository                       |
-| Repo | `android`         | `android`         | None                                          | The repository                       |
-| Repo | `compose`         | `android`         | None                                          | The repository                       |
-| Repo | `flutter`         | `flutter`         | None                                          | The repository                       |
-| Repo | `effect`          | `node`            | None                                          | The repository                       |
-| Repo | `astro`           | `node`            | None                                          | The repository                       |
-| Repo | `html`            | `node`            | None                                          | The repository                       |
-| Repo | `hono`            | `node`            | None                                          | The repository                       |
-| Repo | `react`           | `node`            | None                                          | The repository                       |
-| Repo | `refine`          | `node`            | None                                          | The repository                       |
-| Repo | `tailwindcss`     | `node`            | None                                          | The repository                       |
-| Repo | `stylex`          | `node`            | None                                          | The repository                       |
-| Repo | `plain-css`       | `node`            | None                                          | The repository                       |
-| Repo | `turbo`           | `node`            | None                                          | The repository                       |
-| Repo | `npm-registry`    | `node`            | None                                          | The repository                       |
-| Repo | `cloudflare`      | `cloudflare`      | None                                          | The repository                       |
-| Repo | `gcloud`          | `gcloud`          | None                                          | The repository                       |
-| Repo | `firebase`        | `firebase`        | None                                          | The repository                       |
-| Repo | `pulumi`          | `pulumi`          | None                                          | The repository                       |
-| Repo | `fnox`            | `fnox`            | None                                          | The repository                       |
-| Repo | `github-actions`  | `github`          | None                                          | The repository                       |
-| Repo | `audit-store`     | `audit-store`     | None                                          | The repository                       |
-| Repo | `container-image` | `container-image` | None                                          | The repository                       |
-| Repo | `oidc`            | `oidc`            | None                                          | The repository                       |
-| Repo | `otel-lgtm`       | `otel-lgtm`       | None                                          | The repository                       |
-| Repo | `postgres`        | `postgres`        | None                                          | The repository                       |
-| Repo | `temporal`        | `temporal`        | None                                          | The repository                       |
-| Mac  | `secrets`         | `fnox`            | `1password-cli`, `age`                        | `~/.claude/skills/`                  |
-| Mac  | `mac-setup`       | `mise`            | `homebrew`, `mas`, `setapp`, `macos-defaults` | The backup clone (`root = "backup"`) |
-| Mac  | `git-identity`    | `git`             | `1password`, `bitwarden`, `ssh`, `gh`, `glab` | The backup clone (`root = "backup"`) |
-| Mac  | `git-workflow`    | `git`             | None                                          | `~/.claude/skills/`                  |
+| Side | Skill             | Owner             | Contributors                                  | Target                                   |
+| ---- | ----------------- | ----------------- | --------------------------------------------- | ---------------------------------------- |
+| Repo | `typescript`      | `node`            | None                                          | The repository                           |
+| Repo | `pnpm`            | `pnpm`            | None                                          | The repository                           |
+| Repo | `kotlin`          | `kotlin`          | None                                          | The repository                           |
+| Repo | `gradle`          | `java`            | None                                          | The repository                           |
+| Repo | `swift`           | `swift`           | None                                          | The repository                           |
+| Repo | `swiftui`         | `swift`           | None                                          | The repository                           |
+| Repo | `android`         | `android`         | None                                          | The repository                           |
+| Repo | `compose`         | `android`         | None                                          | The repository                           |
+| Repo | `flutter`         | `flutter`         | None                                          | The repository                           |
+| Repo | `effect`          | `node`            | None                                          | The repository                           |
+| Repo | `astro`           | `node`            | None                                          | The repository                           |
+| Repo | `html`            | `node`            | None                                          | The repository                           |
+| Repo | `hono`            | `node`            | None                                          | The repository                           |
+| Repo | `react`           | `node`            | None                                          | The repository                           |
+| Repo | `refine`          | `node`            | None                                          | The repository                           |
+| Repo | `tailwindcss`     | `node`            | None                                          | The repository                           |
+| Repo | `stylex`          | `node`            | None                                          | The repository                           |
+| Repo | `plain-css`       | `node`            | None                                          | The repository                           |
+| Repo | `turbo`           | `node`            | None                                          | The repository                           |
+| Repo | `npm-registry`    | `node`            | None                                          | The repository                           |
+| Repo | `cloudflare`      | `cloudflare`      | None                                          | The repository                           |
+| Repo | `gcloud`          | `gcloud`          | None                                          | The repository                           |
+| Repo | `firebase`        | `firebase`        | None                                          | The repository                           |
+| Repo | `pulumi`          | `pulumi`          | None                                          | The repository                           |
+| Repo | `fnox`            | `fnox`            | None                                          | The repository                           |
+| Repo | `github-actions`  | `github`          | None                                          | The repository                           |
+| Repo | `audit-store`     | `audit-store`     | None                                          | The repository                           |
+| Repo | `container-image` | `container-image` | None                                          | The repository                           |
+| Repo | `oidc`            | `oidc`            | None                                          | The repository                           |
+| Repo | `otel-lgtm`       | `otel-lgtm`       | None                                          | The repository                           |
+| Repo | `postgres`        | `postgres`        | None                                          | The repository                           |
+| Repo | `temporal`        | `temporal`        | None                                          | The repository                           |
+| Mac  | `secrets`         | `fnox`            | `1password-cli`, `age`                        | `~/.claude/skills/`                      |
+| Mac  | `mac-setup`       | `mise`            | `homebrew`, `mas`, `setapp`, `macos-defaults` | The config repo (`root = "config-repo"`) |
+| Mac  | `git-identity`    | `git`             | `1password`, `bitwarden`, `ssh`, `gh`, `glab` | The config repo (`root = "config-repo"`) |
+| Mac  | `git-workflow`    | `git`             | None                                          | `~/.claude/skills/`                      |
 
 A skill keeps only customisation: the opinions of the owner and the ties to
 `bootstrap` (tasks, mise, seeds). For all that the documentation gives, a skill

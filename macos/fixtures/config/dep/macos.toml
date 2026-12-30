@@ -1,7 +1,7 @@
 # A list for the dependency tool initdep appends its new items, also when a
 # [tools.initdep] table selects initdep too.
 
-format = 3
+format = 4
 
 [tools.init]
 

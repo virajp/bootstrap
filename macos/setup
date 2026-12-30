@@ -4,10 +4,10 @@
 #
 # Usage:
 #   curl -fsSL https://raw.githubusercontent.com/virajp/bootstrap/main/macos/setup | sh
-#   BACKUP_REPO=<owner>/<repo> curl -fsSL … | sh
+#   curl -fsSL … | CONFIG_REPO=<owner>/<repo> sh
 #
 # Variables:
-#   BACKUP_REPO   The private GitHub repository of the backup clone, as
+#   CONFIG_REPO   The config repo, a private GitHub repository, as
 #                 <owner>/<repo>. Without it, the script asks for it.
 #   PROJECTS_DIR  The projects folder (default ~/Projects). The clone goes to
 #                 ${PROJECTS_DIR}/github.com/<owner>/<repo>.
@@ -17,12 +17,12 @@
 #      Command Line Tools, which have git.
 #   2. Install the standalone mise at ~/.local/bin/mise when it is missing.
 #   3. Log in to GitHub with gh when gh has no login.
-#   4. Clone the backup repository when the clone is missing. The token of gh
+#   4. Clone the config repo when the clone is missing. The token of gh
 #      goes to this one clone only, and the remote is the ssh URL.
 #   5. If the clone has dotfiles/.config/bootstrap/macos.toml, link
 #      ~/.config/bootstrap to that folder and run `bootstrap mac migrate`.
-#      Else run `bootstrap mac migrate --backup <clone>`, which writes a new
-#      macos.toml and asks the questions.
+#      Else run `bootstrap mac migrate --config-repo <clone>`, which writes a
+#      new macos.toml and asks the questions.
 #   6. `bootstrap mac migrate` makes the links into the clone and does the
 #      first setup. It ends with exit 4: open a new terminal, then run
 #      `mise run updateall`.
@@ -38,7 +38,7 @@ set -euo pipefail
 
 main() {
   local projects_dir="${PROJECTS_DIR:-${HOME}/Projects}"
-  local repo="${BACKUP_REPO:-}"
+  local repo="${CONFIG_REPO:-}"
   local mise="${HOME}/.local/bin/mise"
 
   # Give stdin back to the terminal, so each prompt works under `curl | sh`.
@@ -47,10 +47,10 @@ main() {
   fi
 
   if [[ -z "${repo}" ]]; then
-    read -r -p "The backup repository (<owner>/<repo>, for example virajp/macos-setup): " repo
+    read -r -p "The config repo (<owner>/<repo>, for example virajp/macos-setup): " repo
   fi
   if [[ ! "${repo}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
-    echo "error: the backup repository must be <owner>/<repo>, not '${repo}'" >&2
+    echo "error: the config repo must be <owner>/<repo>, not '${repo}'" >&2
     return 2
   fi
   local clone="${projects_dir}/github.com/${repo}"
@@ -103,7 +103,7 @@ main() {
       ln -s "${values}" "${link}"
     fi
   else
-    args=(--backup "${clone}")
+    args=(--config-repo "${clone}")
   fi
 
   echo "Running bootstrap mac migrate ..."

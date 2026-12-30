@@ -14,13 +14,13 @@ import (
 
 // The Claude files of the Mac tools (plan 2026-11-27-tool-skills, D8, D9,
 // D13 c, D15, D17 d): the skills secrets and git-workflow and the npm hook
-// below $HOME, the skills mac-setup and git-identity in the backup clone, and
+// below $HOME, the skills mac-setup and git-identity in the config repo, and
 // the hook itself. Plan 2026-12-24-git-workflow (D1, D22): the seed local.md of
 // git-workflow keeps a change of the user, skills = false ships no skill file,
 // and the source files of git-workflow obey the line limits.
 func TestClaudeFiles(t *testing.T) {
-	t.Run("backup", testClaudeBackup)
-	t.Run("no backup", testClaudeNoBackup)
+	t.Run("config repo", testClaudeConfigRepo)
+	t.Run("no config repo", testClaudeNoConfigRepo)
 	t.Run("no skills", testClaudeNoSkills)
 	t.Run("skill limits", testSkillLimits)
 	t.Run("hook", testClaudeHook)
@@ -33,12 +33,12 @@ var workflowFiles = []string{"SKILL.md", "references/conventions.md", "reference
 
 const hookCommand = "$HOME/.claude/hooks/npm-normalize.sh"
 
-// withBackup writes the copy of the example with the key backup set to a new
-// git repository, and gives the folder of that clone.
-func (c *macCase) withBackup() string {
-	clone := filepath.Join(c.dir, "backup")
+// withConfigRepo writes the copy of the example with the key config_repo set to
+// a new git repository, and gives the folder of that clone.
+func (c *macCase) withConfigRepo() string {
+	clone := filepath.Join(c.dir, "config-repo")
 	c.git("init", "--quiet", clone)
-	harness.WriteFile(c.t, filepath.Join(c.config, "macos.toml"), "backup = \""+clone+"\"\n"+harness.ReadFile(example))
+	harness.WriteFile(c.t, filepath.Join(c.config, "macos.toml"), "config_repo = \""+clone+"\"\n"+harness.ReadFile(example))
 	c.commitConfig()
 	return clone
 }
@@ -99,12 +99,13 @@ func (c *macCase) checkHomeFiles() {
 		hasHookItem(filepath.Join(c.home, ".claude/settings.json")))
 }
 
-// testClaudeBackup: with backup, the two backup skills are real files in the
-// clone, and a foreign item of ~/.claude/skills/ stays a real item in $HOME.
-func testClaudeBackup(t *testing.T) {
+// testClaudeConfigRepo: with config_repo, the two skills of the config repo are
+// real files in the clone, and a foreign item of ~/.claude/skills/ stays a real
+// item in $HOME.
+func testClaudeConfigRepo(t *testing.T) {
 	t.Parallel()
-	c := newCase(t, "claude backup")
-	clone := c.withBackup()
+	c := newCase(t, "claude config repo")
+	clone := c.withConfigRepo()
 	foreign := filepath.Join(c.home, ".claude/skills/foreign")
 	harness.WriteFile(t, filepath.Join(foreign, "SKILL.md"), "foreign\n")
 	c.runReal()
@@ -130,7 +131,7 @@ func testClaudeBackup(t *testing.T) {
 // wideListLines gives each list line, "- " or a two-space continuation, of a
 // SKILL.md below <roots> that is wider than 80 characters. The Mac sync has
 // no formatter, so a skill line of a tool must have the wrap of dprint
-// (lineWidth 80), else the synced file fails code:format of the backup clone.
+// (lineWidth 80), else the synced file fails code:format of the config repo.
 func wideListLines(roots ...string) []string {
 	var wide []string
 	for _, root := range roots {
@@ -150,15 +151,16 @@ func wideListLines(roots ...string) []string {
 	return wide
 }
 
-// testClaudeNoBackup: without backup, the two backup skills are skipped.
-func testClaudeNoBackup(t *testing.T) {
+// testClaudeNoConfigRepo: without config_repo, the two skills of the config repo
+// are skipped.
+func testClaudeNoConfigRepo(t *testing.T) {
 	t.Parallel()
-	c := newCase(t, "claude no backup")
+	c := newCase(t, "claude no config repo")
 	c.runReal()
 	c.checkSyncExit()
 	c.checkHomeFiles()
 	for _, skill := range []string{"mac-setup", "git-identity"} {
-		c.check(strings.Contains(c.logText(), "skip file  @backup/.claude/skills/"+skill+"/SKILL.md (no backup in macos.toml)"),
+		c.check(strings.Contains(c.logText(), "skip file  @config-repo/.claude/skills/"+skill+"/SKILL.md (no config_repo in macos.toml)"),
 			"the skill "+skill+" is skipped", "no skip line for the skill "+skill)
 		c.checkFile("no skill "+skill+" below $HOME", !statOK(filepath.Join(c.home, ".claude/skills", skill)))
 	}

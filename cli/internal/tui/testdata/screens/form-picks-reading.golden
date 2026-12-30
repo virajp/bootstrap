@@ -1,5 +1,5 @@
 [38;2;77;87;83m bootstrap mac tui · ~/mac/macos.toml                                                               [m¶
-[38;2;77;87;83m [Tools] | Packs | Detected                                                              macos.toml [m¶
+[38;2;77;87;83m [Tools] | Packs | Config | Detected                                                     macos.toml [m¶
 [38;2;77;87;83m──────────────────────────────┬─────────────────────────────────────────────────────────────────────[m¶
 [38;2;77;87;83m Categories                   │ Shell                                                               [m¶
 [38;2;77;87;83m▸ Shell                 3/3   │ [=] kegger         The installer of kegs and crates                 [m¶

@@ -115,7 +115,7 @@ func TestUnrecordState(t *testing.T) {
 		t.Error("a file changed")
 	}
 	// The Mac has no records.
-	mac := fixture(t, source.Macos, map[string]string{"a": ""}, "[pack.base]\na = { required = true }\n", "format = 3\n[tools.a]\n")
+	mac := fixture(t, source.Macos, map[string]string{"a": ""}, "[pack.base]\na = { required = true }\n", "format = 4\n[tools.a]\n")
 	(&fakeSync{}).install(t, mac)
 	if p, err := Plan(mac, List{Unrecord: rec}, Options{}); err != nil || len(p.Changes) != 0 {
 		t.Errorf("mac: %v %+v", problems(err), p.Changes)

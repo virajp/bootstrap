@@ -116,6 +116,8 @@ type Model struct {
 	at *core.State
 	// cfg are the values files as the tab Config reads them (fileKeys).
 	cfg fileCache
+	// cfgAt are the values files of at (coreKeys).
+	cfgAt fileCache
 	// said is a message of the last key, at the top of the bottom pane (say).
 	said string
 
@@ -185,12 +187,9 @@ const (
 // tabNames are the names of the tabs by their ids.
 var tabNames = [tabCount]string{toolsTab: "Tools", packsTab: "Packs", configTab: "Config", detectedTab: "Detected"}
 
-// sideTabs gives the tabs of a side in their order: the Mac has no values of a
-// repository, so it has no tab Config.
-func sideTabs(mac bool) []int {
-	if mac {
-		return []int{toolsTab, packsTab, detectedTab}
-	}
+// sideTabs gives the tabs of a side in their order. The two sides have the same
+// ones.
+func sideTabs() []int {
 	return []int{toolsTab, packsTab, configTab, detectedTab}
 }
 
@@ -202,7 +201,7 @@ func newModel(o Options) *Model {
 	h.Styles.FullKey, h.Styles.FullDesc, h.Styles.FullSeparator = stHint, stPlain, stDim
 	h.Styles.Ellipsis = stDim
 	m := &Model{opt: o, keys: newKeyMap(), help: h, list: core.List{}, plan: planOf, picksOf: core.PicksOf, check: core.Check}
-	m.order = sideTabs(o.Side.Mac)
+	m.order = sideTabs()
 	for id, n := range tabNames {
 		t := &tab{name: n}
 		t.left.title = "Categories"
@@ -599,7 +598,9 @@ func (m *Model) screen() []line {
 func (m *Model) keysNow() keyMap {
 	k := m.keys.keysFor(m.cur, m.readOnly, m.changes() == 0)
 	if m.opt.Side.Mac {
-		k.Projects.SetEnabled(false) // The Mac has no projects.
+		// The Mac has no projects and no own packs.
+		k.Projects.SetEnabled(false)
+		k.Members.SetEnabled(false)
 	}
 	return k
 }

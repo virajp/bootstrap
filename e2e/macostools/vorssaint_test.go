@@ -17,11 +17,11 @@ import (
 func TestVorssaintBackup(t *testing.T) {
 	t.Parallel()
 	c := newCase(t, "vorssaint backup")
-	clone := c.withBackup()
+	clone := c.withConfigRepo()
 	// The sync stops on a change of the clone that is not committed.
 	commitClone := func() {
 		c.git("-C", clone, "add", "-A")
-		c.git("-C", clone, "commit", "--quiet", "--no-verify", "--allow-empty", "-m", "backup")
+		c.git("-C", clone, "commit", "--quiet", "--no-verify", "--allow-empty", "-m", "config repo")
 	}
 	c.runReal()
 	c.checkSyncExit()

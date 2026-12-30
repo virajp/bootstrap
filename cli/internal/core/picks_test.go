@@ -30,7 +30,7 @@ func pickFixture(t *testing.T, defaults, text, overrides string) Side {
 		"b": gives("b"),
 		"g": "[contributes.o.defaults.features]\nf = \"a\"\n",
 		"x": "",
-	}, "[pack.base]\nx = { required = true }\n", "format = 3\n"+text)
+	}, "[pack.base]\nx = { required = true }\n", "format = 4\n"+text)
 	if overrides != "" {
 		writeTest(t, values.OverridesPath(sd.Values), overrides)
 	}
@@ -135,8 +135,8 @@ func TestPickRules(t *testing.T) {
 	}
 }
 
-// TestMissingPickLine: the line of a pick with no tool. The Mac has no config
-// command, so its line names the table of macos.toml (D14).
+// TestMissingPickLine: the line of a pick with no tool names config set of the
+// side.
 func TestMissingPickLine(t *testing.T) {
 	mac := Side{Mac: true, Root: "/r", Values: "/r/macos.toml", Pwd: "/r"}
 	repo := Side{Root: "/r", Values: "/r/.config/bootstrap", Pwd: "/r"}
@@ -148,8 +148,8 @@ func TestMissingPickLine(t *testing.T) {
 		pk   values.Pick
 		want string
 	}{
-		{mac, pk, `defaults.features.f of o has no pick - set f = "a" in the table [tools.o.defaults.features] of macos.toml, or press e on o in bootstrap mac tui (the candidates are "a" and "b")`},
-		{mac, short, `f of o has no pick - set f = "a" in the table [tools.o] of macos.toml, or press e on o in bootstrap mac tui (the candidates are "a" and "b")`},
+		{mac, pk, `defaults.features.f of o has no pick - run bootstrap mac config set tools.o.defaults.features.f <candidate> (the candidates are "a" and "b")`},
+		{mac, short, `f of o has no pick - run bootstrap mac config set tools.o.f <candidate> (the candidates are "a" and "b")`},
 		{repo, pk, `defaults.features.f of o has no pick - run bootstrap config set tools.o.defaults.features.f <candidate> (the candidates are "a" and "b")`},
 		{mac, set, ""},
 		{repo, one, ""},

@@ -87,26 +87,32 @@ func BadPath(p string) bool {
 }
 
 // BadRow is BadPath for a row of a manifest of the link mode <mode>. A Mac
-// row can start with the segment @backup: the row of a target in the backup
-// clone, @backup/<target>. @backup as another segment is bad. A repo row
-// whose first segment is @backup is bad.
+// row can start with the segment @config-repo (or @backup, its old name): the
+// row of a target in the config repo, @config-repo/<target>. The segment alone
+// or as another segment is bad. A repo row that starts with it is bad.
 func BadRow(mode LinkMode, p string) bool {
 	if BadPath(p) {
 		return true
 	}
 	segs := strings.Split(p, "/")
 	if mode != Macos {
-		return segs[0] == source.BackupRow
+		return configRepoSeg(segs[0])
 	}
-	if p == source.BackupRow {
+	if len(segs) == 1 && configRepoSeg(p) {
 		return true
 	}
 	for _, seg := range segs[1:] {
-		if seg == source.BackupRow {
+		if configRepoSeg(seg) {
 			return true
 		}
 	}
 	return false
+}
+
+// configRepoSeg is true for the first segment of the row of a target in the
+// config repo, also for its old name @backup.
+func configRepoSeg(seg string) bool {
+	return seg == source.ConfigRepoRow || seg == source.OldConfigRepoRow
 }
 
 func isLink(path string) bool {
@@ -122,7 +128,8 @@ func exists(path string) bool { _, err := os.Stat(path); return err == nil }
 // regular file with no symlink between <root> and it: else it gives no row
 // and code 2, after a log line. A <file> outside <root>, as the copy in the
 // temp values folder of a dry run, must not be a symlink itself. Another
-// <mode> gives code 2, after a usage line.
+// <mode> gives code 2, after a usage line. A Mac row @backup/<target>, the
+// old form, gives the row @config-repo/<target>.
 func Read(e *target.Env, mode LinkMode, file, root string) ([]Row, fail.Code) {
 	r := e.Report
 	switch mode {
@@ -162,6 +169,9 @@ func Read(e *target.Env, mode LinkMode, file, root string) ([]Row, fail.Code) {
 		if !ok || tool == "" || BadRow(mode, path) {
 			r.Warn(e.Show(file) + ": line " + strconv.Itoa(i+1) + " is not <tool><TAB><path> - skipped")
 			continue
+		}
+		if rest, ok := strings.CutPrefix(path, source.OldConfigRepoRow+"/"); ok && mode == Macos {
+			path = source.ConfigRepoRow + "/" + rest
 		}
 		rows = append(rows, Row{tool, path, item})
 	}

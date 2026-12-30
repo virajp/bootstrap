@@ -1,0 +1,14 @@
+# The values of the Mac.
+bootstrap_commit = ""
+
+# The clone of my files.
+backup   = "~/macos-setup"  # not "backup" of the tool
+# After the key.
+format = 3 # the format
+
+[tools.vorssaint]
+backup_skip = [ "myState" ]
+
+[install.x]
+via = "mise"
+backup = "~/macos-setup"

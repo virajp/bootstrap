@@ -1,0 +1,10 @@
+# The configrepofile tool of the fixture repo: one target in the config repo.
+
+category = "dev"
+description = "one target in the config repo"
+summary = "One target in the config repo"
+
+# The files of the tool, below files/.
+[files."notes/config-repo.txt"]
+root = "config-repo"
+source = "notes/config-repo.txt"

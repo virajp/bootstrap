@@ -129,7 +129,7 @@ via = "crate"
 summary = "The aliases of the shell"
 description = "The aliases of the shell. It installs no package."
 `,
-	"mac/macos.toml": "format = 3\n[tools.kegger]\n[tools.pondview]\n",
+	"mac/macos.toml": "format = 4\n[tools.kegger]\n[tools.pondview]\n",
 }
 
 // repoTool gives the tools.toml of a repo tool with the lines <more>, which
@@ -470,7 +470,7 @@ func TestScreenHelper(t *testing.T) {
 		t.Fatalf("after the plan: review %+v", s.m.review)
 	}
 
-	s = newScreen(t, macSide, map[string]string{"mac/macos.toml": "format = 3\nbackup = \"~/mac\"\n[tools.kegger]\n", "mac/notes.txt": "a\n"})
+	s = newScreen(t, macSide, map[string]string{"mac/macos.toml": "format = 4\nconfig_repo = \"~/mac\"\n[tools.kegger]\n", "mac/notes.txt": "a\n"})
 	s.write("mac/notes.txt", "b\n")
 	s.open()
 	if s.m.modal == nil || !strings.Contains(plainLines(s.m.modal.body), "|! ~/mac/notes.txt|") {

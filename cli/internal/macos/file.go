@@ -34,13 +34,13 @@ func (s *state) file(it planItem) fail.Code {
 	if explicit == "-" {
 		explicit = ""
 	}
-	show := s.showTarget(it.target, it.backup)
+	show := s.showTarget(it.target, it.configRepo)
 	s.show = show
-	// The root of the target: $HOME, or the backup clone.
+	// The root of the target: $HOME, or the config repo.
 	root, rootReal := s.home, s.homeReal
-	if it.backup {
+	if it.configRepo {
 		if s.clone == "" {
-			s.r.Outcome(report.Skipped, show, "", "skip file  "+show+" (no backup in "+valuesName+")")
+			s.r.Outcome(report.Skipped, show, "", "skip file  "+show+" (no config_repo in "+valuesName+")")
 			if it.mode != "seed" {
 				s.unhandle(it.row())
 			}
@@ -51,7 +51,7 @@ func (s *state) file(it planItem) fail.Code {
 			rootReal = root
 		}
 	}
-	abs := TargetPath(s.home, s.clone, it.target, it.backup)
+	abs := TargetPath(s.home, s.clone, it.target, it.configRepo)
 	real, ok := manifest.Real(abs)
 	if !ok {
 		s.r.Outcome(report.Failed, show, "cannot resolve - a symlink loop", "cannot resolve "+show+" - a symlink loop")
@@ -67,7 +67,7 @@ func (s *state) file(it planItem) fail.Code {
 		return fail.OK
 	}
 	if fe := s.entry(it.tool, it.row()); fe != nil {
-		// A requires path of a target in the backup clone is relative to
+		// A requires path of a target in the config repo is relative to
 		// the clone.
 		for _, req := range fe.Requires {
 			if exists(root + "/" + req) {
@@ -92,7 +92,7 @@ func (s *state) file(it planItem) fail.Code {
 		return fail.Other
 	}
 	// A file with the header where a folder goes is removed. The real path
-	// can be outside the root ($HOME or the backup clone), so the walk then
+	// can be outside the root ($HOME or the config repo), so the walk then
 	// stops at the first folder of that path. The walk never goes above the
 	// root.
 	top := rootReal

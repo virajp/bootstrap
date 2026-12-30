@@ -98,9 +98,9 @@ type List struct {
 	Init    bool
 	Items   []Item
 	Answers []Answer
-	// Backup is the key backup of macos.toml that mac migrate writes
-	// (--backup), or empty.
-	Backup string
+	// ConfigRepo is the key config_repo of macos.toml that mac migrate writes
+	// (--config-repo), or empty.
+	ConfigRepo string
 	// Projects are the [projects.<name>] tables to add to repo.toml, and
 	// Links the project names to add to the projects list of each tool
 	// (detect --add, repo side).
@@ -117,9 +117,9 @@ type List struct {
 	Scan bool
 	// Config are the edits of the values files, which bootstrap config makes
 	// one by one. Plan applies the edits of repo.toml, releases.toml and
-	// packs.toml before Projects and Items, and the edits of a tool after
-	// Items, before Links, Answers and Picks. A plan with Init does not read
-	// them.
+	// packs.toml, and the ones of MacValues, before Projects and Items, and
+	// the edits of a tool after Items, before Links, Answers and Picks. A
+	// plan with Init does not read them.
 	Config []ConfigEdit
 	// Unrecord are the records of packs on projects that go from repo.toml,
 	// after Projects and before Items; no tool leaves with a record. A record
@@ -554,11 +554,11 @@ func Plan(sd Side, l List, o Options) (_ *PlanResult, planErr error) {
 		return p, err
 	}
 	p.Pending = Pending(sel, given, p.AskOnly)
-	if sd.Mac && l.Backup != "" {
-		if err := p.edit([]yqedit.Edit{yqedit.SetEdit(l.Backup, "backup")}); err != nil {
+	if sd.Mac && l.ConfigRepo != "" {
+		if err := p.edit([]yqedit.Edit{yqedit.SetEdit(l.ConfigRepo, "config_repo")}); err != nil {
 			return p, err
 		}
-		p.Notes = append(p.Notes, "set backup")
+		p.Notes = append(p.Notes, "set config_repo")
 		if err := write(); err != nil {
 			return p, err
 		}

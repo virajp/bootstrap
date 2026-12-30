@@ -640,7 +640,7 @@ func newMac(t *testing.T, outside bool, steps map[string]string) *fixture {
 	}
 	values := filepath.Join(f.root, ".config/bootstrap")
 	if outside {
-		values = filepath.Join(base, "backup/bootstrap")
+		values = filepath.Join(base, "config-repo/bootstrap")
 	}
 	write(t, filepath.Join(values, "macos.toml"), "format = 1\n", 0o644)
 	write(t, filepath.Join(f.root, ".zshrc"), "old\n", 0o600)

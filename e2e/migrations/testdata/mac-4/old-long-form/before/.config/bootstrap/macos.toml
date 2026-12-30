@@ -1,0 +1,7 @@
+format = 3
+# The clone.
+backup = """
+~/macos-setup"""
+# The tools.
+
+[tools.git]

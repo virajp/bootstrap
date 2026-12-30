@@ -14,6 +14,7 @@ import (
 	"github.com/virajp/bootstrap/cli/internal/report"
 	"github.com/virajp/bootstrap/cli/internal/source"
 	"github.com/virajp/bootstrap/cli/internal/tui"
+	"github.com/virajp/bootstrap/cli/internal/values"
 )
 
 // init is `bootstrap [mac] migrate` (init is its old name). It never opens
@@ -42,7 +43,7 @@ func (a *app) init(mac bool, o opts) fail.Code {
 		}
 	}
 	// The package scan of mac migrate (D27): a dry run runs none.
-	code = a.finish(sd, o, core.List{Init: true, Backup: o.backup, Scan: mac && !o.dryRun})
+	code = a.finish(sd, o, core.List{Init: true, ConfigRepo: o.configRepo, Scan: mac && !o.dryRun})
 	if mac && code == fail.OK && !o.dryRun {
 		a.infof("Next: run bootstrap mac sync")
 	}
@@ -88,7 +89,7 @@ func (a *app) runTUI(sd core.Side, o opts) fail.Code {
 
 // tuiStart tells if the TUI of the side <sd> opens with the migration: a step
 // of migrate did not run (D18). It stops with code 2 when the repository, on
-// the Mac the clone of the key backup, has a change that is not committed,
+// the Mac the clone of the key config_repo, has a change that is not committed,
 // outside the values files. Another change of migrate stops with code 2 and the
 // hint to run it first: a missing file of the values folder, and on a Mac with
 // no manifest a step, because migrate then runs the first setup.
@@ -117,8 +118,7 @@ func (a *app) tuiStart(sd core.Side) (migration bool, code fail.Code) {
 			a.fail("cannot read "+a.show(sd.Values), "")
 			return false, fail.Usage
 		}
-		backup, _ := raw.Get("backup").(string)
-		root = macos.BackupClone(backup, a.getenv("HOME"), sd.Pwd)
+		root = macos.ConfigRepoDir(values.ConfigRepoOf(raw), a.getenv("HOME"), sd.Pwd)
 	}
 	if root == "" {
 		return true, fail.OK

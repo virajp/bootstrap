@@ -144,34 +144,36 @@ source = "x"
 root = "home"
 [files.".claude/skills/s/SKILL.md"]
 source = "x"
-root = "backup"
+root = "config-repo"
 [files."bad.txt"]
 source = "x"
-root = "clone"
+root = "backup"
 [files."dotfiles/x"]
 source = "x"
-root = "backup"
+root = "config-repo"
 [files."DotFiles/x"]
 source = "x"
-root = "backup"
+root = "config-repo"
 [files."a/.Git/x"]
 source = "x"
-root = "backup"
+root = "config-repo"
 [files."./dotfiles/x"]
 source = "x"
-root = "backup"
+root = "config-repo"
 [files.".//dotfiles/y"]
 source = "x"
-root = "backup"
+root = "config-repo"
 [files."m.json"]
 source = "m.merge.toml"
 mode = "merge"
-root = "backup"
+root = "config-repo"
+[files."@config-repo/x"]
+source = "x"
 [files."@backup/x"]
 source = "x"
 [files."r.txt"]
 source = "x"
-root = "backup"
+root = "config-repo"
 requires = [ "/abs" ]
 `
 	write(t, root, map[string]string{
@@ -186,9 +188,9 @@ requires = [ "/abs" ]
 	x, err := Source{Root: root, Side: Macos}.Open()
 	var got []string
 	for _, f := range x.Files("a") {
-		got = append(got, f.Target+" "+map[bool]string{true: "backup", false: "home"}[f.Backup])
+		got = append(got, f.Target+" "+map[bool]string{true: "config-repo", false: "home"}[f.ConfigRepo])
 	}
-	if want := []string{".claude/skills/s/SKILL.md backup", "home.txt home"}; !reflect.DeepEqual(got, want) {
+	if want := []string{".claude/skills/s/SKILL.md config-repo", "home.txt home"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("files = %v, want %v", got, want)
 	}
 	var msgs []string
@@ -197,15 +199,16 @@ requires = [ "/abs" ]
 	}
 	const at = "macos/tools/a/tools.toml: "
 	wantMsgs := []string{
-		at + `[files.".//dotfiles/y"] a target of root = "backup" needs a clean path, with no empty or . part`,
-		at + `[files."./dotfiles/x"] a target of root = "backup" needs a clean path, with no empty or . part`,
+		at + `[files.".//dotfiles/y"] a target of root = "config-repo" needs a clean path, with no empty or . part`,
+		at + `[files."./dotfiles/x"] a target of root = "config-repo" needs a clean path, with no empty or . part`,
 		at + `[files."@backup/x"] must be a path relative to the target root, with no .. part`,
-		at + `[files."DotFiles/x"] a target of root = "backup" cannot be below dotfiles/ or a .git folder of the backup clone`,
-		at + `[files."a/.Git/x"] a target of root = "backup" cannot be below dotfiles/ or a .git folder of the backup clone`,
-		at + `[files."bad.txt"] root must be "home" or "backup"`,
-		at + `[files."dotfiles/x"] a target of root = "backup" cannot be below dotfiles/ or a .git folder of the backup clone`,
-		at + `[files."m.json"] root = "backup" works only with mode = "copy", "template" or "seed"`,
-		at + `[files."r.txt"] requires: '/abs' must be a path relative to the backup clone, with no .. part`,
+		at + `[files."@config-repo/x"] must be a path relative to the target root, with no .. part`,
+		at + `[files."DotFiles/x"] a target of root = "config-repo" cannot be below dotfiles/ or a .git folder of the config repo`,
+		at + `[files."a/.Git/x"] a target of root = "config-repo" cannot be below dotfiles/ or a .git folder of the config repo`,
+		at + `[files."bad.txt"] root must be "home" or "config-repo"`,
+		at + `[files."dotfiles/x"] a target of root = "config-repo" cannot be below dotfiles/ or a .git folder of the config repo`,
+		at + `[files."m.json"] root = "config-repo" works only with mode = "copy", "template" or "seed"`,
+		at + `[files."r.txt"] requires: '/abs' must be a path relative to the config repo, with no .. part`,
 	}
 	if !reflect.DeepEqual(msgs, wantMsgs) {
 		t.Errorf("messages:\n%v\nwant\n%v", strings.Join(msgs, "\n"), strings.Join(wantMsgs, "\n"))

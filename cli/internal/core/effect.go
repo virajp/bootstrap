@@ -85,9 +85,10 @@ func (p *PlanResult) toolTables() (*source.Obj, error) {
 
 // StateOf gives the state of <st>, a state of Open, after the edits of
 // repo.toml, releases.toml and packs.toml of the list <l>, its accepted
-// projects and its removed records (D31). It reads them from a temporary copy of the values, and
-// writes no file of the user. It applies no item and no edit of a tool, and
-// runs no in-use rule: CheckList does. With nothing to apply, it gives <st>.
+// projects and its removed records (D31); on the Mac, after its edits of
+// MacValues. It reads them from a temporary copy of the values, and writes
+// no file of the user. It applies no item and no edit of a tool, and runs
+// no in-use rule: CheckList does. With nothing to apply, it gives <st>.
 func StateOf(st *State, l List) (_ *State, err error) {
 	files := slices.ContainsFunc(l.Config, func(e ConfigEdit) bool { return e.File != ToolValues })
 	if !files && (len(l.Projects) == 0 && len(l.Unrecord) == 0 || st.Mac) {

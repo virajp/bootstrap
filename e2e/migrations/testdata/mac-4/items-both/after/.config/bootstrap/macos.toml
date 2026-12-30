@@ -1,0 +1,6 @@
+format = 4
+# The new folder.
+config_repo = "~/new"
+backup = "~/old"
+
+[tools.git]

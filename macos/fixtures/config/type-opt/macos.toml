@@ -1,6 +1,6 @@
 # A number over the string level of the opt-in tool opt.
 
-format = 3
+format = 4
 
 [tools.opt]
 level = 3

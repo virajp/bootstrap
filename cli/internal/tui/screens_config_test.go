@@ -84,11 +84,12 @@ func (s *screen) toRow(title, name string) {
 	s.t.Helper()
 	t := s.m.tabs[configTab]
 	s.press("left")
-	i := slices.IndexFunc(configGroups, func(g configGroup) bool { return g.title == title })
+	groups := sideGroups(s.m.opt.Side.Mac)
+	i := slices.IndexFunc(groups, func(g int) bool { return configGroups[g].title == title })
 	if s.m.modal != nil {
 		s.t.Fatalf("a dialog is open: %s", s.title())
 	}
-	for range configGroups {
+	for range groups {
 		if t.left.cursor > i {
 			s.press("up")
 		} else if t.left.cursor < i {
@@ -208,7 +209,7 @@ func TestConfigGroups(t *testing.T) {
 	s.golden("config-own-packs")
 	s.toRow("Own packs", "mine/quill")
 	s.golden("config-own-member")
-	if l := s.m.tabs[configTab].left; l.top != 0 || len(l.rows) != len(configGroups) || s.m.lay.paneH < len(l.rows)+1 {
+	if l := s.m.tabs[configTab].left; l.top != 0 || len(l.rows) != len(sideGroups(repoSide)) || s.m.lay.paneH < len(l.rows)+1 {
 		t.Errorf("the left pane scrolls: %d rows in %d", len(l.rows), s.m.lay.paneH)
 	}
 }
@@ -270,17 +271,19 @@ func TestConfigSchema(t *testing.T) {
 	}
 }
 
-// TestConfigTabs: the Mac has three tabs and never the tab Config.
+// TestConfigTabs: the two sides have the same four tabs.
 func TestConfigTabs(t *testing.T) {
-	s := openScreen(t, macSide, nil)
-	if !slices.Equal(s.m.order, []int{toolsTab, packsTab, detectedTab}) || strings.Contains(stripStyle(s.m.View().Content), "Config") {
-		t.Errorf("the tabs of the Mac: %v", s.m.order)
-	}
-	s.press("tab", "tab")
-	s.gave(true) // The detection starts.
-	s = openScreen(t, repoSide, nil)
-	if !slices.Equal(s.m.order, []int{toolsTab, packsTab, configTab, detectedTab}) {
-		t.Errorf("the tabs of a repository: %v", s.m.order)
+	for _, mac := range []bool{repoSide, macSide} {
+		s := openScreen(t, mac, nil)
+		if !slices.Equal(s.m.order, []int{toolsTab, packsTab, configTab, detectedTab}) {
+			t.Errorf("mac %v: the tabs %v", mac, s.m.order)
+		}
+		s.press("tab", "tab")
+		if s.m.cur != configTab {
+			t.Errorf("mac %v: the tab %d", mac, s.m.cur)
+		}
+		s.press("tab")
+		s.gave(true) // The detection starts.
 	}
 }
 
