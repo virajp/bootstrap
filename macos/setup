@@ -4,7 +4,7 @@
 #
 # Usage:
 #   curl -fsSL https://raw.githubusercontent.com/virajp/bootstrap/main/macos/setup | sh
-#   CONFIG_REPO=<owner>/<repo> curl -fsSL … | sh
+#   curl -fsSL … | CONFIG_REPO=<owner>/<repo> sh
 #
 # Variables:
 #   CONFIG_REPO   The config repo, a private GitHub repository, as
