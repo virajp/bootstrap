@@ -1,0 +1,33 @@
+# Security review: `tui-small-gaps`, `6085ef0..HEAD`
+
+No HIGH or MEDIUM vulnerability found.
+
+Scope note: the engine collected its diff from the main checkout, where it was
+empty. The review read the delta `6085ef0..HEAD` from the worktree instead. It
+was a static read; no test ran. The sub-task reported no finding, so no
+false-positive filter ran.
+
+## What was traced
+
+1. The parser (`cli/internal/cli/cli.go`, `endOfFlags`, `parse`, `Run`): `Run`
+   and `parse` split at the same first `--`, so the envelope mode and the parsed
+   flags agree. A command that takes no names refuses the words after `--`. The
+   hidden command `toml` keeps its raw arguments.
+2. Names that start with `-`: `add`, `remove` and `replace` check a tool name
+   with `State.Known` (`cli/internal/core/state.go:317`) and a pack name with an
+   exact lookup before any use. `questions` needs a key of the catalog,
+   `config show` a word of a fixed list, and `migrate` refuses each name. The
+   first segment of a `config` key must be a known file word, and the file path
+   comes from a fixed switch.
+3. The value of `config set`: this is the one place that now accepts free text
+   that starts with `-`. It is checked by kind and encoded as TOML, or quoted in
+   a yq expression that runs in the process, so it cannot become an option.
+4. Subprocesses: no path was found on which an unvalidated new name reaches git,
+   mise or a script as an argument.
+5. The shown command (`cli/internal/tui/toolkeys.go`): the key and the value
+   still go through `shellWord`. The new ` -- ` is a constant, and stops a pasted
+   value from being read as a flag.
+6. The finding text (`cli/internal/tui/check.go`): it shows less data than
+   before, and still escapes control characters.
+7. The delta touches no authentication, crypto, secret, deserialization or
+   network code.
