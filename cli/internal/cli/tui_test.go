@@ -38,10 +38,11 @@ func TestTUIStart(t *testing.T) {
 		"no tools.toml": {files: map[string]string{folder + "repo.toml": old}, code: fail.Usage, text: []string{first, "Run bootstrap migrate, then bootstrap tui again"}},
 		"only the old file": {files: map[string]string{".config/bootstrap.toml": old}, code: fail.Usage,
 			text: []string{first}},
-		"mac, a step":            {mac: true, manifest: true, files: map[string]string{"macos.toml": old}, want: true},
-		"mac, no backup":         {mac: true, manifest: true, files: map[string]string{"macos.toml": old, "a.txt": "a\n"}, dirty: "a.txt", want: true},
-		"mac, the backup change": {mac: true, manifest: true, files: map[string]string{"macos.toml": "backup = \"~\"\n" + old, "a.txt": "a\n"}, dirty: "a.txt", want: true, code: fail.Usage, text: []string{"a.txt has changes that are not committed", "then run bootstrap mac tui again"}},
-		"mac, no manifest":       {mac: true, files: map[string]string{"macos.toml": old}, code: fail.Usage, text: []string{first, "Run bootstrap mac migrate, then bootstrap mac tui again"}},
+		"mac, a step":                              {mac: true, manifest: true, files: map[string]string{"macos.toml": old}, want: true},
+		"mac, no config repo":                      {mac: true, manifest: true, files: map[string]string{"macos.toml": old, "a.txt": "a\n"}, dirty: "a.txt", want: true},
+		"mac, the config repo change":              {mac: true, manifest: true, files: map[string]string{"macos.toml": "config_repo = \"~\"\n" + old, "a.txt": "a\n"}, dirty: "a.txt", want: true, code: fail.Usage, text: []string{"a.txt has changes that are not committed", "then run bootstrap mac tui again"}},
+		"mac, the change below the old key backup": {mac: true, manifest: true, files: map[string]string{"macos.toml": "backup = \"~\"\n" + old, "a.txt": "a\n"}, dirty: "a.txt", want: true, code: fail.Usage, text: []string{"a.txt has changes that are not committed", "then run bootstrap mac tui again"}},
+		"mac, no manifest":                         {mac: true, files: map[string]string{"macos.toml": old}, code: fail.Usage, text: []string{first, "Run bootstrap mac migrate, then bootstrap mac tui again"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			root := realTemp(t)

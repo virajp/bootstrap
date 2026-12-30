@@ -151,22 +151,22 @@ func TestTomlRefuses(t *testing.T) {
 // also when that folder is a link outside the current folder.
 func TestTomlValuesRoot(t *testing.T) {
 	base := realTemp(t)
-	home, backup := filepath.Join(base, "home"), filepath.Join(base, "backup")
-	for _, d := range []string{home, backup} {
+	home, configRepo := filepath.Join(base, "home"), filepath.Join(base, "config-repo")
+	for _, d := range []string{home, configRepo} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := os.Symlink(backup, filepath.Join(home, "values")); err != nil {
+	if err := os.Symlink(configRepo, filepath.Join(home, "values")); err != nil {
 		t.Fatal(err)
 	}
 	env := map[string]string{"BOOTSTRAP_VALUES": filepath.Join(home, "values")}
-	for _, f := range []string{filepath.Join(home, "values/macos.toml"), filepath.Join(backup, "macos.toml")} {
+	for _, f := range []string{filepath.Join(home, "values/macos.toml"), filepath.Join(configRepo, "macos.toml")} {
 		if code, _, stderr := tomlRun(t, home, env, "set", f, "format", "3"); code != fail.OK {
 			t.Errorf("%s: code %d: %s", f, code, stderr)
 		}
 	}
-	if got, _ := os.ReadFile(filepath.Join(backup, "macos.toml")); string(got) != "format = 3\n" {
+	if got, _ := os.ReadFile(filepath.Join(configRepo, "macos.toml")); string(got) != "format = 3\n" {
 		t.Errorf("got %q", got)
 	}
 }

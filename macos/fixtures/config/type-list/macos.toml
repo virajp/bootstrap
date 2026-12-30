@@ -1,6 +1,6 @@
 # A scalar over the list items of the base tool core.
 
-format = 3
+format = 4
 
 [tools.core]
 items = "x"

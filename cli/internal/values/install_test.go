@@ -224,7 +224,7 @@ func TestReadMacosInstall(t *testing.T) {
 		_, err := ReadMacos(p, "macos.toml")
 		return installMsgs(err)
 	}
-	if got := read("format = 3\n[install.fd]\nvia = \"mise\"\n[overrides.install]\nx = \"1\"\n[migrations]\nkeep = [ \"a:2\" ]\n"); got != nil {
+	if got := read("format = 4\n[install.fd]\nvia = \"mise\"\n[overrides.install]\nx = \"1\"\n[migrations]\nkeep = [ \"a:2\" ]\n"); got != nil {
 		t.Errorf("valid: %q", got)
 	}
 	for text, want := range map[string]string{
@@ -235,8 +235,34 @@ func TestReadMacosInstall(t *testing.T) {
 		"[install.fd]\nversion = \"1\"\n":                 `2 [install."fd"] in macos.toml needs via, a string`,
 		"[migrations]\nkeep = \"a\"\n":                    `2 [migrations] keep in macos.toml must be a list of strings`,
 	} {
-		if got := read("format = 3\n" + text); len(got) != 1 || got[0] != want {
+		if got := read("format = 4\n" + text); len(got) != 1 || got[0] != want {
 			t.Errorf("%q: %q, want %q", text, got, want)
+		}
+	}
+}
+
+// TestReadMacosConfigRepo: macos.toml has the key config_repo, a string that is
+// not empty. Its old name backup stops the read with the new name, but the
+// reader of an old file takes it.
+func TestReadMacosConfigRepo(t *testing.T) {
+	for _, c := range []struct{ text, want, msg, old string }{
+		{"config_repo = \"~/m\"\n", "~/m", "", "~/m"},
+		{"", "", "", ""},
+		{"config_repo = \"\"\n", "", "2 config_repo in macos.toml must be a string", ""},
+		{"config_repo = 1\n", "", "2 config_repo in macos.toml must be a string", ""},
+		{"backup = \"~/m\"\n", "", "2 backup in macos.toml has the new name config_repo - rename the key", "~/m"},
+		{"config_repo = \"~/n\"\nbackup = \"~/m\"\n", "~/n", "2 backup in macos.toml has the new name config_repo - rename the key", "~/n"},
+	} {
+		p := filepath.Join(t.TempDir(), "macos.toml")
+		if err := os.WriteFile(p, []byte("format = 4\n"+c.text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		v, err := ReadMacos(p, "macos.toml")
+		if got := strings.Join(installMsgs(err), "\n"); got != c.msg || v.ConfigRepo != c.want {
+			t.Errorf("%q: %q, %q, want %q, %q", c.text, v.ConfigRepo, got, c.want, c.msg)
+		}
+		if v, err := ReadMacosSelection(p, "macos.toml"); err != nil || v.ConfigRepo != c.old {
+			t.Errorf("%q: the selection has %q (%v), want %q", c.text, v.ConfigRepo, err, c.old)
 		}
 	}
 }

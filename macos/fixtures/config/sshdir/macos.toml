@@ -1,6 +1,6 @@
 # The selection of the sshdir fixture config.
 
-format = 3
+format = 4
 
 [tools.sshdir]
 

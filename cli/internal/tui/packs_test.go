@@ -371,7 +371,7 @@ func TestMacPackProjects(t *testing.T) {
 		filepath.Join(clone, "macos/categories.toml"):    "[category.core]\ntitle = \"Core\"\n",
 		filepath.Join(clone, "macos/packs.toml"):         "[pack.p]\no = {}\n",
 		filepath.Join(clone, "macos/tools/o/tools.toml"): "summary = \"A tool\"\ncategory = \"core\"\ndepends = []\n",
-		vals: "format = 3\n",
+		vals: "format = 4\n",
 	} {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			t.Fatal(err)

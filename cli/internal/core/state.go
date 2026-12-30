@@ -23,9 +23,9 @@ type Selected struct {
 	Raw   *source.Obj // The repo side: the values, values.Combine of the folder.
 	Res   *selection.Resolved
 	Items []values.Item // The [tools.*] and [packs.*] entries of the values file.
-	// Backup is the key backup of macos.toml as the file has it; empty on
+	// ConfigRepo is the key config_repo of macos.toml as the file has it; empty on
 	// the repo side.
-	Backup string
+	ConfigRepo string
 }
 
 // SelectionOf reads the values <file> of the side <sd> and resolves its
@@ -55,7 +55,7 @@ func selectionAs(sd Side, file, overridesOf, shown string, read func(dir, shown,
 		if err != nil {
 			return nil, err
 		}
-		s.User, s.Items, s.Backup = v.User, v.Sel, v.Backup
+		s.User, s.Items, s.ConfigRepo = v.User, v.Sel, v.ConfigRepo
 		if res, err = selection.ResolveMacos(idx, v); err != nil {
 			return nil, err
 		}
@@ -158,7 +158,7 @@ func stateOf(sd Side, sel *Selected, cur []byte, raw *source.Obj) (*State, error
 		raw = sel.Raw
 	}
 	if sd.Mac {
-		sd.backup = macos.BackupClone(sel.Backup, sd.Home(), sd.Pwd)
+		sd.configRepo = macos.ConfigRepoDir(sel.ConfigRepo, sd.Home(), sd.Pwd)
 	}
 	s := &State{Side: sd, Cur: cur, Raw: raw, Sel: sel, Res: sel.Res, Named: map[string]bool{}}
 	for _, it := range sel.Items {

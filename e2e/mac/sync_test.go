@@ -131,7 +131,7 @@ func caseConfigMissing(c *mcase) {
 	c.remove(c.cfg)
 	c.runReal()
 	c.exit(0)
-	c.check("macos.toml at the fixed path", hasLine(c.values, "format = 3"))
+	c.check("macos.toml at the fixed path", hasLine(c.values, "format = 4"))
 }
 
 // caseConfigHome: without XDG_CONFIG_HOME, macos.toml is at
@@ -140,7 +140,7 @@ func caseConfigHome(c *mcase) {
 	c.setEnv("XDG_CONFIG_HOME")
 	c.runReal()
 	c.exit(0)
-	c.check("macos.toml below HOME", hasLine(c.home+"/.config/bootstrap/macos.toml", "format = 3"))
+	c.check("macos.toml below HOME", hasLine(c.home+"/.config/bootstrap/macos.toml", "format = 4"))
 	c.check("no macos.toml below XDG_CONFIG_HOME", !exists(c.values))
 }
 
@@ -235,7 +235,7 @@ func caseSyncNoFormat(c *mcase) {
 	c.stopsOnOldForm()
 	c.mac("check")
 	c.exit(2)
-	c.has("macos.toml has no key format: it is older than format 3")
+	c.has("macos.toml has no key format: it is older than format 4")
 	c.has("- run bootstrap mac migrate, then bootstrap mac sync")
 }
 
@@ -255,7 +255,7 @@ func caseInitMigratePacks(c *mcase) {
 	c.commitConfig()
 	c.mac("init", "--yes", "--no-bootstrap")
 	c.exit(0)
-	c.check("format = 3", hasLine(c.values, "format = 3"))
+	c.check("format = 4", hasLine(c.values, "format = 4"))
 	c.check("no [packs.*] table", !hasRe(c.values, `^\[packs\.`))
 	c.check("no [tools.devtools]", !hasStr(c.values, "[tools.devtools]"))
 	c.check("alfred of the frozen pack essentials is selected", hasLine(c.values, "[tools.alfred]"))
@@ -288,7 +288,7 @@ func caseInitStopAfterStep(c *mcase) {
 	c.commitConfig()
 	c.mac("init", "--yes", "--no-bootstrap")
 	c.exit(0)
-	c.check("format = 3", hasLine(c.values, "format = 3"))
+	c.check("format = 4", hasLine(c.values, "format = 4"))
 	c.check("no [packs.*] table", !hasRe(c.values, `^\[packs\.`))
 }
 
@@ -296,7 +296,7 @@ func caseInitStopAfterStep(c *mcase) {
 
 func caseRequiredTable(c *mcase) {
 	c.useConfig("-")
-	c.write(c.values, harness.Lines("format = 3", "", "[tools.core]"))
+	c.write(c.values, harness.Lines("format = 4", "", "[tools.core]"))
 	c.commitConfig()
 	before := catT(c.values)
 	c.runDry()
@@ -921,7 +921,7 @@ func caseValuesMissing(c *mcase) {
 	c.runReal()
 	c.exit(0)
 	c.check("macos.toml starts with the header", firstLine(c.values) == "# The values of the Mac sync of bootstrap. See docs/setup/index.md.")
-	c.check("format = 3", hasLine(c.values, "format = 3"))
+	c.check("format = 4", hasLine(c.values, "format = 4"))
 	c.check("the tables of the required members", hasLine(c.values, "[tools.mise]"))
 	c.check("it has the commit line", hasLine(c.values, commitLine()))
 }
@@ -990,7 +990,7 @@ func caseCommitMoved(c *mcase) {
 
 func caseCommitLink(c *mcase) {
 	c.useConfig("-")
-	c.write(c.user+"/real.toml", harness.Lines("format = 3", "[tools.core]", "[tools.mise]", "[tools.opt]"))
+	c.write(c.user+"/real.toml", harness.Lines("format = 4", "[tools.core]", "[tools.mise]", "[tools.opt]"))
 	c.symlink(c.user+"/real.toml", c.values)
 	c.runReal()
 	c.exit(0)
@@ -1471,15 +1471,15 @@ func caseMergeContrib(c *mcase) {
 	c.check("the shared files of a deselected tool stay", isFile(c.mDir()+"/m.json") && isFile(c.mDir()+"/m.yaml"))
 }
 
-// ---- backup -----------------------------------------------------------------
+// ---- config repo ------------------------------------------------------------
 
-// useBackup selects the fixture context with the key backup, and gives the
-// folder of the files in the backup clone.
-func (c *mcase) useBackup() string {
+// useConfigRepo selects the fixture context with the key config_repo, and gives
+// the folder of the files in the config repo.
+func (c *mcase) useConfigRepo() string {
 	c.useConfig("context")
-	clone := filepath.Join(c.dir, "backup")
+	clone := filepath.Join(c.dir, "config-repo")
 	c.mkdir(clone)
-	c.write(c.values, "backup = \""+clone+"\"\n"+harness.ReadFile(c.values))
+	c.write(c.values, "config_repo = \""+clone+"\"\n"+harness.ReadFile(c.values))
 	return clone + "/dotfiles"
 }
 
@@ -1492,8 +1492,8 @@ func linkOf(p string) string {
 	return to
 }
 
-func caseBackupLinks(c *mcase) {
-	root := c.useBackup()
+func caseConfigRepoLinks(c *mcase) {
+	root := c.useConfigRepo()
 	c.write(c.home+"/.config/context/own.txt", "own\n")
 	c.runReal()
 	c.exit(0)
@@ -1508,91 +1508,138 @@ func caseBackupLinks(c *mcase) {
 	c.lacks("moved ")
 }
 
-func caseBackupDryRun(c *mcase) {
-	c.useBackup()
+func caseConfigRepoDryRun(c *mcase) {
+	c.useConfigRepo()
 	c.write(c.home+"/.config/context/own.txt", "own\n")
 	c.runDry()
 	c.exit(0)
 	c.has("would link ~/.config/context to ")
-	c.has("would move ~/.config/context into the backup ")
+	c.has("would move ~/.config/context into the config repo ")
 	c.check("no link made", linkOf(c.home+"/.config/context") == "")
 }
 
-func caseBackupConflict(c *mcase) {
-	root := c.useBackup()
+func caseConfigRepoConflict(c *mcase) {
+	root := c.useConfigRepo()
 	c.write(c.home+"/.config/context/own.txt", "home\n")
 	c.write(root+"/.config/context/own.txt", "clone\n")
 	c.write(c.home+"/.zshrc", "z\n")
 	c.runReal()
 	c.exit(2)
-	c.has("backup: ~/.config/context/own.txt and " + root + "/.config/context/own.txt differ - fix it by hand")
+	c.has("config repo: ~/.config/context/own.txt and " + root + "/.config/context/own.txt differ - fix it by hand")
 	c.check("nothing moved", hasLine(c.home+"/.config/context/own.txt", "home") && linkOf(c.home+"/.config/mise") == "")
 }
 
-func caseBackupMissing(c *mcase) {
-	c.useBackup()
-	c.remove(filepath.Join(c.dir, "backup"))
+func caseConfigRepoMissing(c *mcase) {
+	c.useConfigRepo()
+	c.remove(filepath.Join(c.dir, "config-repo"))
 	c.runReal()
 	c.exit(2)
-	c.has("the backup clone " + filepath.Join(c.dir, "backup") + " is not a folder")
+	c.has("the config repo " + filepath.Join(c.dir, "config-repo") + " is not a folder")
 }
 
-// useBackupTarget selects the fixture config backup-target, whose tool
-// backupfile has one entry with root = "backup". With <withBackup>,
-// macos.toml has the key backup. It gives the folder of the clone.
-func (c *mcase) useBackupTarget(withBackup bool) string {
-	c.useConfig("backup-target")
-	clone := filepath.Join(c.dir, "backup")
+// useConfigRepoTarget selects the fixture config config-repo-target, whose tool
+// configrepofile has one entry with root = "config-repo". With <withKey>,
+// macos.toml has the key config_repo. It gives the folder of the clone.
+func (c *mcase) useConfigRepoTarget(withKey bool) string {
+	c.useConfig("config-repo-target")
+	clone := filepath.Join(c.dir, "config-repo")
 	c.mkdir(clone)
-	if withBackup {
-		c.write(c.values, "backup = \""+clone+"\"\n"+harness.ReadFile(c.values))
+	if withKey {
+		c.write(c.values, "config_repo = \""+clone+"\"\n"+harness.ReadFile(c.values))
 	}
 	return clone
 }
 
-// backupRow is the manifest row of the target of the tool backupfile.
-const backupRow = "backupfile\t@backup/notes/backup.txt"
+// configRepoRow is the manifest row of the target of the tool configrepofile.
+const configRepoRow = "configrepofile\t@config-repo/notes/config-repo.txt"
 
-func caseBackupTarget(c *mcase) {
-	clone := c.useBackupTarget(true)
+func caseConfigRepoTarget(c *mcase) {
+	clone := c.useConfigRepoTarget(true)
 	c.runReal()
 	c.exit(0)
-	c.check("the target is a real file in the clone", isFile(clone+"/notes/backup.txt") && !isLink(clone+"/notes/backup.txt"))
-	c.check("the target is not below dotfiles/", !exists(clone+"/dotfiles/notes/backup.txt"))
+	c.check("the target is a real file in the clone", isFile(clone+"/notes/config-repo.txt") && !isLink(clone+"/notes/config-repo.txt"))
+	c.check("the target is not below dotfiles/", !exists(clone+"/dotfiles/notes/config-repo.txt"))
 	c.check("no link from $HOME", !exists(c.home+"/notes"))
-	c.check("the manifest has the @backup/ row", hasLine(c.manifest, backupRow))
-	c.has(clone + "/notes/backup.txt")
+	c.check("the manifest has the @config-repo/ row", hasLine(c.manifest, configRepoRow))
+	c.has(clone + "/notes/config-repo.txt")
 }
 
-func caseBackupTargetNoBackup(c *mcase) {
-	c.useBackupTarget(false)
-	c.seedManifest("# Written by bootstrap. Do not edit this file.", backupRow)
+func caseConfigRepoTargetNoKey(c *mcase) {
+	c.useConfigRepoTarget(false)
+	c.seedManifest("# Written by bootstrap. Do not edit this file.", configRepoRow)
 	c.runReal()
 	c.exit(0)
-	c.has("skip file  @backup/notes/backup.txt (no backup in macos.toml)")
+	c.has("skip file  @config-repo/notes/config-repo.txt (no config_repo in macos.toml)")
 	c.check("no file below $HOME", !exists(c.home+"/notes"))
-	c.check("the old @backup/ row stays in the manifest", hasLine(c.manifest, backupRow))
+	c.check("the old @config-repo/ row stays in the manifest", hasLine(c.manifest, configRepoRow))
 }
 
-func caseBackupTargetDeselected(c *mcase) {
-	clone := c.useBackupTarget(true)
+func caseConfigRepoTargetDeselected(c *mcase) {
+	clone := c.useConfigRepoTarget(true)
 	c.runReal()
 	c.exit(0)
-	c.check("the target is in the clone", isFile(clone+"/notes/backup.txt"))
-	c.write(c.values, harness.Lines("backup = \""+clone+"\"", "format = 3", "", "[tools.core]", "", "[tools.mise]"))
+	c.check("the target is in the clone", isFile(clone+"/notes/config-repo.txt"))
+	c.write(c.values, harness.Lines("config_repo = \""+clone+"\"", "format = 4", "", "[tools.core]", "", "[tools.mise]"))
 	c.runReal()
 	c.exit(0)
-	c.check("the stale rule removes the file in the clone", !exists(clone+"/notes/backup.txt"))
+	c.check("the stale rule removes the file in the clone", !exists(clone+"/notes/config-repo.txt"))
 	c.check("and its empty folder", !exists(clone+"/notes"))
 	c.check("the clone stays", isDir(clone))
-	c.check("the manifest has no @backup/ row", !hasStr(c.manifest, "@backup/"))
+	c.check("the manifest has no @config-repo/ row", !hasStr(c.manifest, "@config-repo/"))
 }
 
-func caseBackupTargetDry(c *mcase) {
-	clone := c.useBackupTarget(true)
+// oldConfigRepo syncs the config config-repo-target, and then gives macos.toml
+// and the manifest their old form: format 3 with the key backup and the row
+// @backup/<target>. Without <tool>, the old file does not select the tool
+// configrepofile. A sync stops on the old format, and mac migrate gives the key
+// its new name. It gives the folder of the clone.
+func (c *mcase) oldConfigRepo(tool bool) string {
+	c.t.Helper()
+	clone := c.useConfigRepoTarget(true)
+	c.caseTree(scriptsTree)
+	c.runReal()
+	c.exit(0)
+	old := strings.Replace(harness.ReadFile(c.values), "config_repo = ", "backup = ", 1)
+	old = strings.Replace(old, "format = 4", "format = 3", 1)
+	if !tool {
+		old = strings.Replace(old, "[tools.configrepofile]\n", "", 1)
+	}
+	c.write(c.values, old)
+	c.write(c.manifest, strings.ReplaceAll(harness.ReadFile(c.manifest), "@config-repo/", "@backup/"))
+	c.check("the old manifest row", hasLine(c.manifest, "configrepofile\t@backup/notes/config-repo.txt"))
+	c.git("-C", c.cfg, "add", "-A")
+	c.git("-C", c.cfg, "commit", "--quiet", "--no-verify", "-m", "old")
+	c.runReal()
+	c.exit(2)
+	c.has("- run bootstrap mac migrate, then bootstrap mac sync")
+	c.mac("migrate", "--yes", "--no-bootstrap")
+	c.exit(0)
+	c.has("run macos/migrations/4.py")
+	c.check("the key has the new name", hasLine(c.values, "config_repo = \""+clone+"\"") && !hasStr(c.values, "backup"))
+	c.check("format = 4", hasLine(c.values, "format = 4"))
+	c.runReal()
+	c.exit(0)
+	c.check("the manifest has no @backup/ row", !hasStr(c.manifest, "@backup/"))
+	return clone
+}
+
+func caseConfigRepoMigrate(c *mcase) {
+	clone := c.oldConfigRepo(true)
+	c.check("the manifest has the @config-repo/ row", hasLine(c.manifest, configRepoRow))
+	c.check("the file of the clone stays", isFile(clone+"/notes/config-repo.txt"))
+}
+
+func caseConfigRepoMigrateDeselected(c *mcase) {
+	clone := c.oldConfigRepo(false)
+	c.check("the sync removes the file of the clone", !exists(clone+"/notes/config-repo.txt"))
+	c.check("the manifest has no @config-repo/ row", !hasStr(c.manifest, "@config-repo/"))
+}
+
+func caseConfigRepoTargetDry(c *mcase) {
+	clone := c.useConfigRepoTarget(true)
 	c.runDry()
 	c.exit(0)
-	c.has(clone + "/notes/backup.txt")
+	c.has(clone + "/notes/config-repo.txt")
 	c.check("nothing written", !exists(clone+"/notes"))
 }
 

@@ -17,7 +17,7 @@ func caseOverrideTable(c *mcase) {
 	c.useConfig("ok")
 	c.caseTree(appendTo("core", `[install."npm:x"]`, `via = "mise"`, `version = "latest"`))
 	c.write(c.values, harness.Lines(
-		"format = 3",
+		"format = 4",
 		"",
 		`[overrides.install."npm:x"]`,
 		`os = [ "macos" ]`,

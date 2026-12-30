@@ -126,7 +126,7 @@ func (c *mcase) oldMacValues() {
 		`config_path = "~/macos-setup"`, "", "[tools.opt]"))
 	c.git("-C", c.cfg, "add", "-A")
 	c.git("-C", c.cfg, "commit", "--quiet", "--no-verify", "-m", "old")
-	// mac migrate moves config_path to backup: the clone must be a folder.
+	// mac migrate moves config_path to config_repo: the clone must be a folder.
 	c.mkdir(c.home + "/macos-setup")
 }
 
@@ -137,7 +137,7 @@ func (c *mcase) stopsOnOldForm() {
 	before := catT(c.values)
 	c.runDry()
 	c.exit(2)
-	c.has("macos.toml has no key format: it is older than format 3")
+	c.has("macos.toml has no key format: it is older than format 4")
 	c.has("- run bootstrap mac migrate, then bootstrap mac sync")
 	c.check("macos.toml is unchanged", catT(c.values) == before)
 }
@@ -152,9 +152,9 @@ func caseInitMigrate(c *mcase) {
 	c.caseTree(scriptsTree)
 	c.mac("init", "--yes", "--no-bootstrap")
 	c.exit(0)
-	c.has("run macos/migrations/2.py; run macos/migrations/3.py")
+	c.has("run macos/migrations/2.py; run macos/migrations/3.py; run macos/migrations/4.py")
 	c.check("no [tools.macos-setup]", !hasStr(c.values, "macos-setup]"))
-	c.check("config_path is the key backup", hasLine(c.values, `backup = "~/macos-setup"`) && !hasStr(c.values, "config_path"))
+	c.check("config_path is the key config_repo", hasLine(c.values, `config_repo = "~/macos-setup"`) && !hasStr(c.values, "config_path"))
 	c.check("the [tools.mise] table", hasLine(c.values, "[tools.mise]"))
 	c.check("the header comment stays", hasLine(c.values, "# My Mac."))
 	c.check("init writes no file of a tool", !exists(c.home+"/.config/opt/opt.txt"))
@@ -186,7 +186,7 @@ func caseSyncDirtyValues(c *mcase) {
 	c.check("the sync writes no file", !exists(c.home+"/.config/opt/opt.txt"))
 }
 
-// caseInitNew: a new macos.toml has format = 3 and a table for each member
+// caseInitNew: a new macos.toml has format = 4 and a table for each member
 // of the pack base.
 func caseInitNew(c *mcase) {
 	c.useConfig("-")
@@ -194,7 +194,7 @@ func caseInitNew(c *mcase) {
 	c.mac("init", "--yes", "--no-bootstrap")
 	c.exit(0)
 	c.check("the header line", hasLine(c.values, "# The values of the Mac sync of bootstrap. See docs/setup/index.md."))
-	c.check("format = 3", hasLine(c.values, "format = 3"))
+	c.check("format = 4", hasLine(c.values, "format = 4"))
 	c.check("core is selected", hasLine(c.values, "[tools.core]"))
 	c.check("mise is selected", hasLine(c.values, "[tools.mise]"))
 	c.check("merger, a member of base that is not required, is selected", hasLine(c.values, "[tools.merger]"))
@@ -219,7 +219,7 @@ func caseInitOtherRepo(c *mcase) {
 	env := harness.SetEnv(c.env, "BOOTSTRAP_CLONE="+c.clone)
 	c.execIn(c.user, env, harness.Bin, "mac", "init", "--yes", "--no-bootstrap")
 	c.exit(0)
-	c.check("macos.toml at the fixed path", hasLine(c.values, "format = 3"))
+	c.check("macos.toml at the fixed path", hasLine(c.values, "format = 4"))
 	c.check("no macos.toml in the current folder", !exists(c.user+"/macos.toml"))
 }
 
@@ -323,7 +323,7 @@ func caseMigrateScanYes(c *mcase) {
 	c.fakePackages(false)
 	c.mac("migrate", "--yes", "--no-bootstrap")
 	c.exit(0)
-	c.check("format = 3", hasLine(c.values, "format = 3"))
+	c.check("format = 4", hasLine(c.values, "format = 4"))
 	c.check("a catalog key: pkgtool is selected", hasLine(c.values, "[tools.pkgtool]"))
 	c.check("a catalog key: chantool is selected", hasLine(c.values, "[tools.chantool]"))
 	c.check("the backend fmlaback is selected", hasLine(c.values, "[tools.fmlaback]"))
@@ -1099,15 +1099,15 @@ func caseEntryLeftovers(c *mcase) {
 	c.check("after a bad macos.toml: no lock, no temp copy", c.noLeftovers())
 }
 
-// caseInitBackup: mac migrate --backup writes the key backup, and the first
-// setup links the files into the clone.
-func caseInitBackup(c *mcase) {
+// caseInitConfigRepo: mac migrate --config-repo writes the key config_repo, and
+// the first setup links the files into the clone.
+func caseInitConfigRepo(c *mcase) {
 	c.useConfig("-")
-	clone := filepath.Join(c.dir, "backup")
+	clone := filepath.Join(c.dir, "config-repo")
 	c.mkdir(clone)
-	c.mac("init", "--backup", clone, "--yes", "--no-bootstrap")
+	c.mac("init", "--config-repo", clone, "--yes", "--no-bootstrap")
 	c.exit(0)
-	c.check("the key backup", hasLine(c.values, `backup = "`+clone+`"`))
+	c.check("the key config_repo", hasLine(c.values, `config_repo = "`+clone+`"`))
 	c.check("~/.config/mise is a link into the clone", linkOf(c.home+"/.config/mise") == clone+"/dotfiles/.config/mise")
 }
 

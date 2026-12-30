@@ -11,11 +11,11 @@ import (
 // shipped is one file of a selected tool: a line of `files` in `_ss_plan`.
 type shipped struct {
 	tool, path, target string
-	backup, tmpl       bool
+	configRepo, tmpl   bool
 }
 
 // row gives the manifest row path of the file: its handled target.
-func (f shipped) row() string { return rowPath(f.target, f.backup) }
+func (f shipped) row() string { return rowPath(f.target, f.configRepo) }
 
 // makePlan is `_ss_plan`. Each file of a selected tool, except its tools.toml,
 // gives a target relative to $HOME, without `.tmpl`. It sets the plan (in the
@@ -32,12 +32,12 @@ func (s *state) makePlan() fail.Code {
 			if !source.When(s.all, f.When, nil) {
 				continue
 			}
-			files = append(files, shipped{tool, f.Path, f.Target, f.Backup, f.Tmpl})
+			files = append(files, shipped{tool, f.Path, f.Target, f.ConfigRepo, f.Tmpl})
 		}
 	}
 	rc := fail.OK
 
-	// A target that more than one file gives. A target in the backup clone
+	// A target that more than one file gives. A target in the config repo
 	// and the same path below $HOME are two targets.
 	count := map[string]int{}
 	for _, f := range files {
@@ -56,14 +56,14 @@ func (s *state) makePlan() fail.Code {
 		for _, f := range files {
 			if f.row() == t {
 				b.WriteString(" " + shown + "/" + f.tool + "/" + f.path)
-				where = s.showTarget(f.target, f.backup)
+				where = s.showTarget(f.target, f.configRepo)
 			}
 		}
 		s.log("%s comes from more than one source:%s", where, b.String())
 		rc = fail.Usage
 	}
 	for _, f := range files {
-		if !f.backup && strings.HasPrefix(f.target, confTarget+"/") {
+		if !f.configRepo && strings.HasPrefix(f.target, confTarget+"/") {
 			s.log("%s/%s/%s: the sync generates .config/mise/conf.d/ from [mise.*] of tools.toml - remove the file", shown, f.tool, f.path)
 			rc = fail.Usage
 		}
@@ -88,7 +88,7 @@ func (s *state) makePlan() fail.Code {
 				format = fe.Format
 			}
 		}
-		all = append(all, planItem{f.tool, f.path, f.target, f.backup, mode, format, f.tmpl})
+		all = append(all, planItem{f.tool, f.path, f.target, f.configRepo, mode, format, f.tmpl})
 	}
 
 	s.plan = nil
@@ -102,7 +102,7 @@ func (s *state) makePlan() fail.Code {
 				if s.res.Init[it.tool] != (stage == "init") {
 					continue
 				}
-				if (!it.backup && strings.HasPrefix(it.target, ".config/mise/")) != (pass == "mise") {
+				if (!it.configRepo && strings.HasPrefix(it.target, ".config/mise/")) != (pass == "mise") {
 					continue
 				}
 				s.plan = append(s.plan, it)
@@ -114,13 +114,13 @@ func (s *state) makePlan() fail.Code {
 }
 
 // row gives the manifest row path of the item: its handled target.
-func (it planItem) row() string { return rowPath(it.target, it.backup) }
+func (it planItem) row() string { return rowPath(it.target, it.configRepo) }
 
 // showTarget gives the target <target> as an output line shows it: ~/<target>,
-// or for a target in the backup clone its path in the clone. Without backup
-// in macos.toml, a target in the clone shows as @backup/<target>.
-func (s *state) showTarget(target string, backup bool) string {
-	if !backup {
+// or for a target in the config repo its path in the clone. Without config_repo
+// in macos.toml, a target in the clone shows as @config-repo/<target>.
+func (s *state) showTarget(target string, configRepo bool) string {
+	if !configRepo {
 		return tilde + "/" + target
 	}
 	if s.clone == "" {
@@ -137,7 +137,7 @@ func (s *state) entry(tool, row string) *source.FileEntry {
 		return nil
 	}
 	for i := range m.Files {
-		if rowPath(m.Files[i].Target, m.Files[i].Backup) == row {
+		if rowPath(m.Files[i].Target, m.Files[i].ConfigRepo) == row {
 			return &m.Files[i]
 		}
 	}

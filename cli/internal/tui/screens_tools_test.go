@@ -393,7 +393,7 @@ func TestEditPicksOf(t *testing.T) {
 		"clone/macos/tools/kegger/tools.toml": macFiles["clone/macos/tools/kegger/tools.toml"] + "[choices]\n\"defaults.prompt\" = { from = \"features.prompt\" }\n",
 		"clone/macos/tools/lomp/tools.toml":   gives("lomp"),
 		"clone/macos/tools/wisp/tools.toml":   gives("wisp"),
-		"mac/macos.toml":                      "format = 3\n[tools.kegger.defaults]\nprompt = \"lomp\"\n[tools.lomp]\n",
+		"mac/macos.toml":                      "format = 4\n[tools.kegger.defaults]\nprompt = \"lomp\"\n[tools.lomp]\n",
 	})
 	s.m.push(core.Item{Kind: core.AddTool, Names: []string{"wisp"}})
 	s.cursorTo("kegger")

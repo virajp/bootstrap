@@ -117,9 +117,9 @@ func TestPlanKeepMigration(t *testing.T) {
 		}
 	})
 	t.Run("mac", func(t *testing.T) {
-		sd := fixture(t, source.Macos, map[string]string{"a": ""}, "[pack.base]\na = { required = true }\n", "format = 2\n\n[tools.a]\n")
+		sd := fixture(t, source.Macos, map[string]string{"a": ""}, "[pack.base]\na = { required = true }\n", "format = 3\n\n[tools.a]\n")
 		t.Setenv("HOME", sd.Root)
-		writeScript(t, filepath.Join(sd.Clone, "macos/migrations/3.py"), step("macos.toml", "2", "3"))
+		writeScript(t, filepath.Join(sd.Clone, "macos/migrations/4.py"), step("macos.toml", "3", "4"))
 		(&fakeSync{}).install(t, sd)
 		p, err := Plan(sd, List{Init: true}, Options{})
 		if err != nil || !p.Stopped() {
@@ -128,7 +128,7 @@ func TestPlanKeepMigration(t *testing.T) {
 		if p, err = Plan(sd, List{Init: true, Keep: []string{"s-1"}}, Options{}); err != nil || p.Stopped() {
 			t.Fatalf("stopped: %v", problems(err))
 		}
-		for _, w := range []string{"format = 3\n", "# migrated\n", `keep = [ "s-1" ]`} {
+		for _, w := range []string{"format = 4\n", "# migrated\n", `keep = [ "s-1" ]`} {
 			if !strings.Contains(string(p.Next), w) {
 				t.Errorf("no %q in\n%s", w, p.Next)
 			}

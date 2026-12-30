@@ -57,10 +57,10 @@ type Side struct {
 	Values string // The values file macos.toml; on the repo side, the values folder.
 	Clone  string // The folder of the clone of bootstrap.
 	Pwd    string // The current folder: a message shows a path relative to it.
-	// backup is the absolute path of the backup clone (the key backup of
+	// configRepo is the absolute path of the config repo (the key config_repo of
 	// macos.toml); empty on the repo side and when the key is unset. Open
 	// sets it.
-	backup string
+	configRepo string
 }
 
 // EditFile gives the file that a selection command edits: macos.toml on the
@@ -88,17 +88,17 @@ func (sd Side) Home() string {
 	return sd.Root
 }
 
-// Backup gives the absolute path of the backup clone of the Mac (the key
-// backup of macos.toml), or "" when the key is unset or on the repo side.
-func (sd Side) Backup() string { return sd.backup }
+// ConfigRepo gives the absolute path of the config repo of the Mac (the key
+// config_repo of macos.toml), or "" when the key is unset or on the repo side.
+func (sd Side) ConfigRepo() string { return sd.configRepo }
 
 // TargetPath gives the absolute path of the target of the [files] entry
 // <fe>, with the resolve function of the Mac sync: below Home(), or below
-// the backup clone for root = "backup". It gives "" for a target in the
-// backup clone when the key backup is unset or the clone is not a folder.
+// the config repo for root = "config-repo". It gives "" for a target in the
+// config repo when the key config_repo is unset or the clone is not a folder.
 func (sd Side) TargetPath(fe source.FileEntry) string {
-	p := macos.TargetPath(sd.Home(), sd.backup, fe.Target, fe.Backup)
-	if fi, err := os.Stat(sd.backup); fe.Backup && (err != nil || !fi.IsDir()) {
+	p := macos.TargetPath(sd.Home(), sd.configRepo, fe.Target, fe.ConfigRepo)
+	if fi, err := os.Stat(sd.configRepo); fe.ConfigRepo && (err != nil || !fi.IsDir()) {
 		return ""
 	}
 	return p

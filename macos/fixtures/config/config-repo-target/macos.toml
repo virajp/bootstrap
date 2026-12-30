@@ -1,0 +1,9 @@
+# The selection of the config-repo-target fixture config.
+
+format = 4
+
+[tools.configrepofile]
+
+[tools.core]
+
+[tools.mise]

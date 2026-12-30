@@ -58,7 +58,7 @@ func contribTools(c *mcase) {
 func (c *mcase) contribRenderCase(override bool) {
 	c.useConfig("ok")
 	c.caseTree(contribTools)
-	lines := []string{"format = 3", ""}
+	lines := []string{"format = 4", ""}
 	if override {
 		lines = append(lines, `[overrides.install."x@beta"]`, `appdir = "/Applications"`, "")
 	}

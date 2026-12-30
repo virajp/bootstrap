@@ -10,12 +10,12 @@
 # It also ships the entry of the Mac sync: the task `updateall:configs`, which
 # runs `bootstrap mac sync`, the task `updateall` and the upgrade tasks, into
 # `~/.config/mise/tasks/`, and the Claude skill mac-setup into
-# .claude/skills/mac-setup/ of the backup clone. It owns the feature picks
+# .claude/skills/mac-setup/ of the config repo. It owns the feature picks
 # ([defaults.defaults.features] and their [choices]) and CHROME_EXECUTABLE,
 # which its shell files export from the chromium pick.
 category = "system"
 depends = [ "cli", "python", "uv" ]
-description = "mise: its user-level config, its activation in bash, zsh and fish, ~/.zprofile, the entry tasks of the Mac sync and the Claude skill mac-setup of the backup clone"
+description = "mise: its user-level config, its activation in bash, zsh and fish, ~/.zprofile, the entry tasks of the Mac sync and the Claude skill mac-setup of the config repo"
 summary = "mise, its config, the sync tasks and mac-setup"
 # The folder of the task files below the home folder.
 tasks_root = ".config/mise/tasks"
@@ -100,23 +100,23 @@ source = ".config/zsh/01b-mise.zsh.tmpl"
 [files.".zprofile"]
 source = ".zprofile"
 
-# The Claude skill mac-setup in the backup clone, when the claude tool is
+# The Claude skill mac-setup in the config repo, when the claude tool is
 # selected and its value skills is true. local.md is a seed: the own rules of
 # the user.
 [files.".claude/skills/mac-setup/SKILL.md"]
 mode = "template"
-root = "backup"
+root = "config-repo"
 source = ".claude/skills/mac-setup/SKILL.md.tmpl"
 when = "claude.skills"
 
 [files.".claude/skills/mac-setup/references/conventions.md"]
-root = "backup"
+root = "config-repo"
 source = ".claude/skills/mac-setup/references/conventions.md"
 when = "claude.skills"
 
 [files.".claude/skills/mac-setup/references/local.md"]
 mode = "seed"
-root = "backup"
+root = "config-repo"
 source = ".claude/skills/mac-setup/references/local.md"
 when = "claude.skills"
 

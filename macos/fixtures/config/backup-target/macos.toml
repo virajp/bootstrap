@@ -1,9 +1,0 @@
-# The selection of the backup-target fixture config.
-
-format = 3
-
-[tools.backupfile]
-
-[tools.core]
-
-[tools.mise]

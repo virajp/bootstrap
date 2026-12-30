@@ -1,0 +1,4 @@
+# No clone.
+format = 4
+
+[tools.git]

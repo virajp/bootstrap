@@ -180,7 +180,7 @@ func TestPlanKind(t *testing.T) {
 			t.Errorf("%+v: %v %v", c.l, c.l.syncOnly(), c.l.removes())
 		}
 	}
-	mac := fixture(t, source.Macos, map[string]string{"a": ""}, "", "format = 3\n")
+	mac := fixture(t, source.Macos, map[string]string{"a": ""}, "", "format = 4\n")
 	if got := (&PlanResult{Side: mac, init: true, Files: []target.Planned{{Path: mac.Values}}}).DirtyFor(true); len(got) != 0 {
 		t.Errorf("the migrate of mac sync: %q", got)
 	}

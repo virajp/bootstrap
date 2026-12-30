@@ -79,7 +79,7 @@ func pickTools(c *mcase) {
 // pickValues writes macos.toml with the required tools, pickowner, the
 // tools <tools>, and the lines <ls> in [tools.pickowner].
 func (c *mcase) pickValues(tools []string, ls ...string) {
-	lines := []string{"format = 3", "", "[tools.core]", "", "[tools.mise]", "", "[tools.pickowner]"}
+	lines := []string{"format = 4", "", "[tools.core]", "", "[tools.mise]", "", "[tools.pickowner]"}
 	lines = append(lines, ls...)
 	for _, n := range tools {
 		lines = append(lines, "", "[tools."+n+"]")

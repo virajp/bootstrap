@@ -336,7 +336,7 @@ func TestMacDetectAdd(t *testing.T) {
 	writeFile(t, filepath.Join(bin, "mise"), "#!/bin/sh\nif [ \"$1\" = ls ]; then echo '{\"loosetool\": []}'; exit 0; fi\n"+
 		"exec '"+mise+"' \"$@\"\n", 0o755)
 	values := filepath.Join(cfg, "macos.toml")
-	const text = "format = 3\n"
+	const text = "format = 4\n"
 	writeFile(t, values, text, 0o644)
 	for _, args := range [][]string{{"init", "-q"}, {"add", "-A"}, {"-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--no-gpg-sign", "-m", "c"}} {
 		if out, err := exec.Command("git", append([]string{"-C", cfg}, args...)...).CombinedOutput(); err != nil {

@@ -108,7 +108,7 @@ Flags
   --project <name>     add pack, required: a [projects.<name>] table of
                        repo.toml that records the packs (repeatable); mac
                        add pack does not have it
-  --backup <path>      mac migrate: the backup clone, the key backup of
+  --config-repo <path>      mac migrate: the config repo, the key config_repo of
                        macos.toml
   --answer <tool>.<key>=<value>
                        migrate, sync, add, replace, detect --add: the answer
@@ -149,7 +149,7 @@ var argsOf = map[string]string{
 var flagUsage = map[string]string{
 	"answer": "[--answer <tool>.<key>=<value>]", "jobs": "[--jobs <n>]",
 	"exclude": "[--exclude <member>]", "project": "[--project <name>]",
-	"backup": "[--backup <path>]", "format": "[--format json|yaml|toml]",
+	"config-repo": "[--config-repo <path>]", "format": "[--format json|yaml|toml]",
 }
 
 // usageLine gives the usage line of a command: its arguments and its own
@@ -315,15 +315,15 @@ type opts struct {
 	// picksOnly: the command changes only the picks, as detect --add with
 	// no tool to add. With no pick to answer, it stops after the plan; with
 	// no answer, after the line of each pick. Either way it writes nothing.
-	picksOnly bool
-	answers   []string
-	backup    string            // mac migrate: --backup, the backup clone.
-	kind      string            // add, remove, replace: the kind word, tool or pack.
-	names     []string          // The names after the kind word.
-	exclude   []string          // add pack: the members of --exclude.
-	projects  []string          // add pack: the projects of --project.
-	values    map[string]string // The value flags of the settings, by flag name.
-	format    string            // config get, config show: --format.
+	picksOnly  bool
+	answers    []string
+	configRepo string            // mac migrate: --config-repo, the config repo.
+	kind       string            // add, remove, replace: the kind word, tool or pack.
+	names      []string          // The names after the kind word.
+	exclude    []string          // add pack: the members of --exclude.
+	projects   []string          // add pack: the projects of --project.
+	values     map[string]string // The value flags of the settings, by flag name.
+	format     string            // config get, config show: --format.
 }
 
 // Run runs the command of <args> and gives its exit code. With a literal
@@ -425,7 +425,7 @@ func (a *app) run(args []string) fail.Code {
 		flags += " config cache-dir url clone"
 	}
 	if mac && cmd == "migrate" {
-		flags += " backup"
+		flags += " config-repo"
 	}
 	if cmd == "migrate" {
 		// --no-tui is an old flag of migrate, which never opens the TUI
@@ -598,11 +598,14 @@ func parse(cmd string, args []string, flags string, names bool) (opts, error) {
 		if arg == "-y" {
 			name = "yes"
 		}
+		if name == "backup" && has["config-repo"] {
+			return o, fmt.Errorf("%s has no flag --backup - use --config-repo", cmd)
+		}
 		if !has[name] {
 			return o, fmt.Errorf("%s has no flag %s", cmd, arg)
 		}
 		takes := name == "answer" || name == "exclude" || name == "project" || name == "jobs" || name == "config" || name == "cache-dir" ||
-			name == "url" || name == "clone" || name == "format" || name == "backup"
+			name == "url" || name == "clone" || name == "format" || name == "config-repo"
 		if takes && !withValue {
 			if i+1 >= len(args) {
 				return o, fmt.Errorf("%s needs a value", arg)
@@ -640,11 +643,11 @@ func parse(cmd string, args []string, flags string, names bool) (opts, error) {
 			o.verbose = true
 		case "answer":
 			o.answers = append(o.answers, value)
-		case "backup":
+		case "config-repo":
 			if value == "" {
-				return o, fmt.Errorf("--backup needs a value")
+				return o, fmt.Errorf("--config-repo needs a value")
 			}
-			o.backup = value
+			o.configRepo = value
 		case "jobs":
 			n, err := strconv.Atoi(value)
 			if err != nil || n < 1 {

@@ -216,6 +216,10 @@ func TestConfigErrors(t *testing.T) {
 		{"format of config set", []string{"config", "set", "repo.repo_name", "x", "--format", "json"}, "", "config set has no flag --format"},
 		{"a bad format", []string{"config", "get", "repo.repo_name", "--format", "xml"}, "", "--format needs json, yaml or toml, not xml"},
 		{"repo-path of mac sync, a removed flag", []string{"mac", "sync", "--repo-path", "/r"}, "", "mac sync has no flag --repo-path"},
+		{"backup of mac migrate, the old name", []string{"mac", "migrate", "--backup", "/r"}, "", "mac migrate has no flag --backup - use --config-repo"},
+		{"backup of mac migrate, with =", []string{"mac", "migrate", "--backup=/r"}, "", "mac migrate has no flag --backup - use --config-repo"},
+		{"empty config-repo", []string{"mac", "migrate", "--config-repo="}, "", "--config-repo needs a value"},
+		{"config-repo of migrate", []string{"migrate", "--config-repo", "/r"}, "", "migrate has no flag --config-repo"},
 		{"config of version", []string{"version", "--config", "/c"}, "", "version has no flag --config"},
 	}
 	for _, c := range cases {

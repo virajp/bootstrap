@@ -244,8 +244,8 @@ func TestPlanKeepsLines(t *testing.T) {
 				keys, text, want := "default_envs = [ \"dev\" ]\ndepends = []\nroot_only = false\n", c.text, c.out
 				if side == source.Macos {
 					keys = "depends = []\n"
-					// The Mac side has its own format, and no overrides here.
-					r := strings.NewReplacer("format = 4", "format = 3", tail, "# over\n[install.zz]\nvia = \"mise\" # v\nversion = \"1\"\n")
+					// The Mac side has no overrides here.
+					r := strings.NewReplacer(tail, "# over\n[install.zz]\nvia = \"mise\" # v\nversion = \"1\"\n")
 					text, want = r.Replace(text), r.Replace(want)
 				}
 				sd := fixture(t, side, map[string]string{

@@ -1,0 +1,6 @@
+config_repo = "~/macos-setup"
+format = 4
+# The clone.
+# The tools.
+
+[tools.git]

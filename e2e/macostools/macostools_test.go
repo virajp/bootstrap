@@ -446,7 +446,7 @@ func testInit(t *testing.T) {
 		switch strings.TrimSuffix(l, "\n") {
 		case "[tools.mise]", "[tools.mise.defaults.features]":
 			l = strings.Replace(l, "[tools.mise", "[tools.macos-setup", 1)
-		case "format = 3":
+		case "format = 4":
 			continue
 		}
 		out = append(out, l)
@@ -470,8 +470,8 @@ func testInit(t *testing.T) {
 	c.check(misePart.MatchString(text) && !strings.Contains(text, "macos-setup]") &&
 		!strings.Contains(text, "macos-setup."),
 		"[tools.macos-setup] becomes [tools.mise]", "macos.toml still has the old form")
-	c.check(hasLine(text, "format = 3"),
-		"the migration writes format = 3", "macos.toml has no format = 3 after mac migrate")
+	c.check(hasLine(text, "format = 4"),
+		"the migration writes format = 4", "macos.toml has no format = 4 after mac migrate")
 	c.commitConfig()
 	c.runReal()
 	c.checkSyncExit()

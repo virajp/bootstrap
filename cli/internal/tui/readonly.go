@@ -2,7 +2,7 @@ package tui
 
 // The start check and read-only mode: at the start, the TUI examines the
 // work tree of the repository, without its submodules and the values files.
-// On the Mac, the repository is the backup clone. A change that is not
+// On the Mac, the repository is the config repo. A change that is not
 // committed opens a dialog: y continues in read-only mode, and each other
 // key quits.
 
@@ -19,7 +19,7 @@ import (
 func (m *Model) checkStart(sd core.Side) {
 	root := sd.Root
 	if sd.Mac {
-		root = sd.Backup()
+		root = sd.ConfigRepo()
 	}
 	if root == "" {
 		return

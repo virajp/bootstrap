@@ -330,24 +330,29 @@ func (x *Index) repoRules(tool string, m *Manifest) []*fail.Error {
 }
 
 // badRelPath is the case `” | /* | .. | ../* | */../* | */..` of bash. It
-// also refuses a path whose first segment is @backup: that segment starts
-// the manifest row of a target in the backup clone.
+// also refuses a path whose first segment is @config-repo (or @backup, its old
+// name): that segment starts the manifest row of a target in the config repo.
 func badRelPath(p string) bool {
 	return p == "" || strings.HasPrefix(p, "/") || p == ".." || strings.HasPrefix(p, "../") ||
 		strings.Contains(p, "/../") || strings.HasSuffix(p, "/..") ||
-		p == BackupRow || strings.HasPrefix(p, BackupRow+"/")
+		p == ConfigRepoRow || strings.HasPrefix(p, ConfigRepoRow+"/") ||
+		p == OldConfigRepoRow || strings.HasPrefix(p, OldConfigRepoRow+"/")
 }
 
-// BackupRow is the first segment of the manifest row of a target in the
-// backup clone: @backup/<target>.
-const BackupRow = "@backup"
+// ConfigRepoRow is the first segment of the manifest row of a target in the
+// config repo: @config-repo/<target>.
+const ConfigRepoRow = "@config-repo"
 
-// badBackupPath tells if the target <p> of a root = "backup" entry is not
-// permitted: its first segment is dotfiles (the links of the $HOME targets),
+// OldConfigRepoRow is the old name of ConfigRepoRow: a manifest can still
+// have it.
+const OldConfigRepoRow = "@backup"
+
+// badConfigRepoPath tells if the target <p> of a root = "config-repo" entry is
+// not permitted: its first segment is dotfiles (the links of the $HOME targets),
 // or a segment is .git (the git folder of the clone). The check ignores case.
 // The caller first makes sure that <p> is a clean path (path.Clean), so
 // that an empty or . segment cannot hide the first segment.
-func badBackupPath(p string) bool {
+func badConfigRepoPath(p string) bool {
 	segs := strings.Split(p, "/")
 	if strings.EqualFold(segs[0], "dotfiles") {
 		return true

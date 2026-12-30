@@ -443,7 +443,7 @@ func openMigration(t *testing.T, mac bool, plan func(s *screen, p *core.PlanResu
 		hobbQuest:                          repoTool("checks", "The check of the file names", "depends = []\n"+hobbHue),
 	}
 	if mac {
-		files = map[string]string{"mac/macos.toml": strings.Replace(macFiles["mac/macos.toml"], "format = 3", "format = 2", 1)}
+		files = map[string]string{"mac/macos.toml": strings.Replace(macFiles["mac/macos.toml"], "format = 4", "format = 3", 1)}
 	}
 	s := newScreen(t, mac, files)
 	s.m.opt.Migrate = true

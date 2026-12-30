@@ -30,7 +30,7 @@ func pickFixture(t *testing.T, defaults, text, overrides string) Side {
 		"b": gives("b"),
 		"g": "[contributes.o.defaults.features]\nf = \"a\"\n",
 		"x": "",
-	}, "[pack.base]\nx = { required = true }\n", "format = 3\n"+text)
+	}, "[pack.base]\nx = { required = true }\n", "format = 4\n"+text)
 	if overrides != "" {
 		writeTest(t, values.OverridesPath(sd.Values), overrides)
 	}

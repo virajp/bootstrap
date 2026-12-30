@@ -12,16 +12,16 @@ import (
 	"github.com/virajp/bootstrap/cli/internal/report"
 )
 
-// This file holds the backup clone: the key `backup` of macos.toml. The sync
-// links the synced files of $HOME into <backup>/dotfiles/, before the render,
-// so the render writes through the links into the clone. Contract:
-// docs/design/mac.md ("The backup clone").
+// This file holds the config repo: the key `config_repo` of macos.toml. The
+// sync links the synced files of $HOME into <config_repo>/dotfiles/, before
+// the render, so the render writes through the links into the clone. Contract:
+// docs/design/mac.md ("The config repo").
 
-// backupDir is the folder of the clone that holds the files, with the paths
+// filesDir is the folder of the clone that holds the files, with the paths
 // of $HOME.
-const backupDir = "dotfiles"
+const filesDir = "dotfiles"
 
-// link is one link of the backup: a path relative to $HOME, a folder or a
+// link is one link of the config repo: a path relative to $HOME, a folder or a
 // file.
 type link struct {
 	rel    string
@@ -74,12 +74,12 @@ func linkPlan(targets, runtime []string) []link {
 }
 
 // linkTargets gives the targets of <plan> that get a link: each target
-// below $HOME. A target of root = "backup" is a real file in the clone, so
-// it gets no link.
+// below $HOME. A target of root = "config-repo" is a real file in the clone,
+// so it gets no link.
 func linkTargets(plan []planItem) []string {
 	var out []string
 	for _, it := range plan {
-		if !it.backup {
+		if !it.configRepo {
 			out = append(out, it.target)
 		}
 	}
@@ -204,20 +204,20 @@ func (a *adoption) movesTo(c string) bool {
 	return false
 }
 
-// backup links the targets of the plan into the backup clone, when macos.toml
-// has `backup`. It runs before the render. A conflict stops the run with
+// linkConfigRepo links the targets of the plan into the config repo, when
+// macos.toml has `config_repo`. It runs before the render. A conflict stops the run with
 // code 2, before any change. A dry run shows the changes and writes nothing.
-func (s *state) backup(dryRun bool) fail.Code {
+func (s *state) linkConfigRepo(dryRun bool) fail.Code {
 	if s.clone == "" {
 		return fail.OK
 	}
 	clone := s.clone
 	if fi, err := os.Stat(clone); err != nil || !fi.IsDir() {
-		s.log("the backup clone %s is not a folder - set backup in %s to your clone, or remove the key", clone, valuesName)
+		s.log("the config repo %s is not a folder - set config_repo in %s to your clone, or remove the key", clone, valuesName)
 		return fail.Usage
 	}
 	s.cloneReal = realOf(clone)
-	root := clone + "/" + backupDir
+	root := clone + "/" + filesDir
 
 	targets := linkTargets(s.plan)
 	var runtime []string
@@ -240,7 +240,7 @@ func (s *state) backup(dryRun bool) fail.Code {
 	}
 	if len(a.conflicts) > 0 {
 		for _, c := range a.conflicts {
-			s.log("backup: %s - fix it by hand, then run the sync again", c)
+			s.log("config repo: %s - fix it by hand, then run the sync again", c)
 		}
 		s.r.Summary(int(fail.Usage))
 		return fail.Usage
@@ -261,7 +261,7 @@ func (s *state) doStep(st step, dryRun bool, show func(string) string) fail.Code
 	case stepMove:
 		if dryRun {
 			s.e.Plan(st.from, report.Changed)
-			s.r.Outcome(report.Changed, show(st.from), "", "would move "+show(st.from)+" into the backup "+show(st.to))
+			s.r.Outcome(report.Changed, show(st.from), "", "would move "+show(st.from)+" into the config repo "+show(st.to))
 			return fail.OK
 		}
 		if err = os.MkdirAll(filepath.Dir(st.to), 0o755); err == nil {
@@ -291,11 +291,11 @@ func (s *state) doStep(st step, dryRun bool, show func(string) string) fail.Code
 		}
 	}
 	if err != nil {
-		s.log("backup: cannot change %s: %v", show(st.from), err)
+		s.log("config repo: cannot change %s: %v", show(st.from), err)
 		return fail.Other
 	}
 	if st.kind == stepMove {
-		s.r.Outcome(report.Changed, show(st.from), "", "moved      "+show(st.from)+" into the backup")
+		s.r.Outcome(report.Changed, show(st.from), "", "moved      "+show(st.from)+" into the config repo")
 	}
 	return fail.OK
 }

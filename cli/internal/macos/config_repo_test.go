@@ -34,17 +34,17 @@ func TestLinkPlan(t *testing.T) {
 		t.Errorf("links:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 
-	// A target of root = "backup" gets no link.
+	// A target of root = "config-repo" gets no link.
 	plan := []planItem{
 		{tool: "a", target: ".zshrc"},
-		{tool: "a", target: ".claude/skills/x/SKILL.md", backup: true},
+		{tool: "a", target: ".claude/skills/x/SKILL.md", configRepo: true},
 	}
 	var links []string
 	for _, l := range linkPlan(linkTargets(plan), nil) {
 		links = append(links, l.rel)
 	}
 	if want := []string{".zshrc"}; !reflect.DeepEqual(links, want) {
-		t.Errorf("links with a backup target = %v, want %v", links, want)
+		t.Errorf("links with a target in the config repo = %v, want %v", links, want)
 	}
 }
 
