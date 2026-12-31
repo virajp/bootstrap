@@ -14,13 +14,8 @@ import (
 	rc "github.com/virajp/bootstrap/e2e/internal/repocase"
 )
 
-var (
-	// timeRe is the text of a time (Took of cli/internal/report).
-	timeRe = regexp.MustCompile(` \((\d+\.\ds|\d+m \d+s|\d+h \d+m)\)`)
-	// ansiRe is an escape sequence of the colors and of the spinner, and the
-	// carriage return of a terminal.
-	ansiRe = regexp.MustCompile("\x1b\\[[0-9;]*[A-Za-z]|\r")
-)
+// timeRe is the text of a time (Took of cli/internal/report).
+var timeRe = regexp.MustCompile(` \((\d+\.\ds|\d+m \d+s|\d+h \d+m)\)`)
 
 // TestTime: on a terminal, the last line of a sync ends with the time of the
 // command. A sync without a terminal and a check show no time.
@@ -41,10 +36,10 @@ func TestTime(t *testing.T) {
 	}})
 }
 
-// timed gives the last line of <out>, without its escape sequences, and the
-// number of times in <out>.
+// timed gives the last line of <out>, as a terminal shows it, and the number
+// of times in <out>.
 func timed(out string) (last string, times int) {
-	text := strings.TrimSpace(ansiRe.ReplaceAllString(out, ""))
+	text := strings.TrimSpace(harness.TerminalText(out))
 	return text[strings.LastIndex(text, "\n")+1:], len(timeRe.FindAllString(text, -1))
 }
 

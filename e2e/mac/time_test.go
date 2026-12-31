@@ -30,18 +30,13 @@ func TestTime(t *testing.T) {
 	}
 }
 
-var (
-	// timeRe is the text of a time (Took of cli/internal/report).
-	timeRe = regexp.MustCompile(` \((\d+\.\ds|\d+m \d+s|\d+h \d+m)\)`)
-	// ansiRe is an escape sequence of the colors and of the spinner, and the
-	// carriage return of a terminal.
-	ansiRe = regexp.MustCompile("\x1b\\[[0-9;]*[A-Za-z]|\r")
-)
+// timeRe is the text of a time (Took of cli/internal/report).
+var timeRe = regexp.MustCompile(` \((\d+\.\ds|\d+m \d+s|\d+h \d+m)\)`)
 
-// timed gives the last line of the log, without its escape sequences, and
-// the number of times in the log.
+// timed gives the last line of the log, as a terminal shows it, and the number
+// of times in the log.
 func (c *mcase) timed() (last string, times int) {
-	text := strings.TrimSpace(ansiRe.ReplaceAllString(harness.ReadFile(c.log), ""))
+	text := strings.TrimSpace(harness.TerminalText(harness.ReadFile(c.log)))
 	return text[strings.LastIndex(text, "\n")+1:], len(timeRe.FindAllString(text, -1))
 }
 

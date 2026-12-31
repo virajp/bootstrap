@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -476,6 +477,20 @@ func AppendFile(t testing.TB, path, content string) {
 // each argument writes them.
 func Lines(lines ...string) string {
 	return strings.Join(lines, "\n") + "\n"
+}
+
+var (
+	// erasedRe is the text of a line up to an erase of the whole line, for
+	// example a frame of the spinner of the engine.
+	erasedRe = regexp.MustCompile("[^\n]*\r\x1b\\[K")
+	// escapeRe is an escape sequence, and the carriage return of a terminal.
+	escapeRe = regexp.MustCompile("\x1b\\[[0-9;]*[A-Za-z]|\r")
+)
+
+// TerminalText gives the text that a terminal shows for <out>: without the
+// text that the output erased, and without the escape sequences.
+func TerminalText(out string) string {
+	return escapeRe.ReplaceAllString(erasedRe.ReplaceAllString(out, ""), "")
 }
 
 // FlattenLog joins each fix line ("  -> <fix>") of <out> to its error line,
