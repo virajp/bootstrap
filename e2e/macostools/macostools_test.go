@@ -26,6 +26,7 @@
 package macostools
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"os/exec"
@@ -234,10 +235,24 @@ func (c *macCase) checkSyncExit() {
 }
 
 // tool runs a tool through `mise x <tool>@latest --` from `/`, and gives its
-// exit code and output.
+// exit code and its standard output. The standard error is in the output only
+// when the command fails, because mise writes its warnings there, for example
+// when it cannot reach its version server.
 func tool(name string, args ...string) (int, string) {
-	cmd := harness.Cmd{Dir: "/", Args: append([]string{"mise", "x", name + "@latest", "--", name}, args...)}
-	return cmd.Run()
+	cmd := exec.Command("mise", append([]string{"x", name + "@latest", "--", name}, args...)...)
+	cmd.Dir = "/"
+	cmd.Env = harness.Env()
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	err := cmd.Run()
+	if err == nil {
+		return 0, stdout.String()
+	}
+	code := 127
+	if ee, ok := err.(*exec.ExitError); ok {
+		code = ee.ExitCode()
+	}
+	return code, fmt.Sprintf("%s%s%v\n", stdout.String(), stderr.String(), err)
 }
 
 // parallelMap runs <f> for each item of <items>, eight at a time, and gives
