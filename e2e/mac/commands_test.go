@@ -1350,7 +1350,7 @@ exit 0
 	updateall := func(args ...string) (text string, timed []string) {
 		_ = os.Remove(c.dir + "/weekly.stamp")
 		c.execIn(c.dir, c.env, args...)
-		text = ansiRe.ReplaceAllString(harness.ReadFile(c.log), "")
+		text = harness.TerminalText(harness.ReadFile(c.log))
 		text = updateallTimeRe.ReplaceAllString(text, "(T$1)")
 		for l := range strings.Lines(text) {
 			if strings.Contains(l, "(T") {
